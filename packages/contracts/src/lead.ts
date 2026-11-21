@@ -88,7 +88,14 @@ export const leadSchema = z.object({
   situacao: leadSituacaoSchema,
   vendedorId: z.string().uuid().nullable(),
   vendedorNome: z.string().nullable(),
+  /** Quando o vendedor dono **pegou** o lead ("Assumir"); nulo até lá. */
   assumidoEm: z.string().datetime().nullable(),
+  /** Primeira atividade, conversa ou orçamento depois de ter dono. */
+  primeiroAtendimentoEm: z.string().datetime().nullable(),
+  /** Optante pelo MEI na Receita; nulo quando não se sabe. */
+  mei: z.boolean().nullable(),
+  /** Coordenada do bairro/cidade (sem rua), não do imóvel. */
+  coordenadaAproximada: z.boolean(),
   /** Conversa de WhatsApp que o originou, para abrir o histórico. */
   conversaId: z.string().uuid().nullable(),
   observacao: z.string().nullable(),
@@ -103,6 +110,46 @@ export const leadSchema = z.object({
   createdAt: z.string().datetime(),
 });
 export type Lead = z.infer<typeof leadSchema>;
+
+/** Histórico do lead (`lead_eventos`). */
+export const leadEventoTipoSchema = z.enum([
+  "coletado",
+  "distribuido",
+  "devolvido",
+  "assumido",
+  "primeiro_atendimento",
+  "dados_completados",
+  "cnpj_vinculado",
+  "atividade",
+  "whatsapp",
+  "orcamento",
+  "convertido",
+  "descartado",
+  "reaberto",
+]);
+export type LeadEventoTipo = z.infer<typeof leadEventoTipoSchema>;
+export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
+  coletado: "Coletado",
+  distribuido: "Distribuído",
+  devolvido: "Devolvido à fila",
+  assumido: "Assumido",
+  primeiro_atendimento: "Primeiro atendimento",
+  dados_completados: "Dados completados",
+  cnpj_vinculado: "CNPJ vinculado",
+  atividade: "Atividade",
+  whatsapp: "WhatsApp",
+  orcamento: "Orçamento",
+  convertido: "Convertido",
+  descartado: "Descartado",
+  reaberto: "Reaberto",
+};
+export interface LeadEvento {
+  id: string;
+  tipo: LeadEventoTipo;
+  descricao: string | null;
+  usuarioNome: string | null;
+  createdAt: string;
+}
 
 export const leadQuerySchema = paginationQuerySchema.extend({
   situacao: leadSituacaoSchema.optional(),
@@ -168,6 +215,9 @@ export const LEAD_EXAMPLE: Lead = {
   vendedorId: null,
   vendedorNome: null,
   assumidoEm: null,
+  primeiroAtendimentoEm: null,
+  mei: null,
+  coordenadaAproximada: false,
   conversaId: "9b8c7d6e-5f40-4312-a1b2-c3d4e5f60718",
   observacao: null,
   endereco: null,
@@ -179,3 +229,11 @@ export const LEAD_EXAMPLE: Lead = {
   longitude: null,
   createdAt: "2026-09-05T13:20:00.000Z",
 };
+
+/** O que o usuário pode fazer com leads (GET /leads/contexto). */
+export interface LeadContexto {
+  /** Supervisão: vê a fila, distribui e gera leads. */
+  distribui: boolean;
+  /** Vendedor do usuário, para "Assumir" o lead que recebeu. */
+  vendedorId: string | null;
+}

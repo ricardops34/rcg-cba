@@ -308,3 +308,41 @@ Proposta, para conferir com o usuário:
   escolhidos clicando no mapa. A busca **não** pode ser por área desenhada, porque a
   Receita não tem coordenadas: a área só filtra o que já foi coletado e geocodificado.
   Para gerar numa região, o caminho é município, CEP ou rua.
+
+### Decisões do usuário (21/11) sobre o mapa e o trabalho do lead
+
+1. **O mapa é para todos.** O vendedor vê os leads dele; quem distribui vê todos.
+   **Gerar leads (coleta) e distribuir não é para o vendedor.** É regra em código: a
+   API recusa, e não basta esconder o botão.
+2. **CNPJ informado no lead liga com a base da Receita.** Ao gravar o CNPJ num lead
+   (do WhatsApp ou manual), a plataforma busca a empresa na base (própria ou
+   pública, conforme o parâmetro) e preenche os dados dela, os CNAEs, o MEI e o
+   endereço, que vira a coordenada.
+3. **Ações de um CRM padrão:** assumir, criar atividade, chamar no WhatsApp e abrir
+   orçamento. **O supervisor distribui, mas é preciso saber quando o vendedor pegou
+   o lead, quando atendeu, quando completou os dados etc.** Isso vira o histórico do
+   lead.
+
+### O que existe e o que falta (conferido no código em 21/11)
+
+- `lead_distribuicoes`, `primeiroAtendimentoEm`, `atividades.leadId` e
+  `orcamentos.leadId` estão no schema, mas **nenhum código os grava**.
+- Hoje, ao direcionar um lead, `assumidoPor` e `assumidoEm` recebem **quem
+  distribuiu**, e não o vendedor. E **qualquer usuário com `leads.editar` troca o
+  dono pela API**, inclusive o vendedor. Isso precisa virar regra em código.
+
+### Fatias
+
+1. **Histórico e regras de dono.** Tabela `lead_eventos`, com RLS: coletado,
+   distribuído (de quem para quem, por quem), devolvido, **assumido** (o vendedor
+   pegou), **primeiro atendimento**, **dados completados** (quais campos), CNPJ
+   vinculado, atividade, WhatsApp, orçamento, convertido e descartado. Distribuir
+   também grava `lead_distribuicoes`. Trocar o dono só para quem distribui. Nova ação
+   "assumir", do próprio vendedor, que grava `assumidoEm`.
+2. **CNPJ → base da Receita**, ao salvar o lead. Se o CNPJ já é cliente, o lead é
+   ligado a ele. Se já é outro lead, o salvar é recusado.
+3. **Ações:** atividade com `leadId` (conta como atendimento), orçamento para o lead
+   (prospect preenchido e `leadId`), WhatsApp pelo telefone do lead. Cada ação entra
+   no histórico, e a primeira marca o primeiro atendimento.
+4. **CRM > Mapa de Leads:** mapa para todos, com filtros e ações no balão. Para quem
+   distribui: selecionar uma área e distribuir, e o painel de coleta.

@@ -1,16 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Building2,
   Flame,
+  Hand,
+  History,
   MapPin,
   MessageCircle,
   Snowflake,
   Thermometer,
 } from "lucide-react";
-import type { Lead, LeadOrigem, LeadSituacao, LeadTemperatura } from "@plataforma/contracts";
+import type {
+  Lead,
+  LeadContexto,
+  LeadOrigem,
+  LeadSituacao,
+  LeadTemperatura,
+} from "@plataforma/contracts";
 import {
   LEAD_ORIGEM_LABEL,
   LEAD_SITUACAO_LABEL,
@@ -18,7 +27,7 @@ import {
 } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { useAuthStore } from "@/stores/auth-store";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import { CrudHeader } from "@/components/crud/crud-header";
 import {
   QuickFilterButton,
@@ -37,6 +46,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { LeadEnderecoDialog } from "@/components/comercial/lead-endereco-dialog";
+import { LeadHistoricoDialog } from "@/components/comercial/lead-historico-dialog";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de duas origens:
@@ -126,7 +136,27 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [leadEndereco, setLeadEndereco] = useState<Lead | null>(null);
 
-  const podeDistribuir = useAuthStore((s) => s.hasPermission("leads", "editar"));
+  const [leadHistorico, setLeadHistorico] = useState<{ id: string; titulo: string } | null>(
+    null,
+  );
+  const podeEditar = useAuthStore((s) => s.hasPermission("leads", "editar"));
+  // Distribuir é da supervisão (a API recusa para o vendedor); o vendedor
+  // "assume" o que recebeu.
+  const contextoQuery = useQuery({
+    queryKey: ["leads", "contexto"],
+    queryFn: () => apiFetch<LeadContexto>("/leads/contexto"),
+  });
+  const podeDistribuir = podeEditar && !!contextoQuery.data?.distribui;
+  const meuVendedorId = contextoQuery.data?.vendedorId ?? null;
+  const queryClient = useQueryClient();
+  const assumir = useMutation({
+    mutationFn: (id: string) => apiFetch(`/leads/${id}/assumir`, { method: "POST" }),
+    onSuccess: () => {
+      toast.success("Lead assumido.");
+      void queryClient.invalidateQueries({ queryKey: ["leads"] });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível assumir."),
+  });
 
   const { data, isLoading, isFetching, refetch } = useResourceList<Lead>(
     "leads",
@@ -280,6 +310,18 @@ export default function LeadsPage() {
                         {lead.email && <span>{lead.email}</span>}
                         <span>{quando(lead.createdAt)}</span>
                         {lead.vendedorNome && <span>com {lead.vendedorNome}</span>}
+                        {lead.vendedorId &&
+                          (lead.assumidoEm ? (
+                            <span>assumido {quando(lead.assumidoEm)}</span>
+                          ) : (
+                            <span className="text-amber-700 dark:text-amber-400">
+                              ainda não assumido
+                            </span>
+                          ))}
+                        {lead.primeiroAtendimentoEm && (
+                          <span>atendido {quando(lead.primeiroAtendimentoEm)}</span>
+                        )}
+                        {lead.mei && <span>MEI</span>}
                       </div>
                     </div>
                     {lead.conversaId && (
@@ -337,32 +379,64 @@ export default function LeadsPage() {
                     </p>
                   )}
 
-                  {podeDistribuir && (
+                  {podeEditar && (
                     <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                      <Select
-                        value={lead.vendedorId ?? "fila"}
-                        disabled={salvando}
-                        onValueChange={(v) =>
-                          update.mutate({
+                      {podeDistribuir && (
+                        <Select
+                          value={lead.vendedorId ?? "fila"}
+                          disabled={salvando}
+                          onValueChange={(v) =>
+                            update.mutate({
+                              id: lead.id,
+                              input: { vendedorId: v === "fila" ? null : v },
+                            })
+                          }
+                        >
+                          <SelectTrigger className="w-56">
+                            <SelectValue placeholder="Entregar a…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="fila">
+                              Sem vendedor (na fila)
+                            </SelectItem>
+                            {vendedores.map((v) => (
+                              <SelectItem key={v.id} value={v.id}>
+                                {v.nomeReduzido || v.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      {lead.vendedorId &&
+                        lead.vendedorId === meuVendedorId &&
+                        !lead.assumidoEm && (
+                          <Button
+                            size="sm"
+                            disabled={assumir.isPending}
+                            onClick={() => assumir.mutate(lead.id)}
+                          >
+                            <Hand className="size-4" />
+                            Assumir
+                          </Button>
+                        )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setLeadHistorico({
                             id: lead.id,
-                            input: { vendedorId: v === "fila" ? null : v },
+                            titulo:
+                              lead.empresaInformada ||
+                              lead.nomeFantasia ||
+                              lead.razaoSocial ||
+                              lead.nome ||
+                              "Lead",
                           })
                         }
                       >
-                        <SelectTrigger className="w-56">
-                          <SelectValue placeholder="Entregar a…" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fila">
-                            Sem vendedor (na fila)
-                          </SelectItem>
-                          {vendedores.map((v) => (
-                            <SelectItem key={v.id} value={v.id}>
-                              {v.nomeReduzido || v.nome}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        <History className="size-4" />
+                        Histórico
+                      </Button>
 
                       <Button
                         variant="outline"
@@ -437,6 +511,10 @@ export default function LeadsPage() {
       <LeadEnderecoDialog
         lead={leadEndereco}
         onOpenChange={(aberto) => !aberto && setLeadEndereco(null)}
+      />
+      <LeadHistoricoDialog
+        lead={leadHistorico}
+        onOpenChange={(aberto) => !aberto && setLeadHistorico(null)}
       />
     </div>
   );

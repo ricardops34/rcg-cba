@@ -1,5 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Lead } from '@prisma/client';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
+import { registrarEventoLead } from './registrar-evento-lead';
 import {
   buildPaginatedResult,
   paginationToSkipTake,
@@ -7,7 +16,12 @@ import {
 import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import { registrarNotificacao } from '../notificacoes/registrar-notificacao';
 import { GeocodificacaoService } from '../geocodificacao/geocodificacao.service';
-import type { LeadAtualizar, LeadQuery } from '@plataforma/contracts';
+import {
+  LEAD_EVENTO_LABEL,
+  type LeadAtualizar,
+  type LeadContexto,
+  type LeadQuery,
+} from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 const CAMPOS_ENDERECO_LEAD = [
@@ -19,6 +33,29 @@ const CAMPOS_ENDERECO_LEAD = [
   'latitude',
   'longitude',
 ] as const;
+
+/** Campos que, preenchidos ou corrigidos, contam como "dados completados". */
+const CAMPOS_DADOS_LEAD = [
+  'cnpj',
+  'email',
+  'telefone',
+  'endereco',
+  'bairro',
+  'municipio',
+  'uf',
+  'cep',
+] as const;
+
+const ROTULO_CAMPO_LEAD: Record<(typeof CAMPOS_DADOS_LEAD)[number], string> = {
+  cnpj: 'CNPJ',
+  email: 'e-mail',
+  telefone: 'telefone',
+  endereco: 'endereço',
+  bairro: 'bairro',
+  municipio: 'município',
+  uf: 'UF',
+  cep: 'CEP',
+};
 
 /**
  * Leads captados pela IA no número institucional.
@@ -185,6 +222,22 @@ export class LeadsService {
       const lead = await tx.lead.findFirst({ where: { id, empresaId } });
       if (!lead) throw new NotFoundException('Lead não encontrado');
 
+      // Acesso é código: quem não distribui só mexe nos leads que são dele, e
+      // não troca o dono — distribuir é da supervisão (decisão de 21/11/2026).
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const distribui = await this.distribui(tx, empresaId, user, escopo);
+      if (!distribui) {
+        if (!lead.vendedorId || !(escopo ?? []).includes(lead.vendedorId))
+          throw new NotFoundException('Lead não encontrado');
+        if (
+          input.vendedorId !== undefined &&
+          input.vendedorId !== lead.vendedorId
+        )
+          throw new ForbiddenException(
+            'Só a supervisão distribui leads. Peça ao seu supervisor para trocar o vendedor.',
+          );
+      }
+
       // Endereço e coordenadas: só o que veio no PATCH.
       const endereco = Object.fromEntries(
         CAMPOS_ENDERECO_LEAD.filter((c) => input[c] !== undefined).map((c) => [
@@ -214,11 +267,9 @@ export class LeadsService {
           ...(input.vendedorId !== undefined
             ? {
                 vendedorId: input.vendedorId,
-                // Quem assumiu e quando só fazem sentido com dono: devolver o
-                // lead à fila limpa os dois, senão o histórico afirma que
-                // alguém está cuidando de algo que voltou para ninguém.
-                assumidoPor: input.vendedorId ? user.id : null,
-                assumidoEm: input.vendedorId ? new Date() : null,
+                // Dono novo ainda não pegou o lead: "assumir" é dele. Trocar
+                // de dono (ou devolver à fila) zera quem tinha assumido.
+                ...(direcionou ? { assumidoPor: null, assumidoEm: null } : {}),
                 // A situação acompanha o dono, mas só quando quem chamou não
                 // disse qual quer: `situacao` explícita no mesmo PATCH sempre
                 // ganha (é como se descarta um lead e se tira o dono de uma
@@ -248,8 +299,194 @@ export class LeadsService {
       if (direcionou && input.vendedorId) {
         await this.avisarVendedor(tx, empresaId, user, atualizado);
       }
+      await this.registrarMudancas(tx, empresaId, user, lead, atualizado);
 
       return atualizado;
+    });
+  }
+
+  /**
+   * O que o PATCH mudou vira histórico: distribuição (também em
+   * `lead_distribuicoes`, base dos indicadores), situação e dados completados.
+   */
+  private async registrarMudancas(
+    tx: TenantTx,
+    empresaId: string,
+    user: AuthenticatedUser,
+    antes: Lead,
+    depois: Lead,
+  ) {
+    const base = { empresaId, leadId: depois.id, usuarioId: user.id };
+    if (antes.vendedorId !== depois.vendedorId) {
+      await tx.leadDistribuicao.create({
+        data: {
+          empresaId,
+          leadId: depois.id,
+          deVendedorId: antes.vendedorId,
+          paraVendedorId: depois.vendedorId,
+          distribuidoPor: user.id,
+          modo: 'manual',
+        },
+      });
+      const nomes = await this.nomesVendedores(tx, empresaId, [
+        antes.vendedorId,
+        depois.vendedorId,
+      ]);
+      await registrarEventoLead(tx, {
+        ...base,
+        tipo: depois.vendedorId ? 'distribuido' : 'devolvido',
+        vendedorId: depois.vendedorId ?? antes.vendedorId,
+        descricao: depois.vendedorId
+          ? `Distribuído para ${nomes.get(depois.vendedorId) ?? 'vendedor'}${antes.vendedorId ? ` (antes com ${nomes.get(antes.vendedorId) ?? 'outro vendedor'})` : ''} por ${user.nome}`
+          : `Devolvido à fila por ${user.nome}`,
+        detalhe: { de: antes.vendedorId, para: depois.vendedorId },
+      });
+    }
+    if (antes.situacao !== depois.situacao) {
+      const tipo =
+        depois.situacao === 'descartado'
+          ? 'descartado'
+          : depois.situacao === 'convertido'
+            ? 'convertido'
+            : antes.situacao === 'descartado'
+              ? 'reaberto'
+              : null;
+      if (tipo)
+        await registrarEventoLead(tx, {
+          ...base,
+          tipo,
+          vendedorId: depois.vendedorId,
+          descricao: `${LEAD_EVENTO_LABEL[tipo]} por ${user.nome}`,
+        });
+    }
+    const completados = CAMPOS_DADOS_LEAD.filter(
+      (c) =>
+        String(antes[c] ?? '') !== String(depois[c] ?? '') &&
+        depois[c] !== null &&
+        depois[c] !== '',
+    );
+    if (completados.length)
+      await registrarEventoLead(tx, {
+        ...base,
+        tipo: 'dados_completados',
+        vendedorId: depois.vendedorId,
+        descricao: `${user.nome} completou: ${completados.map((c) => ROTULO_CAMPO_LEAD[c]).join(', ')}`,
+        detalhe: { campos: completados },
+      });
+  }
+
+  private async nomesVendedores(
+    tx: TenantTx,
+    empresaId: string,
+    ids: (string | null)[],
+  ) {
+    const validos = ids.filter((v): v is string => !!v);
+    const linhas = validos.length
+      ? await tx.vendedor.findMany({
+          where: { empresaId, id: { in: validos } },
+          select: { id: true, nome: true },
+        })
+      : [];
+    return new Map(linhas.map((v) => [v.id, v.nome]));
+  }
+
+  /**
+   * "Assumir": o **vendedor dono** pega o lead que a supervisão lhe entregou.
+   * Grava quando (o "distribuído → pegou" dos indicadores). Só o próprio dono:
+   * a supervisão distribui, não assume por ele.
+   */
+  async assumir(empresaId: string, user: AuthenticatedUser, id: string) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await tx.lead.findFirst({ where: { id, empresaId } });
+      if (!lead) throw new NotFoundException('Lead não encontrado');
+      const vendedor = await tx.vendedor.findFirst({
+        where: { usuarioId: user.id, empresaId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!vendedor || lead.vendedorId !== vendedor.id)
+        throw new ForbiddenException(
+          'Só o vendedor que recebeu o lead pode assumi-lo.',
+        );
+      if (lead.assumidoEm) return lead;
+      const atualizado = await tx.lead.update({
+        where: { id },
+        data: {
+          assumidoPor: user.id,
+          assumidoEm: new Date(),
+          ...(lead.situacao === 'novo'
+            ? { situacao: 'em_atendimento' as const }
+            : {}),
+        },
+      });
+      await registrarEventoLead(tx, {
+        empresaId,
+        leadId: id,
+        tipo: 'assumido',
+        usuarioId: user.id,
+        vendedorId: vendedor.id,
+        descricao: `${user.nome} assumiu o lead`,
+      });
+      return atualizado;
+    });
+  }
+
+  /** Para a tela: distribui? e o vendedor do usuário (para "Assumir"). */
+  async contexto(
+    empresaId: string,
+    user: AuthenticatedUser,
+  ): Promise<LeadContexto> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const vendedor = await tx.vendedor.findFirst({
+        where: { usuarioId: user.id, empresaId, deletedAt: null },
+        select: { id: true },
+      });
+      return {
+        distribui: await this.distribui(tx, empresaId, user, escopo),
+        vendedorId: vendedor?.id ?? null,
+      };
+    });
+  }
+
+  /** Linha do tempo do lead. Mesmo recorte da listagem. */
+  async eventos(empresaId: string, user: AuthenticatedUser, id: string) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await tx.lead.findFirst({
+        where: { id, empresaId },
+        select: { id: true, vendedorId: true },
+      });
+      if (!lead) throw new NotFoundException('Lead não encontrado');
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      if (
+        !(await this.distribui(tx, empresaId, user, escopo)) &&
+        (!lead.vendedorId || !(escopo ?? []).includes(lead.vendedorId))
+      )
+        throw new NotFoundException('Lead não encontrado');
+      const linhas = await tx.leadEvento.findMany({
+        where: { empresaId, leadId: id },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      });
+      const usuarios = await tx.usuario.findMany({
+        where: {
+          id: {
+            in: [
+              ...new Set(
+                linhas.map((l) => l.usuarioId).filter((u): u is string => !!u),
+              ),
+            ],
+          },
+        },
+        select: { id: true, nome: true },
+      });
+      const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
+      return linhas.map((l) => ({
+        id: l.id,
+        tipo: l.tipo,
+        descricao: l.descricao,
+        usuarioNome: l.usuarioId ? (nome.get(l.usuarioId) ?? null) : null,
+        createdAt: l.createdAt.toISOString(),
+      }));
     });
   }
 

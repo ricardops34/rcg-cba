@@ -204,6 +204,7 @@ model Empresa {
   leadCnaes                  LeadCnae[]
   leadColetas                LeadColeta[]
   leadDistribuicoes          LeadDistribuicao[]
+  leadEventos                LeadEvento[]
   whatsappRecados            WhatsappRecadoInterno[]
   whatsappRecadoDestinos     WhatsappRecadoDestinatario[]
   notificacoes               Notificacao[]
@@ -5721,7 +5722,9 @@ model Lead {
 
   situacao LeadSituacao @default(novo)
 
-  /// Preenchidos quando alguém assume ou direciona.
+  /// O dono é o vendedor; `assumidoPor/Em` é **ele pegando** o lead (ação
+  /// "Assumir"), não quem distribuiu — a distribuição fica em
+  /// `lead_distribuicoes` e `lead_eventos` (desde 21/11/2026).
   vendedorId  String?
   assumidoPor String?
   assumidoEm  DateTime?
@@ -5763,6 +5766,7 @@ model Lead {
   naturezaRef   NaturezaJuridica?  @relation(fields: [naturezaJuridicaId], references: [id])
   cnaes         LeadCnae[]
   distribuicoes LeadDistribuicao[]
+  eventos       LeadEvento[]
 
   @@unique([empresaId, conversaId])
   @@index([empresaId, municipioId])
@@ -6270,4 +6274,47 @@ model WhatsappRoteiroItem {
   @@index([empresaId, roteiroId])
   @@index([empresaId, clienteId])
   @@map("whatsapp_roteiro_itens")
+}
+
+/// O que aconteceu com o lead, em ordem: quem distribuiu, quando o vendedor
+/// pegou, quando atendeu, que dados completou... (pedido do usuário, 21/11/2026:
+/// "o supervisor distribui, mas precisamos saber quando o vendedor pegou,
+/// quando atendeu, quando completou dados"). Só se acrescenta; nada se edita.
+enum LeadEventoTipo {
+  coletado
+  distribuido
+  devolvido
+  assumido
+  primeiro_atendimento
+  dados_completados
+  cnpj_vinculado
+  atividade
+  whatsapp
+  orcamento
+  convertido
+  descartado
+  reaberto
+}
+
+model LeadEvento {
+  id         String         @id @default(uuid())
+  empresaId  String
+  leadId     String
+  tipo       LeadEventoTipo
+  /// Quem fez (nulo quando foi o sistema: coleta, conversão automática).
+  usuarioId  String?
+  /// Vendedor envolvido: o dono no momento, ou o que recebeu na distribuição.
+  vendedorId String?
+  /// Frase pronta para a tela ("Distribuído para Ana por Carlos").
+  descricao  String?        @db.Text
+  /// Campos alterados, ids de atividade/orçamento, vendedor anterior...
+  detalhe    Json?
+  createdAt  DateTime       @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  lead    Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, leadId, createdAt])
+  @@index([empresaId, tipo, createdAt])
+  @@map("lead_eventos")
 }

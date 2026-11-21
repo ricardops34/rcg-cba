@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -60,6 +61,42 @@ export class LeadsController {
       'avisa quem recebeu. `vendedorId: null` devolve o lead à fila da ' +
       'supervisão. Requer leads.editar.',
   })
+  @ApiOperation({
+    summary: 'O que o usuário pode fazer com leads',
+    description:
+      'Se distribui (supervisão: vê a fila e troca o dono) e qual é o vendedor ' +
+      'dele (para "Assumir"). Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get('contexto')
+  contexto(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.contexto(user.empresaAtivaId, user);
+  }
+
+  @ApiOperation({
+    summary: 'Histórico do lead',
+    description:
+      'Distribuição, quando o vendedor assumiu, atendimentos, dados completados… ' +
+      'Mesmo recorte da listagem. Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get(':id/eventos')
+  eventos(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.eventos(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Assumir o lead recebido',
+    description:
+      'O vendedor dono marca que pegou o lead que a supervisão lhe entregou. ' +
+      'Só o próprio dono. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post(':id/assumir')
+  assumir(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.assumir(user.empresaAtivaId, user, id);
+  }
+
   @RequirePermission('leads', 'editar')
   @Patch(':id')
   atualizar(

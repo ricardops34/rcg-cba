@@ -760,6 +760,15 @@ export class ProspeccaoService {
             data: unicos.map((c) => ({ empresaId, ...c })),
           },
         },
+        eventos: {
+          create: {
+            empresaId,
+            tipo: 'coletado',
+            usuarioId,
+            descricao: 'Coletado na base da Receita',
+            detalhe: { coletaId },
+          },
+        },
       },
     });
   }
