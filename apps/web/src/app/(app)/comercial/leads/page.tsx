@@ -404,6 +404,7 @@ export default function LeadsPage() {
                           telefone: lead.telefone,
                           vendedorId: lead.vendedorId,
                           assumidoEm: lead.assumidoEm,
+                          situacao: lead.situacao,
                         }}
                         meuVendedorId={meuVendedorId}
                       />
@@ -416,36 +417,6 @@ export default function LeadsPage() {
                         <MapPin className="size-4" />
                         Dados
                       </Button>
-                      {lead.situacao !== "convertido" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={salvando}
-                          onClick={() =>
-                            update.mutate({
-                              id: lead.id,
-                              input: { situacao: "convertido" },
-                            })
-                          }
-                        >
-                          Virou cliente
-                        </Button>
-                      )}
-                      {lead.situacao !== "descartado" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={salvando}
-                          onClick={() =>
-                            update.mutate({
-                              id: lead.id,
-                              input: { situacao: "descartado" },
-                            })
-                          }
-                        >
-                          Descartar
-                        </Button>
-                      )}
                     </div>
                   )}
                 </CardContent>

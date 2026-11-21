@@ -166,6 +166,8 @@ export const leadAtualizarSchema = z.object({
    */
   vendedorId: z.string().uuid().nullable().optional(),
   observacao: z.string().trim().max(2000).nullable().optional(),
+  /** Por que descartou (ou reabriu): vai para o histórico do lead. */
+  motivo: z.string().trim().max(500).optional(),
   /**
    * CNPJ da empresa do lead (com ou sem pontuação). Ao gravar, a plataforma
    * busca a empresa na base da Receita e preenche os dados dela; se o CNPJ já

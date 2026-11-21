@@ -436,6 +436,7 @@ export default function MapaLeadsPage() {
                     telefone: selecionado.telefone,
                     vendedorId: selecionado.vendedorId,
                     assumidoEm: selecionado.assumidoEm,
+                    situacao: selecionado.situacao,
                   }}
                   meuVendedorId={contexto.data?.vendedorId ?? null}
                 />

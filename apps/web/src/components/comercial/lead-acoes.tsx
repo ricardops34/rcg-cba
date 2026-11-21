@@ -11,9 +11,11 @@ import {
   History,
   Loader2,
   MessageCircle,
+  RotateCcw,
+  Ban,
   UserPlus,
 } from "lucide-react";
-import type { TipoAtividade, WhatsappConversa } from "@plataforma/contracts";
+import type { LeadSituacao, TipoAtividade, WhatsappConversa } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,8 @@ export interface LeadParaAcoes {
   telefone: string | null;
   vendedorId: string | null;
   assumidoEm: string | null;
+  /** Fechado (convertido/descartado) só mostra o histórico e, se descartado, "Reabrir". */
+  situacao: LeadSituacao;
 }
 
 const TIPOS: { valor: TipoAtividade; rotulo: string }[] = [
@@ -71,6 +75,7 @@ export function LeadAcoes({
   const pode = useAuthStore((s) => s.hasPermission);
   const [atividadeAberta, setAtividadeAberta] = useState(false);
   const [historico, setHistorico] = useState(false);
+  const [descartarAberto, setDescartarAberto] = useState(false);
   const tamanho = compacto ? "xs" : "sm";
 
   const assumir = useMutation({
@@ -94,7 +99,50 @@ export function LeadAcoes({
       toast.error(e instanceof ApiError ? e.message : "Não foi possível abrir a conversa."),
   });
 
+  const reabrir = useMutation({
+    mutationFn: () =>
+      apiFetch(`/leads/${lead.id}`, {
+        method: "PATCH",
+        body: { situacao: lead.vendedorId ? "em_atendimento" : "novo" },
+      }),
+    onSuccess: () => {
+      toast.success("Lead reaberto.");
+      void queryClient.invalidateQueries({ queryKey: ["leads"] });
+      void queryClient.invalidateQueries({ queryKey: ["mapa-leads"] });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível reabrir."),
+  });
+
   const meu = !!lead.vendedorId && lead.vendedorId === meuVendedorId;
+  const aberto = lead.situacao === "novo" || lead.situacao === "em_atendimento";
+  const historicoDialog = (
+    <LeadHistoricoDialog
+      lead={historico ? { id: lead.id, titulo: lead.titulo } : null}
+      onOpenChange={(a) => !a && setHistorico(false)}
+    />
+  );
+  if (!aberto) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {lead.situacao === "descartado" && pode("leads", "editar") && (
+          <Button
+            variant="outline"
+            size={tamanho}
+            disabled={reabrir.isPending}
+            onClick={() => reabrir.mutate()}
+          >
+            <RotateCcw className="size-4" />
+            Reabrir
+          </Button>
+        )}
+        <Button variant="ghost" size={tamanho} onClick={() => setHistorico(true)}>
+          <History className="size-4" />
+          Histórico
+        </Button>
+        {historicoDialog}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {meu && !lead.assumidoEm && pode("leads", "editar") && (
@@ -140,21 +188,124 @@ export function LeadAcoes({
           </a>
         </Button>
       )}
+      {pode("leads", "editar") && (
+        <Button variant="ghost" size={tamanho} onClick={() => setDescartarAberto(true)}>
+          <Ban className="size-4" />
+          Não virou cliente
+        </Button>
+      )}
       <Button variant="ghost" size={tamanho} onClick={() => setHistorico(true)}>
         <History className="size-4" />
         Histórico
       </Button>
 
+      <DescartarLeadDialog
+        lead={lead}
+        aberto={descartarAberto}
+        onOpenChange={setDescartarAberto}
+      />
       <AtividadeDoLeadDialog
         lead={lead}
         aberto={atividadeAberta}
         onOpenChange={setAtividadeAberta}
       />
-      <LeadHistoricoDialog
-        lead={historico ? { id: lead.id, titulo: lead.titulo } : null}
-        onOpenChange={(a) => !a && setHistorico(false)}
-      />
+      {historicoDialog}
     </div>
+  );
+}
+
+/** Motivos comuns de um lead não virar cliente; "Outro" pede o texto. */
+const MOTIVOS_DESCARTE = [
+  "Sem interesse",
+  "Não atende o perfil (ramo ou porte)",
+  "Empresa fechada ou endereço não existe",
+  "Sem contato (telefone/e-mail não respondem)",
+  "Já compra de concorrente",
+  "Duplicado",
+];
+
+/**
+ * "Não virou cliente": descarta o lead com o motivo, que fica no histórico.
+ * Reversível ("Reabrir").
+ */
+function DescartarLeadDialog({
+  lead,
+  aberto,
+  onOpenChange,
+}: {
+  lead: LeadParaAcoes;
+  aberto: boolean;
+  onOpenChange: (a: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [motivo, setMotivo] = useState("");
+  const [outro, setOutro] = useState("");
+  const texto = motivo === "outro" ? outro.trim() : motivo;
+  const salvar = useMutation({
+    mutationFn: () =>
+      apiFetch(`/leads/${lead.id}`, {
+        method: "PATCH",
+        body: { situacao: "descartado", motivo: texto },
+      }),
+    onSuccess: () => {
+      toast.success("Lead descartado.");
+      void queryClient.invalidateQueries({ queryKey: ["leads"] });
+      void queryClient.invalidateQueries({ queryKey: ["mapa-leads"] });
+      setMotivo("");
+      setOutro("");
+      onOpenChange(false);
+    },
+    onError: (e) =>
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível descartar."),
+  });
+  return (
+    <Dialog open={aberto} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogTitle>Não virou cliente · {lead.titulo}</DialogTitle>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <FieldLabel>Motivo</FieldLabel>
+            <Select value={motivo} onValueChange={setMotivo}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Escolha o motivo" />
+              </SelectTrigger>
+              <SelectContent>
+                {MOTIVOS_DESCARTE.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+                <SelectItem value="outro">Outro…</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {motivo === "outro" && (
+            <Textarea
+              value={outro}
+              maxLength={500}
+              onChange={(e) => setOutro(e.target.value)}
+              placeholder="Conte o motivo"
+            />
+          )}
+          <p className="text-xs text-muted-foreground">
+            O lead sai do mapa e da fila e o motivo fica no histórico. Dá para reabrir depois.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={!texto || salvar.isPending}
+            onClick={() => salvar.mutate()}
+          >
+            {salvar.isPending && <Loader2 className="size-4 animate-spin" />}
+            Descartar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

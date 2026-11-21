@@ -356,7 +356,14 @@ export class LeadsService {
       if (direcionou && input.vendedorId) {
         await this.avisarVendedor(tx, empresaId, user, atualizado);
       }
-      await this.registrarMudancas(tx, empresaId, user, lead, atualizado);
+      await this.registrarMudancas(
+        tx,
+        empresaId,
+        user,
+        lead,
+        atualizado,
+        input.motivo,
+      );
 
       if (cnpjNovo) {
         if (receita)
@@ -426,6 +433,7 @@ export class LeadsService {
     user: AuthenticatedUser,
     antes: Lead,
     depois: Lead,
+    motivo?: string,
   ) {
     const base = { empresaId, leadId: depois.id, usuarioId: user.id };
     if (antes.vendedorId !== depois.vendedorId) {
@@ -467,7 +475,7 @@ export class LeadsService {
           ...base,
           tipo,
           vendedorId: depois.vendedorId,
-          descricao: `${LEAD_EVENTO_LABEL[tipo]} por ${user.nome}`,
+          descricao: `${LEAD_EVENTO_LABEL[tipo]} por ${user.nome}${motivo ? `: ${motivo}` : ''}`,
         });
     }
     const completados = CAMPOS_DADOS_LEAD.filter(
