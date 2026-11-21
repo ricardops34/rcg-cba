@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import {
   Command,
   CommandEmpty,
+  CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
@@ -61,6 +62,15 @@ export function FilterMultiSelect({
   emptyMessage?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Os marcados vão para o topo da lista, na ordem de quando ela abriu: com
+  // centenas de opções (CNAEs, municípios), "4 selecionados" não diz quais
+  // são, e reordenar a cada clique faria os itens pularem sob o cursor.
+  const [noTopo, setNoTopo] = useState<string[]>([]);
+  const abrir = (aberto: boolean) => {
+    if (aberto) setNoTopo(value);
+    setOpen(aberto);
+  };
+
   const selecionada = value.length === 1
     ? options.find((option) => option.value === value[0])
     : undefined;
@@ -70,18 +80,40 @@ export function FilterMultiSelect({
       : value.length === 1
         ? (selecionada?.label ?? "1 selecionado")
         : `${value.length} selecionados`;
+  // Passar o mouse no campo mostra os escolhidos.
+  const nomesSelecionados = value
+    .map((v) => options.find((o) => o.value === v)?.label ?? v)
+    .join("\n");
+
+  const topo = new Set(noTopo);
+  const marcadosNoTopo = options.filter((o) => topo.has(o.value));
+  const demais = topo.size ? options.filter((o) => !topo.has(o.value)) : options;
 
   const alternar = (id: string) =>
     onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
 
+  const item = (option: FilterMultiSelectOption) => (
+    <CommandItem
+      key={option.value}
+      value={`${option.label} ${option.searchText ?? ""} ${option.value}`}
+      onSelect={() => alternar(option.value)}
+    >
+      <Check
+        className={cn("size-4", value.includes(option.value) ? "opacity-100" : "opacity-0")}
+      />
+      <span className="truncate">{option.label}</span>
+    </CommandItem>
+  );
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={abrir}>
       <PopoverTrigger asChild>
         <Button
           type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          title={value.length > 1 ? nomesSelecionados : undefined}
           className={cn(
             "w-full justify-between font-normal",
             value.length === 0 && "text-muted-foreground",
@@ -91,7 +123,7 @@ export function FilterMultiSelect({
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
         <Command filter={filtrarPorPalavras}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>
@@ -107,21 +139,13 @@ export function FilterMultiSelect({
               {placeholder}
             </CommandItem>
             <CommandSeparator />
-            {options.map((option) => (
-              <CommandItem
-                key={option.value}
-                value={`${option.label} ${option.searchText ?? ""} ${option.value}`}
-                onSelect={() => alternar(option.value)}
-              >
-                <Check
-                  className={cn(
-                    "size-4",
-                    value.includes(option.value) ? "opacity-100" : "opacity-0",
-                  )}
-                />
-                <span className="truncate">{option.label}</span>
-              </CommandItem>
-            ))}
+            {marcadosNoTopo.length > 0 && (
+              <>
+                <CommandGroup heading="Selecionados">{marcadosNoTopo.map(item)}</CommandGroup>
+                <CommandSeparator />
+              </>
+            )}
+            <CommandGroup>{demais.map(item)}</CommandGroup>
           </CommandList>
         </Command>
       </PopoverContent>

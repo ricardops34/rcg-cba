@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Radar } from "lucide-react";
+import { Loader2, Radar, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   PROSPECCAO_FONTE_LABEL,
@@ -178,6 +178,7 @@ export function ColetaLeadsForm({
             placeholder={municipiosQuery.isLoading ? "Carregando…" : "Escolha os municípios"}
             searchPlaceholder="Buscar município…"
           />
+          <Escolhidos valores={municipios} opcoes={opcoesMunicipio} onChange={setMunicipios} />
         </div>
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">Atividades (CNAE)</p>
@@ -188,6 +189,7 @@ export function ColetaLeadsForm({
             placeholder={cnaesQuery.isLoading ? "Carregando…" : "Escolha as atividades"}
             searchPlaceholder="Buscar por código ou descrição…"
           />
+          <Escolhidos valores={cnaes} opcoes={opcoesCnae} onChange={setCnaes} />
         </div>
       </div>
 
@@ -291,6 +293,50 @@ export function ColetaLeadsForm({
           )}
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Os escolhidos à vista, com "×" para tirar um: no campo só aparece "4
+ * selecionados", e editar a coleta exige saber quais são.
+ */
+function Escolhidos({
+  valores,
+  opcoes,
+  onChange,
+}: {
+  valores: string[];
+  opcoes: { value: string; label: string }[];
+  onChange: (v: string[]) => void;
+}) {
+  if (valores.length < 2) return null;
+  const rotulo = new Map(opcoes.map((o) => [o.value, o.label]));
+  return (
+    <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto pt-1">
+      {valores.map((v) => (
+        <span
+          key={v}
+          className="inline-flex max-w-full items-center gap-1 rounded-md border bg-muted/50 px-1.5 py-0.5 text-xs"
+        >
+          <span className="truncate">{rotulo.get(v) ?? v}</span>
+          <button
+            type="button"
+            aria-label={`Tirar ${rotulo.get(v) ?? v}`}
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() => onChange(valores.filter((x) => x !== v))}
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <button
+        type="button"
+        className="px-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
+        onClick={() => onChange([])}
+      >
+        limpar
+      </button>
     </div>
   );
 }
