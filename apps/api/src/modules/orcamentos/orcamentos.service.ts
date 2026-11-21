@@ -71,6 +71,9 @@ import {
 import { resolverRegrasDescontoDosItens } from '../../common/precos/resolver-regra-desconto-item';
 import {
   PARAMETRO_ORCAMENTO_ALTERA_TABELA_PRECO,
+  PARAMETRO_CLIENTE_CAMPOS_OBRIGATORIOS_ERP,
+  CLIENTE_CAMPOS_OBRIGATORIOS_ERP_PADRAO,
+  ROTULO_CAMPO_CLIENTE_ERP,
   PARAMETRO_ORCAMENTO_EXIBIR_FOTOS,
   ParametrosService,
 } from '../parametros/parametros.service';
@@ -113,7 +116,7 @@ const SEM_PROSPECT = {
 };
 
 const CLIENTE_SELECT = {
-  select: { id: true, razaoSocial: true, nomeFantasia: true },
+  select: { id: true, razaoSocial: true, nomeFantasia: true, chave: true },
 };
 const VENDEDOR_SELECT = {
   // email/telefone saem no cabeçalho da proposta em PDF (contato do vendedor).
@@ -225,6 +228,52 @@ export class OrcamentosService {
     // mexendo em carteira que não é dele — o que só acontece com escopo que
     // permita, e aí quem responde é a administração.
     return 'administrador';
+  }
+
+  /**
+   * Efetivar para um cliente que **ainda não está no ERP** (cadastrado na
+   * plataforma — ex.: lead que virou cliente) exige o cadastro com os campos
+   * que a inclusão no ERP pede (decisão do usuário, 21/11/2026). Sem eles a
+   * inclusão é recusada lá, o cliente nunca ganha a chave e o pedido ficaria
+   * parado na fila sem ninguém saber por quê.
+   *
+   * A lista é o parâmetro CLIENTE_CAMPOS_OBRIGATORIOS_ERP — cada Protheus tem o
+   * seu dicionário. O padrão vem do BJIncluiCliente (BJPLA004): CNPJ/CPF e
+   * município/UF são exigidos pelo próprio fonte; nome, nome reduzido e
+   * endereço, pelo dicionário padrão da SA1. Cliente que já veio do ERP
+   * (com chave) não é conferido: o cadastro dele é o do ERP.
+   */
+  private async garantirClienteCompletoParaErp(
+    tx: TenantTx,
+    empresaId: string,
+    clienteId: string,
+  ) {
+    const cliente = await tx.cliente.findFirst({
+      where: { id: clienteId, empresaId },
+    });
+    if (!cliente || cliente.chave) return;
+    const lista = (
+      (await this.parametros.obterTexto(
+        empresaId,
+        PARAMETRO_CLIENTE_CAMPOS_OBRIGATORIOS_ERP,
+        CLIENTE_CAMPOS_OBRIGATORIOS_ERP_PADRAO,
+        tx,
+      )) ?? ''
+    )
+      .split(/[,;\s]+/)
+      .map((c) => c.trim())
+      .filter((c) => c in ROTULO_CAMPO_CLIENTE_ERP);
+    const faltam = lista.filter((c) => {
+      const v = (cliente as Record<string, unknown>)[c];
+      return v === null || v === undefined || String(v).trim() === '';
+    });
+    if (faltam.length) {
+      throw new ConflictException(
+        `Para efetivar, complete o cadastro do cliente com o que o ERP exige: ${faltam
+          .map((c) => ROTULO_CAMPO_CLIENTE_ERP[c])
+          .join(', ')}.`,
+      );
+    }
   }
 
   /**
@@ -915,6 +964,14 @@ export class OrcamentosService {
         include: INCLUDE,
       });
 
+      if (orcamento.status === 'aprovado' && orcamento.clienteId) {
+        await this.garantirClienteCompletoParaErp(
+          tx,
+          empresaId,
+          orcamento.clienteId,
+        );
+      }
+
       // Cadastrar já aprovado passa pela mesma trava da efetivação.
       if (
         orcamento.status === 'aprovado' &&
@@ -1202,6 +1259,14 @@ export class OrcamentosService {
         } as never,
         include: INCLUDE,
       });
+
+      if (header.status === 'aprovado' && atualizado.clienteId) {
+        await this.garantirClienteCompletoParaErp(
+          tx,
+          empresaId,
+          atualizado.clienteId,
+        );
+      }
 
       // Efetivar (aprovar) exige autorização quando alguma linha bateu ou
       // passou o máximo da regra. A checagem é feita depois da gravação dos

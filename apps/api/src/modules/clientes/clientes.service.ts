@@ -761,6 +761,8 @@ export class ClientesService {
     empresaId: string,
     user: AuthenticatedUser,
     input: ClienteCreate,
+    /** "Transformar em cliente": o lead de onde o cadastro saiu. */
+    leadId?: string,
   ) {
     // Coordenadas pelo Google antes da transação: a consulta é HTTP e não
     // segura conexão do banco. Entram na inclusão e vão ao ERP com ela.
@@ -783,6 +785,7 @@ export class ClientesService {
         empresaId,
         clienteId: criado.id,
         cnpjCpf: criado.cnpjCpf,
+        leadId: leadId ?? null,
         usuarioId: user.id,
         origem: 'tela',
       });

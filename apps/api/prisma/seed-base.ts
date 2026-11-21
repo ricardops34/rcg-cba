@@ -138,6 +138,14 @@ const PARAMETROS_PADRAO = [
       'Endereço base do link do orçamento enviado ao cliente (ex.: https://plataforma.empresa.com.br); vazio usa o endereço do sistema',
   },
   {
+    parametro: 'CLIENTE_CAMPOS_OBRIGATORIOS_ERP',
+    tipo: 'texto' as const,
+    tamanho: 500,
+    conteudo: 'razaoSocial,nomeFantasia,cnpjCpf,endereco,municipio,uf',
+    descricao:
+      'Campos que a inclusão do cliente no ERP exige (separados por vírgula); conferidos ao efetivar orçamento de cliente que ainda não está no ERP. Aceita: razaoSocial, nomeFantasia, cnpjCpf, inscricaoEstadual, inscricaoMunicipal, endereco, complemento, bairro, municipio, uf, cep, contato, email, telefone, celular, vendedorId, tabelaPrecoId, condicaoPagamentoId',
+  },
+  {
     parametro: 'DESCONTO_ACIMA_LIMITE_BLOQUEIA',
     tipo: 'booleano' as const,
     tamanho: null,

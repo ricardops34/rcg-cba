@@ -37,6 +37,37 @@ export const PARAMETRO_ORCAMENTO_EXIBIR_FOTOS =
 /** Se o vendedor pode trocar a tabela de preços no orçamento. */
 export const PARAMETRO_ORCAMENTO_ALTERA_TABELA_PRECO =
   'ORCAMENTO_ALTERA_TABELA_PRECO';
+/**
+ * Campos do cliente que a inclusão no ERP exige, separados por vírgula.
+ * Conferidos ao efetivar orçamento de cliente que ainda não está no ERP
+ * (OrcamentosService.garantirClienteCompletoParaErp).
+ */
+export const PARAMETRO_CLIENTE_CAMPOS_OBRIGATORIOS_ERP =
+  'CLIENTE_CAMPOS_OBRIGATORIOS_ERP';
+/** Padrão: o que o BJIncluiCliente e o dicionário padrão da SA1 exigem. */
+export const CLIENTE_CAMPOS_OBRIGATORIOS_ERP_PADRAO =
+  'razaoSocial,nomeFantasia,cnpjCpf,endereco,municipio,uf';
+/** Campos aceitos no parâmetro, com o nome que aparece na mensagem. */
+export const ROTULO_CAMPO_CLIENTE_ERP: Record<string, string> = {
+  razaoSocial: 'razão social',
+  nomeFantasia: 'nome fantasia',
+  cnpjCpf: 'CNPJ/CPF',
+  inscricaoEstadual: 'inscrição estadual',
+  inscricaoMunicipal: 'inscrição municipal',
+  endereco: 'endereço',
+  complemento: 'complemento',
+  bairro: 'bairro',
+  municipio: 'município',
+  uf: 'UF',
+  cep: 'CEP',
+  contato: 'contato',
+  email: 'e-mail',
+  telefone: 'telefone',
+  celular: 'celular',
+  vendedorId: 'vendedor',
+  tabelaPrecoId: 'tabela de preço',
+  condicaoPagamentoId: 'condição de pagamento',
+};
 /** Endereço base do link público do orçamento; vazio usa o endereço do sistema. */
 export const PARAMETRO_ORCAMENTO_LINK_URL_BASE = 'ORCAMENTO_LINK_URL_BASE';
 export const PARAMETRO_BOLETO_PRAZO_MAXIMO_REEMISSAO =

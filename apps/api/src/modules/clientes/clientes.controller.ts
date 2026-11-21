@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  ParseUUIDPipe,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -362,15 +363,18 @@ export class ClientesController {
 
   @ApiOperation({
     summary: 'Cadastrar cliente',
-    description: 'Requer clientes.cadastrar.',
+    description:
+      'Com `?lead=` ("Transformar em cliente"), o lead é convertido e os ' +
+      'orçamentos avulsos dele passam para o cliente. Requer clientes.cadastrar.',
   })
   @RequirePermission('clientes', 'cadastrar')
   @Post()
   create(
     @Body() dto: ClienteCreateDto,
     @CurrentUser() user: AuthenticatedUser,
+    @Query('lead', new ParseUUIDPipe({ optional: true })) leadId?: string,
   ) {
-    return this.service.create(user.empresaAtivaId, user, dto);
+    return this.service.create(user.empresaAtivaId, user, dto, leadId);
   }
 
   @ApiOperation({

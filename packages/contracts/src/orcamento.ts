@@ -301,6 +301,8 @@ export const orcamentoSchema = z.object({
   numero: z.number().int().nullable(),
   clienteId: z.string().uuid().nullable(),
   ...prospectCampos,
+  /** Lead para quem o orçamento foi feito (prospecção). */
+  leadId: z.string().uuid().nullable().optional(),
   vendedorId: z.string().uuid(),
   oportunidadeId: z.string().uuid().nullable(),
   condicaoPagamentoId: z.string().uuid().nullable(),
@@ -345,6 +347,8 @@ export const orcamentoSchema = z.object({
       id: z.string().uuid(),
       razaoSocial: z.string(),
       nomeFantasia: z.string().nullable(),
+      /** Chave do ERP; nula enquanto o cliente cadastrado na plataforma não chegou lá. */
+      chave: z.string().nullable().optional(),
     })
     .nullable(),
   vendedor: z.object({

@@ -369,3 +369,17 @@ Proposta, para conferir com o usuário:
 - **Falta:** conferência visual de quem usa (clique no lead, desenho da área,
   distribuir); publicar; ligar a geolocalização na produção, senão os leads ficam
   sem ponto.
+
+### Lead → orçamento → cliente (decisão do usuário, 21/11)
+
+"Um orçamento efetivado que seja de lead só vai ser enviado após o envio e retorno do
+cliente." O orçamento pode ser efetivado assim que tiver cliente. Ele só entra na
+fila do ERP quando o cliente já tem a chave do ERP, ou seja, depois que o cadastro foi
+enviado e o ERP devolveu o código. Até lá, a tela mostra que o orçamento está
+aguardando o cliente no ERP.
+
+Também nesta fatia:
+- **"Transformar em cliente"** no lead: abre o cadastro de cliente preenchido com os
+  dados do lead.
+- Ao salvar o cliente, o lead é convertido e os **orçamentos avulsos dele passam a ser
+  do cliente**, prontos para efetivar.

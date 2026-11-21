@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import {
   type CondicaoPagamento,
   type ConsultaCepResultado,
   type ConsultaCnpjResultado,
+  type Lead,
   type TabelaPreco,
 } from "@plataforma/contracts";
 import { useResourceMutations } from "@/hooks/use-resource";
@@ -98,14 +99,18 @@ function contatosDoCliente(c?: Partial<Record<string, unknown>>): Partial<Client
 export function ClienteFormContent({
   cliente,
   readOnly = false,
+  leadIdPadrao,
   onClose,
 }: {
   cliente?: Cliente;
   readOnly?: boolean;
+  /** "Transformar em cliente" (`?lead=`): preenche com o lead e o converte ao salvar. */
+  leadIdPadrao?: string | null;
   /** Chamado ao cancelar ou depois de salvar com sucesso. */
   onClose: () => void;
 }) {
   const { create, update } = useResourceMutations<ClienteCreate, ClienteUpdate>("clientes");
+  const queryClient = useQueryClient();
 
   // Opções de vendedor já restritas ao escopo hierárquico do usuário logado.
   const vendedoresEscopoQuery = useVendedoresEscopo();
@@ -247,6 +252,44 @@ export function ClienteFormContent({
       : empty,
   });
 
+  // "Transformar em cliente": preenche com o lead (dados da Receita quando
+  // ele veio dela). Só na primeira carga; o usuário completa o resto.
+  const leadQuery = useQuery({
+    queryKey: ["leads", leadIdPadrao],
+    queryFn: () => apiFetch<Lead>(`/leads/${leadIdPadrao}`),
+    enabled: !cliente && !!leadIdPadrao,
+  });
+  const [leadAplicado, setLeadAplicado] = useState(false);
+  useEffect(() => {
+    const lead = leadQuery.data;
+    if (cliente || leadAplicado || !lead) return;
+    setLeadAplicado(true);
+    const preencher = (campo: keyof ClienteCreate, valor: string | null | undefined) => {
+      if (valor) form.setValue(campo, valor as never, { shouldDirty: true });
+    };
+    const documento = (lead.cnpj ?? lead.documento ?? "").replace(/\D/g, "");
+    if (documento.length === 11) form.setValue("tipoPessoa", "fisica");
+    preencher("razaoSocial", lead.razaoSocial || lead.empresaInformada || lead.nome);
+    preencher("nomeFantasia", lead.nomeFantasia || lead.empresaInformada);
+    preencher("cnpjCpf", documento || null);
+    preencher("email", lead.email);
+    preencher("telefone", lead.telefone);
+    preencher("endereco", lead.endereco);
+    preencher("bairro", lead.bairro);
+    preencher("municipio", lead.municipio);
+    preencher("uf", lead.uf);
+    preencher("cep", lead.cep);
+    preencher("vendedorId", lead.vendedorId);
+    if (lead.nome && lead.nome !== lead.razaoSocial) preencher("contato", lead.nome);
+    if (lead.latitude != null && lead.longitude != null && !lead.coordenadaAproximada) {
+      form.setValue("latitude", lead.latitude);
+      form.setValue("longitude", lead.longitude);
+    }
+    toast.info(
+      "Dados do lead preenchidos. Use “Consultar CNPJ” para trazer os CNAEs e complete o que o ERP exige.",
+    );
+  }, [cliente, leadAplicado, leadQuery.data, form]);
+
   const tipoPessoa = form.watch("tipoPessoa");
 
   // Ao criar (não editar), pré-seleciona o próprio vendedor do usuário
@@ -371,7 +414,21 @@ export function ClienteFormContent({
           toast.success("Cliente atualizado");
         }
       } else {
-        const criado = (await create.mutateAsync(payload)) as { id: string };
+        // Vindo de um lead ("Transformar em cliente"): o cadastro leva o lead,
+        // que é convertido, e os orçamentos avulsos dele passam ao cliente.
+        const criado = leadIdPadrao
+          ? await apiFetch<{ id: string }>("/clientes", {
+              method: "POST",
+              body: payload,
+              query: { lead: leadIdPadrao },
+            })
+          : ((await create.mutateAsync(payload)) as { id: string });
+        if (leadIdPadrao) {
+          void queryClient.invalidateQueries({ queryKey: ["clientes"] });
+          void queryClient.invalidateQueries({ queryKey: ["leads"] });
+          void queryClient.invalidateQueries({ queryKey: ["mapa-leads"] });
+          void queryClient.invalidateQueries({ queryKey: ["orcamentos"] });
+        }
         // Vincula os CNAEs trazidos da Receita antes de salvar — agora que há
         // um cliente a que pendurá-los. Falha aqui não invalida o cadastro, que
         // já está gravado.
@@ -1034,6 +1091,7 @@ export function ClienteFormContent({
 /** Página cheia de cadastro/edição/visualização de cliente. */
 export function ClienteForm({ cliente, readOnly = false }: { cliente?: Cliente; readOnly?: boolean }) {
   const router = useRouter();
+  const leadIdPadrao = useSearchParams().get("lead");
 
   return (
     <div className="space-y-4">
@@ -1042,11 +1100,16 @@ export function ClienteForm({ cliente, readOnly = false }: { cliente?: Cliente; 
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-xl font-semibold tracking-tight">
-          {readOnly ? "Visualizar cliente" : cliente ? "Editar cliente" : "Novo cliente"}
+          {readOnly ? "Visualizar cliente" : cliente ? "Editar cliente" : leadIdPadrao ? "Novo cliente a partir do lead" : "Novo cliente"}
         </h1>
       </div>
 
-      <ClienteFormContent cliente={cliente} readOnly={readOnly} onClose={() => router.push(LIST_ROUTE)} />
+      <ClienteFormContent
+        cliente={cliente}
+        readOnly={readOnly}
+        leadIdPadrao={cliente ? null : leadIdPadrao}
+        onClose={() => router.push(leadIdPadrao && !cliente ? "/comercial/leads" : LIST_ROUTE)}
+      />
     </div>
   );
 }

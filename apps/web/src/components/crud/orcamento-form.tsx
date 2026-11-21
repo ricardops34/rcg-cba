@@ -693,6 +693,7 @@ export function OrcamentoFormContent({
     defaultValues: orcamento
       ? {
           clienteId: orcamento.clienteId,
+          leadId: orcamento.leadId ?? null,
           prospectNome: orcamento.prospectNome ?? "",
           prospectDocumento: orcamento.prospectDocumento ?? "",
           prospectTelefone: orcamento.prospectTelefone ?? "",
@@ -1790,6 +1791,18 @@ export function OrcamentoFormContent({
             </p>
           )}
 
+          {/* Efetivado para cliente cadastrado na plataforma que o ERP ainda
+              não importou: o pedido espera fora da fila (decisão de 21/11/2026). */}
+          {registro?.status === "aprovado" &&
+            !registro.codigoErp &&
+            registro.cliente &&
+            !registro.cliente.chave && (
+              <p className="mb-3 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-700 dark:text-sky-400">
+                Efetivado — aguardando o ERP cadastrar o cliente. O pedido segue para o ERP assim
+                que o cadastro do cliente for enviado e o ERP devolver o código.
+              </p>
+            )}
+
           {/* Trava do desconto acima do máximo: o vendedor continua salvando,
               mas PDF e efetivação só depois da autorização. */}
           {exigeAutorizacao && (
@@ -1949,6 +1962,16 @@ export function OrcamentoFormContent({
                     />
                     Não é cliente (orçamento avulso)
                   </label>
+                )}
+                {/* Orçamento de lead: para efetivar, o lead vira cliente — e
+                    este orçamento passa ao cliente sozinho ao salvar o cadastro. */}
+                {avulso && form.watch("leadId") && (
+                  <a
+                    href={`/cadastros/clientes/novo?lead=${form.watch("leadId")}`}
+                    className="mt-1 inline-block text-sm font-medium text-primary hover:underline"
+                  >
+                    Transformar o lead em cliente (para efetivar)
+                  </a>
                 )}
               </Field>
               {/* Regra do vendedor (decisão de 2026-11-16, espelhada em

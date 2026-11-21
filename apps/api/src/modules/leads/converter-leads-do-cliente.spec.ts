@@ -8,6 +8,7 @@ function txFalso(leads: { id: string; vendedorId: string | null }[]) {
       update: jest.fn(() => ok({})),
     },
     leadEvento: { create: jest.fn(() => ok({})) },
+    orcamento: { updateMany: jest.fn(() => ok({ count: 1 })) },
   };
 }
 
@@ -28,8 +29,8 @@ describe('converterLeadsDoCliente', () => {
     };
     const [[busca]] = tx.lead.findMany.mock.calls as unknown as [[Chamada]];
     expect(busca.where).toMatchObject({
-      cnpj: '11222333000181',
       clienteId: null,
+      OR: [{ cnpj: '11222333000181' }],
     });
     const [[gravado]] = tx.lead.update.mock.calls as unknown as [[Chamada]];
     expect(gravado.data).toMatchObject({

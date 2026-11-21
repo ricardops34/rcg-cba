@@ -4,7 +4,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CalendarPlus, FileText, Hand, History, Loader2, MessageCircle } from "lucide-react";
+import {
+  CalendarPlus,
+  FileText,
+  Hand,
+  History,
+  Loader2,
+  MessageCircle,
+  UserPlus,
+} from "lucide-react";
 import type { TipoAtividade, WhatsappConversa } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
@@ -121,6 +129,14 @@ export function LeadAcoes({
           <a href={`/crm/orcamentos/novo?lead=${lead.id}`}>
             <FileText className="size-4" />
             Orçamento
+          </a>
+        </Button>
+      )}
+      {pode("clientes", "cadastrar") && (
+        <Button variant="outline" size={tamanho} asChild>
+          <a href={`/cadastros/clientes/novo?lead=${lead.id}`}>
+            <UserPlus className="size-4" />
+            Virar cliente
           </a>
         </Button>
       )}

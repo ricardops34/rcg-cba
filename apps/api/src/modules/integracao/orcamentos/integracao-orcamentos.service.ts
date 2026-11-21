@@ -242,6 +242,11 @@ export class IntegracaoOrcamentosService {
         // Sem cliente cadastrado (orçamento avulso) o ERP não tem a quem
         // faturar: fica fora da fila.
         clienteId: { not: null },
+        // Cliente cadastrado na plataforma (ex.: lead que virou cliente) só
+        // tem chave depois que o ERP o importa e devolve o código: até lá o
+        // orçamento espera, efetivado, fora da fila (decisão do usuário,
+        // 21/11/2026: "só vai ser enviado após o envio e retorno do cliente").
+        cliente: { chave: { not: null } },
         status: 'aprovado' as const,
         // Recusado pelo ERP sai da fila e fica como erro; o caminho é copiar
         // (decisão do usuário, 29/09/2026). Sem isto o ERP tentaria de novo
