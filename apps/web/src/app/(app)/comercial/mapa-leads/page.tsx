@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, MapPinned, PenLine, Radar, Users, X } from "lucide-react";
+import { List, Loader2, MapPinned, PenLine, Radar, Users, X } from "lucide-react";
 import {
   LEAD_ORIGEM_LABEL,
   LEAD_SITUACAO_LABEL,
@@ -22,6 +22,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -107,6 +108,15 @@ export default function MapaLeadsPage() {
   const [area, setArea] = useState<PontoArea[] | null>(null);
   const [destino, setDestino] = useState<string>("");
   const [gerarAberto, setGerarAberto] = useState(false);
+  // Lista dos leads do filtro: clicar leva o mapa até o lead (pedido de 21/11/2026).
+  const [busca, setBusca] = useState("");
+  const [foco, setFoco] = useState<{ latitude: number; longitude: number; chave: number } | null>(
+    null,
+  );
+  const irPara = (l: LeadMapa) => {
+    setSelecionado(l);
+    setFoco((f) => ({ latitude: l.latitude, longitude: l.longitude, chave: (f?.chave ?? 0) + 1 }));
+  };
 
   const contexto = useQuery({
     queryKey: ["leads", "contexto"],
@@ -178,6 +188,21 @@ export default function MapaLeadsPage() {
     }
     return [...conta.values()].sort((a, b) => b.total - a.total);
   }, [leads, colorir, corDe]);
+
+  // A lista: a busca filtra pelo nome, bairro, cidade e CNAE; ordem alfabética.
+  const LIMITE_LISTA = 300;
+  const listados = useMemo(() => {
+    const norm = (v: string) =>
+      v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const palavras = norm(busca).split(/\s+/).filter(Boolean);
+    return leads
+      .filter((l) => {
+        if (!palavras.length) return true;
+        const alvo = norm([l.titulo, l.bairro, l.municipio, l.cnae, l.vendedorNome].join(" "));
+        return palavras.every((p) => alvo.includes(p));
+      })
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
+  }, [leads, busca]);
 
   const selecionados = useMemo(
     () =>
@@ -338,6 +363,8 @@ export default function MapaLeadsPage() {
               chaveFiltro={chaveFiltro}
               corDe={corDe}
               selecionados={selecionados}
+              destacadoId={selecionado?.id ?? null}
+              foco={foco}
               desenhando={desenhando}
               area={area}
               onClique={setSelecionado}
@@ -453,6 +480,63 @@ export default function MapaLeadsPage() {
               </Card>
             )
           )}
+
+          <Card>
+            <CardContent className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  <List className="mr-1 inline size-4" />
+                  Leads do filtro
+                </p>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {numero(listados.length)}
+                </span>
+              </div>
+              <Input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Buscar por nome, bairro, cidade, CNAE…"
+                className="h-8"
+              />
+              {listados.length === 0 ? (
+                <p className="py-2 text-sm text-muted-foreground">
+                  {leads.length ? "Nenhum lead com essa busca." : "Nenhum lead no mapa com este filtro."}
+                </p>
+              ) : (
+                <ul className="-mx-2 max-h-80 divide-y overflow-y-auto">
+                  {listados.slice(0, LIMITE_LISTA).map((l) => (
+                    <li key={l.id}>
+                      <button
+                        type="button"
+                        onClick={() => irPara(l)}
+                        className={`flex w-full items-start gap-2 px-2 py-1.5 text-left hover:bg-muted/60 ${
+                          selecionado?.id === l.id ? "bg-muted" : ""
+                        }`}
+                      >
+                        <span
+                          className="mt-1.5 size-2.5 shrink-0 rounded-sm"
+                          style={{ background: corDe(l) }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{l.titulo}</span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {[l.bairro, l.municipio].filter(Boolean).join(" · ")}
+                            {l.vendedorNome ? ` · ${l.vendedorNome}` : ""}
+                            {l.aproximada ? " · aprox." : ""}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {listados.length > LIMITE_LISTA && (
+                <p className="text-xs text-muted-foreground">
+                  Mostrando {LIMITE_LISTA} de {numero(listados.length)}: refine a busca ou o filtro.
+                </p>
+              )}
+            </CardContent>
+          </Card>
 
           {legenda.length > 0 && (
             <Card>

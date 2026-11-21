@@ -60,11 +60,14 @@ function CamadaLeads({
   leads,
   corDe,
   selecionados,
+  destacadoId,
   onClique,
 }: {
   leads: LeadMapa[];
   corDe: (l: LeadMapa) => string;
   selecionados: Set<string>;
+  /** O lead aberto no painel: contorno escuro, como os da área. */
+  destacadoId: string | null;
   onClique: (l: LeadMapa) => void;
 }) {
   const map = useMap();
@@ -84,7 +87,8 @@ function CamadaLeads({
     grupo.addLayers(
       leads.map((l) => {
         const m = L.marker([l.latitude, l.longitude], {
-          icon: iconeDoLead(corDe(l), l.aproximada, selecionados.has(l.id)),
+          icon: iconeDoLead(corDe(l), l.aproximada, selecionados.has(l.id) || l.id === destacadoId),
+          zIndexOffset: l.id === destacadoId ? 1000 : 0,
           title: l.titulo,
         });
         m.on("click", () => cliqueRef.current(l));
@@ -95,7 +99,7 @@ function CamadaLeads({
     return () => {
       map.removeLayer(grupo);
     };
-  }, [map, leads, corDe, selecionados]);
+  }, [map, leads, corDe, selecionados, destacadoId]);
   return null;
 }
 
@@ -131,6 +135,16 @@ function Desenho({
   return null;
 }
 
+/** Clique na lista: o mapa vai até o lead (zoom de rua, sem agrupamento). */
+function IrPara({ foco }: { foco: { latitude: number; longitude: number; chave: number } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!foco) return;
+    map.flyTo([foco.latitude, foco.longitude], 17, { duration: 0.8 });
+  }, [map, foco]);
+  return null;
+}
+
 /** A área escolhida, desenhada por cima enquanto há seleção. */
 function AreaSelecionada({ area }: { area: PontoArea[] | null }) {
   const map = useMap();
@@ -155,6 +169,8 @@ export default function MapaLeadsLeaflet({
   chaveFiltro,
   corDe,
   selecionados,
+  destacadoId,
+  foco,
   desenhando,
   area,
   onClique,
@@ -165,6 +181,8 @@ export default function MapaLeadsLeaflet({
   chaveFiltro: string;
   corDe: (l: LeadMapa) => string;
   selecionados: Set<string>;
+  destacadoId: string | null;
+  foco: { latitude: number; longitude: number; chave: number } | null;
   desenhando: boolean;
   area: PontoArea[] | null;
   onClique: (l: LeadMapa) => void;
@@ -178,7 +196,14 @@ export default function MapaLeadsLeaflet({
     <MapContainer center={[-15.78, -47.93]} zoom={4} className="size-full" scrollWheelZoom>
       <CamadasBase />
       <Enquadrar chave={chaveFiltro} pontos={pontos} />
-      <CamadaLeads leads={leads} corDe={corDe} selecionados={selecionados} onClique={onClique} />
+      <CamadaLeads
+        leads={leads}
+        corDe={corDe}
+        selecionados={selecionados}
+        destacadoId={destacadoId}
+        onClique={onClique}
+      />
+      <IrPara foco={foco} />
       <Desenho ativo={desenhando} onArea={onArea} />
       <AreaSelecionada area={area} />
     </MapContainer>
