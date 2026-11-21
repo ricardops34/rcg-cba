@@ -20,6 +20,30 @@ export interface FilterMultiSelectOption {
   searchText?: string;
 }
 
+/** "Hotéis, Pensões" → "hoteis pensoes": sem acento, caixa ou pontuação. */
+const normalizar = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * Busca por palavras, e não a "aproximada" padrão do cmdk (letras espalhadas
+ * casavam "HOTEIS" com "fabricação... HOspitalar" e não achavam "Hotéis"):
+ * cada palavra digitada precisa aparecer, sem acento nem caixa. Código com
+ * pontuação ("5510-8/01") casa com o código só de dígitos.
+ */
+function filtrarPorPalavras(valor: string, busca: string) {
+  const alvo = normalizar(valor);
+  const palavras = normalizar(busca).split(" ").filter(Boolean);
+  if (!palavras.length) return 1;
+  if (palavras.every((p) => alvo.includes(p))) return 1;
+  const digitos = busca.replace(/\D/g, "");
+  return digitos.length >= 2 && alvo.replace(/\D/g, "").includes(digitos) ? 1 : 0;
+}
+
 /** Multi-select compacto para filtros de listagem; vazio representa "todos". */
 export function FilterMultiSelect({
   value,
@@ -68,7 +92,7 @@ export function FilterMultiSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-        <Command>
+        <Command filter={filtrarPorPalavras}>
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList>
             <CommandEmpty>{emptyMessage}</CommandEmpty>
