@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { numeroOrcamento } from '@plataforma/contracts';
 import type { TenantTx } from '../../common/prisma/prisma.service';
+import { concluirAtividadeRetorno } from './criar-atividade-retorno';
 import {
   colunasLocalizacao,
   localizacaoDaRequisicao,
@@ -137,6 +138,7 @@ export async function registrarAtividadeOrcamento(
       orcamento.id,
       autor,
     );
+    await concluirAtividadeRetorno(tx, empresaId, orcamento.id, autor);
   }
 
   await tx.atividade.create({

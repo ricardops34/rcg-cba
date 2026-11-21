@@ -40,7 +40,10 @@ import {
   type OrcamentoUpdate,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { criarAtividadeRetorno } from './criar-atividade-retorno';
+import {
+  concluirAtividadeRetorno,
+  criarAtividadeRetorno,
+} from './criar-atividade-retorno';
 import {
   concluirPendenciaAutorizacaoDesconto,
   orcamentoExigeAutorizacao,
@@ -1287,6 +1290,7 @@ export class OrcamentosService {
         );
       }
       await concluirPendenciaAutorizacaoDesconto(tx, empresaId, id, user.id);
+      await concluirAtividadeRetorno(tx, empresaId, id, user.id);
       return tx.orcamento.update({
         where: { id },
         data: { deletedAt: new Date(), deletedBy: user.id, ativo: false },

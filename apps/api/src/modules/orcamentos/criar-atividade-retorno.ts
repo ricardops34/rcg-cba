@@ -13,6 +13,31 @@ import {
  * OrcamentosService (tela) e IntegracaoOrcamentosService (API externa) —
  * mesma regra de negócio, independente do caminho de escrita.
  */
+/**
+ * Fecha o lembrete "Retorno:" do orçamento. O retorno existe para cobrar a
+ * decisão do cliente; decidido (aprovado ou recusado) ou excluído o
+ * orçamento, ele não tem mais o que cobrar — e ficava "atrasado" na agenda e
+ * no resumo diário do assistente para sempre.
+ */
+export async function concluirAtividadeRetorno(
+  tx: TenantTx,
+  empresaId: string,
+  orcamentoId: string,
+  autor: string | null,
+) {
+  await tx.atividade.updateMany({
+    where: {
+      empresaId,
+      orcamentoId,
+      tipo: 'ligacao',
+      titulo: { startsWith: 'Retorno:' },
+      concluida: false,
+      deletedAt: null,
+    },
+    data: { concluida: true, dataConclusao: new Date(), updatedBy: autor },
+  });
+}
+
 export async function criarAtividadeRetorno(
   tx: TenantTx,
   empresaId: string,
