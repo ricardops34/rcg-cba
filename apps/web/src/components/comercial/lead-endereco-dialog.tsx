@@ -15,6 +15,8 @@ import {
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LeadFichaReceita } from "./lead-ficha-receita";
 
 type Form = {
   cnpj: string;
@@ -48,9 +50,23 @@ export function LeadEnderecoDialog({
 }) {
   return (
     <Dialog open={!!lead} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         {lead && (
-          <Formulario key={lead.id} lead={lead} fechar={() => onOpenChange(false)} />
+          <Tabs defaultValue={lead.cnpj ? "empresa" : "dados"} key={lead.id}>
+            <TabsList>
+              <TabsTrigger value="empresa">Empresa (Receita)</TabsTrigger>
+              <TabsTrigger value="dados">CNPJ e endereço</TabsTrigger>
+            </TabsList>
+            <TabsContent value="empresa" className="space-y-3">
+              <DialogTitle>
+                {lead.nomeFantasia || lead.razaoSocial || lead.empresaInformada || lead.nome || "Lead"}
+              </DialogTitle>
+              <LeadFichaReceita leadId={lead.id} />
+            </TabsContent>
+            <TabsContent value="dados">
+              <Formulario lead={lead} fechar={() => onOpenChange(false)} />
+            </TabsContent>
+          </Tabs>
         )}
       </DialogContent>
     </Dialog>

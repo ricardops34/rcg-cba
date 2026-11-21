@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   CalendarPlus,
@@ -13,9 +13,10 @@ import {
   MessageCircle,
   RotateCcw,
   Ban,
+  Building2,
   UserPlus,
 } from "lucide-react";
-import type { LeadSituacao, TipoAtividade, WhatsappConversa } from "@plataforma/contracts";
+import type { Lead, LeadSituacao, TipoAtividade, WhatsappConversa } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LeadHistoricoDialog } from "./lead-historico-dialog";
+import { LeadEnderecoDialog } from "./lead-endereco-dialog";
 
 /** O mínimo do lead que as ações precisam (serve à lista e ao mapa). */
 export interface LeadParaAcoes {
@@ -63,12 +65,15 @@ export function LeadAcoes({
   lead,
   meuVendedorId,
   compacto = false,
+  comDados = false,
 }: {
   lead: LeadParaAcoes;
   /** Vendedor do usuário (GET /leads/contexto), para "Assumir". */
   meuVendedorId: string | null;
   /** No balão do mapa: botões menores, sem texto longo. */
   compacto?: boolean;
+  /** Botão "Dados" (ficha da Receita, CNPJ e endereço): no mapa, que não tem o da lista. */
+  comDados?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -76,6 +81,12 @@ export function LeadAcoes({
   const [atividadeAberta, setAtividadeAberta] = useState(false);
   const [historico, setHistorico] = useState(false);
   const [descartarAberto, setDescartarAberto] = useState(false);
+  const [dadosAberto, setDadosAberto] = useState(false);
+  const leadCompleto = useQuery({
+    queryKey: ["leads", lead.id],
+    queryFn: () => apiFetch<Lead>(`/leads/${lead.id}`),
+    enabled: dadosAberto,
+  });
   const tamanho = compacto ? "xs" : "sm";
 
   const assumir = useMutation({
@@ -115,6 +126,18 @@ export function LeadAcoes({
 
   const meu = !!lead.vendedorId && lead.vendedorId === meuVendedorId;
   const aberto = lead.situacao === "novo" || lead.situacao === "em_atendimento";
+  const dados = comDados ? (
+    <>
+      <Button variant="outline" size={tamanho} onClick={() => setDadosAberto(true)}>
+        <Building2 className="size-4" />
+        Dados
+      </Button>
+      <LeadEnderecoDialog
+        lead={dadosAberto ? (leadCompleto.data ?? null) : null}
+        onOpenChange={(a) => !a && setDadosAberto(false)}
+      />
+    </>
+  ) : null;
   const historicoDialog = (
     <LeadHistoricoDialog
       lead={historico ? { id: lead.id, titulo: lead.titulo } : null}
@@ -135,6 +158,7 @@ export function LeadAcoes({
             Reabrir
           </Button>
         )}
+        {dados}
         <Button variant="ghost" size={tamanho} onClick={() => setHistorico(true)}>
           <History className="size-4" />
           Histórico
@@ -188,6 +212,7 @@ export function LeadAcoes({
           </a>
         </Button>
       )}
+      {dados}
       {pode("leads", "editar") && (
         <Button variant="ghost" size={tamanho} onClick={() => setDescartarAberto(true)}>
           <Ban className="size-4" />

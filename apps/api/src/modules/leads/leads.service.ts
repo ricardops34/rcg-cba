@@ -10,6 +10,7 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import { registrarEventoLead } from './registrar-evento-lead';
+import { fichaDaReceita } from './ficha-da-receita';
 import {
   ProspeccaoService,
   enderecoDaEmpresa,
@@ -29,6 +30,7 @@ import {
   type LeadDistribuir,
   type LeadMapaQuery,
   type LeadMapaResultado,
+  type LeadReceita,
   type LeadQuery,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -793,6 +795,92 @@ export class LeadsService {
           : null,
       };
     });
+  }
+
+  /** O lead, se o usuário pode vê-lo (mesmo recorte da listagem). */
+  private async leadVisivel(
+    tx: TenantTx,
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ) {
+    const lead = await tx.lead.findFirst({ where: { id, empresaId } });
+    if (!lead) throw new NotFoundException('Lead não encontrado');
+    const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+    if (
+      !(await this.distribui(tx, empresaId, user, escopo)) &&
+      (!lead.vendedorId || !(escopo ?? []).includes(lead.vendedorId))
+    )
+      throw new NotFoundException('Lead não encontrado');
+    return lead;
+  }
+
+  /**
+   * Ficha da empresa do lead a partir do retorno da Receita guardado
+   * (`dadosReceita`): sócios, capital, regime, telefones, CNAEs... `null`
+   * quando o lead nunca foi ligado à Receita (sem CNPJ).
+   */
+  async receita(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<LeadReceita | null> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await this.leadVisivel(tx, empresaId, user, id);
+      if (!lead.dadosReceita || typeof lead.dadosReceita !== 'object')
+        return null;
+      const cnaes = await tx.leadCnae.findMany({
+        where: { empresaId, leadId: id },
+        select: { codigo: true, descricao: true, principal: true },
+        orderBy: [{ principal: 'desc' }, { codigo: 'asc' }],
+      });
+      return fichaDaReceita(
+        lead.dadosReceita as Record<string, unknown>,
+        cnaes,
+      );
+    });
+  }
+
+  /**
+   * Busca de novo a empresa pelo CNPJ do lead e regrava os dados da Receita
+   * (contato e endereço só onde estão vazios — a mesma regra do vínculo).
+   */
+  async atualizarReceita(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<LeadReceita | null> {
+    const antes = await this.prisma.withTenant(empresaId, (tx) =>
+      this.leadVisivel(tx, empresaId, user, id),
+    );
+    if (!antes.cnpj)
+      throw new ConflictException(
+        'Informe o CNPJ do lead para buscar na Receita.',
+      );
+    let e: EmpresaReceita | null;
+    try {
+      e = await this.prospeccao.empresaDoCnpj(empresaId, antes.cnpj);
+    } catch (falha) {
+      throw new ConflictException(
+        `A base da Receita não respondeu: ${(falha as Error).message}`,
+      );
+    }
+    if (!e)
+      throw new NotFoundException('CNPJ não encontrado na base da Receita.');
+    const empresa = e;
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await this.leadVisivel(tx, empresaId, user, id);
+      await this.prospeccao.gravarEmpresaNoLead(tx, empresaId, lead, empresa);
+      await registrarEventoLead(tx, {
+        empresaId,
+        leadId: id,
+        tipo: 'cnpj_vinculado',
+        usuarioId: user.id,
+        vendedorId: lead.vendedorId,
+        descricao: `${user.nome} atualizou os dados pela Receita`,
+      });
+    });
+    return this.receita(empresaId, user, id);
   }
 
   /** Linha do tempo do lead. Mesmo recorte da listagem. */

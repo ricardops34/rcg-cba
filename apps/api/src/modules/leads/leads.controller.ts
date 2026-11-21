@@ -110,6 +110,33 @@ export class LeadsController {
   }
 
   @ApiOperation({
+    summary: 'Ficha da empresa do lead (Receita)',
+    description:
+      'Dos dados já guardados no lead (coleta ou CNPJ informado): sócios, ' +
+      'capital, regime, telefones, CNAEs. Não consulta a Receita. Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get(':id/receita')
+  receita(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.receita(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Buscar de novo a empresa na Receita',
+    description:
+      'Só quando pedido: a base é recarregada todo mês e a empresa pode ter ' +
+      'mudado (sócios, telefone, situação). Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post(':id/atualizar-receita')
+  atualizarReceita(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.atualizarReceita(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
     summary: 'Histórico do lead',
     description:
       'Distribuição, quando o vendedor assumiu, atendimentos, dados completados… ' +

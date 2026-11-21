@@ -308,3 +308,38 @@ export const leadDistribuirSchema = z.object({
   vendedorId: z.string().uuid().nullable(),
 });
 export type LeadDistribuir = z.infer<typeof leadDistribuirSchema>;
+
+/** Ficha da empresa do lead, montada do retorno da Receita (GET /leads/:id/receita). */
+export interface LeadReceita {
+  cnpj: string;
+  razaoSocial: string | null;
+  nomeFantasia: string | null;
+  /** "MATRIZ" ou "FILIAL". */
+  matrizFilial: string | null;
+  situacao: string | null;
+  dataSituacao: string | null;
+  motivoSituacao: string | null;
+  abertura: string | null;
+  naturezaJuridica: string | null;
+  porte: string | null;
+  capitalSocial: number | null;
+  mei: boolean | null;
+  dataOpcaoMei: string | null;
+  simples: boolean | null;
+  dataOpcaoSimples: string | null;
+  dataExclusaoSimples: string | null;
+  /** Regime declarado por ano (ex.: 2024 · LUCRO PRESUMIDO). */
+  regimeTributario: { ano: number; forma: string }[];
+  telefones: string[];
+  email: string | null;
+  endereco: string | null;
+  cnaes: { codigo: string; descricao: string | null; principal: boolean }[];
+  /** Quadro societário; o CPF já vem mascarado pela Receita. */
+  socios: {
+    nome: string;
+    qualificacao: string | null;
+    dataEntrada: string | null;
+    faixaEtaria: string | null;
+    documento: string | null;
+  }[];
+}

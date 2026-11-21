@@ -457,6 +457,7 @@ export default function MapaLeadsPage() {
                 </div>
                 <LeadAcoes
                   compacto
+                  comDados
                   lead={{
                     id: selecionado.id,
                     titulo: selecionado.titulo,
