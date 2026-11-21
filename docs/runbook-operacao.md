@@ -2066,15 +2066,17 @@ carga na VPS (ver "Dump da base para a VPS", abaixo).
    escolhida para `minha_receita` vai em `RECEITA_DB_PASSWORD`.
 3. **Restaurar o dump** (ver abaixo). Sem ele, o banco fica vazio até a primeira
    carga.
-4. **Criar a stack:** Portainer > Stacks > Add stack, nome **`receita`** (os endereços
+4. **Criar a stack:** Portainer > Stacks > Add stack. **Na VPS ela foi criada como
+   `minha_receita`** (2026-11-21), então os serviços são `minha_receita_api` e
+   `minha_receita_controle` (os endereços
    abaixo dependem do nome). Colar `docker/stack.receita.prod.yml` inteiro.
    Variáveis conforme `docker/.env.receita.prod.example`, sem aspas (ver
    "Armadilha: variável do Portainer que não chega ao container").
-5. **Conferir** `receita_api` e `receita_controle` em 1/1. Sem o dump, o log da
-   `receita_api` reclama de `relation "public.cnpj" does not exist` até a primeira
+5. **Conferir** `minha_receita_api` e `minha_receita_controle` em 1/1. Sem o dump, o log da
+   `minha_receita_api` reclama de `relation "public.cnpj" does not exist` até a primeira
    carga; isso é esperado.
 6. **Configurar na plataforma**, em Administração > Base da Receita:
-   - API `http://receita_api:8000`, controle `http://receita_controle:8001` e o mesmo
+   - API `http://minha_receita_api:8000`, controle `http://minha_receita_controle:8001` e o mesmo
      `RECEITA_CONTROLE_TOKEN`;
    - marcar MS e MT, situação Ativa, e fonte "Base própria";
    - **Atualizar referências** e depois **Atualizar CEPs** (ver "Tabelas de

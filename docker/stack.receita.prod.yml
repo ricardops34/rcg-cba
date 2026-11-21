@@ -1,4 +1,4 @@
-# Stack da base própria da Receita. No Portainer: `receita`.
+# Stack da base própria da Receita. No Portainer: `minha_receita`.
 # Variáveis em docker/.env.receita.prod.example. Procedimento no runbook,
 # "Base própria da Receita" — [escrito em 2026-11-21, não rodado na VPS].
 #
@@ -18,8 +18,9 @@
 # **Uso exclusivo da plataforma** (decisão do usuário, 2026-11-20): nenhum
 # serviço tem label do Traefik nem porta publicada. Só a API alcança, pela
 # RCGNet, nos endereços (cadastrar em Administração > Base da Receita):
-#   API de consulta: http://receita_api:8000
-#   Controle:        http://receita_controle:8001  (+ RECEITA_CONTROLE_TOKEN)
+#   API de consulta: http://minha_receita_api:8000
+#   Controle:        http://minha_receita_controle:8001  (+ RECEITA_CONTROLE_TOKEN)
+# (na VPS a stack se chama `minha_receita`; o Swarm nomeia `<stack>_<serviço>`.)
 # Os nomes completos `<stack>_<serviço>`, e não os curtos — ver "Rede da VPS
 # desde 2026-10-09" no runbook (nome curto ambíguo derrubou a API uma vez).
 version: "3.8"
