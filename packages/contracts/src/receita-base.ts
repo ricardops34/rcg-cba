@@ -58,6 +58,8 @@ export const receitaBaseConfigSalvarSchema = z.object({
   fonte: prospeccaoFonteSchema,
   /** Fonte pública: teto de buscas (município × CNAE) por coleta. */
   maxCombinacoes: z.number().int().min(1).max(2000),
+  /** Máximo de atividades (CNAE) escolhidas numa coleta (padrão 10). */
+  maxCnaes: z.number().int().min(1).max(500),
   /** Teto de empresas lidas por coleta (todas as situações). */
   maxEmpresas: z.number().int().min(100).max(500000),
   /** Fonte pública: pausa entre buscas, em milissegundos. */
@@ -184,5 +186,7 @@ export type ReceitaBaseCarga = z.infer<typeof receitaBaseCargaSchema>;
 export interface ProspeccaoLimites {
   fonte: ProspeccaoFonte;
   maxCombinacoes: number;
+  /** Máximo de atividades (CNAE) por coleta (PROSPECCAO_MAX_CNAES). */
+  maxCnaes: number;
   maxEmpresas: number;
 }

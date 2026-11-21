@@ -21,6 +21,7 @@ import { z } from "zod";
  */
 export const PROSPECCAO_PADRAO_MAX_COMBINACOES = 60;
 export const PROSPECCAO_PADRAO_MAX_EMPRESAS = 5000;
+export const PROSPECCAO_PADRAO_MAX_CNAES = 10;
 export const PROSPECCAO_PADRAO_PAUSA_MS = 1500;
 /** Teto absoluto de itens escolhidos por coleta (a validação fina é do servidor). */
 const MAX_ITENS = 2000;

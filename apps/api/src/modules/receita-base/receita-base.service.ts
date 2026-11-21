@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   PROSPECCAO_PADRAO_MAX_COMBINACOES,
+  PROSPECCAO_PADRAO_MAX_CNAES,
   PROSPECCAO_PADRAO_MAX_EMPRESAS,
   PROSPECCAO_PADRAO_PAUSA_MS,
   type ProspeccaoFonte,
@@ -89,6 +90,13 @@ export const RECEITA_PARAMETROS = {
     tamanho: 5,
     padrao: String(PROSPECCAO_PADRAO_MAX_COMBINACOES),
     descricao: 'Fonte pública: máximo de buscas (município × CNAE) por coleta',
+  },
+  maxCnaes: {
+    parametro: 'PROSPECCAO_MAX_CNAES',
+    tipo: 'numero',
+    tamanho: 3,
+    padrao: String(PROSPECCAO_PADRAO_MAX_CNAES),
+    descricao: 'Máximo de atividades (CNAE) escolhidas numa coleta de leads',
   },
   maxEmpresas: {
     parametro: 'PROSPECCAO_MAX_EMPRESAS',
@@ -178,6 +186,7 @@ export class ReceitaBaseService {
       temControleToken: !!(await texto(P.controleToken)),
       fonte: fonte === 'propria' ? 'propria' : 'publica',
       maxCombinacoes: await numero(P.maxCombinacoes),
+      maxCnaes: await numero(P.maxCnaes),
       maxEmpresas: await numero(P.maxEmpresas),
       pausaMs: await numero(P.pausaMs),
       downloadConexoes: await numero(P.downloadConexoes),
@@ -204,6 +213,7 @@ export class ReceitaBaseService {
       [P.controleUrl, dados.controleUrl.trim()],
       [P.fonte, dados.fonte],
       [P.maxCombinacoes, String(dados.maxCombinacoes)],
+      [P.maxCnaes, String(dados.maxCnaes)],
       [P.maxEmpresas, String(dados.maxEmpresas)],
       [P.pausaMs, String(dados.pausaMs)],
       [P.downloadConexoes, String(dados.downloadConexoes)],
@@ -486,6 +496,7 @@ export class ReceitaBaseService {
       return {
         fonte,
         maxCombinacoes: c.maxCombinacoes,
+        maxCnaes: c.maxCnaes,
         maxEmpresas: c.maxEmpresas,
         pausaMs: c.pausaMs,
         url: BASE_URLS.minhaReceita(),
@@ -500,6 +511,7 @@ export class ReceitaBaseService {
     return {
       fonte,
       maxCombinacoes: c.maxCombinacoes,
+      maxCnaes: c.maxCnaes,
       maxEmpresas: c.maxEmpresas,
       pausaMs: 0,
       url: a.propriaUrl,

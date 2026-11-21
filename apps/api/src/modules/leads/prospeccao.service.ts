@@ -216,6 +216,7 @@ export class ProspeccaoService {
     return {
       fonte: c.fonte,
       maxCombinacoes: c.maxCombinacoes,
+      maxCnaes: c.maxCnaes,
       maxEmpresas: c.maxEmpresas,
     };
   }
@@ -326,6 +327,14 @@ export class ProspeccaoService {
       );
     }
     const cfg = await this.receita.prospeccao(empresaId);
+    // Teto de atividades por coleta (PROSPECCAO_MAX_CNAES, Administração >
+    // Base da Receita; decisão do usuário, 21/11/2026: padrão 10).
+    const cnaesPedidos = new Set(input.cnaes).size;
+    if (cnaesPedidos > cfg.maxCnaes) {
+      throw new BadRequestException(
+        `Escolha no máximo ${cfg.maxCnaes} atividades (CNAE) por coleta; foram ${cnaesPedidos}.`,
+      );
+    }
     const combinacoesPedidas =
       new Set(input.municipios).size * new Set(input.cnaes).size;
     if (cfg.fonte === 'publica' && combinacoesPedidas > cfg.maxCombinacoes) {

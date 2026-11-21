@@ -412,6 +412,7 @@ function Referencias() {
 
 type CamposNumero =
   | "maxCombinacoes"
+  | "maxCnaes"
   | "maxEmpresas"
   | "pausaMs"
   | "downloadConexoes"
@@ -432,6 +433,7 @@ function Configuracao({ cfg }: { cfg: ReceitaBaseConfig }) {
     controleToken: "",
     fonte: cfg.fonte,
     maxCombinacoes: String(cfg.maxCombinacoes),
+    maxCnaes: String(cfg.maxCnaes),
     maxEmpresas: String(cfg.maxEmpresas),
     pausaMs: String(cfg.pausaMs),
     downloadConexoes: String(cfg.downloadConexoes),
@@ -450,6 +452,7 @@ function Configuracao({ cfg }: { cfg: ReceitaBaseConfig }) {
           ...dados,
           controleToken: dados.controleToken.trim() || undefined,
           maxCombinacoes: Number(dados.maxCombinacoes),
+          maxCnaes: Number(dados.maxCnaes),
           maxEmpresas: Number(dados.maxEmpresas),
           pausaMs: Number(dados.pausaMs),
           downloadConexoes: Number(dados.downloadConexoes),
@@ -587,6 +590,17 @@ function Configuracao({ cfg }: { cfg: ReceitaBaseConfig }) {
                   disabled={!podeEditar}
                 />
                 <FieldDescription>Municípios × atividades. A própria faz uma busca só.</FieldDescription>
+              </div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="receita-max-cnaes">Atividades por coleta (PROSPECCAO_MAX_CNAES)</FieldLabel>
+                <Input
+                  id="receita-max-cnaes"
+                  inputMode="numeric"
+                  value={form.maxCnaes}
+                  onChange={(ev) => muda("maxCnaes", ev.target.value.replace(/\D/g, ""))}
+                  disabled={!podeEditar}
+                />
+                <FieldDescription>Máximo de CNAEs escolhidos numa coleta, nas duas fontes. 1 a 500.</FieldDescription>
               </div>
               <div className="space-y-1.5">
                 <FieldLabel htmlFor="receita-pausa">Pausa entre buscas, pública (PROSPECCAO_PAUSA_MS)</FieldLabel>

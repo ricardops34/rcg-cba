@@ -383,3 +383,10 @@ Também nesta fatia:
   dados do lead.
 - Ao salvar o cliente, o lead é convertido e os **orçamentos avulsos dele passam a ser
   do cliente**, prontos para efetivar.
+
+### Limite de CNAEs por coleta (pedido do usuário, 21/11)
+
+`PROSPECCAO_MAX_CNAES`, com padrão **10**, fica em Administração > Base da Receita.
+Ele vale nas duas fontes, a pública e a própria. A API recusa a coleta acima do
+limite, e a tela da coleta mostra "até 10" e bloqueia o botão. Como os outros
+`PROSPECCAO_*`, vale pelo padrão até alguém salvar a tela; não há migration.

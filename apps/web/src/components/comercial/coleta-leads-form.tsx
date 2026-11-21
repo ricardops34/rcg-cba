@@ -118,6 +118,8 @@ export function ColetaLeadsForm({
   const publica = limites?.fonte !== "propria";
   // Só a fonte pública tem teto de buscas; a própria faz uma busca só.
   const excede = publica && !!limites && combinacoes > limites.maxCombinacoes;
+  // Teto de atividades por coleta (PROSPECCAO_MAX_CNAES); a API também recusa.
+  const excedeCnaes = !!limites && cnaes.length > limites.maxCnaes;
 
   const coletar = useMutation({
     mutationFn: () =>
@@ -181,7 +183,9 @@ export function ColetaLeadsForm({
           <Escolhidos valores={municipios} opcoes={opcoesMunicipio} onChange={setMunicipios} />
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Atividades (CNAE)</p>
+          <p className={`text-xs ${excedeCnaes ? "text-destructive" : "text-muted-foreground"}`}>
+            Atividades (CNAE){limites && ` — até ${limites.maxCnaes}`}
+          </p>
           <FilterMultiSelect
             value={cnaes}
             onChange={setCnaes}
@@ -268,13 +272,14 @@ export function ColetaLeadsForm({
         <Button
           onClick={() => coletar.mutate()}
           disabled={
-            coletar.isPending || rodando || municipios.length === 0 || cnaes.length === 0 || excede
+            coletar.isPending || rodando || municipios.length === 0 || cnaes.length === 0 || excede || excedeCnaes
           }
         >
           {coletar.isPending ? <Loader2 className="size-4 animate-spin" /> : <Radar className="size-4" />}
           Coletar
         </Button>
-        <p className={`text-xs ${excede ? "text-destructive" : "text-muted-foreground"}`}>
+        <p className={`text-xs ${excede || excedeCnaes ? "text-destructive" : "text-muted-foreground"}`}>
+          {excedeCnaes && `No máximo ${limites?.maxCnaes} atividades por coleta (você escolheu ${cnaes.length}); tire algumas. `}
           {combinacoes === 0
             ? "Escolha ao menos um município e uma atividade."
             : publica
