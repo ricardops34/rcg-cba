@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { LeadAcoes } from "@/components/comercial/lead-acoes";
+import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
 import { ColetaLeadsForm } from "@/components/comercial/coleta-leads-form";
 import type { PontoArea } from "@/components/comercial/mapa-leads-leaflet";
 
@@ -102,6 +103,8 @@ export default function MapaLeadsPage() {
   const [temperatura, setTemperatura] = useState<string>(TODOS);
   const [mei, setMei] = useState<string>(TODOS);
   const [assumido, setAssumido] = useState<string>(TODOS);
+  const [cnaes, setCnaes] = useState<string[]>([]);
+  const [municipios, setMunicipios] = useState<string[]>([]);
   const [colorir, setColorir] = useState<ColorirPor>("situacao");
   const [selecionado, setSelecionado] = useState<LeadMapa | null>(null);
   const [desenhando, setDesenhando] = useState(false);
@@ -133,8 +136,10 @@ export default function MapaLeadsPage() {
       ...(temperatura !== TODOS ? { temperatura: temperatura as LeadTemperatura } : {}),
       ...(mei !== TODOS ? { mei: mei as "sim" | "nao" } : {}),
       ...(assumido !== TODOS ? { assumido: assumido as "sim" | "nao" } : {}),
+      ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
+      ...(municipios.length ? { municipio: municipios.join(",") } : {}),
     }),
-    [situacao, vendedor, origem, temperatura, mei, assumido],
+    [situacao, vendedor, origem, temperatura, mei, assumido, cnaes, municipios],
   );
   const chaveFiltro = JSON.stringify(filtro);
 
@@ -346,6 +351,12 @@ export default function MapaLeadsPage() {
           { valor: "nao", rotulo: "Ainda não assumido" },
           { valor: "sim", rotulo: "Assumido" },
         ])}
+        <LeadFiltroCnaeMunicipio
+          cnaes={cnaes}
+          onCnaes={setCnaes}
+          municipios={municipios}
+          onMunicipios={setMunicipios}
+        />
         {filtroSelect("Cor por", colorir, (v) => setColorir(v as ColorirPor), [
           { valor: "situacao", rotulo: "Situação" },
           { valor: "temperatura", rotulo: "Temperatura" },

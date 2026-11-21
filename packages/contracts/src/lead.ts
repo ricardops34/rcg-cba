@@ -151,10 +151,32 @@ export interface LeadEvento {
   createdAt: string;
 }
 
+/**
+ * Filtros comuns à tela de Leads e ao Mapa de Leads (pedido de 21/11/2026).
+ * CNAE e município aceitam vários, separados por vírgula; CNAE casa pelo
+ * começo do código (subclasse inteira, ou classe/grupo).
+ */
+const leadFiltrosComuns = {
+  /** Um vendedor, ou "fila" para os sem dono. */
+  vendedorId: z.union([z.string().uuid(), z.literal("fila")]).optional(),
+  mei: z.enum(["sim", "nao"]).optional(),
+  assumido: z.enum(["sim", "nao"]).optional(),
+  uf: z.string().trim().toUpperCase().length(2).optional(),
+  /** Municípios, separados por vírgula (nome como no lead). */
+  municipio: z.string().trim().max(2000).optional(),
+  /** CNAEs do principal, separados por vírgula: 7 dígitos ou o começo. */
+  cnae: z
+    .string()
+    .trim()
+    .regex(/^\d{2,7}(,\d{2,7})*$/, "CNAE com 2 a 7 dígitos, separados por vírgula")
+    .optional(),
+};
+
 export const leadQuerySchema = paginationQuerySchema.extend({
   situacao: leadSituacaoSchema.optional(),
   temperatura: leadTemperaturaSchema.optional(),
   origem: leadOrigemSchema.optional(),
+  ...leadFiltrosComuns,
 });
 export type LeadQuery = z.infer<typeof leadQuerySchema>;
 
@@ -257,16 +279,9 @@ export interface LeadContexto {
 export const leadMapaQuerySchema = z.object({
   /** Vazio = abertos (novo e em atendimento). */
   situacao: leadSituacaoSchema.optional(),
-  /** Um vendedor, ou "fila" para os sem dono. */
-  vendedorId: z.union([z.string().uuid(), z.literal("fila")]).optional(),
   origem: leadOrigemSchema.optional(),
   temperatura: leadTemperaturaSchema.optional(),
-  mei: z.enum(["sim", "nao"]).optional(),
-  assumido: z.enum(["sim", "nao"]).optional(),
-  uf: z.string().trim().toUpperCase().length(2).optional(),
-  municipio: z.string().trim().max(100).optional(),
-  /** CNAE principal: o código inteiro (7 dígitos) ou o começo (classe, grupo). */
-  cnae: z.string().trim().regex(/^\d{2,7}$/).optional(),
+  ...leadFiltrosComuns,
 });
 export type LeadMapaQuery = z.infer<typeof leadMapaQuerySchema>;
 
@@ -342,4 +357,10 @@ export interface LeadReceita {
     faixaEtaria: string | null;
     documento: string | null;
   }[];
+}
+
+/** Opções dos filtros de CNAE e município, dos leads que o usuário vê (GET /leads/filtros). */
+export interface LeadFiltrosOpcoes {
+  cnaes: { codigo: string; descricao: string | null; total: number }[];
+  municipios: { municipio: string; uf: string | null; total: number }[];
 }

@@ -390,3 +390,16 @@ Também nesta fatia:
 Ele vale nas duas fontes, a pública e a própria. A API recusa a coleta acima do
 limite, e a tela da coleta mostra "até 10" e bloqueia o botão. Como os outros
 `PROSPECCAO_*`, vale pelo padrão até alguém salvar a tela; não há migration.
+
+### Filtros e seleção em lote (pedidos de 21/11)
+
+- Leads e Mapa de Leads têm os mesmos filtros: vendedor ou fila (só para quem
+  distribui), **CNAE** e **município** (vários de cada), MEI, temperatura e assumido.
+  As opções de CNAE e município vêm dos leads que o usuário vê, com a quantidade
+  (`GET /leads/filtros`).
+- **Tela de Leads:** caixinha em cada lead aberto, "Selecionar os N desta página" e
+  "Distribuir para…" em lote (`POST /leads/distribuir`). Só aparece para quem
+  distribui.
+- **Mapa de Leads:** lista dos leads do filtro, e o clique leva o mapa até o lead.
+- **Ficha da empresa** (Dados → Empresa (Receita)) com tudo o que veio da Receita.
+  Ela lê o que está guardado; "Buscar de novo" só quando pedido.

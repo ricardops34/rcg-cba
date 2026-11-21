@@ -79,6 +79,17 @@ export class LeadsController {
   }
 
   @ApiOperation({
+    summary: 'Opções dos filtros de CNAE e município',
+    description:
+      'Só o que existe nos leads que o usuário vê, com a quantidade. Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get('filtros')
+  filtros(@CurrentUser() user: AuthenticatedUser) {
+    return this.service.filtros(user.empresaAtivaId, user);
+  }
+
+  @ApiOperation({
     summary: 'Mapa de Leads',
     description:
       'Leads com coordenada, no recorte de quem vê (a supervisão vê todos; o ' +

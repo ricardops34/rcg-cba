@@ -28,6 +28,7 @@ import {
   type LeadAtualizar,
   type LeadContexto,
   type LeadDistribuir,
+  type LeadFiltrosOpcoes,
   type LeadMapaQuery,
   type LeadMapaResultado,
   type LeadReceita,
@@ -44,6 +45,58 @@ const CAMPOS_ENDERECO_LEAD = [
   'latitude',
   'longitude',
 ] as const;
+
+/** "a, b ,c" → ["a","b","c"]. */
+const lista = (v?: string) =>
+  (v ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/**
+ * Filtros comuns à tela de Leads e ao Mapa de Leads: vendedor (ou fila), MEI,
+ * assumido, UF, municípios e CNAEs do principal (pelo começo do código).
+ */
+export function filtrosLead(q: {
+  vendedorId?: string;
+  mei?: 'sim' | 'nao';
+  assumido?: 'sim' | 'nao';
+  uf?: string;
+  municipio?: string;
+  cnae?: string;
+}): Prisma.LeadWhereInput {
+  const municipios = lista(q.municipio);
+  const cnaes = lista(q.cnae);
+  return {
+    ...(q.vendedorId === 'fila'
+      ? { vendedorId: null }
+      : q.vendedorId
+        ? { vendedorId: q.vendedorId }
+        : {}),
+    ...(q.mei ? { mei: q.mei === 'sim' } : {}),
+    ...(q.assumido
+      ? { assumidoEm: q.assumido === 'sim' ? { not: null } : null }
+      : {}),
+    ...(q.uf ? { uf: q.uf } : {}),
+    ...(municipios.length
+      ? {
+          OR: municipios.map((m) => ({
+            municipio: { equals: m, mode: 'insensitive' as const },
+          })),
+        }
+      : {}),
+    ...(cnaes.length
+      ? {
+          cnaes: {
+            some: {
+              principal: true,
+              OR: cnaes.map((c) => ({ codigo: { startsWith: c } })),
+            },
+          },
+        }
+      : {}),
+  };
+}
 
 /** Pontos no Mapa de Leads; o resto fica na contagem. */
 const LIMITE_MAPA = 5000;
@@ -146,6 +199,7 @@ export class LeadsService {
             }
           : {}),
         ...(distribui ? {} : { vendedorId: { in: escopo ?? [] } }),
+        AND: [filtrosLead(query)],
       };
 
       const [linhas, total] = await Promise.all([
@@ -551,6 +605,54 @@ export class LeadsService {
     });
   }
 
+  /**
+   * Opções dos filtros de CNAE e município: só o que existe nos leads que o
+   * usuário vê, com a quantidade — o vendedor filtra os dele sem depender da
+   * lista inteira de CNAEs (que é da prospecção).
+   */
+  async filtros(
+    empresaId: string,
+    user: AuthenticatedUser,
+  ): Promise<LeadFiltrosOpcoes> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const distribui = await this.distribui(tx, empresaId, user, escopo);
+      const visiveis: Prisma.LeadWhereInput = {
+        empresaId,
+        ...(distribui ? {} : { vendedorId: { in: escopo ?? [] } }),
+      };
+      const [cnaes, municipios] = await Promise.all([
+        tx.leadCnae.groupBy({
+          by: ['codigo', 'descricao'],
+          where: { empresaId, principal: true, lead: visiveis },
+          _count: { _all: true },
+        }),
+        tx.lead.groupBy({
+          by: ['municipio', 'uf'],
+          where: { ...visiveis, municipio: { not: null } },
+          _count: { _all: true },
+        }),
+      ]);
+      return {
+        cnaes: cnaes
+          .map((c) => ({
+            codigo: c.codigo,
+            descricao: c.descricao,
+            total: c._count._all,
+          }))
+          .sort((a, b) => (a.descricao ?? '').localeCompare(b.descricao ?? '')),
+        municipios: municipios
+          .filter((m) => m.municipio)
+          .map((m) => ({
+            municipio: m.municipio!,
+            uf: m.uf,
+            total: m._count._all,
+          }))
+          .sort((a, b) => a.municipio.localeCompare(b.municipio)),
+      };
+    });
+  }
+
   /** Para a tela: distribui? e o vendedor do usuário (para "Assumir"). */
   async contexto(
     empresaId: string,
@@ -587,29 +689,10 @@ export class LeadsService {
         situacao: query.situacao ?? { in: ['novo', 'em_atendimento'] },
         ...(query.origem ? { origem: query.origem } : {}),
         ...(query.temperatura ? { temperatura: query.temperatura } : {}),
-        ...(query.mei ? { mei: query.mei === 'sim' } : {}),
-        ...(query.assumido
-          ? { assumidoEm: query.assumido === 'sim' ? { not: null } : null }
-          : {}),
-        ...(query.uf ? { uf: query.uf } : {}),
-        ...(query.municipio
-          ? { municipio: { equals: query.municipio, mode: 'insensitive' } }
-          : {}),
-        ...(query.cnae
-          ? {
-              cnaes: {
-                some: { principal: true, codigo: { startsWith: query.cnae } },
-              },
-            }
-          : {}),
         AND: [
           // Quem não distribui só vê os seus.
           distribui ? {} : { vendedorId: { in: escopo ?? [] } },
-          query.vendedorId === 'fila'
-            ? { vendedorId: null }
-            : query.vendedorId
-              ? { vendedorId: query.vendedorId }
-              : {},
+          filtrosLead(query),
         ],
       };
       const comCoordenada: Prisma.LeadWhereInput = {

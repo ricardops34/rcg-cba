@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   Building2,
   Flame,
+  Loader2,
   MapPin,
   MessageCircle,
   Snowflake,
@@ -24,7 +26,7 @@ import {
 } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { useAuthStore } from "@/stores/auth-store";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import { CrudHeader } from "@/components/crud/crud-header";
 import {
   QuickFilterButton,
@@ -33,6 +35,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -44,6 +47,7 @@ import {
 import { cn } from "@/lib/utils";
 import { LeadEnderecoDialog } from "@/components/comercial/lead-endereco-dialog";
 import { LeadAcoes } from "@/components/comercial/lead-acoes";
+import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de duas origens:
@@ -132,6 +136,21 @@ export default function LeadsPage() {
   const [origem, setOrigem] = useState<LeadOrigem | null>(null);
   const [page, setPage] = useState(1);
   const [leadEndereco, setLeadEndereco] = useState<Lead | null>(null);
+  // Filtros (pedido de 21/11/2026): os mesmos do Mapa de Leads.
+  const [vendedorFiltro, setVendedorFiltro] = useState("todos");
+  const [cnaes, setCnaes] = useState<string[]>([]);
+  const [municipios, setMunicipios] = useState<string[]>([]);
+  const [mei, setMei] = useState("todos");
+  const [temperatura, setTemperatura] = useState("todas");
+  const [assumido, setAssumido] = useState("todos");
+  const mudaFiltro = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setPage(1);
+    setMarcados(new Set());
+  };
+  // Seleção para distribuir em lote (só quem distribui).
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [destino, setDestino] = useState("");
 
   const podeEditar = useAuthStore((s) => s.hasPermission("leads", "editar"));
   // Distribuir é da supervisão (a API recusa para o vendedor); o vendedor
@@ -151,6 +170,12 @@ export default function LeadsPage() {
       ...(search ? { search } : {}),
       ...(situacao ? { situacao } : {}),
       ...(origem ? { origem } : {}),
+      ...(vendedorFiltro !== "todos" ? { vendedorId: vendedorFiltro } : {}),
+      ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
+      ...(municipios.length ? { municipio: municipios.join(",") } : {}),
+      ...(mei !== "todos" ? { mei } : {}),
+      ...(temperatura !== "todas" ? { temperatura } : {}),
+      ...(assumido !== "todos" ? { assumido } : {}),
     },
   );
 
@@ -172,6 +197,60 @@ export default function LeadsPage() {
 
   const leads = data?.data ?? [];
   const totalPages = data?.totalPages ?? 1;
+
+  const queryClient = useQueryClient();
+  const distribuir = useMutation({
+    mutationFn: () =>
+      apiFetch<{ distribuidos: number; ignorados: number }>("/leads/distribuir", {
+        method: "POST",
+        body: { leadIds: [...marcados], vendedorId: destino === "fila" ? null : destino },
+      }),
+    onSuccess: (r) => {
+      toast.success(
+        r.distribuidos === 1 ? "1 lead distribuído." : `${r.distribuidos} leads distribuídos.`,
+      );
+      setMarcados(new Set());
+      setDestino("");
+      void queryClient.invalidateQueries({ queryKey: ["leads"] });
+      void queryClient.invalidateQueries({ queryKey: ["mapa-leads"] });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível distribuir."),
+  });
+  const alternarMarcado = (id: string) =>
+    setMarcados((m) => {
+      const n = new Set(m);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const abertosDaPagina = leads.filter(
+    (l) => l.situacao === "novo" || l.situacao === "em_atendimento",
+  );
+  const todosMarcados =
+    abertosDaPagina.length > 0 && abertosDaPagina.every((l) => marcados.has(l.id));
+  const filtroSelect = (
+    rotulo: string,
+    valor: string,
+    onChange: (v: string) => void,
+    opcoes: { valor: string; rotulo: string }[],
+    largura = "w-40",
+  ) => (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">{rotulo}</p>
+      <Select value={valor} onValueChange={onChange}>
+        <SelectTrigger className={`h-8 ${largura}`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {opcoes.map((o) => (
+            <SelectItem key={o.valor} value={o.valor}>
+              {o.rotulo}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 
   return (
     <div data-tour="rotina" className="space-y-4">
@@ -218,6 +297,91 @@ export default function LeadsPage() {
         </Select>
       </QuickFilterGroup>
 
+      <div className="flex flex-wrap items-end gap-2">
+        {podeDistribuir &&
+          filtroSelect(
+            "Vendedor",
+            vendedorFiltro,
+            mudaFiltro(setVendedorFiltro),
+            [
+              { valor: "todos", rotulo: "Todos" },
+              { valor: "fila", rotulo: "Sem vendedor (fila)" },
+              ...vendedores.map((v) => ({ valor: v.id, rotulo: v.nomeReduzido || v.nome })),
+            ],
+            "w-48",
+          )}
+        <LeadFiltroCnaeMunicipio
+          cnaes={cnaes}
+          onCnaes={mudaFiltro(setCnaes)}
+          municipios={municipios}
+          onMunicipios={mudaFiltro(setMunicipios)}
+        />
+        {filtroSelect("MEI", mei, mudaFiltro(setMei), [
+          { valor: "todos", rotulo: "Todos" },
+          { valor: "nao", rotulo: "Sem MEI" },
+          { valor: "sim", rotulo: "Só MEI" },
+        ])}
+        {filtroSelect("Temperatura", temperatura, mudaFiltro(setTemperatura), [
+          { valor: "todas", rotulo: "Todas" },
+          ...(Object.keys(LEAD_TEMPERATURA_LABEL) as LeadTemperatura[]).map((t) => ({
+            valor: t,
+            rotulo: LEAD_TEMPERATURA_LABEL[t],
+          })),
+        ])}
+        {filtroSelect("Assumido", assumido, mudaFiltro(setAssumido), [
+          { valor: "todos", rotulo: "Todos" },
+          { valor: "nao", rotulo: "Ainda não assumido" },
+          { valor: "sim", rotulo: "Assumido" },
+        ])}
+      </div>
+
+      {podeDistribuir && abertosDaPagina.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={todosMarcados}
+              onCheckedChange={(v) =>
+                setMarcados((m) => {
+                  const n = new Set(m);
+                  abertosDaPagina.forEach((l) => (v === true ? n.add(l.id) : n.delete(l.id)));
+                  return n;
+                })
+              }
+            />
+            Selecionar os {abertosDaPagina.length} desta página
+          </label>
+          {marcados.size > 0 && (
+            <>
+              <span className="text-sm font-medium">{marcados.size} selecionado(s)</span>
+              <Select value={destino} onValueChange={setDestino}>
+                <SelectTrigger className="h-8 w-56">
+                  <SelectValue placeholder="Distribuir para…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="fila">Devolver à fila</SelectItem>
+                  {vendedores.map((v) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.nomeReduzido || v.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                disabled={!destino || distribuir.isPending}
+                onClick={() => distribuir.mutate()}
+              >
+                {distribuir.isPending && <Loader2 className="size-4 animate-spin" />}
+                Distribuir
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setMarcados(new Set())}>
+                Limpar seleção
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }, (_, i) => (
@@ -242,6 +406,14 @@ export default function LeadsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        {podeDistribuir &&
+                          (lead.situacao === "novo" || lead.situacao === "em_atendimento") && (
+                            <Checkbox
+                              checked={marcados.has(lead.id)}
+                              onCheckedChange={() => alternarMarcado(lead.id)}
+                              aria-label="Selecionar para distribuir"
+                            />
+                          )}
                         <span
                           className={cn(
                             "flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
