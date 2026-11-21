@@ -17,6 +17,7 @@ import type {
   AtividadeUpdate,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { registrarAtendimentoLead } from '../leads/registrar-evento-lead';
 
 const SORT_FIELDS = new Set([
   'titulo',
@@ -109,6 +110,27 @@ export class AtividadesService {
     if (!orcamento) throw new NotFoundException('Orçamento não encontrado');
     if (escopo !== null && !escopo.includes(orcamento.vendedorId)) {
       throw new NotFoundException('Orçamento fora do seu escopo');
+    }
+  }
+
+  /**
+   * Lead da atividade: da empresa e, para quem tem escopo, de um vendedor do
+   * escopo. Lead ainda na fila só aceita atividade de quem não tem escopo
+   * (administração) — o vendedor trabalha o que recebeu.
+   */
+  private async garantirLeadNoEscopo(
+    tx: TenantTx,
+    empresaId: string,
+    escopo: EscopoVendedores,
+    leadId: string,
+  ) {
+    const lead = await tx.lead.findFirst({
+      where: { id: leadId, empresaId },
+      select: { vendedorId: true },
+    });
+    if (!lead) throw new NotFoundException('Lead não encontrado');
+    if (escopo !== null && (!lead.vendedorId || !escopo.includes(lead.vendedorId))) {
+      throw new NotFoundException('Lead fora do seu escopo');
     }
   }
 
@@ -242,6 +264,7 @@ export class AtividadesService {
       if (input.orcamentoId) {
         await this.garantirOrcamentoNoEscopo(tx, empresaId, escopo, input.orcamentoId);
       }
+      if (input.leadId) await this.garantirLeadNoEscopo(tx, empresaId, escopo, input.leadId);
 
       const calendario = input.dataVencimento && !input.concluida && !input.manterDiaNaoUtil
         ? await carregarCalendarioUtil(tx, empresaId) : null;
@@ -257,7 +280,7 @@ export class AtividadesService {
               )
             : calendario.ajustar(input.dataVencimento)
           : null;
-      return tx.atividade.create({
+      const criada = await tx.atividade.create({
         data: {
           ...(this.limpar(this.normalizarConclusao(input)) as object),
           ...(dataAjustada ? { dataVencimento: dataAjustada } : {}),
@@ -270,6 +293,17 @@ export class AtividadesService {
         } as never,
         include: INCLUDE,
       });
+      if (input.leadId) {
+        await registrarAtendimentoLead(tx, {
+          empresaId,
+          leadId: input.leadId,
+          tipo: 'atividade',
+          usuarioId: user.id,
+          descricao: `${user.nome} lançou a atividade "${input.titulo}"`,
+          detalhe: { atividadeId: criada.id },
+        });
+      }
+      return criada;
     });
   }
 
@@ -294,6 +328,7 @@ export class AtividadesService {
       if (input.orcamentoId) {
         await this.garantirOrcamentoNoEscopo(tx, empresaId, escopo, input.orcamentoId);
       }
+      if (input.leadId) await this.garantirLeadNoEscopo(tx, empresaId, escopo, input.leadId);
 
       const calendario = input.dataVencimento && !(input.concluida ?? atividade.concluida) && !input.manterDiaNaoUtil
         ? await carregarCalendarioUtil(tx, empresaId) : null;

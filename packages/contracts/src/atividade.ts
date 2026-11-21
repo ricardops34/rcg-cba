@@ -8,6 +8,8 @@ export const atividadeCreateSchema = z.object({
   clienteId: z.string().uuid().nullable().optional(),
   oportunidadeId: z.string().uuid().nullable().optional(),
   orcamentoId: z.string().uuid().nullable().optional(),
+  /** Lead trabalhado (prospecção): conta como atendimento no histórico dele. */
+  leadId: z.string().uuid().nullable().optional(),
   vendedorId: z.string().uuid("Selecione um vendedor"),
   tipo: tipoAtividadeSchema.default("tarefa"),
   titulo: z.string().trim().min(1, "Informe um título").max(150),

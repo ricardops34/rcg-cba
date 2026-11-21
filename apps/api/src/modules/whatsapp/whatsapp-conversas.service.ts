@@ -67,6 +67,7 @@ import {
 } from './mensagem-interativa';
 import { registrarAtendimentoWhatsapp } from '../../common/atividades/registrar-atendimento-whatsapp';
 import { podeAtenderOutraCarteira } from '../../common/escopo/escopo-vendedores';
+import { registrarAtendimentoLead } from '../leads/registrar-evento-lead';
 
 const PREVIA_TAMANHO = 120;
 
@@ -3570,6 +3571,36 @@ export class WhatsappConversasService {
           contato.jid,
           contato.telefoneNormalizado,
         );
+      }
+
+      // Conversa aberta para um lead (Leads, Mapa de Leads): atendimento no
+      // histórico dele, e a conversa fica ligada se ele ainda não tinha uma.
+      // Só lead do escopo de quem abre — o da fila é da supervisão.
+      if (input.leadId) {
+        const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+        const lead = await tx.lead.findFirst({
+          where: { id: input.leadId, empresaId },
+          select: { id: true, vendedorId: true, conversaId: true },
+        });
+        if (
+          lead &&
+          (escopo === null ||
+            (!!lead.vendedorId && escopo.includes(lead.vendedorId)))
+        ) {
+          if (!lead.conversaId)
+            await tx.lead.update({
+              where: { id: lead.id },
+              data: { conversaId: conversa.id },
+            });
+          await registrarAtendimentoLead(tx, {
+            empresaId,
+            leadId: lead.id,
+            tipo: 'whatsapp',
+            usuarioId: user.id,
+            descricao: `${user.nome} abriu conversa no WhatsApp`,
+            detalhe: { conversaId: conversa.id },
+          });
+        }
       }
 
       return conversa;

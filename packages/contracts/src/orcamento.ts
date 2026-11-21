@@ -200,6 +200,8 @@ const prospectCampos = {
 const orcamentoCreateBase = z.object({
   clienteId: z.string().uuid("Selecione um cliente").nullable().optional(),
   ...prospectCampos,
+  /** Orçamento feito para um lead: conta como atendimento no histórico dele. */
+  leadId: z.string().uuid().nullable().optional(),
   // O vendedor do orçamento é o cadastrado no cliente: o servidor sobrescreve
   // o que vier aqui pelo vendedor do cliente, e só usa este valor quando o
   // cliente não tem vendedor vinculado. Na edição, o vendedor gravado só muda

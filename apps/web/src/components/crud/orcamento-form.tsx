@@ -16,6 +16,7 @@ import {
   type Cliente,
   type CondicaoPagamento,
   type Oportunidade,
+  type Lead,
   type Orcamento,
   type OrcamentoConfig,
   type OrcamentoCreate,
@@ -612,6 +613,7 @@ function AdvertenciaLinha({
 export function OrcamentoFormContent({
   orcamento,
   clienteIdPadrao,
+  leadIdPadrao,
   iniciarCopia = false,
   abaInicial,
   onClose,
@@ -619,6 +621,8 @@ export function OrcamentoFormContent({
   orcamento?: Orcamento;
   /** Pré-seleciona o cliente ao criar (ex.: "Incluir Orçamento" na Posição de Cliente). */
   clienteIdPadrao?: string | null;
+  /** Cria para um lead (`?lead=`): preenche o interessado e liga o orçamento. */
+  leadIdPadrao?: string | null;
   /** Abre já em modo cópia ("Copiar" no menu da listagem). */
   iniciarCopia?: boolean;
   /**
@@ -779,6 +783,38 @@ export function OrcamentoFormContent({
   // (ConflictException), isso aqui só trava a UI pra não deixar tentar. Vencido
   // também não pode ser efetivado; o caminho é copiar.
   const bloqueado = registro?.status === "aprovado" || registro?.status === "expirado";
+
+  // Ao criar vindo de um lead (?lead= na URL: Leads, Mapa de Leads): o
+  // interessado é o lead — ou o cliente dele, se já virou cliente — e o
+  // orçamento fica ligado ao lead (conta como atendimento no histórico).
+  const leadPadraoQuery = useQuery({
+    queryKey: ["leads", leadIdPadrao],
+    queryFn: () => apiFetch<Lead>(`/leads/${leadIdPadrao}`),
+    enabled: !orcamento && !!leadIdPadrao,
+  });
+  const [leadPadraoAplicado, setLeadPadraoAplicado] = useState(false);
+  useEffect(() => {
+    const lead = leadPadraoQuery.data;
+    if (orcamento || leadPadraoAplicado || !lead) return;
+    setLeadPadraoAplicado(true);
+    form.setValue("leadId", lead.id);
+    if (lead.vendedorId) form.setValue("vendedorId", lead.vendedorId);
+    if (lead.clienteId) {
+      form.setValue("clienteId", lead.clienteId);
+      return;
+    }
+    setAvulso(true);
+    form.setValue("clienteId", null);
+    form.setValue(
+      "prospectNome",
+      lead.razaoSocial || lead.empresaInformada || lead.nomeFantasia || lead.nome || "",
+    );
+    form.setValue("prospectDocumento", lead.cnpj ?? lead.documento ?? "");
+    form.setValue("prospectTelefone", lead.telefone ?? "");
+    form.setValue("prospectEmail", lead.email ?? "");
+    form.setValue("prospectMunicipio", lead.municipio ?? "");
+    form.setValue("prospectUf", lead.uf ?? "");
+  }, [orcamento, leadPadraoAplicado, leadPadraoQuery.data, form]);
 
   // Ao criar vindo de "Incluir Orçamento" (Posição de Cliente ou ?clienteId=
   // na URL), pré-seleciona o cliente informado — só na primeira carga.
@@ -3198,6 +3234,7 @@ export function OrcamentoForm({ orcamento }: { orcamento?: Orcamento }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const clienteIdPadrao = searchParams.get("clienteId");
+  const leadIdPadrao = searchParams.get("lead");
   const iniciarCopia = !!orcamento && searchParams.get("copiar") === "1";
   // Aprovado e vencido não se editam: o título não promete o que a tela recusa.
   const somenteLeitura =
@@ -3223,6 +3260,7 @@ export function OrcamentoForm({ orcamento }: { orcamento?: Orcamento }) {
       <OrcamentoFormContent
         orcamento={orcamento}
         clienteIdPadrao={clienteIdPadrao}
+        leadIdPadrao={leadIdPadrao}
         iniciarCopia={iniciarCopia}
         abaInicial={searchParams.get("aba")}
         onClose={() => router.push(LIST_ROUTE)}

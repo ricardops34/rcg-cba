@@ -553,6 +553,43 @@ export class LeadsService {
     });
   }
 
+  /** Um lead (sem o retorno bruto da Receita). Mesmo recorte da listagem. */
+  async obter(empresaId: string, user: AuthenticatedUser, id: string) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await tx.lead.findFirst({
+        where: { id, empresaId },
+        omit: { dadosReceita: true },
+        include: {
+          cnaes: {
+            where: { principal: true },
+            select: { codigo: true, descricao: true },
+            take: 1,
+          },
+        },
+      });
+      if (!lead) throw new NotFoundException('Lead não encontrado');
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      if (
+        !(await this.distribui(tx, empresaId, user, escopo)) &&
+        (!lead.vendedorId || !(escopo ?? []).includes(lead.vendedorId))
+      )
+        throw new NotFoundException('Lead não encontrado');
+      const { cnaes, ...resto } = lead;
+      const nomes = await this.nomesVendedores(tx, empresaId, [
+        lead.vendedorId,
+      ]);
+      return {
+        ...resto,
+        capitalSocial:
+          resto.capitalSocial === null ? null : Number(resto.capitalSocial),
+        cnaePrincipal: cnaes[0] ?? null,
+        vendedorNome: lead.vendedorId
+          ? (nomes.get(lead.vendedorId) ?? null)
+          : null,
+      };
+    });
+  }
+
   /** Linha do tempo do lead. Mesmo recorte da listagem. */
   async eventos(empresaId: string, user: AuthenticatedUser, id: string) {
     return this.prisma.withTenant(empresaId, async (tx) => {

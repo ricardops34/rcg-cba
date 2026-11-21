@@ -44,6 +44,7 @@ import {
   concluirAtividadeRetorno,
   criarAtividadeRetorno,
 } from './criar-atividade-retorno';
+import { registrarAtendimentoLead } from '../leads/registrar-evento-lead';
 import {
   concluirPendenciaAutorizacaoDesconto,
   orcamentoExigeAutorizacao,
@@ -806,6 +807,20 @@ export class OrcamentosService {
           input.oportunidadeId,
         );
       }
+      // Lead do orçamento: da empresa e, para quem tem escopo, de um vendedor
+      // dele (o lead na fila é da supervisão).
+      if (input.leadId) {
+        const lead = await tx.lead.findFirst({
+          where: { id: input.leadId, empresaId },
+          select: { vendedorId: true },
+        });
+        if (
+          !lead ||
+          (escopo !== null &&
+            (!lead.vendedorId || !escopo.includes(lead.vendedorId)))
+        )
+          throw new NotFoundException('Lead não encontrado');
+      }
 
       const origem = await this.origemDaVenda(
         tx,
@@ -930,6 +945,16 @@ export class OrcamentosService {
         vendedorId: orcamento.vendedorId,
         oportunidadeId: orcamento.oportunidadeId,
       });
+      if (input.leadId) {
+        await registrarAtendimentoLead(tx, {
+          empresaId,
+          leadId: input.leadId,
+          tipo: 'orcamento',
+          usuarioId: user.id,
+          descricao: `${user.nome} fez o orçamento nº ${orcamento.numero ?? ''} — ${orcamento.titulo}`,
+          detalhe: { orcamentoId: orcamento.id },
+        });
+      }
 
       return ocultarComissaoDosItens(
         orcamento,

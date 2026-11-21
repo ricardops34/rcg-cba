@@ -97,6 +97,16 @@ export class LeadsController {
     return this.service.assumir(user.empresaAtivaId, user, id);
   }
 
+  @ApiOperation({
+    summary: 'Um lead',
+    description: 'Mesmo recorte da listagem. Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get(':id')
+  obter(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.obter(user.empresaAtivaId, user, id);
+  }
+
   @RequirePermission('leads', 'editar')
   @Patch(':id')
   atualizar(

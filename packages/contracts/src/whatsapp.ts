@@ -696,6 +696,8 @@ export const whatsappIniciarConversaSchema = z
     jid: z.string().optional(),
     telefone: z.string().trim().optional(),
     nome: z.string().trim().optional(),
+    /** Conversa com um lead: entra no histórico dele como atendimento. */
+    leadId: z.string().uuid().optional(),
     clienteContatoId: z
       .string()
       .uuid()

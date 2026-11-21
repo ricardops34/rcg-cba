@@ -1,13 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   Flame,
-  Hand,
-  History,
   MapPin,
   MessageCircle,
   Snowflake,
@@ -27,7 +24,7 @@ import {
 } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { useAuthStore } from "@/stores/auth-store";
-import { ApiError, apiFetch } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 import { CrudHeader } from "@/components/crud/crud-header";
 import {
   QuickFilterButton,
@@ -46,7 +43,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { LeadEnderecoDialog } from "@/components/comercial/lead-endereco-dialog";
-import { LeadHistoricoDialog } from "@/components/comercial/lead-historico-dialog";
+import { LeadAcoes } from "@/components/comercial/lead-acoes";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de duas origens:
@@ -136,9 +133,6 @@ export default function LeadsPage() {
   const [page, setPage] = useState(1);
   const [leadEndereco, setLeadEndereco] = useState<Lead | null>(null);
 
-  const [leadHistorico, setLeadHistorico] = useState<{ id: string; titulo: string } | null>(
-    null,
-  );
   const podeEditar = useAuthStore((s) => s.hasPermission("leads", "editar"));
   // Distribuir é da supervisão (a API recusa para o vendedor); o vendedor
   // "assume" o que recebeu.
@@ -148,15 +142,6 @@ export default function LeadsPage() {
   });
   const podeDistribuir = podeEditar && !!contextoQuery.data?.distribui;
   const meuVendedorId = contextoQuery.data?.vendedorId ?? null;
-  const queryClient = useQueryClient();
-  const assumir = useMutation({
-    mutationFn: (id: string) => apiFetch(`/leads/${id}/assumir`, { method: "POST" }),
-    onSuccess: () => {
-      toast.success("Lead assumido.");
-      void queryClient.invalidateQueries({ queryKey: ["leads"] });
-    },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível assumir."),
-  });
 
   const { data, isLoading, isFetching, refetch } = useResourceList<Lead>(
     "leads",
@@ -407,36 +392,21 @@ export default function LeadsPage() {
                           </SelectContent>
                         </Select>
                       )}
-                      {lead.vendedorId &&
-                        lead.vendedorId === meuVendedorId &&
-                        !lead.assumidoEm && (
-                          <Button
-                            size="sm"
-                            disabled={assumir.isPending}
-                            onClick={() => assumir.mutate(lead.id)}
-                          >
-                            <Hand className="size-4" />
-                            Assumir
-                          </Button>
-                        )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setLeadHistorico({
-                            id: lead.id,
-                            titulo:
-                              lead.empresaInformada ||
-                              lead.nomeFantasia ||
-                              lead.razaoSocial ||
-                              lead.nome ||
-                              "Lead",
-                          })
-                        }
-                      >
-                        <History className="size-4" />
-                        Histórico
-                      </Button>
+                      <LeadAcoes
+                        lead={{
+                          id: lead.id,
+                          titulo:
+                            lead.empresaInformada ||
+                            lead.nomeFantasia ||
+                            lead.razaoSocial ||
+                            lead.nome ||
+                            "Lead",
+                          telefone: lead.telefone,
+                          vendedorId: lead.vendedorId,
+                          assumidoEm: lead.assumidoEm,
+                        }}
+                        meuVendedorId={meuVendedorId}
+                      />
 
                       <Button
                         variant="outline"
@@ -511,10 +481,6 @@ export default function LeadsPage() {
       <LeadEnderecoDialog
         lead={leadEndereco}
         onOpenChange={(aberto) => !aberto && setLeadEndereco(null)}
-      />
-      <LeadHistoricoDialog
-        lead={leadHistorico}
-        onOpenChange={(aberto) => !aberto && setLeadHistorico(null)}
       />
     </div>
   );
