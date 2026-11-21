@@ -65,6 +65,7 @@ import {
   comprouAplicavelSql,
   nomesDeUsuarios,
 } from './comodato-sql';
+import { converterLeadsDoCliente } from '../leads/converter-leads-do-cliente';
 
 /**
  * O que conta como venda na Posição de Cliente — a mesma definição das
@@ -778,6 +779,13 @@ export class ClientesService {
         } as never,
       });
       await sincronizarContatosErp(tx, empresaId, criado, user.id);
+      await converterLeadsDoCliente(tx, {
+        empresaId,
+        clienteId: criado.id,
+        cnpjCpf: criado.cnpjCpf,
+        usuarioId: user.id,
+        origem: 'tela',
+      });
       // Cliente novo vai ao ERP: a fila leva todos os campos que a SA1 recebe e o
       // ERP devolve a chave e o codigoErp na confirmação (PATCH .../aplicada).
       await tx.clienteEnvioErp.create({

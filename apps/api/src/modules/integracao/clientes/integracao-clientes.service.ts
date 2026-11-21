@@ -29,6 +29,7 @@ import { resolverVendedor } from '../common/resolver-vendedor';
 import { sincronizarContatosErp } from '../../clientes/sincronizar-contatos-erp';
 import { ClienteAlteracoesService } from '../../clientes/cliente-alteracoes.service';
 import { coordenadaVazia } from '../../geocodificacao/geocodificacao.service';
+import { converterLeadsDoCliente } from '../../leads/converter-leads-do-cliente';
 
 const INCLUDE = {
   vendedor: { select: { chave: true } },
@@ -287,6 +288,14 @@ export class IntegracaoClientesService {
           include: INCLUDE,
         });
         await sincronizarContatosErp(tx, empresaId, atualizadoUpsert, autor);
+        // O CNPJ pode chegar numa atualização (cadastro completado no ERP).
+        await converterLeadsDoCliente(tx, {
+          empresaId,
+          clienteId: atualizadoUpsert.id,
+          cnpjCpf: atualizadoUpsert.cnpjCpf,
+          usuarioId: null,
+          origem: 'erp',
+        });
         return { registro: this.paraLeitura(atualizadoUpsert), decisao };
       }
 
@@ -295,6 +304,13 @@ export class IntegracaoClientesService {
         include: INCLUDE,
       });
       await sincronizarContatosErp(tx, empresaId, criado, autor);
+      await converterLeadsDoCliente(tx, {
+        empresaId,
+        clienteId: criado.id,
+        cnpjCpf: criado.cnpjCpf,
+        usuarioId: null,
+        origem: 'erp',
+      });
       return { registro: this.paraLeitura(criado), decisao };
     });
   }
