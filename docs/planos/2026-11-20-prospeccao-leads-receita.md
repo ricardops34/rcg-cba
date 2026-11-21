@@ -204,6 +204,10 @@ depois de cada limpeza.
   - **Telas conferidas logado:** Base da Receita e Prospecção de Leads. Na RCG de dev,
     a Prospecção aparece sem o botão de coleta, porque a empresa não tem o módulo CRM.
   - **Falta:** rodar a stack na VPS (procedimento escrito, não rodado).
+  - **Banco na VPS (decisão de 21/11, opção 2):** no Postgres da plataforma
+    (`postgres_postgres`), num banco separado `minha_receita` com role dona própria, como o
+    do Evolution GO. A stack `receita` perdeu o Postgres próprio. Para testar na VPS,
+    restaurar o dump de MS + MT gerado em dev, sem rodar a carga lá.
 - **Fases 4 a 6 (distribuição, conversão, indicadores): não começadas.**
 
 ## Base própria: o que a instância nossa permite (conferido no código, 2026-11-20)

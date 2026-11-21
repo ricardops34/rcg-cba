@@ -1935,7 +1935,7 @@ COMMIT;
 aplicar essa correção em produção, vale achar a causa — senão o problema
 volta na próxima mensagem desse tipo.
 
-## Base própria da Receita (minha-receita) **[dev: carga completa e coleta verificadas em 2026-11-21; VPS: escrito, não rodado]**
+## Base própria da Receita (minha-receita) **[dev: carga completa e coleta verificadas em 2026-11-21; VPS: escrito (banco no Postgres da plataforma), não rodado]**
 
 Plano: `docs/planos/2026-11-20-prospeccao-leads-receita.md`. É o minha-receita
 (MIT) com quatro patches da plataforma (`docker/minha-receita/patches`): o filtro
@@ -2035,24 +2035,76 @@ os pares no pedido de carga, mas só aceita corpo de até 64 KB. Com MS e MT o p
 tem ~12 KB e passa; com o Brasil todo (5.571 pares, ~300 KB) a carga é recusada como
 "corpo inválido".
 
-### VPS **[escrito em 2026-11-20, não rodado — confirmar cada passo]**
+### VPS **[escrito em 2026-11-21, não rodado — confirmar cada passo]**
 
-1. Publicar a imagem: `.\publish.ps1 -Target receita` (não entra no `all`). Anote a
-   tag de versão impressa no fim (`yyyy.MM.dd-HHmm`).
-2. Portainer > Stacks > Add stack, nome **`receita`** (os endereços abaixo dependem
-   do nome). Colar `docker/stack.receita.prod.yml` inteiro; variáveis conforme
-   `docker/.env.receita.prod.example` (sem aspas — ver "Armadilha: variável do
-   Portainer que não chega ao container").
-3. Conferir `receita_postgres`, `receita_api` e `receita_controle` em 1/1. O log da
+**Banco no Postgres da plataforma** (`postgres_postgres`), mas separado do
+`plataforma_comercial`: banco `minha_receita` com role dona `minha_receita`. Foi a
+decisão do usuário em 2026-11-21 (opção 2). É o mesmo modelo do banco do Evolution
+GO. Por que separado:
+- o minha-receita cria tabelas com nomes que a plataforma já usa (`municipios`,
+  `cnaes`, `ufs`), e a carga as apaga e recria;
+- o backup da plataforma não carrega 2,3 GB de dados públicos.
+
+Para testar, o caminho é **restaurar o dump de MS + MT gerado em dev**, sem rodar a
+carga na VPS (ver "Dump da base para a VPS", abaixo).
+
+1. **Publicar a imagem:** `.publish.ps1 -Target receita` (não entra no `all`).
+   Anote a tag de versão impressa no fim (`yyyy.MM.dd-HHmm`). Publicar junto a
+   API, para levar a migration `20261121100000_referencias_receita` e as rotas de
+   referências.
+2. **Criar a role e o banco**, com a role dona do Postgres (o mesmo comando do
+   Evolution GO):
+   ```bash
+   docker exec -e PGPASSWORD="SENHA_DA_ROLE_DONA" <container-postgres>      psql -U <role-dona> -d postgres      -c "CREATE ROLE minha_receita WITH LOGIN PASSWORD 'SENHA_FORTE_AQUI';"      -c "CREATE DATABASE minha_receita OWNER minha_receita;"
+   ```
+   **[a confirmar]** a role dona da VPS. Em 2026-10-09 era `plataforma_rcg`
+   (SUPERUSER), ver "Produção: base nova num Postgres novo". A senha vai em
+   `RECEITA_DB_PASSWORD`.
+3. **Restaurar o dump** (ver abaixo). Sem ele, o banco fica vazio até a primeira
+   carga.
+4. **Criar a stack:** Portainer > Stacks > Add stack, nome **`receita`** (os endereços
+   abaixo dependem do nome). Colar `docker/stack.receita.prod.yml` inteiro.
+   Variáveis conforme `docker/.env.receita.prod.example`, sem aspas (ver
+   "Armadilha: variável do Portainer que não chega ao container").
+5. **Conferir** `receita_api` e `receita_controle` em 1/1. Sem o dump, o log da
    `receita_api` reclama de `relation "public.cnpj" does not exist` até a primeira
-   carga: esperado.
-4. Na plataforma, Administração > Base da Receita: API `http://receita_api:8000`,
-   controle `http://receita_controle:8001` e o mesmo `RECEITA_CONTROLE_TOKEN`;
-   marcar estados e situações; **Carregar**. A carga leva horas; durante ela a coleta
-   pela base própria fica bloqueada.
-5. Disco: ~25 GB livres durante a carga (download + temporários) além do banco.
-   Com o filtro, o banco ficou em 2,3 GB para MS + MT só ativas (dev, 2026-11-21);
-   cada estado a mais soma na proporção das empresas dele.
+   carga; isso é esperado.
+6. **Configurar na plataforma**, em Administração > Base da Receita:
+   - API `http://receita_api:8000`, controle `http://receita_controle:8001` e o mesmo
+     `RECEITA_CONTROLE_TOKEN`;
+   - marcar MS e MT, situação Ativa, e fonte "Base própria";
+   - **Atualizar referências** e depois **Atualizar CEPs** (ver "Tabelas de
+     referência e CEPs").
+   O estado deve mostrar o mês do dump e ~969 mil empresas.
+7. **Carga na VPS** (quando houver): ~25 GB livres durante a carga (download e
+   temporários), além do banco. O banco ficou com 2,3 GB para MS + MT só ativas (dev,
+   2026-11-21); cada estado a mais soma na proporção das empresas dele. A carga escreve
+   no Postgres da plataforma por ~40 min: rodar fora do horário de uso.
+
+### Dump da base para a VPS **[escrito em 2026-11-21]**
+
+Gerar em dev, com a base carregada e nenhuma carga rodando:
+
+```bash
+docker exec plataforma-comercial-dev-postgres-1   pg_dump -U plataforma -d minha_receita -Fc -Z 6 --no-owner --no-privileges   -f /tmp/minha_receita.dump
+docker cp plataforma-comercial-dev-postgres-1:/tmp/minha_receita.dump C:/VPS/dumps/
+```
+
+`--no-owner --no-privileges`: em dev a dona é a role `plataforma`; na VPS as tabelas
+ficam com quem restaura (`minha_receita`).
+
+Restaurar na VPS, com o arquivo já no host e o banco do passo 2 vazio:
+
+```bash
+docker cp minha_receita.dump <container-postgres>:/tmp/
+docker exec -e PGPASSWORD="SENHA_FORTE_AQUI" <container-postgres>   pg_restore -U minha_receita -d minha_receita --no-owner --no-privileges -j 4   /tmp/minha_receita.dump
+docker exec <container-postgres> rm /tmp/minha_receita.dump
+```
+
+**[a confirmar]**:
+- como o arquivo chega ao host da VPS;
+- o nome do container do serviço `postgres_postgres` (`docker ps --filter
+  name=postgres_postgres`).
 
 Atualizar o minha-receita original: trocar `MR_COMMIT` no
 `docker/minha-receita/Dockerfile` e publicar de novo. O build falha se os patches
