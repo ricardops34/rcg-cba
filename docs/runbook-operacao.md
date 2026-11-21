@@ -2055,11 +2055,15 @@ carga na VPS (ver "Dump da base para a VPS", abaixo).
 2. **Criar a role e o banco**, com a role dona do Postgres (o mesmo comando do
    Evolution GO):
    ```bash
-   docker exec -e PGPASSWORD="SENHA_DA_ROLE_DONA" <container-postgres>      psql -U <role-dona> -d postgres      -c "CREATE ROLE minha_receita WITH LOGIN PASSWORD 'SENHA_FORTE_AQUI';"      -c "CREATE DATABASE minha_receita OWNER minha_receita;"
+   docker exec -e PGPASSWORD="SENHA_DE_plataforma_rcg" <container-postgres> \
+     psql -U plataforma_rcg -d postgres \
+     -c "CREATE ROLE minha_receita WITH LOGIN PASSWORD 'SENHA_FORTE_AQUI';" \
+     -c "CREATE DATABASE minha_receita OWNER minha_receita;"
    ```
-   **[a confirmar]** a role dona da VPS. Em 2026-10-09 era `plataforma_rcg`
-   (SUPERUSER), ver "Produção: base nova num Postgres novo". A senha vai em
-   `RECEITA_DB_PASSWORD`.
+   A role dona da VPS é `plataforma_rcg` (SUPERUSER), confirmado pelo usuário em
+   2026-11-21. O nome do container sai de
+   `docker ps --filter name=postgres_postgres --format "{{.Names}}"`. A senha
+   escolhida para `minha_receita` vai em `RECEITA_DB_PASSWORD`.
 3. **Restaurar o dump** (ver abaixo). Sem ele, o banco fica vazio até a primeira
    carga.
 4. **Criar a stack:** Portainer > Stacks > Add stack, nome **`receita`** (os endereços
@@ -2086,25 +2090,28 @@ carga na VPS (ver "Dump da base para a VPS", abaixo).
 Gerar em dev, com a base carregada e nenhuma carga rodando:
 
 ```bash
-docker exec plataforma-comercial-dev-postgres-1   pg_dump -U plataforma -d minha_receita -Fc -Z 6 --no-owner --no-privileges   -f /tmp/minha_receita.dump
+docker exec plataforma-comercial-dev-postgres-1 \
+  pg_dump -U plataforma -d minha_receita -Fc -Z 6 --no-owner --no-privileges \
+  -f /tmp/minha_receita.dump
 docker cp plataforma-comercial-dev-postgres-1:/tmp/minha_receita.dump C:/VPS/dumps/
 ```
 
 `--no-owner --no-privileges`: em dev a dona é a role `plataforma`; na VPS as tabelas
 ficam com quem restaura (`minha_receita`).
 
-Restaurar na VPS, com o arquivo já no host e o banco do passo 2 vazio:
+Levar o arquivo ao host da VPS pelo **WinSCP**, o caminho que o usuário usa
+(confirmado em 2026-11-21), por exemplo para `/tmp`. Restaurar com o banco do
+passo 2 vazio:
 
 ```bash
-docker cp minha_receita.dump <container-postgres>:/tmp/
-docker exec -e PGPASSWORD="SENHA_FORTE_AQUI" <container-postgres>   pg_restore -U minha_receita -d minha_receita --no-owner --no-privileges -j 4   /tmp/minha_receita.dump
+docker ps --filter name=postgres_postgres --format "{{.Names}}"   # nome do container
+docker cp /tmp/minha_receita.dump <container-postgres>:/tmp/
+docker exec -e PGPASSWORD="SENHA_FORTE_AQUI" <container-postgres> \
+  pg_restore -U minha_receita -d minha_receita --no-owner --no-privileges -j 4 \
+  /tmp/minha_receita.dump
 docker exec <container-postgres> rm /tmp/minha_receita.dump
+rm /tmp/minha_receita.dump
 ```
-
-**[a confirmar]**:
-- como o arquivo chega ao host da VPS;
-- o nome do container do serviço `postgres_postgres` (`docker ps --filter
-  name=postgres_postgres`).
 
 Atualizar o minha-receita original: trocar `MR_COMMIT` no
 `docker/minha-receita/Dockerfile` e publicar de novo. O build falha se os patches
