@@ -202,6 +202,11 @@ export class LeadsService {
           ...endereco,
           ...(geo.coordenadas ?? {}),
           ...(geo.consultou ? { coordenadasConsultadasEm: new Date() } : {}),
+          // Coordenada do imóvel (achada pelo endereço ou o pin posto à mão)
+          // substitui a aproximada do bairro.
+          ...(geo.coordenadas || input.latitude !== undefined
+            ? { coordenadaAproximada: false }
+            : {}),
           ...(input.situacao !== undefined ? { situacao: input.situacao } : {}),
           ...(input.observacao !== undefined
             ? { observacao: input.observacao }

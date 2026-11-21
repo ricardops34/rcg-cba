@@ -1834,6 +1834,7 @@ export class ClientesService {
       uf: l.uf,
       latitude: l.latitude!,
       longitude: l.longitude!,
+      aproximada: l.coordenadaAproximada,
     }));
   }
 

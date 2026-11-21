@@ -212,7 +212,10 @@ export function explicarErroGoogle(status: string, mensagem?: string): string {
 }
 
 /** Lê o corpo da Geocoding API. Função pura, para o teste. */
-export function interpretarResposta(corpo: unknown): RespostaGeo {
+export function interpretarResposta(
+  corpo: unknown,
+  aceitarAproximado = false,
+): RespostaGeo {
   const c = (corpo ?? {}) as {
     status?: string;
     error_message?: string;
@@ -243,8 +246,7 @@ export function interpretarResposta(corpo: unknown): RespostaGeo {
   if (
     typeof lat !== 'number' ||
     typeof lng !== 'number' ||
-    !precisao ||
-    !PRECISOES_ACEITAS.has(precisao)
+    (!aceitarAproximado && (!precisao || !PRECISOES_ACEITAS.has(precisao)))
   ) {
     return { tipo: 'nao_encontrado', enderecoFormatado, precisao };
   }
@@ -253,7 +255,7 @@ export function interpretarResposta(corpo: unknown): RespostaGeo {
     latitude: arredondar(lat),
     longitude: arredondar(lng),
     enderecoFormatado,
-    precisao,
+    precisao: precisao ?? 'APPROXIMATE',
   };
 }
 
@@ -272,6 +274,7 @@ export function interpretarResposta(corpo: unknown): RespostaGeo {
 export function interpretarRespostaNominatim(
   corpo: unknown,
   esperado?: { municipio?: string | null; uf?: string | null },
+  aceitarAproximado = false,
 ): RespostaGeo {
   if (!Array.isArray(corpo)) {
     return {
@@ -312,7 +315,7 @@ export function interpretarRespostaNominatim(
   if (
     !Number.isFinite(lat) ||
     !Number.isFinite(lng) ||
-    !PRECISOES_ACEITAS.has(precisao)
+    (!aceitarAproximado && !PRECISOES_ACEITAS.has(precisao))
   ) {
     return { tipo: 'nao_encontrado', enderecoFormatado, precisao };
   }
@@ -560,9 +563,48 @@ export class GeocodificacaoService {
     return this.consultarGoogle(cfg, texto);
   }
 
+  /**
+   * Coordenada **aproximada**: o bairro, ou o centro da cidade quando o
+   * bairro não é achado. Só para o lead da Receita sem rua (quase sempre MEI),
+   * que de outro modo nunca entraria no mapa — o cliente continua só com a
+   * coordenada do imóvel ou da rua (`PRECISOES_ACEITAS`). A cidade e a UF
+   * prendem a busca: um bairro de mesmo nome em outra cidade não vale.
+   */
+  async consultarAproximado(
+    cfg: GeoConfig,
+    e: EnderecoCliente,
+  ): Promise<RespostaGeo> {
+    const bairro = texto(e.bairro);
+    const municipio = texto(e.municipio);
+    const uf = texto(e.uf).toUpperCase();
+    if (!municipio || !uf) {
+      return {
+        tipo: 'nao_encontrado',
+        enderecoFormatado: null,
+        precisao: null,
+      };
+    }
+    if (cfg.provedor === 'nominatim') {
+      return this.consultarNominatim(
+        cfg,
+        bairro ? `${bairro}, ${municipio}, ${uf}, Brasil` : { municipio, uf },
+        { municipio, uf, aceitarAproximado: true },
+      );
+    }
+    return this.consultarGoogle(
+      cfg,
+      [bairro, `${municipio} - ${uf}`, 'Brasil'].filter(Boolean).join(', '),
+      {
+        components: `country:BR|administrative_area:${uf}|locality:${municipio}`,
+        aceitarAproximado: true,
+      },
+    );
+  }
+
   private async consultarNominatim(
     cfg: GeoConfig,
     endereco: EnderecoCliente | string,
+    aproximado?: { municipio: string; uf: string; aceitarAproximado: true },
   ): Promise<RespostaGeo> {
     const url = new URL(cfg.nominatimUrl);
     url.searchParams.set('format', 'jsonv2');
@@ -576,7 +618,8 @@ export class GeocodificacaoService {
       const rua = (endereco.endereco ?? '').trim();
       const municipio = (endereco.municipio ?? '').trim();
       const uf = (endereco.uf ?? '').trim();
-      if (!rua || !municipio || !uf) {
+      // A aproximada sem bairro procura só a cidade.
+      if ((!rua && !aproximado) || !municipio || !uf) {
         return {
           tipo: 'nao_encontrado',
           enderecoFormatado: null,
@@ -585,7 +628,7 @@ export class GeocodificacaoService {
       }
       // Busca estruturada; o CEP fica de fora — a base do OpenStreetMap tem
       // poucos CEPs, e um que não bate derruba o resultado.
-      url.searchParams.set('street', rua);
+      if (rua) url.searchParams.set('street', rua);
       url.searchParams.set('city', municipio);
       url.searchParams.set('state', uf);
     }
@@ -615,7 +658,8 @@ export class GeocodificacaoService {
       }
       return interpretarRespostaNominatim(
         corpo,
-        typeof endereco === 'string' ? undefined : endereco,
+        aproximado ?? (typeof endereco === 'string' ? undefined : endereco),
+        aproximado?.aceitarAproximado ?? false,
       );
     } catch (falha) {
       return {
@@ -629,6 +673,7 @@ export class GeocodificacaoService {
   private async consultarGoogle(
     cfg: GeoConfig,
     endereco: string,
+    opcoes: { components?: string; aceitarAproximado?: boolean } = {},
   ): Promise<RespostaGeo> {
     if (!cfg.chave) {
       return {
@@ -640,7 +685,7 @@ export class GeocodificacaoService {
     const url = new URL(cfg.url);
     url.searchParams.set('address', endereco);
     url.searchParams.set('key', cfg.chave);
-    url.searchParams.set('components', 'country:BR');
+    url.searchParams.set('components', opcoes.components ?? 'country:BR');
     url.searchParams.set('region', 'br');
     url.searchParams.set('language', 'pt-BR');
     try {
@@ -653,7 +698,7 @@ export class GeocodificacaoService {
           mensagem: `HTTP ${resposta.status}`,
         };
       }
-      return interpretarResposta(corpo);
+      return interpretarResposta(corpo, opcoes.aceitarAproximado ?? false);
     } catch (falha) {
       return {
         tipo: 'erro',

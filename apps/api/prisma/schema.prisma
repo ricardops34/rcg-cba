@@ -5747,6 +5747,12 @@ model Lead {
   latitude                 Float?
   longitude                Float?
   coordenadasConsultadasEm DateTime?
+  /// Coordenada do bairro (ou da cidade), não do imóvel: lead da Receita sem
+  /// rua — quase sempre MEI. Serve para ver a região no mapa, não para rota.
+  coordenadaAproximada     Boolean   @default(false)
+  /// Optante pelo MEI na Receita (`opcao_pelo_mei`); nulo quando a Receita não
+  /// informa ou o lead não veio dela.
+  mei                      Boolean?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5817,6 +5823,9 @@ model LeadColeta {
   jaLeads     Int                @default(0)
   inativos    Int                @default(0)
   importados  Int                @default(0)
+  /// Ativas e novas, mas fora dos filtros da coleta (MEI, porte, rua,
+  /// contato, abertura).
+  foraDoFiltro Int               @default(0)
   erro        String?            @db.Text
   iniciadaEm  DateTime           @default(now())
   concluidaEm DateTime?

@@ -52,6 +52,11 @@ describe('interpretarResposta', () => {
     expect(interpretarResposta(ok('APPROXIMATE')).tipo).toBe('nao_encontrado');
   });
 
+  it('na consulta aproximada (lead sem rua), bairro/cidade vale', () => {
+    const r = interpretarResposta(ok('APPROXIMATE'), true);
+    expect(r.tipo).toBe('encontrado');
+  });
+
   it('ZERO_RESULTS é não encontrado', () => {
     expect(
       interpretarResposta({ status: 'ZERO_RESULTS', results: [] }).tipo,

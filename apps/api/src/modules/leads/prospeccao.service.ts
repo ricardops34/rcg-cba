@@ -11,12 +11,15 @@ import {
   type ProspeccaoColeta,
   type ProspeccaoColetaCriar,
   type ProspeccaoMunicipio,
+  type ProspeccaoMei,
+  type ProspeccaoPorte,
 } from '@plataforma/contracts';
 import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import { ReceitaBaseService } from '../receita-base/receita-base.service';
+import { GeocodificacaoLoteService } from '../geocodificacao/geocodificacao-lote.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 /**
@@ -46,6 +49,7 @@ interface ConfigColeta {
   url: string;
   pausaMs: number;
   maxEmpresas: number;
+  classificacao: FiltrosClassificacao;
 }
 
 /** Espera quando a fonte pede ("tente novamente em 1 minuto" ou 429). */
@@ -53,7 +57,7 @@ const ESPERA_LIMITE_MS = 61_000;
 const TENTATIVAS_NO_LIMITE = 4;
 const TIMEOUT_BUSCA_MS = 90_000;
 
-interface EmpresaReceita {
+export interface EmpresaReceita {
   cnpj: string;
   razao_social?: string | null;
   nome_fantasia?: string | null;
@@ -79,6 +83,8 @@ interface EmpresaReceita {
   cnae_fiscal?: number | null;
   cnae_fiscal_descricao?: string | null;
   cnaes_secundarios?: { codigo: number; descricao: string }[] | null;
+  opcao_pelo_mei?: boolean | null;
+  codigo_porte?: number | null;
 }
 
 /**
@@ -115,6 +121,78 @@ function texto(valor?: string | null) {
   return t ? t : null;
 }
 
+/** Filtros de classificação da coleta (os de busca são UF/município/CNAE). */
+export interface FiltrosClassificacao {
+  mei: ProspeccaoMei;
+  portes: ProspeccaoPorte[];
+  /** Já normalizadas (`comparavelRua`). */
+  ruas: string[];
+  /** Só dígitos; completos ou o começo. */
+  ceps: string[];
+  comEndereco: boolean;
+  comContato: boolean;
+  abertaDesde: string | null;
+}
+
+/** "Av. Getúlio  Vargas" → "AV GETULIO VARGAS": sem acento, pontuação ou caixa. */
+export function comparavelRua(v?: string | null): string {
+  return (v ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+}
+
+/** `codigo_porte` da Receita: 1 micro, 3 pequeno porte, 5 demais. */
+export function porteDaReceita(codigo?: number | null): ProspeccaoPorte {
+  if (codigo === 1) return 'me';
+  if (codigo === 3) return 'epp';
+  if (codigo === 5) return 'demais';
+  return 'nao_informado';
+}
+
+/**
+ * A empresa passa nos filtros da coleta? Aplicado aqui, e não na busca, porque
+ * a fonte só filtra por UF, município e CNAE — e assim vale igual para a base
+ * própria e a pública. Função pura, para o teste.
+ */
+export function passaNosFiltros(
+  e: EmpresaReceita,
+  f: FiltrosClassificacao,
+): boolean {
+  if (f.mei === 'sem_mei' && e.opcao_pelo_mei === true) return false;
+  if (f.mei === 'so_mei' && e.opcao_pelo_mei !== true) return false;
+  if (f.portes.length && !f.portes.includes(porteDaReceita(e.codigo_porte)))
+    return false;
+  if (f.ruas.length) {
+    // Tipo + nome: "AVENIDA" + "AFONSO PENA" casa com "AFONSO PENA" e com
+    // "AVENIDA AFONSO". Sem rua, não passa.
+    const rua = comparavelRua(
+      `${e.descricao_tipo_de_logradouro ?? ''} ${e.logradouro ?? ''}`,
+    );
+    if (!rua || !f.ruas.some((r) => rua.includes(r))) return false;
+  }
+  if (f.ceps.length) {
+    const cep = (e.cep ?? '').replace(/\D/g, '');
+    if (!cep || !f.ceps.some((c) => cep.startsWith(c))) return false;
+  }
+  if (f.comEndereco && !texto(e.logradouro)) return false;
+  if (
+    f.comContato &&
+    !telefone(e.ddd_telefone_1) &&
+    !telefone(e.ddd_telefone_2) &&
+    !texto(e.email)
+  )
+    return false;
+  if (
+    f.abertaDesde &&
+    (!e.data_inicio_atividade || e.data_inicio_atividade < f.abertaDesde)
+  )
+    return false;
+  return true;
+}
+
 @Injectable()
 export class ProspeccaoService {
   private readonly logger = new Logger(ProspeccaoService.name);
@@ -129,6 +207,7 @@ export class ProspeccaoService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly receita: ReceitaBaseService,
+    private readonly lote: GeocodificacaoLoteService,
   ) {}
 
   /** Fonte e limites em uso, para a tela de Prospecção. */
@@ -226,6 +305,7 @@ export class ProspeccaoService {
         jaClientes: c.jaClientes,
         jaLeads: c.jaLeads,
         inativos: c.inativos,
+        foraDoFiltro: c.foraDoFiltro,
         importados: c.importados,
         progresso: this.progresso.get(c.id) ?? null,
         erro: c.erro,
@@ -279,6 +359,15 @@ export class ProspeccaoService {
     if (municipios.length !== new Set(input.municipios).size) {
       throw new BadRequestException(`Há município que não é de ${input.uf}`);
     }
+    const classificacao: FiltrosClassificacao = {
+      mei: input.mei ?? 'todas',
+      portes: [...new Set(input.portes ?? [])],
+      ruas: [...new Set((input.ruas ?? []).map(comparavelRua).filter(Boolean))],
+      ceps: [...new Set(input.ceps ?? [])],
+      comEndereco: input.comEndereco ?? false,
+      comContato: input.comContato ?? false,
+      abertaDesde: input.abertaDesde ?? null,
+    };
     const filtros = {
       uf: input.uf,
       municipios: municipios.map((m) => ({
@@ -289,6 +378,7 @@ export class ProspeccaoService {
         codigo: c,
         descricao: cnaes.find((x) => x.codigoErp === c)?.descricao ?? null,
       })),
+      ...classificacao,
     };
 
     this.rodando.add(empresaId);
@@ -328,6 +418,7 @@ export class ProspeccaoService {
       url: cfg.url,
       pausaMs: cfg.pausaMs,
       maxEmpresas: cfg.maxEmpresas,
+      classificacao,
     });
     return { id: coletaId };
   }
@@ -345,6 +436,7 @@ export class ProspeccaoService {
       jaClientes: 0,
       jaLeads: 0,
       inativos: 0,
+      foraDoFiltro: 0,
       importados: 0,
     };
     let aviso: string | null = null;
@@ -366,6 +458,7 @@ export class ProspeccaoService {
             coletaId,
             empresas,
             totais,
+            cfg.classificacao,
           );
           cursor = pagina.cursor == null ? null : String(pagina.cursor);
           if (totais.encontrados >= cfg.maxEmpresas) {
@@ -410,6 +503,10 @@ export class ProspeccaoService {
       this.progresso.delete(coletaId);
       this.rodando.delete(empresaId);
     }
+    // Coordenadas dos importados para o mapa (exata pela rua; sem ela, a
+    // aproximada do bairro). Em segundo plano, e nunca lança.
+    if (totais.importados > 0)
+      void this.lote.coordenadasDaColeta(empresaId, usuarioId, coletaId);
   }
 
   /** Uma página da fonte, esperando e repetindo quando ela pede. */
@@ -475,8 +572,10 @@ export class ProspeccaoService {
       jaClientes: number;
       jaLeads: number;
       inativos: number;
+      foraDoFiltro: number;
       importados: number;
     },
+    filtros: FiltrosClassificacao,
   ) {
     if (empresas.length === 0) return;
     await this.prisma.withTenant(
@@ -507,6 +606,8 @@ export class ProspeccaoService {
             totais.jaClientes++;
           } else if (ehLead.has(e.cnpj)) {
             totais.jaLeads++;
+          } else if (!passaNosFiltros(e, filtros)) {
+            totais.foraDoFiltro++;
           } else {
             await this.criarLead(tx, empresaId, usuarioId, coletaId, e, refs);
             ehLead.add(e.cnpj);
@@ -627,6 +728,7 @@ export class ProspeccaoService {
           : null,
         naturezaJuridica: texto(e.natureza_juridica),
         porte: texto(e.porte),
+        mei: typeof e.opcao_pelo_mei === 'boolean' ? e.opcao_pelo_mei : null,
         capitalSocial: e.capital_social ?? null,
         email: texto(e.email)?.toLowerCase() ?? null,
         telefone: telefone(e.ddd_telefone_1),

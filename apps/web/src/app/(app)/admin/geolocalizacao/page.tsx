@@ -458,7 +458,9 @@ function Lote({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
           <p className="text-xs text-muted-foreground">
             Clientes ativos com rua, cidade e UF e sem latitude/longitude. A coordenada achada entra
             no cadastro (histórico com origem &quot;Coordenadas (busca automática)&quot;) e vai ao ERP. Depois
-            dos clientes, o lote completa o limite com os leads abertos que têm endereço.
+            dos clientes, o lote completa o limite com os leads abertos que têm cidade e UF: com rua, a
+            coordenada exata; sem rua (quase sempre MEI da Receita), a aproximada do bairro ou da
+            cidade, marcada assim no mapa.
           </p>
         </div>
 

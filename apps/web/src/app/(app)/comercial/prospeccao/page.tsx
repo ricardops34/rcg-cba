@@ -8,6 +8,10 @@ import { toast } from "sonner";
 import {
   LEAD_COLETA_SITUACAO_LABEL,
   PROSPECCAO_FONTE_LABEL,
+  PROSPECCAO_MEI_LABEL,
+  PROSPECCAO_PORTE_LABEL,
+  type ProspeccaoMei,
+  type ProspeccaoPorte,
   type ProspeccaoCnae,
   type ProspeccaoLimites,
   type ProspeccaoColeta,
@@ -18,6 +22,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -73,6 +79,25 @@ function resumo(nomes: string[], max = 2) {
   return `${nomes.slice(0, max).join(", ")} e mais ${nomes.length - max}`;
 }
 
+const OPCOES_PORTE = (Object.keys(PROSPECCAO_PORTE_LABEL) as ProspeccaoPorte[]).map((p) => ({
+  value: p,
+  label: PROSPECCAO_PORTE_LABEL[p],
+}));
+
+/** "Sem MEI · Microempresa, Pequeno porte · com rua" — vazio quando sem filtro. */
+function resumoClassificacao(f: ProspeccaoColeta["filtros"]) {
+  const partes: string[] = [];
+  if (f.mei && f.mei !== "todas") partes.push(PROSPECCAO_MEI_LABEL[f.mei]);
+  if (f.portes?.length) partes.push(f.portes.map((p) => PROSPECCAO_PORTE_LABEL[p]).join(", "));
+  if (f.ruas?.length) partes.push(`rua: ${f.ruas.join(", ")}`);
+  if (f.ceps?.length) partes.push(`CEP: ${f.ceps.join(", ")}`);
+  if (f.comEndereco) partes.push("com rua");
+  if (f.comContato) partes.push("com contato");
+  if (f.abertaDesde)
+    partes.push(`aberta desde ${f.abertaDesde.split("-").reverse().join("/")}`);
+  return partes.join(" · ");
+}
+
 const COR_SITUACAO: Record<ProspeccaoColeta["situacao"], string> = {
   rodando: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
   concluida: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
@@ -86,6 +111,19 @@ export default function ProspeccaoPage() {
   const [uf, setUf] = useState("MS");
   const [municipios, setMunicipios] = useState<string[]>([]);
   const [cnaes, setCnaes] = useState<string[]>([]);
+  const [mei, setMei] = useState<ProspeccaoMei>("todas");
+  const [portes, setPortes] = useState<string[]>([]);
+  const [comEndereco, setComEndereco] = useState(false);
+  const [comContato, setComContato] = useState(false);
+  const [abertaDesde, setAbertaDesde] = useState("");
+  const [ruasTexto, setRuasTexto] = useState("");
+  const [cepsTexto, setCepsTexto] = useState("");
+  // Separados por vírgula ou ponto e vírgula; CEP só com dígitos.
+  const ruas = ruasTexto.split(/[;,]/).map((r) => r.trim()).filter(Boolean);
+  const ceps = cepsTexto
+    .split(/[;,\s]+/)
+    .map((c) => c.replace(/\D/g, ""))
+    .filter(Boolean);
 
   const municipiosQuery = useQuery({
     queryKey: ["prospeccao", "municipios", uf],
@@ -139,7 +177,18 @@ export default function ProspeccaoPage() {
     mutationFn: () =>
       apiFetch<{ id: string }>("/leads/prospeccao/coletas", {
         method: "POST",
-        body: { uf, municipios, cnaes },
+        body: {
+          uf,
+          municipios,
+          cnaes,
+          mei,
+          portes,
+          ruas,
+          ceps,
+          comEndereco,
+          comContato,
+          abertaDesde: abertaDesde || null,
+        },
       }),
     onSuccess: () => {
       toast.success("Coleta iniciada — acompanhe o progresso abaixo.");
@@ -214,6 +263,77 @@ export default function ProspeccaoPage() {
               </div>
             </div>
 
+            <div className="grid gap-3 md:grid-cols-[10rem_1fr_10rem]">
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">MEI</p>
+                <Select value={mei} onValueChange={(v) => setMei(v as ProspeccaoMei)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(PROSPECCAO_MEI_LABEL) as ProspeccaoMei[]).map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {PROSPECCAO_MEI_LABEL[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">Porte</p>
+                <FilterMultiSelect
+                  value={portes}
+                  onChange={setPortes}
+                  options={OPCOES_PORTE}
+                  placeholder="Todos os portes"
+                  searchPlaceholder="Buscar porte…"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">Aberta desde</p>
+                <Input
+                  type="date"
+                  value={abertaDesde}
+                  onChange={(e) => setAbertaDesde(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">Ruas (parte do nome, separadas por vírgula)</p>
+                <Input
+                  value={ruasTexto}
+                  onChange={(e) => setRuasTexto(e.target.value)}
+                  placeholder="Ex.: Afonso Pena, Getúlio Vargas"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  CEPs (completo ou o começo da faixa, separados por vírgula)
+                </p>
+                <Input
+                  value={cepsTexto}
+                  onChange={(e) => setCepsTexto(e.target.value)}
+                  placeholder="Ex.: 79002, 79190-000"
+                  inputMode="numeric"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={comEndereco} onCheckedChange={(v) => setComEndereco(v === true)} />
+                Só com rua no endereço
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={comContato} onCheckedChange={(v) => setComContato(v === true)} />
+                Só com telefone ou e-mail
+              </label>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Quase toda empresa sem rua no endereço é MEI. Os leads importados recebem a
+              coordenada do mapa: exata pela rua; sem rua, a aproximada do bairro ou da cidade.
+            </p>
+
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 onClick={() => coletar.mutate()}
@@ -267,6 +387,7 @@ export default function ProspeccaoPage() {
                     <TableHead className="text-right">Já clientes</TableHead>
                     <TableHead className="text-right">Já leads</TableHead>
                     <TableHead className="text-right">Inativas</TableHead>
+                    <TableHead className="text-right">Fora do filtro</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -287,6 +408,11 @@ export default function ProspeccaoPage() {
                             1,
                           )}
                         </span>
+                        {resumoClassificacao(c.filtros) && (
+                          <span className="block text-muted-foreground">
+                            {resumoClassificacao(c.filtros)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="min-w-40 whitespace-normal">
                         <span
@@ -323,6 +449,9 @@ export default function ProspeccaoPage() {
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
                         {numero(c.inativos)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {numero(c.foraDoFiltro)}
                       </TableCell>
                     </TableRow>
                   ))}

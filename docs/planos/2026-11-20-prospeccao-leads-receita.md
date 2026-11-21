@@ -255,3 +255,56 @@ plataforma.** Consequências:
   na VPS.
 - **Os estados mantidos são parametrizáveis** em Administração > Base da Receita (não
   fixos no código nem na stack). A situação (só ativas) segue o mesmo caminho.
+
+## Filtros da coleta e coordenadas do lead (pedido de 21/11)
+
+**Pedido do usuário:** gerar leads com filtros (CNAE, porte, cidade, rua, CEP e MEI) e
+pôr coordenadas no lead para ver por região no mapa.
+
+**O que a base traz:** a Receita **não tem coordenadas**, só o endereço. Na base de
+MS + MT, **578.932 das 969.239 empresas (60%) vêm sem rua**, só com CEP, bairro e
+município. **468 mil delas são MEI.** Por isso o filtro de MEI é o que mais melhora o
+mapa.
+
+**Feito em 21/11:**
+- Filtros da coleta, além de UF, municípios e CNAE: **MEI** (todas, sem MEI ou só
+  MEI), **porte** (micro, pequeno, demais, não informado), **ruas** (parte do nome,
+  sem acento nem caixa), **CEPs** (completo ou o começo da faixa), **só com rua**, **só
+  com telefone ou e-mail** e **aberta desde**. A fonte só busca por UF, município e
+  CNAE, então os filtros valem sobre o que ela devolve. A contagem "Fora do filtro"
+  entra no resumo da coleta.
+- O lead guarda `mei` e `coordenadaAproximada`, e a coleta guarda `foraDoFiltro`
+  (migration `20261121130000_leads_filtros_coordenada_aproximada`, com backfill do MEI
+  a partir do JSON da Receita).
+- **Coordenadas ao fim da coleta:** os importados entram no lote de Geolocalização
+  sozinhos. Isso respeita o liga/desliga e o limite por execução; o que sobrar fica
+  para o botão do lote.
+  - Lead com rua: coordenada exata, pela regra do cliente.
+  - Lead sem rua, ou com rua que o serviço não achou: coordenada **aproximada** do
+    bairro e, se o bairro não for achado, do centro da cidade. A consulta é feita uma
+    vez por bairro e serve para todos os leads dele.
+  - **Decisão do usuário (21/11):** a aproximada vale só para lead. O cliente continua
+    só com a coordenada do imóvel ou da rua.
+  - No mapa, o lead aproximado aparece mais apagado, com contorno tracejado e o aviso
+    no balão.
+  - Pin posto à mão, ou endereço corrigido que acha a coordenada exata, tira a marca
+    de aproximada.
+- **Teste em dev** (Maracaju × restaurantes, "Sem MEI"): lidas 67, 3 já clientes, 20
+  MEI fora do filtro, 44 importadas. As coordenadas foram testadas com o Nominatim,
+  ligado temporariamente para a RCG de dev e desligado depois.
+
+## Mapa de leads no CRM (pedido de 21/11) — proposta, aguardando decisões
+
+**Pedido:** um mapa no módulo CRM para trabalhar os leads e gerar novos.
+
+Proposta, para conferir com o usuário:
+- **CRM > Mapa de Leads**, com leads exatos e aproximados e, como referência, os
+  clientes da carteira numa camada clara. Cor por situação, temperatura ou vendedor.
+  Filtros por situação, vendedor, origem, CNAE, MEI, porte e município.
+- **Trabalhar:** clicar no lead abre o resumo com telefone, CNAE e ações (assumir,
+  atividade, WhatsApp, orçamento). Selecionar uma área (retângulo ou polígono)
+  distribui os leads dela para um vendedor, o que adianta a fase 4.
+- **Gerar:** um painel com o mesmo formulário da Prospecção. Os municípios podem ser
+  escolhidos clicando no mapa. A busca **não** pode ser por área desenhada, porque a
+  Receita não tem coordenadas: a área só filtra o que já foi coletado e geocodificado.
+  Para gerar numa região, o caminho é município, CEP ou rua.

@@ -55,10 +55,15 @@ function iconeDoPin(cor: string, bloqueado: boolean, selecionado = false) {
  * Lead tem outro formato (balão quadrado com estrela), não só outra cor: dá
  * para distinguir de cliente mesmo com as cores parecidas.
  */
-function iconeDoLead() {
+function iconeDoLead(aproximado = false) {
+  // Aproximado (bairro/cidade, lead sem rua): mesmo formato, mais apagado e
+  // com contorno tracejado — mostra a região, não a porta.
+  const contorno = aproximado
+    ? `stroke="${COR_LEAD}" stroke-width="1.5" stroke-dasharray="3 2" fill-opacity="0.45"`
+    : 'stroke="#fff" stroke-width="1.5"';
   return L.divIcon({
     className: "",
-    html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="33" viewBox="0 0 26 33"><path d="M3 1h20a2 2 0 0 1 2 2v19a2 2 0 0 1-2 2h-6l-4 8-4-8H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="${COR_LEAD}" stroke="#fff" stroke-width="1.5"/><polygon points="13,5.5 15,10.2 20,10.6 16.2,13.9 17.4,18.8 13,16.2 8.6,18.8 9.8,13.9 6,10.6 11,10.2" fill="#fff"/></svg>`,
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="33" viewBox="0 0 26 33"><path d="M3 1h20a2 2 0 0 1 2 2v19a2 2 0 0 1-2 2h-6l-4 8-4-8H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="${COR_LEAD}" ${contorno}/><polygon points="13,5.5 15,10.2 20,10.6 16.2,13.9 17.4,18.8 13,16.2 8.6,18.8 9.8,13.9 6,10.6 11,10.2" fill="#fff"/></svg>`,
     iconSize: [26, 33],
     iconAnchor: [13, 32],
     popupAnchor: [0, -29],
@@ -269,6 +274,7 @@ export default function MapaClientesLeaflet({
   onAbrirPosicao: (clienteId: string) => void;
 }) {
   const iconeLead = useMemo(() => iconeDoLead(), []);
+  const iconeLeadAproximado = useMemo(() => iconeDoLead(true), []);
   const [selecionado, setSelecionado] = useState<PosicaoClienteMapaPin | null>(null);
   const grupoDe = useMemo(
     () => new Map(itens.map((i) => [i.pin.id, { cor: i.cor, rotulo: i.rotuloGrupo }])),
@@ -363,7 +369,7 @@ export default function MapaClientesLeaflet({
         <Marker
           key={`lead-${l.id}`}
           position={[l.latitude, l.longitude]}
-          icon={iconeLead}
+          icon={l.aproximada ? iconeLeadAproximado : iconeLead}
           title={l.empresaInformada ?? l.nome ?? l.telefone ?? undefined}
         >
           <Popup>
@@ -380,6 +386,11 @@ export default function MapaClientesLeaflet({
                 <p className="text-muted-foreground">
                   {l.municipio}
                   {l.uf ? ` - ${l.uf}` : ""}
+                </p>
+              )}
+              {l.aproximada && (
+                <p className="text-amber-700 dark:text-amber-400">
+                  Localização aproximada (bairro ou cidade): a Receita não informa a rua.
                 </p>
               )}
               {l.interesse && <p>{l.interesse}</p>}

@@ -197,6 +197,8 @@ export type PosicaoClienteMapaLead = {
   uf: string | null;
   latitude: number;
   longitude: number;
+  /** Coordenada do bairro/cidade (lead da Receita sem rua), não do imóvel. */
+  aproximada: boolean;
 };
 
 export type PosicaoClienteMapa = {

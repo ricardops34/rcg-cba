@@ -20,6 +20,6 @@ import { GeocodificacaoLoteService } from './geocodificacao-lote.service';
     GeocodificacaoLoteService,
     ClienteAlteracoesService,
   ],
-  exports: [GeocodificacaoService],
+  exports: [GeocodificacaoService, GeocodificacaoLoteService],
 })
 export class GeocodificacaoModule {}

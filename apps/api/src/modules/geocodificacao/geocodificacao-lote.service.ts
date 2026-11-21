@@ -62,7 +62,12 @@ export function filtroPendentes(
   };
 }
 
-/** Lead aberto, sem coordenada e com endereço (mesma regra do cliente). */
+/**
+ * Lead aberto, sem coordenada, com município e UF. Diferente do cliente, a rua
+ * não é exigida: sem ela (quase sempre MEI da Receita) o lead recebe a
+ * coordenada aproximada do bairro ou da cidade, marcada como tal — para ver a
+ * região no mapa (decisão do usuário, 21/11/2026).
+ */
 export function filtroLeadsPendentes(
   empresaId: string,
   incluirNaoEncontrados: boolean,
@@ -72,8 +77,6 @@ export function filtroLeadsPendentes(
     situacao: { in: ['novo' as const, 'em_atendimento' as const] },
     OR: FILTRO_COORDENADA_VAZIA,
     AND: [
-      { endereco: { not: null } },
-      { endereco: { not: '' } },
       { municipio: { not: null } },
       { municipio: { not: '' } },
       { uf: { not: null } },
@@ -240,6 +243,54 @@ export class GeocodificacaoLoteService {
     return situacao;
   }
 
+  /**
+   * Coordenadas dos leads que uma coleta da Prospecção acabou de importar,
+   * sem ninguém clicar no lote. Respeita o liga/desliga e o limite por
+   * execução de Administração > Geolocalização; o que passar do limite, ou
+   * chegar com outro lote rodando, fica para o botão do lote. Nunca lança:
+   * a coleta já terminou e não pode virar erro por causa do mapa.
+   */
+  async coordenadasDaColeta(
+    empresaId: string,
+    autorId: string,
+    coletaId: string,
+  ) {
+    try {
+      if (this.situacao(empresaId).rodando || this.iniciando.has(empresaId))
+        return;
+      const cfg = await this.geo.config(empresaId);
+      if (!this.geo.habilitado(cfg)) return;
+      const leads = await this.prisma.withTenant(empresaId, (tx) =>
+        tx.lead.findMany({
+          where: { ...filtroLeadsPendentes(empresaId, false), coletaId },
+          orderBy: { createdAt: 'asc' },
+          take: cfg.loteLimite,
+          select: SELECT_ENDERECO,
+        }),
+      );
+      if (leads.length === 0) return;
+      const situacao: GeocodificacaoLoteSituacao = {
+        ...SITUACAO_VAZIA,
+        rodando: true,
+        iniciadoEm: new Date().toISOString(),
+        total: leads.length,
+      };
+      this.situacoes.set(empresaId, situacao);
+      await this.executar(
+        empresaId,
+        autorId,
+        cfg,
+        leads.map((l) => ({ ...l, tipo: 'lead' as const })),
+        situacao,
+        new Map(),
+      );
+    } catch (erro) {
+      this.logger.warn(
+        `Coordenadas da coleta ${coletaId} não consultadas: ${(erro as Error).message}`,
+      );
+    }
+  }
+
   private async executar(
     empresaId: string,
     autorId: string,
@@ -249,13 +300,47 @@ export class GeocodificacaoLoteService {
     prontas: Map<string, RespostaGeo>,
   ) {
     let falhasSeguidas = 0;
+    // Uma consulta aproximada por bairro: os MEIs de um bairro dividem o ponto.
+    const aproximadas = new Map<string, RespostaGeo>();
     try {
       for (const item of itens) {
-        if (!textoDoEndereco(item)) {
+        const temRua = !!textoDoEndereco(item);
+        if (!temRua && item.tipo === 'cliente') {
           s.processados++;
           continue;
         }
-        const r = prontas.get(item.id) ?? (await this.geo.consultar(cfg, item));
+        let r: RespostaGeo = temRua
+          ? (prontas.get(item.id) ?? (await this.geo.consultar(cfg, item)))
+          : { tipo: 'nao_encontrado', enderecoFormatado: null, precisao: null };
+        // Lead sem rua, ou com rua que o serviço não achou: o bairro/cidade.
+        let aproximada = false;
+        if (item.tipo === 'lead' && r.tipo === 'nao_encontrado') {
+          const chave = [item.bairro, item.municipio, item.uf]
+            .map((v) => (v ?? '').trim().toUpperCase())
+            .join('|');
+          let a = aproximadas.get(chave);
+          if (!a) {
+            a = await this.geo.consultarAproximado(cfg, item);
+            if (a.tipo !== 'erro') aproximadas.set(chave, a);
+          }
+          // Bairro que o serviço não conhece ("VIVARE"): vale o centro da cidade.
+          if (a.tipo === 'nao_encontrado' && (item.bairro ?? '').trim()) {
+            const chaveCidade = `|${chave.split('|').slice(1).join('|')}`;
+            let c = aproximadas.get(chaveCidade);
+            if (!c) {
+              c = await this.geo.consultarAproximado(cfg, {
+                municipio: item.municipio,
+                uf: item.uf,
+              });
+              if (c.tipo !== 'erro') aproximadas.set(chaveCidade, c);
+            }
+            a = c;
+          }
+          if (a.tipo !== 'nao_encontrado') {
+            r = a;
+            aproximada = a.tipo === 'encontrado';
+          }
+        }
         if (r.tipo === 'erro') {
           s.erros++;
           s.processados++;
@@ -268,6 +353,7 @@ export class GeocodificacaoLoteService {
           continue;
         }
         falhasSeguidas = 0;
+        const final = r;
         try {
           await this.prisma.withTenant(empresaId, async (tx) => {
             // Lead não vai ao ERP nem tem fila de alterações: grava direto.
@@ -275,14 +361,19 @@ export class GeocodificacaoLoteService {
               await tx.lead.update({
                 where: { id: item.id },
                 data: {
-                  ...(r.tipo === 'encontrado'
-                    ? { latitude: r.latitude, longitude: r.longitude }
+                  ...(final.tipo === 'encontrado'
+                    ? {
+                        latitude: final.latitude,
+                        longitude: final.longitude,
+                        coordenadaAproximada: aproximada,
+                      }
                     : {}),
                   coordenadasConsultadasEm: new Date(),
                 },
               });
               return;
             }
+            const r = final;
             if (r.tipo === 'encontrado') {
               await this.alteracoes.registrar(tx, {
                 empresaId,
@@ -303,7 +394,7 @@ export class GeocodificacaoLoteService {
               data: { coordenadasConsultadasEm: new Date() },
             });
           });
-          if (r.tipo === 'encontrado') s.encontrados++;
+          if (final.tipo === 'encontrado') s.encontrados++;
           else s.naoEncontrados++;
         } catch (erro) {
           s.erros++;
