@@ -2087,7 +2087,7 @@ carga na VPS (ver "Dump da base para a VPS", abaixo).
    2026-11-21); cada estado a mais soma na proporção das empresas dele. A carga escreve
    no Postgres da plataforma por ~40 min: rodar fora do horário de uso.
 
-### Dump da base para a VPS **[escrito em 2026-11-21]**
+### Dump da base para a VPS **[gerado e testado em dev, 2026-11-21]**
 
 Gerar em dev, com a base carregada e nenhuma carga rodando:
 
@@ -2100,6 +2100,17 @@ docker cp plataforma-comercial-dev-postgres-1:/tmp/minha_receita.dump C:/VPS/dum
 
 `--no-owner --no-privileges`: em dev a dona é a role `plataforma`; na VPS as tabelas
 ficam com quem restaura (`minha_receita`).
+
+**Dump de 2026-11-21:** `C:VPSdumpsminha_receita_MS-MT_2026-11.dump`, **fora do
+repositório e fora de commit** (decisão do usuário). Conteúdo e verificação:
+- mês 2026-11, MS e MT só ativas: 969.239 empresas, 79 + 142 municípios, todos com
+  IBGE;
+- 243 MB (o banco tem 2,3 GB); SHA-256
+  `FAFC1B73F5A4BEE050EB4D4934399CC0B2A8B0569EDA7B7C8687D3E639075773`;
+- testado num Postgres 16 limpo, restaurado pela role `minha_receita`, sem
+  superusuário: `pg_restore` em 90 s, as 8 tabelas com dona `minha_receita`;
+- a imagem da API consultou o banco restaurado: Boa Esperança do Norte (5101837)
+  devolveu 606 empresas.
 
 Levar o arquivo ao host da VPS pelo **WinSCP**, o caminho que o usuário usa
 (confirmado em 2026-11-21), por exemplo para `/tmp`. Restaurar com o banco do
