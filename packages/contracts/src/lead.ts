@@ -250,3 +250,59 @@ export interface LeadContexto {
   /** Vendedor do usuário, para "Assumir" o lead que recebeu. */
   vendedorId: string | null;
 }
+
+/** Filtros do Mapa de Leads (GET /leads/mapa). */
+export const leadMapaQuerySchema = z.object({
+  /** Vazio = abertos (novo e em atendimento). */
+  situacao: leadSituacaoSchema.optional(),
+  /** Um vendedor, ou "fila" para os sem dono. */
+  vendedorId: z.union([z.string().uuid(), z.literal("fila")]).optional(),
+  origem: leadOrigemSchema.optional(),
+  temperatura: leadTemperaturaSchema.optional(),
+  mei: z.enum(["sim", "nao"]).optional(),
+  assumido: z.enum(["sim", "nao"]).optional(),
+  uf: z.string().trim().toUpperCase().length(2).optional(),
+  municipio: z.string().trim().max(100).optional(),
+  /** CNAE principal: o código inteiro (7 dígitos) ou o começo (classe, grupo). */
+  cnae: z.string().trim().regex(/^\d{2,7}$/).optional(),
+});
+export type LeadMapaQuery = z.infer<typeof leadMapaQuerySchema>;
+
+export interface LeadMapa {
+  id: string;
+  titulo: string;
+  telefone: string | null;
+  vendedorId: string | null;
+  vendedorNome: string | null;
+  assumidoEm: string | null;
+  primeiroAtendimentoEm: string | null;
+  situacao: LeadSituacao;
+  temperatura: LeadTemperatura;
+  origem: LeadOrigem;
+  latitude: number;
+  longitude: number;
+  /** Coordenada do bairro/cidade (sem rua), não do imóvel. */
+  aproximada: boolean;
+  bairro: string | null;
+  municipio: string | null;
+  uf: string | null;
+  cnae: string | null;
+  mei: boolean | null;
+  porte: string | null;
+}
+
+export interface LeadMapaResultado {
+  leads: LeadMapa[];
+  /** Do mesmo filtro, sem coordenada (não aparecem no mapa). */
+  semCoordenada: number;
+  /** Mais leads que o limite: o mapa mostra só os primeiros. */
+  limitado: boolean;
+}
+
+/** Distribuição em lote (área selecionada no mapa). Só a supervisão. */
+export const leadDistribuirSchema = z.object({
+  leadIds: z.array(z.string().uuid()).min(1).max(2000),
+  /** `null` devolve à fila. */
+  vendedorId: z.string().uuid().nullable(),
+});
+export type LeadDistribuir = z.infer<typeof leadDistribuirSchema>;

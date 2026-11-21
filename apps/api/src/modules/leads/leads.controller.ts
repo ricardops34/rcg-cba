@@ -16,7 +16,12 @@ import {
 } from '@nestjs/swagger';
 import { LEAD_EXAMPLE } from '@plataforma/contracts';
 import { LeadsService } from './leads.service';
-import { LeadAtualizarDto, LeadQueryDto } from './dto/lead.dto';
+import {
+  LeadAtualizarDto,
+  LeadDistribuirDto,
+  LeadMapaQueryDto,
+  LeadQueryDto,
+} from './dto/lead.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -71,6 +76,37 @@ export class LeadsController {
   @Get('contexto')
   contexto(@CurrentUser() user: AuthenticatedUser) {
     return this.service.contexto(user.empresaAtivaId, user);
+  }
+
+  @ApiOperation({
+    summary: 'Mapa de Leads',
+    description:
+      'Leads com coordenada, no recorte de quem vê (a supervisão vê todos; o ' +
+      'vendedor, os dele). Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get('mapa')
+  mapa(
+    @Query() query: LeadMapaQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.mapa(user.empresaAtivaId, user, query);
+  }
+
+  @ApiOperation({
+    summary: 'Distribuir leads em lote',
+    description:
+      'Entrega vários leads (área do mapa) a um vendedor, ou devolve à fila ' +
+      '(`vendedorId: null`). Só a supervisão: a API recusa para quem não tem ' +
+      'equipe. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post('distribuir')
+  distribuir(
+    @Body() dto: LeadDistribuirDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.distribuirEmLote(user.empresaAtivaId, user, dto);
   }
 
   @ApiOperation({

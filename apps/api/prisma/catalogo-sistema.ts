@@ -398,6 +398,17 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'leads',
     moduloId: MODULO.crm,
   },
+  // Mapa para trabalhar os leads (decisão de 21/11/2026: "o mapa é para
+  // todos"). O vendedor vê os dele; distribuir e gerar ficam com a supervisão,
+  // pela API. Espelha a migration 20261121150000_mapa_leads.
+  {
+    id: 'seed-menu-mapa-leads',
+    nome: 'Mapa de Leads',
+    rota: '/comercial/mapa-leads',
+    icone: 'map-pinned',
+    codigo: 'mapa-leads',
+    moduloId: MODULO.crm,
+  },
   // Coletar empresas na base da Receita para virar lead (20/11/2026,
   // docs/planos/2026-11-20-prospeccao-leads-receita.md). Supervisor, Gerente,
   // Diretor e administradores; espelha a migration 20261120230000_prospeccao_leads.
@@ -898,9 +909,12 @@ export const VENDEDOR_PERMISSOES: Record<string, Acao[]> = {
   // A linha do tempo do próprio atendimento. Só 'visualizar' porque não há o
   // que cadastrar: a tela lê as Atividades que os outros módulos gravam.
   'meus-atendimentos': ['visualizar'],
-  // O vendedor ve os leads que lhe foram entregues; distribuir e da supervisao
-  // (ver SUPERVISAO_PERMISSOES).
-  leads: ['visualizar'],
+  // O vendedor vê os leads que lhe foram entregues e os trabalha: assume,
+  // completa dados (CNPJ, endereço), descarta. Distribuir é da supervisão — a
+  // API recusa para quem não tem equipe (LeadsService, decisão de 21/11/2026).
+  // Espelha a migration 20261121150000_mapa_leads.
+  leads: ['visualizar', 'editar'],
+  'mapa-leads': ['visualizar'],
   // Assistente de IA. `agente` é obrigatória: sem ela o ícone do assistente não
   // aparece para ninguém. As três seguintes não são detalhe — o catálogo de
   // ferramentas enviado ao modelo é filtrado pela permissão do usuário

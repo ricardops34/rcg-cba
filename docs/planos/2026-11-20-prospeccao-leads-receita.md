@@ -346,3 +346,26 @@ Proposta, para conferir com o usuário:
    no histórico, e a primeira marca o primeiro atendimento.
 4. **CRM > Mapa de Leads:** mapa para todos, com filtros e ações no balão. Para quem
    distribui: selecionar uma área e distribuir, e o painel de coleta.
+
+### Andamento das fatias (21/11)
+
+- **Fatia 1, histórico e regras de dono:** feita (`fda54ce4`), migration
+  `20261121140000_lead_eventos`. `assumidoEm` passou a ser "o vendedor pegou". O
+  valor antigo, que era o momento da distribuição, virou um evento `distribuido`.
+- **Fatia 2, CNPJ → base da Receita:** feita (`555fc5e0`). Testada em dev com a base
+  própria: um lead manual recebeu razão social, porte, endereço e 21 CNAEs.
+- **Fatia 3, ações:** feita (`ee398d04`). A atividade lançada no lead gerou o
+  "primeiro atendimento" no histórico (testado em dev).
+- **Fatia 4, Mapa de Leads:** feita. Rota `/comercial/mapa-leads`, rotina
+  `mapa-leads` (migration `20261121150000_mapa_leads`).
+  - Na mesma migration, o **Vendedor ganhou `leads.editar`**, para assumir,
+    completar dados e descartar. Distribuir continua recusado pela API.
+  - `GET /leads/mapa` (até 5.000 pontos) e `POST /leads/distribuir` (área
+    desenhada com o Geoman; aviso único ao vendedor).
+  - "Gerar leads" abre o formulário da coleta (`ColetaLeadsForm`, o mesmo da tela
+    de Prospecção).
+  - Conferido em dev, logado: o mapa com os 44 leads de Maracaju e a tela de Leads
+    com as ações.
+- **Falta:** conferência visual de quem usa (clique no lead, desenho da área,
+  distribuir); publicar; ligar a geolocalização na produção, senão os leads ficam
+  sem ponto.

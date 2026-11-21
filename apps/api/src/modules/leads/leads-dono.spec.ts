@@ -317,3 +317,33 @@ describe('LeadsService — dono do lead', () => {
     });
   });
 });
+
+describe('LeadsService — distribuição em lote', () => {
+  it('vendedor sem equipe não distribui', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]);
+    const { service } = montar(leadBase(), {
+      vendedorDoUsuario: RUBENS,
+      subordinados: 0,
+    });
+    await expect(
+      service.distribuirEmLote(EMPRESA, usuario('u-rubens', 'Rubens'), {
+        leadIds: ['lead-1'],
+        vendedorId: RUBENS,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('supervisor não entrega a vendedor fora da equipe', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS, 'sup']);
+    const { service } = montar(leadBase(), {
+      vendedorDoUsuario: 'sup',
+      subordinados: 1,
+    });
+    await expect(
+      service.distribuirEmLote(EMPRESA, usuario('u-sup', 'Gabriel'), {
+        leadIds: ['lead-1'],
+        vendedorId: 'vend-de-outra-equipe',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Lead } from '@prisma/client';
+import type { Lead, Prisma } from '@prisma/client';
 import {
   PrismaService,
   type TenantTx,
@@ -26,6 +26,9 @@ import {
   LEAD_EVENTO_LABEL,
   type LeadAtualizar,
   type LeadContexto,
+  type LeadDistribuir,
+  type LeadMapaQuery,
+  type LeadMapaResultado,
   type LeadQuery,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -39,6 +42,9 @@ const CAMPOS_ENDERECO_LEAD = [
   'latitude',
   'longitude',
 ] as const;
+
+/** Pontos no Mapa de Leads; o resto fica na contagem. */
+const LIMITE_MAPA = 5000;
 
 /** "12.345.678/0001-90". */
 const cnpjFormatado = (d: string) =>
@@ -551,6 +557,197 @@ export class LeadsService {
         vendedorId: vendedor?.id ?? null,
       };
     });
+  }
+
+  /**
+   * Mapa de Leads: os leads com coordenada, no recorte de quem vê (quem
+   * distribui vê todos; o vendedor, os dele). Até LIMITE_MAPA pontos; o resto
+   * fica na contagem.
+   */
+  async mapa(
+    empresaId: string,
+    user: AuthenticatedUser,
+    query: LeadMapaQuery,
+  ): Promise<LeadMapaResultado> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const distribui = await this.distribui(tx, empresaId, user, escopo);
+      const where: Prisma.LeadWhereInput = {
+        empresaId,
+        situacao: query.situacao ?? { in: ['novo', 'em_atendimento'] },
+        ...(query.origem ? { origem: query.origem } : {}),
+        ...(query.temperatura ? { temperatura: query.temperatura } : {}),
+        ...(query.mei ? { mei: query.mei === 'sim' } : {}),
+        ...(query.assumido
+          ? { assumidoEm: query.assumido === 'sim' ? { not: null } : null }
+          : {}),
+        ...(query.uf ? { uf: query.uf } : {}),
+        ...(query.municipio
+          ? { municipio: { equals: query.municipio, mode: 'insensitive' } }
+          : {}),
+        ...(query.cnae
+          ? {
+              cnaes: {
+                some: { principal: true, codigo: { startsWith: query.cnae } },
+              },
+            }
+          : {}),
+        AND: [
+          // Quem não distribui só vê os seus.
+          distribui ? {} : { vendedorId: { in: escopo ?? [] } },
+          query.vendedorId === 'fila'
+            ? { vendedorId: null }
+            : query.vendedorId
+              ? { vendedorId: query.vendedorId }
+              : {},
+        ],
+      };
+      const comCoordenada: Prisma.LeadWhereInput = {
+        ...where,
+        latitude: { not: null },
+        longitude: { not: null },
+        NOT: { latitude: 0, longitude: 0 },
+      };
+      const [linhas, total, comCoord] = await Promise.all([
+        tx.lead.findMany({
+          where: comCoordenada,
+          select: {
+            id: true,
+            nome: true,
+            empresaInformada: true,
+            nomeFantasia: true,
+            razaoSocial: true,
+            telefone: true,
+            vendedorId: true,
+            assumidoEm: true,
+            primeiroAtendimentoEm: true,
+            situacao: true,
+            temperatura: true,
+            origem: true,
+            latitude: true,
+            longitude: true,
+            coordenadaAproximada: true,
+            bairro: true,
+            municipio: true,
+            uf: true,
+            mei: true,
+            porte: true,
+            cnaes: {
+              where: { principal: true },
+              select: { descricao: true, codigo: true },
+              take: 1,
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: LIMITE_MAPA,
+        }),
+        tx.lead.count({ where }),
+        tx.lead.count({ where: comCoordenada }),
+      ]);
+      const nomes = await this.nomesVendedores(tx, empresaId, [
+        ...new Set(linhas.map((l) => l.vendedorId)),
+      ]);
+      return {
+        leads: linhas.map((l) => ({
+          id: l.id,
+          titulo:
+            l.empresaInformada ||
+            l.nomeFantasia ||
+            l.razaoSocial ||
+            l.nome ||
+            'Sem nome',
+          telefone: l.telefone,
+          vendedorId: l.vendedorId,
+          vendedorNome: l.vendedorId ? (nomes.get(l.vendedorId) ?? null) : null,
+          assumidoEm: l.assumidoEm?.toISOString() ?? null,
+          primeiroAtendimentoEm: l.primeiroAtendimentoEm?.toISOString() ?? null,
+          situacao: l.situacao,
+          temperatura: l.temperatura,
+          origem: l.origem,
+          latitude: l.latitude!,
+          longitude: l.longitude!,
+          aproximada: l.coordenadaAproximada,
+          bairro: l.bairro,
+          municipio: l.municipio,
+          uf: l.uf,
+          cnae: l.cnaes[0]?.descricao ?? l.cnaes[0]?.codigo ?? null,
+          mei: l.mei,
+          porte: l.porte,
+        })),
+        semCoordenada: total - comCoord,
+        limitado: comCoord > LIMITE_MAPA,
+      };
+    });
+  }
+
+  /**
+   * Distribuição em lote (área selecionada no Mapa de Leads). Só quem
+   * distribui; cada lead que muda de dono grava distribuição e histórico, e o
+   * vendedor recebe **um** aviso com a quantidade.
+   */
+  async distribuirEmLote(
+    empresaId: string,
+    user: AuthenticatedUser,
+    input: LeadDistribuir,
+  ) {
+    return this.prisma.withTenant(
+      empresaId,
+      async (tx) => {
+        const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+        if (!(await this.distribui(tx, empresaId, user, escopo)))
+          throw new ForbiddenException('Só a supervisão distribui leads.');
+        if (
+          input.vendedorId &&
+          escopo !== null &&
+          !escopo.includes(input.vendedorId)
+        )
+          throw new ForbiddenException('Vendedor fora da sua equipe.');
+        const leads = await tx.lead.findMany({
+          where: {
+            empresaId,
+            id: { in: input.leadIds },
+            situacao: { in: ['novo', 'em_atendimento'] },
+          },
+        });
+        let distribuidos = 0;
+        for (const antes of leads) {
+          if (antes.vendedorId === input.vendedorId) continue;
+          const depois = await tx.lead.update({
+            where: { id: antes.id },
+            data: {
+              vendedorId: input.vendedorId,
+              assumidoPor: null,
+              assumidoEm: null,
+              situacao: input.vendedorId ? 'em_atendimento' : 'novo',
+            },
+          });
+          await this.registrarMudancas(tx, empresaId, user, antes, depois);
+          distribuidos++;
+        }
+        if (input.vendedorId && distribuidos > 0) {
+          const vendedor = await tx.vendedor.findFirst({
+            where: { id: input.vendedorId, empresaId },
+            select: { usuarioId: true },
+          });
+          if (vendedor?.usuarioId)
+            await registrarNotificacao(tx, {
+              empresaId,
+              usuarioId: vendedor.usuarioId,
+              autorUsuarioId: user.id,
+              tipo: 'lead_novo',
+              titulo:
+                distribuidos === 1
+                  ? '1 lead para você'
+                  : `${distribuidos} leads para você`,
+              descricao: `Distribuídos por ${user.nome} no Mapa de Leads`,
+              rota: '/comercial/mapa-leads',
+              referenciaId: null,
+            });
+        }
+        return { distribuidos, ignorados: input.leadIds.length - distribuidos };
+      },
+      { timeout: 60_000 },
+    );
   }
 
   /** Um lead (sem o retorno bruto da Receita). Mesmo recorte da listagem. */
