@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -9,6 +10,11 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import { registrarEventoLead } from './registrar-evento-lead';
+import {
+  ProspeccaoService,
+  enderecoDaEmpresa,
+  type EmpresaReceita,
+} from './prospeccao.service';
 import {
   buildPaginatedResult,
   paginationToSkipTake,
@@ -34,9 +40,12 @@ const CAMPOS_ENDERECO_LEAD = [
   'longitude',
 ] as const;
 
-/** Campos que, preenchidos ou corrigidos, contam como "dados completados". */
+/** "12.345.678/0001-90". */
+const cnpjFormatado = (d: string) =>
+  d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+
+/** Campos que, preenchidos ou corrigidos, contam como "dados completados" (o CNPJ tem evento próprio). */
 const CAMPOS_DADOS_LEAD = [
-  'cnpj',
   'email',
   'telefone',
   'endereco',
@@ -47,7 +56,6 @@ const CAMPOS_DADOS_LEAD = [
 ] as const;
 
 const ROTULO_CAMPO_LEAD: Record<(typeof CAMPOS_DADOS_LEAD)[number], string> = {
-  cnpj: 'CNPJ',
   email: 'e-mail',
   telefone: 'telefone',
   endereco: 'endereço',
@@ -68,6 +76,7 @@ export class LeadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly geo: GeocodificacaoService,
+    private readonly prospeccao: ProspeccaoService,
   ) {}
 
   /**
@@ -216,7 +225,36 @@ export class LeadsService {
       tx.lead.findFirst({ where: { id, empresaId } }),
     );
     if (!antes) throw new NotFoundException('Lead não encontrado');
-    const geo = await this.geo.aoSalvar(empresaId, antes, input);
+
+    // CNPJ novo: a empresa na base da Receita (HTTP, antes da transação). A
+    // base fora do ar não impede gravar o CNPJ — fica anotado no histórico.
+    const cnpjNovo =
+      input.cnpj !== undefined && input.cnpj !== antes.cnpj
+        ? input.cnpj
+        : undefined;
+    let receita: EmpresaReceita | null = null;
+    let semReceita: string | null = null;
+    if (cnpjNovo) {
+      try {
+        receita = await this.prospeccao.empresaDoCnpj(empresaId, cnpjNovo);
+        if (!receita) semReceita = 'não encontrado na base da Receita';
+      } catch (e) {
+        semReceita = `base da Receita indisponível: ${(e as Error).message}`;
+      }
+    }
+    // O endereço da Receita entra se o lead não tem um (nem veio no PATCH):
+    // é ele que a coordenada procura.
+    const enderecoReceita =
+      receita &&
+      !(input.endereco ?? antes.endereco)?.trim() &&
+      !(input.municipio ?? antes.municipio)?.trim()
+        ? enderecoDaEmpresa(receita)
+        : null;
+    const geo = await this.geo.aoSalvar(
+      empresaId,
+      antes,
+      enderecoReceita ? { ...input, ...enderecoReceita } : input,
+    );
 
     return this.prisma.withTenant(empresaId, async (tx) => {
       const lead = await tx.lead.findFirst({ where: { id, empresaId } });
@@ -249,10 +287,23 @@ export class LeadsService {
       const direcionou =
         input.vendedorId !== undefined && input.vendedorId !== lead.vendedorId;
 
+      // Um CNPJ é um lead só, por empresa; e se já é cliente, o lead é ele.
+      const cliente = cnpjNovo
+        ? await this.conferirCnpj(tx, empresaId, id, cnpjNovo)
+        : null;
+
       const atualizado = await tx.lead.update({
         where: { id },
         data: {
           ...endereco,
+          ...(input.cnpj !== undefined ? { cnpj: input.cnpj } : {}),
+          ...(cliente
+            ? {
+                clienteId: cliente.id,
+                situacao: 'convertido' as const,
+                convertidoEm: new Date(),
+              }
+            : {}),
           ...(geo.coordenadas ?? {}),
           ...(geo.consultou ? { coordenadasConsultadasEm: new Date() } : {}),
           // Coordenada do imóvel (achada pelo endereço ou o pin posto à mão)
@@ -301,7 +352,61 @@ export class LeadsService {
       }
       await this.registrarMudancas(tx, empresaId, user, lead, atualizado);
 
+      if (cnpjNovo) {
+        if (receita)
+          await this.prospeccao.gravarEmpresaNoLead(
+            tx,
+            empresaId,
+            atualizado,
+            receita,
+          );
+        await registrarEventoLead(tx, {
+          empresaId,
+          leadId: id,
+          tipo: 'cnpj_vinculado',
+          usuarioId: user.id,
+          vendedorId: atualizado.vendedorId,
+          descricao: receita
+            ? `${user.nome} informou o CNPJ ${cnpjFormatado(cnpjNovo)}: ${receita.razao_social ?? 'empresa'} — dados da Receita preenchidos`
+            : `${user.nome} informou o CNPJ ${cnpjFormatado(cnpjNovo)} (${semReceita})`,
+        });
+        if (cliente)
+          await registrarEventoLead(tx, {
+            empresaId,
+            leadId: id,
+            tipo: 'convertido',
+            usuarioId: user.id,
+            vendedorId: atualizado.vendedorId,
+            descricao: `O CNPJ já é do cliente ${cliente.razaoSocial ?? ''} — lead ligado a ele`,
+            detalhe: { clienteId: cliente.id },
+          });
+        return tx.lead.findFirst({ where: { id, empresaId } });
+      }
       return atualizado;
+    });
+  }
+
+  /**
+   * CNPJ que já é de outro lead da empresa: recusa (um CNPJ, um lead). Que já
+   * é de um cliente: devolve o cliente, e o lead é ligado a ele.
+   */
+  private async conferirCnpj(
+    tx: TenantTx,
+    empresaId: string,
+    leadId: string,
+    cnpj: string,
+  ) {
+    const outro = await tx.lead.findFirst({
+      where: { empresaId, cnpj, id: { not: leadId } },
+      select: { id: true },
+    });
+    if (outro)
+      throw new ConflictException(
+        'Já existe outro lead com este CNPJ. Trabalhe aquele, ou descarte um dos dois.',
+      );
+    return tx.cliente.findFirst({
+      where: { empresaId, cnpjCpf: cnpj, deletedAt: null },
+      select: { id: true, razaoSocial: true },
     });
   }
 

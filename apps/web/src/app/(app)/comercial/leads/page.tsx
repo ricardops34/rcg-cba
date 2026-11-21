@@ -444,7 +444,7 @@ export default function LeadsPage() {
                         onClick={() => setLeadEndereco(lead)}
                       >
                         <MapPin className="size-4" />
-                        Endereço
+                        Dados
                       </Button>
                       {lead.situacao !== "convertido" && (
                         <Button

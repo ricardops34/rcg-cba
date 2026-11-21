@@ -1,4 +1,8 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { LeadsService } from './leads.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -37,7 +41,13 @@ function leadBase(over: Record<string, unknown> = {}) {
 /** tx falso: guarda o lead em memória e anota o que foi gravado. */
 function montar(
   lead: ReturnType<typeof leadBase>,
-  opcoes: { vendedorDoUsuario: string | null; subordinados: number },
+  opcoes: {
+    vendedorDoUsuario: string | null;
+    subordinados: number;
+    outroLead?: boolean;
+    cliente?: { id: string; razaoSocial: string };
+    receita?: unknown;
+  },
 ) {
   type Dados = { data: Record<string, unknown> };
   const gravados = {
@@ -47,7 +57,15 @@ function montar(
   const ok = <T>(v: T) => Promise.resolve(v);
   const tx = {
     lead: {
-      findFirst: jest.fn(() => ok({ ...lead })),
+      findFirst: jest.fn(({ where }: { where: { id?: unknown } }) =>
+        ok(
+          typeof where.id === 'object'
+            ? opcoes.outroLead
+              ? { id: 'outro' }
+              : null
+            : { ...lead },
+        ),
+      ),
       update: jest.fn(({ data }: Dados) =>
         ok({ ...Object.assign(lead, data) }),
       ),
@@ -68,6 +86,9 @@ function montar(
         ]),
       ),
     },
+    cliente: {
+      findFirst: jest.fn(() => ok(opcoes.cliente ?? null)),
+    },
     leadEvento: {
       create: jest.fn(({ data }: Dados) => ok(gravados.eventos.push(data))),
     },
@@ -83,8 +104,20 @@ function montar(
   const geo = {
     aoSalvar: jest.fn(() => ok({ consultou: false, coordenadas: null })),
   };
-  const service = new LeadsService(prisma as never, geo as never);
-  return { service, gravados, lead };
+  const prospeccao = {
+    empresaDoCnpj: jest.fn(() =>
+      opcoes.receita instanceof Error
+        ? Promise.reject(opcoes.receita)
+        : ok(opcoes.receita ?? null),
+    ),
+    gravarEmpresaNoLead: jest.fn(() => ok(null)),
+  };
+  const service = new LeadsService(
+    prisma as never,
+    geo as never,
+    prospeccao as never,
+  );
+  return { service, gravados, lead, prospeccao };
 }
 
 const usuario = (id: string, nome: string) =>
@@ -196,5 +229,91 @@ describe('LeadsService — dono do lead', () => {
         descricao: 'Rubens completou: bairro, CEP',
       }),
     ]);
+  });
+
+  describe('CNPJ informado', () => {
+    beforeEach(() =>
+      (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]),
+    );
+    const dono = { vendedorDoUsuario: RUBENS, subordinados: 0 };
+
+    it('acha na base da Receita: preenche os dados e registra', async () => {
+      const { service, gravados, prospeccao, lead } = montar(
+        leadBase({ vendedorId: RUBENS }),
+        {
+          ...dono,
+          receita: { cnpj: '11222333000181', razao_social: 'PADARIA X' },
+        },
+      );
+      await service.atualizar(
+        EMPRESA,
+        usuario('u-rubens', 'Rubens'),
+        'lead-1',
+        {
+          cnpj: '11222333000181',
+        },
+      );
+      expect(lead.cnpj).toBe('11222333000181');
+      expect(prospeccao.gravarEmpresaNoLead).toHaveBeenCalled();
+      expect(gravados.eventos).toEqual([
+        expect.objectContaining({
+          tipo: 'cnpj_vinculado',
+          descricao:
+            'Rubens informou o CNPJ 11.222.333/0001-81: PADARIA X — dados da Receita preenchidos',
+        }),
+      ]);
+    });
+
+    it('CNPJ de outro lead é recusado', async () => {
+      const { service } = montar(leadBase({ vendedorId: RUBENS }), {
+        ...dono,
+        outroLead: true,
+      });
+      await expect(
+        service.atualizar(EMPRESA, usuario('u-rubens', 'Rubens'), 'lead-1', {
+          cnpj: '11222333000181',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('CNPJ que já é cliente: o lead é ligado a ele', async () => {
+      const { service, gravados, lead } = montar(
+        leadBase({ vendedorId: RUBENS }),
+        { ...dono, cliente: { id: 'cli-1', razaoSocial: 'PADARIA X LTDA' } },
+      );
+      await service.atualizar(
+        EMPRESA,
+        usuario('u-rubens', 'Rubens'),
+        'lead-1',
+        {
+          cnpj: '11222333000181',
+        },
+      );
+      expect(lead).toEqual(
+        expect.objectContaining({ clienteId: 'cli-1', situacao: 'convertido' }),
+      );
+      expect(gravados.eventos.map((e) => e.tipo)).toEqual(
+        expect.arrayContaining(['cnpj_vinculado', 'convertido']),
+      );
+    });
+
+    it('base fora do ar não impede gravar o CNPJ', async () => {
+      const { service, gravados, lead } = montar(
+        leadBase({ vendedorId: RUBENS }),
+        { ...dono, receita: new Error('timeout') },
+      );
+      await service.atualizar(
+        EMPRESA,
+        usuario('u-rubens', 'Rubens'),
+        'lead-1',
+        {
+          cnpj: '11222333000181',
+        },
+      );
+      expect(lead.cnpj).toBe('11222333000181');
+      expect(gravados.eventos[0].descricao).toContain(
+        'base da Receita indisponível',
+      );
+    });
   });
 });

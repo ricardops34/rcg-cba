@@ -673,14 +673,11 @@ export class ProspeccaoService {
     };
   }
 
-  private async criarLead(
-    tx: TenantTx,
-    empresaId: string,
-    usuarioId: string,
-    coletaId: string,
-    e: EmpresaReceita,
-    refs: ReferenciasPagina,
-  ) {
+  /**
+   * A empresa como campos do lead (coleta e vínculo por CNPJ usam o mesmo).
+   * O endereço vem separado: no vínculo, só entra se o lead não tiver um.
+   */
+  private camposDaEmpresa(e: EmpresaReceita, refs: ReferenciasPagina) {
     const endereco = [
       [texto(e.descricao_tipo_de_logradouro), texto(e.logradouro)]
         .filter(Boolean)
@@ -710,15 +707,8 @@ export class ProspeccaoService {
           principal: false,
         })),
     ];
-    // Um código só uma vez (a fonte às vezes repete o principal nos secundários).
-    const unicos = [...new Map(cnaes.map((c) => [c.codigo, c])).values()];
-
-    await tx.lead.create({
-      data: {
-        empresaId,
-        origem: 'receita',
-        situacao: 'novo',
-        temperatura: 'frio',
+    return {
+      empresa: {
         cnpj: e.cnpj,
         razaoSocial: texto(e.razao_social),
         nomeFantasia: texto(e.nome_fantasia),
@@ -730,9 +720,19 @@ export class ProspeccaoService {
         porte: texto(e.porte),
         mei: typeof e.opcao_pelo_mei === 'boolean' ? e.opcao_pelo_mei : null,
         capitalSocial: e.capital_social ?? null,
+        naturezaJuridicaId: e.codigo_natureza_juridica
+          ? (refs.natureza.get(
+              String(e.codigo_natureza_juridica).padStart(4, '0'),
+            ) ?? null)
+          : null,
+        dadosReceita: e as unknown as Prisma.InputJsonValue,
+      },
+      contato: {
         email: texto(e.email)?.toLowerCase() ?? null,
         telefone: telefone(e.ddd_telefone_1),
         telefone2: telefone(e.ddd_telefone_2),
+      },
+      endereco: {
         endereco: endereco || null,
         bairro: texto(e.bairro),
         municipio: texto(e.municipio),
@@ -746,18 +746,36 @@ export class ProspeccaoService {
                   String(e.codigo_municipio).padStart(4, '0'),
                 )
               : undefined) ?? null,
-        naturezaJuridicaId: e.codigo_natureza_juridica
-          ? (refs.natureza.get(
-              String(e.codigo_natureza_juridica).padStart(4, '0'),
-            ) ?? null)
-          : null,
-        dadosReceita: e as unknown as Prisma.InputJsonValue,
+      },
+      // Um código só uma vez (a fonte às vezes repete o principal nos secundários).
+      cnaes: [...new Map(cnaes.map((c) => [c.codigo, c])).values()],
+    };
+  }
+
+  private async criarLead(
+    tx: TenantTx,
+    empresaId: string,
+    usuarioId: string,
+    coletaId: string,
+    e: EmpresaReceita,
+    refs: ReferenciasPagina,
+  ) {
+    const c = this.camposDaEmpresa(e, refs);
+    await tx.lead.create({
+      data: {
+        empresaId,
+        origem: 'receita',
+        situacao: 'novo',
+        temperatura: 'frio',
+        ...c.empresa,
+        ...c.contato,
+        ...c.endereco,
         coletaId,
         coletadoEm: new Date(),
         coletadoPor: usuarioId,
         cnaes: {
           createMany: {
-            data: unicos.map((c) => ({ empresaId, ...c })),
+            data: c.cnaes.map((x) => ({ empresaId, ...x })),
           },
         },
         eventos: {
@@ -772,4 +790,92 @@ export class ProspeccaoService {
       },
     });
   }
+
+  /**
+   * A empresa de um CNPJ na fonte configurada (base própria ou pública).
+   * `null` quando a fonte não a conhece; lança quando a fonte não responde.
+   */
+  async empresaDoCnpj(
+    empresaId: string,
+    cnpj: string,
+  ): Promise<EmpresaReceita | null> {
+    const cfg = await this.receita.prospeccao(empresaId);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const r = await fetch(`${cfg.url.replace(/\/+$/, '')}/${cnpj}`, {
+        signal: controller.signal,
+      });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`a base da Receita respondeu ${r.status}`);
+      const e = (await r.json()) as EmpresaReceita;
+      return e?.cnpj ? e : null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Grava no lead os dados da empresa do CNPJ (decisão de 21/11/2026: "quando
+   * atribuir um CNPJ ao lead já liga com a base da Receita"). Dados da empresa
+   * e CNAEs são substituídos; contato e endereço só preenchem o que está
+   * vazio — o que o vendedor digitou vale mais que o cadastro da Receita.
+   * Devolve os campos de endereço gravados (para a coordenada).
+   */
+  async gravarEmpresaNoLead(
+    tx: TenantTx,
+    empresaId: string,
+    lead: {
+      id: string;
+      email: string | null;
+      telefone: string | null;
+      telefone2: string | null;
+      endereco: string | null;
+      municipio: string | null;
+    },
+    e: EmpresaReceita,
+  ) {
+    const refs = await this.referenciasDaPagina(tx, [e]);
+    const c = this.camposDaEmpresa(e, refs);
+    const usarEndereco = !texto(lead.endereco) && !texto(lead.municipio);
+    await tx.leadCnae.deleteMany({ where: { empresaId, leadId: lead.id } });
+    await tx.lead.update({
+      where: { id: lead.id },
+      data: {
+        ...c.empresa,
+        ...(lead.email ? {} : { email: c.contato.email }),
+        ...(lead.telefone ? {} : { telefone: c.contato.telefone }),
+        ...(lead.telefone2 ? {} : { telefone2: c.contato.telefone2 }),
+        ...(usarEndereco
+          ? {
+              ...c.endereco,
+            }
+          : {}),
+        cnaes: {
+          createMany: { data: c.cnaes.map((x) => ({ empresaId, ...x })) },
+        },
+      },
+    });
+    return usarEndereco ? c.endereco : null;
+  }
+}
+
+/** Endereço da empresa como no cadastro do lead (para a coordenada). */
+export function enderecoDaEmpresa(e: EmpresaReceita) {
+  const rua = [
+    [texto(e.descricao_tipo_de_logradouro), texto(e.logradouro)]
+      .filter(Boolean)
+      .join(' '),
+    texto(e.numero),
+    texto(e.complemento),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return {
+    endereco: rua || null,
+    bairro: texto(e.bairro),
+    municipio: texto(e.municipio),
+    uf: texto(e.uf),
+    cep: texto(e.cep),
+  };
 }

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Loader2 } from "lucide-react";
 
 type Form = {
+  cnpj: string;
   endereco: string;
   bairro: string;
   municipio: string;
@@ -59,6 +60,7 @@ export function LeadEnderecoDialog({
 function Formulario({ lead, fechar }: { lead: Lead; fechar: () => void }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Form>(() => ({
+    cnpj: lead.cnpj ?? "",
     endereco: lead.endereco ?? "",
     bairro: lead.bairro ?? "",
     municipio: lead.municipio ?? "",
@@ -71,25 +73,35 @@ function Formulario({ lead, fechar }: { lead: Lead; fechar: () => void }) {
     setForm((f) => ({ ...f, [campo]: valor }));
 
   const salvar = useMutation({
-    mutationFn: () =>
-      apiFetch<Lead>(`/leads/${lead.id}`, {
-        method: "PATCH",
-        body: {
-          endereco: form.endereco.trim() || null,
-          bairro: form.bairro.trim() || null,
-          municipio: form.municipio.trim() || null,
-          uf: form.uf.trim().toUpperCase() || null,
-          cep: form.cep.trim() || null,
-          latitude: numeroOuNull(form.latitude),
-          longitude: numeroOuNull(form.longitude),
-        },
-      }),
+    mutationFn: () => {
+      // Só o que mudou: o histórico registra o que a pessoa completou, e
+      // reenviar as coordenadas tiraria a marca de "aproximada" sem motivo.
+      const novo = {
+        endereco: form.endereco.trim() || null,
+        bairro: form.bairro.trim() || null,
+        municipio: form.municipio.trim() || null,
+        uf: form.uf.trim().toUpperCase() || null,
+        cep: form.cep.trim() || null,
+      };
+      const body: Record<string, unknown> = Object.fromEntries(
+        Object.entries(novo).filter(([k, v]) => (lead[k as keyof typeof novo] ?? null) !== v),
+      );
+      const lat = numeroOuNull(form.latitude);
+      const lng = numeroOuNull(form.longitude);
+      if (lat !== lead.latitude || lng !== lead.longitude) {
+        body.latitude = lat;
+        body.longitude = lng;
+      }
+      const cnpj = form.cnpj.replace(/\D/g, "") || null;
+      if (cnpj !== (lead.cnpj ?? null)) body.cnpj = cnpj;
+      return apiFetch<Lead>(`/leads/${lead.id}`, { method: "PATCH", body });
+    },
     onSuccess: (salvo) => {
       void queryClient.invalidateQueries({ queryKey: ["leads"] });
       toast.success(
         salvo.latitude != null
-          ? "Endereço salvo, com coordenadas"
-          : "Endereço salvo (sem coordenadas)",
+          ? "Dados salvos, com coordenadas"
+          : "Dados salvos (sem coordenadas)",
       );
       fechar();
     },
@@ -118,9 +130,10 @@ function Formulario({ lead, fechar }: { lead: Lead; fechar: () => void }) {
       }}
     >
       <DialogTitle>
-        Endereço de {lead.empresaInformada || lead.nome || "lead sem nome"}
+        Dados de {lead.empresaInformada || lead.nomeFantasia || lead.razaoSocial || lead.nome || "lead sem nome"}
       </DialogTitle>
       <div className="grid gap-3 sm:grid-cols-6">
+        {campo("cnpj", "CNPJ", { className: "sm:col-span-6", maxLength: 18 })}
         {campo("endereco", "Endereço (rua e número)", { className: "sm:col-span-6", maxLength: 200 })}
         {campo("bairro", "Bairro", { className: "sm:col-span-3", maxLength: 100 })}
         {campo("cep", "CEP", { className: "sm:col-span-3", maxLength: 9 })}
@@ -130,7 +143,8 @@ function Formulario({ lead, fechar }: { lead: Lead; fechar: () => void }) {
         {campo("longitude", "Longitude", { className: "sm:col-span-3" })}
       </div>
       <FieldDescription>
-        Deixe latitude e longitude vazias para o Google preencher ao salvar (quando a
+        Com o CNPJ, a empresa é buscada na base da Receita e os dados dela são preenchidos (o
+        endereço, se este estiver vazio). Deixe latitude e longitude vazias para o Google preencher ao salvar (quando a
         geolocalização está habilitada). Ao mudar o endereço, elas são buscadas de novo.
       </FieldDescription>
       <DialogFooter>

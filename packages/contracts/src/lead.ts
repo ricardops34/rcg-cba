@@ -166,6 +166,19 @@ export const leadAtualizarSchema = z.object({
    */
   vendedorId: z.string().uuid().nullable().optional(),
   observacao: z.string().trim().max(2000).nullable().optional(),
+  /**
+   * CNPJ da empresa do lead (com ou sem pontuação). Ao gravar, a plataforma
+   * busca a empresa na base da Receita e preenche os dados dela; se o CNPJ já
+   * é de um cliente, o lead é ligado a ele (convertido).
+   */
+  cnpj: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\D/g, ""))
+    .refine((v) => v === "" || v.length === 14, "CNPJ com 14 dígitos")
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
   endereco: z.string().trim().max(200).nullable().optional(),
   bairro: z.string().trim().max(100).nullable().optional(),
   municipio: z.string().trim().max(100).nullable().optional(),
