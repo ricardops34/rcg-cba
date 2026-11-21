@@ -1935,7 +1935,7 @@ COMMIT;
 aplicar essa correção em produção, vale achar a causa — senão o problema
 volta na próxima mensagem desse tipo.
 
-## Base própria da Receita (minha-receita) **[dev: carga completa e coleta verificadas em 2026-11-21; VPS: escrito (banco no Postgres da plataforma), não rodado]**
+## Base própria da Receita (minha-receita) **[dev: carga completa e coleta verificadas em 2026-11-21; VPS: dump restaurado e no ar em 2026-11-21 (2026-11, 969.239 empresas)]**
 
 Plano: `docs/planos/2026-11-20-prospeccao-leads-receita.md`. É o minha-receita
 (MIT) com quatro patches da plataforma (`docker/minha-receita/patches`): o filtro
@@ -2081,7 +2081,9 @@ carga na VPS (ver "Dump da base para a VPS", abaixo).
    - marcar MS e MT, situação Ativa, e fonte "Base própria";
    - **Atualizar referências** e depois **Atualizar CEPs** (ver "Tabelas de
      referência e CEPs").
-   O estado deve mostrar o mês do dump e ~969 mil empresas.
+   O estado deve mostrar o mês do dump e ~969 mil empresas. **[verificado na VPS,
+   2026-11-21: "No ar", 2026-11, 969.239 empresas, 2,2 GB.]** Depois do restore,
+   foi preciso **Force update** nos dois serviços (subiram antes das tabelas).
 7. **Carga na VPS** (quando houver): ~25 GB livres durante a carga (download e
    temporários), além do banco. O banco ficou com 2,3 GB para MS + MT só ativas (dev,
    2026-11-21); cada estado a mais soma na proporção das empresas dele. A carga escreve

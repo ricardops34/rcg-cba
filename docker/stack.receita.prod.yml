@@ -1,6 +1,6 @@
 # Stack da base própria da Receita. No Portainer: `minha_receita`.
 # Variáveis em docker/.env.receita.prod.example. Procedimento no runbook,
-# "Base própria da Receita" — [escrito em 2026-11-21, não rodado na VPS].
+# "Base própria da Receita" — [no ar na VPS desde 2026-11-21].
 #
 # O minha-receita (MIT) com os patches da plataforma (docker/minha-receita):
 # a carga grava só os estados e situações escolhidos em Administração > Base da
