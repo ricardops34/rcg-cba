@@ -103,7 +103,7 @@ export class RelatoriosController {
     @Query() q: RelatorioVendasQueryDto,
   ) {
     exigirExportarSeGrande(user, 'relatorio-vendas', q.pageSize);
-    return this.service.vendas(user.empresaAtivaId, q);
+    return this.service.vendas(user.empresaAtivaId, user, q);
   }
 
   @ApiOperation({
@@ -116,7 +116,7 @@ export class RelatoriosController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() q: RelatorioVendasPorVendedorQueryDto,
   ) {
-    return this.service.vendasPorVendedor(user.empresaAtivaId, q);
+    return this.service.vendasPorVendedor(user.empresaAtivaId, user, q);
   }
 
   @ApiOperation({
@@ -151,6 +151,6 @@ export class RelatoriosController {
     tipo: RelatorioOpcaoTipo,
     @Query() q: RelatorioOpcoesQueryDto,
   ) {
-    return this.service.opcoes(user.empresaAtivaId, tipo, q.busca);
+    return this.service.opcoes(user.empresaAtivaId, user, tipo, q.busca);
   }
 }

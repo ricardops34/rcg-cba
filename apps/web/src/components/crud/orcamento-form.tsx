@@ -783,7 +783,12 @@ export function OrcamentoFormContent({
   // Aprovado e vencido são imutáveis — o servidor já recusa a alteração
   // (ConflictException), isso aqui só trava a UI pra não deixar tentar. Vencido
   // também não pode ser efetivado; o caminho é copiar.
-  const bloqueado = registro?.status === "aprovado" || registro?.status === "expirado";
+  // `somenteVisualizar`: orçamento de outro vendedor em cliente da carteira —
+  // visível pelo histórico do cliente, alterável só pelo time do vendedor dele.
+  const bloqueado =
+    registro?.status === "aprovado" ||
+    registro?.status === "expirado" ||
+    !!registro?.somenteVisualizar;
 
   // Ao criar vindo de um lead (?lead= na URL: Leads, Mapa de Leads): o
   // interessado é o lead — ou o cliente dele, se já virou cliente — e o
@@ -1779,7 +1784,9 @@ export function OrcamentoFormContent({
         <CardContent>
           {bloqueado && (
             <p data-tour="orcamento-bloqueio" className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-              {registro?.origem === "erp"
+              {registro?.somenteVisualizar
+                ? "Orçamento de outro vendedor para um cliente da sua carteira — só para consulta. Use “Copiar” para gerar um novo a partir dele."
+                : registro?.origem === "erp"
                 ? "Pedido digitado no ERP — histórico, só para acompanhar. A situação e as notas vêm do ERP. Use “Copiar” para gerar um novo orçamento a partir dele."
                 : registro?.status === "expirado"
                 ? "Orçamento vencido — não pode ser alterado nem efetivado. Use “Copiar” para gerar um novo com a validade reiniciada."

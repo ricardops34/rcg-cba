@@ -20,7 +20,9 @@ import {
   PARAMETRO_RELATORIO_VENDAS_QUEBRA_VENDEDOR,
   RELATORIO_OPCOES_LIMITE,
 } from '@plataforma/contracts';
+import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { condicaoBuscaTermosSql } from '../../common/busca/termos-busca';
+import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { corteDeVenda } from '../../common/vendas/venda-analitica';
 import { ParametrosService } from '../parametros/parametros.service';
@@ -320,6 +322,7 @@ export class RelatoriosService {
    */
   async vendas(
     empresaId: string,
+    user: AuthenticatedUser,
     q: RelatorioVendasQuery,
   ): Promise<RelatorioResultado<RelatorioVendasLinha>> {
     const { de, ate } = periodo(q.inicio, q.fim);
@@ -330,6 +333,14 @@ export class RelatoriosService {
         corte.item,
         { notaSaida: { is: { dtEmissao: { gte: de, lt: ate } } } },
       ];
+      // Hierarquia: só venda de cliente da carteira de quem consulta (ou do
+      // time abaixo) — mesmo recorte das Consultas, pelo dono do cliente.
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      if (escopo !== null) {
+        filtros.push({
+          notaSaida: { is: { cliente: { is: { vendedorId: { in: escopo } } } } },
+        });
+      }
       if (q.vendedorIds?.length) {
         filtros.push({
           notaSaida: { is: { vendedorId: { in: q.vendedorIds } } },
@@ -429,6 +440,7 @@ export class RelatoriosService {
    */
   async vendasPorVendedor(
     empresaId: string,
+    user: AuthenticatedUser,
     q: RelatorioVendasPorVendedorQuery,
   ): Promise<RelatorioVendasPorVendedorResultado> {
     const { de, ate } = periodo(q.inicio, q.fim);
@@ -468,6 +480,15 @@ export class RelatoriosService {
 
     const { brutas, quebraPorVendedor } = await this.ler(empresaId, async (tx) => {
       const corte = await corteDeVenda(tx, empresaId);
+      // Hierarquia pelo dono do cliente, como em `vendas`.
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      if (escopo !== null) {
+        filtros.push(
+          escopo.length > 0
+            ? Prisma.sql`c."vendedorId" IN (${Prisma.join(escopo)})`
+            : Prisma.sql`false`,
+        );
+      }
       const brutas = await tx.$queryRaw<
         {
           vendedorId: string | null;
@@ -707,6 +728,7 @@ export class RelatoriosService {
    */
   async opcoes(
     empresaId: string,
+    user: AuthenticatedUser,
     tipo: RelatorioOpcaoTipo,
     busca: string | undefined,
   ): Promise<RelatorioOpcao[]> {
@@ -777,6 +799,19 @@ export class RelatoriosService {
     // escolher (usuário, 14/10/2026). Só a lista: a nota antiga dele continua
     // no relatório.
     if (tipo === 'fornecedores') condicoes.push(Prisma.sql`t."ativo" = true`);
+    // Cliente só da carteira (e do time) de quem consulta.
+    if (tipo === 'clientes') {
+      const escopo = await this.ler(empresaId, (tx) =>
+        resolverEscopoVendedores(tx, empresaId, user),
+      );
+      if (escopo !== null) {
+        condicoes.push(
+          escopo.length > 0
+            ? Prisma.sql`t."vendedorId" IN (${Prisma.join(escopo)})`
+            : Prisma.sql`false`,
+        );
+      }
+    }
     const buscaSql = condicaoBuscaTermosSql(busca, tabela.colunas);
     if (buscaSql) condicoes.push(buscaSql);
 

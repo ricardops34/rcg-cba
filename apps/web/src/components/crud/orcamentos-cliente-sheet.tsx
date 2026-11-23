@@ -123,7 +123,7 @@ export function OrcamentosClienteSheet({
       header: "",
       className: "w-10",
       cell: (o) => {
-        const editavel = podeEditar && !somenteLeitura(o.status);
+        const editavel = podeEditar && !somenteLeitura(o.status) && !o.somenteVisualizar;
         const podeAprovar = editavel;
         const podeReprovar = editavel && o.status !== "recusado";
         return (

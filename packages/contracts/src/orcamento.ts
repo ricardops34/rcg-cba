@@ -329,6 +329,10 @@ export const orcamentoSchema = z.object({
   // Calculado na listagem (não é coluna): algum item no máximo da regra ou
   // acima, em orçamento aberto. Ver situacaoDescontoOrcamento.
   exigeAutorizacaoDesconto: z.boolean().optional(),
+  // Calculado (não é coluna): orçamento de vendedor fora do time de quem
+  // consulta, visível porque o cliente é da carteira dele. Abre só para ver —
+  // alterar e as ações seguem o vendedor do orçamento.
+  somenteVisualizar: z.boolean().optional(),
   // Resposta do cliente e por onde entrou: link, portal ou sistema (vendedor na tela).
   clienteDecisao: z.string().nullish(),
   clienteDecididoEm: z.string().datetime().nullish(),

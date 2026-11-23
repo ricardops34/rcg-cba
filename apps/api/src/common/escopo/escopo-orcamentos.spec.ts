@@ -7,7 +7,11 @@ import type { AuthenticatedUser } from '../decorators/current-user.decorator';
  * (decisão de 2026-11-06) libera a empresa toda; sem ela, vale o escopo
  * hierárquico de sempre.
  */
-function montar(opcoes: { atende: boolean; carteiraCompleta?: boolean }) {
+function montar(opcoes: {
+  atende: boolean;
+  carteiraCompleta?: boolean;
+  semVendedor?: boolean;
+}) {
   const tx = {
     usuarioEmpresa: {
       findFirst: jest.fn().mockResolvedValue({
@@ -17,7 +21,9 @@ function montar(opcoes: { atende: boolean; carteiraCompleta?: boolean }) {
     vendedor: {
       findFirst: jest
         .fn()
-        .mockResolvedValue({ id: 'v1', atendeOutrasCarteiras: opcoes.atende }),
+        .mockResolvedValue(
+          opcoes.semVendedor ? null : { id: 'v1', atendeOutrasCarteiras: opcoes.atende },
+        ),
     },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'v1' }, { id: 'v2' }]),
   };
@@ -40,10 +46,24 @@ describe('resolverEscopoOrcamentos', () => {
     await expect(resolverEscopoOrcamentos(tx, 'e1', vendedor)).resolves.toBeNull();
   });
 
-  it('perfil de carteira completa: sem restrição e sem consultar o vendedor', async () => {
-    const tx = montar({ atende: false, carteiraCompleta: true });
+  it('perfil de carteira completa sem vendedor ligado: sem restrição', async () => {
+    const tx = montar({ atende: false, carteiraCompleta: true, semVendedor: true });
     await expect(resolverEscopoOrcamentos(tx, 'e1', vendedor)).resolves.toBeNull();
-    expect(tx.vendedor.findFirst).not.toHaveBeenCalled();
+  });
+
+  // Decisão de 23/11/2026: o perfil decide as rotinas; o conteúdo é da
+  // hierarquia. Uma cópia de perfil com a marca não solta o vendedor.
+  it('perfil de carteira completa com vendedor ligado: fica na hierarquia', async () => {
+    const tx = montar({ atende: false, carteiraCompleta: true });
+    await expect(resolverEscopoOrcamentos(tx, 'e1', vendedor)).resolves.toEqual([
+      'v1',
+      'v2',
+    ]);
+  });
+
+  it('sem vendedor e sem a marca: nenhuma carteira', async () => {
+    const tx = montar({ atende: false, semVendedor: true });
+    await expect(resolverEscopoOrcamentos(tx, 'e1', vendedor)).resolves.toEqual([]);
   });
 
   it('administrador: sem restrição', async () => {

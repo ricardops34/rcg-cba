@@ -4,6 +4,7 @@ import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
 import { PrismaService, type TenantTx } from '../../common/prisma/prisma.service';
 import {
   combinarFiltroVendedor,
+  escopoDeLeituraDoDocumento,
   resolverEscopoVendedores,
   type EscopoVendedores,
 } from '../../common/escopo/escopo-vendedores';
@@ -153,7 +154,12 @@ export class AtividadesService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
+        // No histórico **de um cliente** (Posição de Cliente), também o que
+        // outro vendedor registrou em cliente da carteira: é do cliente e segue
+        // o acesso a ele. Na Agenda (sem clienteId), o time de sempre.
+        ...(query.clienteId
+          ? { AND: escopoDeLeituraDoDocumento(escopo, query.vendedorId) }
+          : combinarFiltroVendedor(escopo, query.vendedorId)),
         ...(query.clienteId ? { clienteId: query.clienteId } : {}),
         ...(query.oportunidadeId ? { oportunidadeId: query.oportunidadeId } : {}),
         ...(query.orcamentoId ? { orcamentoId: query.orcamentoId } : {}),

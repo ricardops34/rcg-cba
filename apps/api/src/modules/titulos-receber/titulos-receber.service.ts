@@ -22,7 +22,7 @@ import {
   type EncargosCalculados,
 } from './boleto-atualizacao';
 import {
-  combinarFiltroVendedor,
+  escopoDeLeituraDoDocumento,
   resolverEscopoVendedores,
 } from '../../common/escopo/escopo-vendedores';
 import {
@@ -92,10 +92,14 @@ export class TitulosReceberService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),
         ...(query.clienteId ? { clienteId: query.clienteId } : {}),
-        ...(condicoesStatus.length ? { AND: condicoesStatus } : {}),
+        // Título do time ou de cliente da carteira (o que é do cliente segue
+        // o acesso ao cliente), mais o status.
+        AND: [
+          ...escopoDeLeituraDoDocumento(escopo, query.vendedorId),
+          ...condicoesStatus,
+        ],
         ...(query.search
           ? {
               OR: [
@@ -157,7 +161,7 @@ export class TitulosReceberService {
           id,
           empresaId,
           deletedAt: null,
-          ...(escopo ? { vendedorId: { in: escopo } } : {}),
+          AND: escopoDeLeituraDoDocumento(escopo),
         },
         include: {
           cliente: CLIENTE_SELECT,

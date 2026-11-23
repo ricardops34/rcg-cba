@@ -2,8 +2,8 @@ import type { TenantTx } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../decorators/current-user.decorator';
 
 /**
- * null = sem restrição de carteira (Administrador, ou perfil com
- * `carteiraCompleta`, ex.: Administrativo). string[] = ids de Vendedor cujas
+ * null = sem restrição de carteira (Administrador, ou usuário **sem Vendedor
+ * ligado** com perfil `carteiraCompleta`, ex.: Administrativo). string[] = ids de Vendedor cujas
  * carteiras o usuário logado pode ver/mexer — vazio para quem não tem
  * Vendedor ligado.
  *
@@ -65,25 +65,44 @@ export async function resolverEscopoDoUsuario(
 ): Promise<EscopoVendedores> {
   if (quem.isAdmin) return null; // Administrador: carteira inteira
 
-  // Carteira inteira é atributo do perfil (hoje Administrador e Administrativo),
-  // não do nome dele — o grupo pode renomear ou criar os seus.
-  // O perfil é do usuário; o vínculo ativo confirma que ele tem acesso aqui.
-  const vinculo = await tx.usuarioEmpresa.findFirst({
-    where: { usuarioId: quem.usuarioId, empresaId, ativo: true },
-    select: { usuario: { select: { perfil: { select: { carteiraCompleta: true } } } } },
-  });
-  if (vinculo?.usuario.perfil.carteiraCompleta) return null;
-
+  // Usuário ligado a um Vendedor fica **sempre** na hierarquia dele: ele e a
+  // árvore abaixo. O perfil decide as rotinas; o conteúdo dentro delas é da
+  // hierarquia (decisão do usuário, 23/11/2026). Antes a marca
+  // `carteiraCompleta` do perfil vinha primeiro, e uma cópia do perfil com a
+  // marca soltava o vendedor na empresa inteira.
   const vendedor = await tx.vendedor.findFirst({
     where: { usuarioId: quem.usuarioId, empresaId, deletedAt: null },
     select: { id: true },
   });
-  // Sem Vendedor ligado ao usuário: carteira nenhuma. Até 30/09/2026 isso era
-  // "sem restrição", e um vendedor cujo cadastro não estava ligado ao usuário
-  // via a empresa toda (decisão de 30/09/2026: só Administrador e
-  // Administrativo veem tudo).
-  if (!vendedor) return [];
-  return arvoreDoVendedor(tx, empresaId, vendedor.id);
+  if (vendedor) return arvoreDoVendedor(tx, empresaId, vendedor.id);
+
+  // Sem Vendedor: carteira inteira só com a marca do perfil (Administrativo),
+  // que é atributo do perfil, não do nome — o grupo pode renomear ou criar os
+  // seus. O vínculo ativo confirma que ele tem acesso a esta empresa.
+  if (await perfilComCarteiraCompleta(tx, empresaId, quem.usuarioId)) {
+    return null;
+  }
+  // Sem Vendedor e sem a marca: carteira nenhuma. Até 30/09/2026 isso era
+  // "sem restrição" (decisão de 30/09/2026: só Administrador e Administrativo
+  // veem tudo).
+  return [];
+}
+
+/**
+ * O perfil do usuário tem "vê a carteira inteira"? Só vale para quem **não**
+ * está ligado a um Vendedor — quem decide isso é o chamador (ver
+ * resolverEscopoDoUsuario e o escopo do WhatsApp).
+ */
+export async function perfilComCarteiraCompleta(
+  tx: TenantTx,
+  empresaId: string,
+  usuarioId: string,
+): Promise<boolean> {
+  const vinculo = await tx.usuarioEmpresa.findFirst({
+    where: { usuarioId, empresaId, ativo: true },
+    select: { usuario: { select: { perfil: { select: { carteiraCompleta: true } } } } },
+  });
+  return vinculo?.usuario.perfil.carteiraCompleta ?? false;
 }
 
 /**
@@ -161,6 +180,51 @@ export async function resolverEscopoOrcamentos(
     select: { atendeOutrasCarteiras: true },
   });
   return vendedor?.atendeOutrasCarteiras ? null : escopo;
+}
+
+/**
+ * Recorte de **leitura** de documento que pertence a um cliente (título,
+ * orçamento): o do time de quem consulta **ou** o de cliente da carteira dele,
+ * qualquer que seja o vendedor do documento. O que é do cliente segue o acesso
+ * ao cliente (decisão do usuário, 23/11/2026). Alterar, excluir e as ações
+ * continuam pelo vendedor do documento.
+ *
+ * Devolve condições para um `AND`, para não colidir com o `OR` da busca nem
+ * com outros `AND` do chamador. `?vendedorId=` filtra pelo vendedor do
+ * documento dentro desse alcance — nunca o alarga.
+ */
+export function escopoDeLeituraDoDocumento(
+  escopo: EscopoVendedores,
+  vendedorIdQuery?: string,
+) {
+  const condicoes: Array<
+    | { vendedorId: string }
+    | {
+        OR: [
+          { vendedorId: { in: string[] } },
+          { cliente: { is: { vendedorId: { in: string[] } } } },
+        ];
+      }
+  > = [];
+  if (escopo !== null) {
+    condicoes.push({
+      OR: [
+        { vendedorId: { in: escopo } },
+        { cliente: { is: { vendedorId: { in: escopo } } } },
+      ],
+    });
+  }
+  if (vendedorIdQuery) condicoes.push({ vendedorId: vendedorIdQuery });
+  return condicoes;
+}
+
+/**
+ * O documento é de vendedor fora do time de quem consulta? Quem o vê por
+ * `escopoDeLeituraDoDocumento` (cliente da carteira) não o altera — a tela usa
+ * isto para abrir só para visualizar.
+ */
+export function foraDoTime(escopo: EscopoVendedores, vendedorId: string | null) {
+  return escopo !== null && (!vendedorId || !escopo.includes(vendedorId));
 }
 
 /**

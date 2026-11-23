@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import type { TenantTx } from '../../common/prisma/prisma.service';
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import {
+  perfilComCarteiraCompleta,
+  resolverEscopoVendedores,
+} from '../../common/escopo/escopo-vendedores';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 /**
@@ -64,33 +67,32 @@ export async function escopoLeituraWhatsapp(
 ): Promise<string[] | null> {
   if (user.isAdmin) return null;
 
-  const vinculo = await tx.usuarioEmpresa.findFirst({
-    where: { usuarioId: user.id, empresaId, ativo: true },
-    select: {
-      usuario: { select: { perfil: { select: { carteiraCompleta: true } } } },
-    },
-  });
-  if (vinculo?.usuario.perfil.carteiraCompleta) return null;
-
-  const podeVerEquipe = user.permissoes.includes('whatsapp-equipe.visualizar');
-
-  if (podeVerEquipe) {
-    // null = sem restrição (admin). Para supervisor/gerente vem a lista do
-    // time, que é exatamente "quem eu supervisiono" + eu mesmo.
-    return resolverEscopoVendedores(tx, empresaId, user);
-  }
-
   const vendedor = await tx.vendedor.findFirst({
     where: { usuarioId: user.id, empresaId, deletedAt: null },
     select: { id: true },
   });
+  // "Vê a carteira inteira" do perfil só vale para quem não é vendedor: o
+  // ligado a um Vendedor fica na hierarquia (ver resolverEscopoDoUsuario).
+  if (!vendedor && (await perfilComCarteiraCompleta(tx, empresaId, user.id))) {
+    return null;
+  }
+
+  const podeVerEquipe = user.permissoes.includes('whatsapp-equipe.visualizar');
+
+  if (podeVerEquipe) {
+    // Para supervisor/gerente vem a lista do time, que é exatamente "quem eu
+    // supervisiono" + eu mesmo.
+    return resolverEscopoVendedores(tx, empresaId, user);
+  }
+
   return vendedor ? [vendedor.id] : [];
 }
 
 /**
  * Escopo hierárquico para o histórico gerencial do WhatsApp.
  *
- * Administrador e usuários com perfil `carteiraCompleta` veem tudo (`null`).
+ * Administrador e quem, sem vendedor ligado, tem perfil `carteiraCompleta`
+ * veem tudo (`null`).
  * Supervisores veem a si mesmos e toda a árvore abaixo, incluindo
  * vendedores inativos (`deletedAt IS NOT NULL`) cujo último superior cadastrado
  * esteja no time do supervisor.
@@ -102,19 +104,17 @@ export async function escopoHistoricoWhatsapp(
 ): Promise<string[] | null> {
   if (user.isAdmin) return null;
 
-  const vinculo = await tx.usuarioEmpresa.findFirst({
-    where: { usuarioId: user.id, empresaId, ativo: true },
-    select: {
-      usuario: { select: { perfil: { select: { carteiraCompleta: true } } } },
-    },
-  });
-  if (vinculo?.usuario.perfil.carteiraCompleta) return null;
-
   const vendedor = await tx.vendedor.findFirst({
     where: { usuarioId: user.id, empresaId },
     select: { id: true },
   });
-  if (!vendedor) return [];
+  // Ligado a um Vendedor: a árvore dele, mesmo com "vê a carteira inteira" no
+  // perfil (ver resolverEscopoDoUsuario).
+  if (!vendedor) {
+    return (await perfilComCarteiraCompleta(tx, empresaId, user.id))
+      ? null
+      : [];
+  }
 
   const linhas = await tx.$queryRaw<{ id: string }[]>`
     WITH RECURSIVE time_do_vendedor AS (

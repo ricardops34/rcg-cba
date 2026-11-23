@@ -18,6 +18,8 @@ import {
 } from '../../common/prisma/prisma.service';
 import {
   combinarFiltroVendedor,
+  escopoDeLeituraDoDocumento,
+  foraDoTime,
   resolverEscopoOrcamentos,
   arvoreDoVendedor,
   type EscopoVendedores,
@@ -678,7 +680,6 @@ export class OrcamentosService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
         ...(query.clienteId ? { clienteId: query.clienteId } : {}),
         ...(query.oportunidadeId
           ? { oportunidadeId: query.oportunidadeId }
@@ -715,7 +716,16 @@ export class OrcamentosService {
               },
             }
           : {}),
-        ...(filtrosE.length ? { AND: filtrosE } : {}),
+        // Nos orçamentos **de um cliente** (Posição de Cliente), também os de
+        // outro vendedor em cliente da carteira: o histórico é do cliente e
+        // segue o acesso a ele. Na listagem geral, o time de sempre. Alterar e
+        // as ações seguem `buscarParaAcao`, pelo vendedor do orçamento.
+        AND: [
+          ...(query.clienteId
+            ? escopoDeLeituraDoDocumento(escopo, query.vendedorId)
+            : [combinarFiltroVendedor(escopo, query.vendedorId)]),
+          ...filtrosE,
+        ],
         ...(query.validadeInicio || query.validadeFim
           ? {
               dataValidade: {
@@ -759,6 +769,7 @@ export class OrcamentosService {
         data.map((o) => ({
           ...ocultarComissaoDosItens(o, user, oculta),
           exigeAutorizacaoDesconto: exigem.has(o.id),
+          somenteVisualizar: foraDoTime(escopo, o.vendedorId),
         })),
         total,
         query,
@@ -781,16 +792,21 @@ export class OrcamentosService {
           id,
           empresaId,
           deletedAt: null,
-          ...(escopo ? { vendedorId: { in: escopo } } : {}),
+          // Abre também o de cliente da carteira feito por outro vendedor — só
+          // para ver (`somenteVisualizar`); alterar segue `buscarParaAcao`.
+          AND: escopoDeLeituraDoDocumento(escopo),
         },
         include: INCLUDE,
       });
       if (!orcamento) throw new NotFoundException('Orçamento não encontrado');
-      return ocultarComissaoDosItens(
-        orcamento,
-        user,
-        await this.comissaoOcultaParaTodos(empresaId),
-      );
+      return {
+        ...ocultarComissaoDosItens(
+          orcamento,
+          user,
+          await this.comissaoOcultaParaTodos(empresaId),
+        ),
+        somenteVisualizar: foraDoTime(escopo, orcamento.vendedorId),
+      };
     });
   }
 
