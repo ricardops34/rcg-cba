@@ -655,11 +655,19 @@ export class WhatsappSessaoService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const sessao = await tx.whatsappSessao.findFirst({
         where: { id: sessaoId },
-        select: { id: true, vendedorId: true, numero: true },
+        select: { id: true, vendedorId: true, numero: true, status: true },
       });
       // Sessão apagada enquanto o worker ainda a mantinha viva: nada a gravar,
       // e estourar aqui só encheria o log do worker.
       if (!sessao) return { gravado: false };
+
+      // Conectou ou reconectou (transição, não o mesmo estado repetido):
+      // pede o histórico sozinho. Fora da transação e sem esperar.
+      if (status === 'conectada' && sessao.status !== 'conectada') {
+        setImmediate(() => {
+          void this.importarHistoricoAoConectar(empresaId, sessaoId);
+        });
+      }
 
       await tx.whatsappSessao.update({
         where: { id: sessaoId },
@@ -1373,29 +1381,7 @@ export class WhatsappSessaoService {
       );
     }
 
-    // Âncora de cada conversa: a mensagem mais antiga que já temos. O pedido
-    // da Evolution GO é "N anteriores a esta", por conversa (ver o provider).
-    const ancoras = await this.prisma.withTenant(empresaId, async (tx) => {
-      const conversas = await tx.whatsappConversa.findMany({
-        where: { sessaoId: sessao.id },
-        select: {
-          contato: { select: { jid: true } },
-          mensagens: {
-            orderBy: { criadaEm: 'asc' },
-            take: 1,
-            select: { externoId: true, direcao: true, criadaEm: true },
-          },
-        },
-      });
-      return conversas
-        .filter((c) => c.mensagens.length > 0)
-        .map((c) => ({
-          jid: c.contato.jid,
-          externoId: c.mensagens[0].externoId,
-          minha: c.mensagens[0].direcao === 'saida',
-          criadaEm: c.mensagens[0].criadaEm,
-        }));
-    });
+    const ancoras = await this.ancorasDoHistorico(empresaId, sessao.id);
 
     // O provedor só faz os pedidos; o material chega depois, em segundo
     // plano, pelo webhook — importar meses de conversa não cabe no timeout de
@@ -1420,6 +1406,96 @@ export class WhatsappSessaoService {
       conversas: resultado.conversas,
       vendedor: sessao.vendedor?.nome ?? 'Empresa',
     };
+  }
+
+  /**
+   * Âncora de cada conversa: a mensagem mais antiga que já temos. O pedido da
+   * Evolution GO é "N anteriores a esta", por conversa (ver o provider).
+   *
+   * `aindaDentroDe`: só as conversas cuja mensagem mais antiga é mais nova que
+   * esta data — as que ainda não cobrem os dias de histórico. É o recorte da
+   * importação automática, para não pedir de novo, a cada reconexão, o que já
+   * foi trazido.
+   */
+  private async ancorasDoHistorico(
+    empresaId: string,
+    sessaoId: string,
+    aindaDentroDe?: Date,
+  ) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const conversas = await tx.whatsappConversa.findMany({
+        where: { sessaoId },
+        select: {
+          contato: { select: { jid: true } },
+          mensagens: {
+            orderBy: { criadaEm: 'asc' },
+            take: 1,
+            select: { externoId: true, direcao: true, criadaEm: true },
+          },
+        },
+      });
+      return conversas
+        .filter((c) => c.mensagens.length > 0)
+        .filter(
+          (c) => !aindaDentroDe || c.mensagens[0].criadaEm > aindaDentroDe,
+        )
+        .map((c) => ({
+          jid: c.contato.jid,
+          externoId: c.mensagens[0].externoId,
+          minha: c.mensagens[0].direcao === 'saida',
+          criadaEm: c.mensagens[0].criadaEm,
+        }));
+    });
+  }
+
+  /** Última importação automática por sessão — ver `importarHistoricoAoConectar`. */
+  private readonly ultimaImportacaoAutomatica = new Map<string, number>();
+
+  /**
+   * Pede o histórico sozinho quando a instância conecta ou reconecta —
+   * decisão do usuário, 25/11/2026: "não tem sentido o usuário solicitar".
+   *
+   * As mensagens do período desconectado o próprio WhatsApp entrega ao voltar
+   * (e o pareamento novo traz as conversas recentes); isto completa, para
+   * trás, as conversas que ainda não cobrem os dias de histórico da empresa.
+   * Mesmo caminho do botão da administração, sem usuário.
+   *
+   * Uma vez a cada 10 minutos por sessão: conexão que oscila não repete o
+   * pedido. Falha só vai para o log — o estado da conexão já está gravado.
+   */
+  async importarHistoricoAoConectar(empresaId: string, sessaoId: string) {
+    const agora = Date.now();
+    const ultima = this.ultimaImportacaoAutomatica.get(sessaoId) ?? 0;
+    if (agora - ultima < 10 * 60 * 1000) return;
+    this.ultimaImportacaoAutomatica.set(sessaoId, agora);
+
+    try {
+      const config = await this.config.obter(empresaId);
+      if (!config.ativo || config.historicoDias <= 0) return;
+      const limite = new Date(
+        agora - config.historicoDias * 24 * 60 * 60 * 1000,
+      );
+      const ancoras = await this.ancorasDoHistorico(
+        empresaId,
+        sessaoId,
+        limite,
+      );
+      if (ancoras.length === 0) return;
+      const resultado = await this.provedores.importarHistorico(
+        empresaId,
+        sessaoId,
+        config.historicoDias,
+        ancoras,
+      );
+      this.logger.log(
+        `Histórico pedido ao conectar a sessão ${sessaoId}: ${resultado.conversas} conversa(s).`,
+      );
+    } catch (erro) {
+      this.logger.warn(
+        `Importação automática do histórico da sessão ${sessaoId} falhou: ` +
+          `${erro instanceof Error ? erro.message : String(erro)}`,
+      );
+    }
   }
 
   /** A credencial cifrada nunca sai da API — nem para o supervisor. */

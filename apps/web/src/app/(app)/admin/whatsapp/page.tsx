@@ -313,7 +313,7 @@ function EvolutionConfig({ config }: { config: WhatsappConfig }) {
                 <span className="text-sm text-muted-foreground">dias</span>
               </div>
               <FieldDescription>
-                Acima de zero, a importação é pedida por instância na aba Instâncias e o gateway entrega o histórico aos poucos, por evento. Todas as conversas entram, vinculadas ou não a um cliente.
+                Acima de zero, o histórico é pedido sozinho sempre que uma instância conecta ou reconecta, e o gateway o entrega aos poucos, por evento. O botão da aba Instâncias pede de novo, se precisar. Todas as conversas entram, vinculadas ou não a um cliente.
               </FieldDescription>
             </Field>
             <Field>
