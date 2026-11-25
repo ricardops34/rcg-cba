@@ -31,7 +31,13 @@ describe('EvolutionGoProvider — URL do webhook', () => {
 
 describe('baseDaApiParaOGateway — valor vindo do Portainer', () => {
   const original = process.env.WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL;
+  const hostOriginal = process.env.API_HOST;
+  beforeEach(() => {
+    delete process.env.API_HOST;
+  });
   afterEach(() => {
+    if (hostOriginal === undefined) delete process.env.API_HOST;
+    else process.env.API_HOST = hostOriginal;
     if (original === undefined)
       delete process.env.WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL;
     else process.env.WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL = original;
@@ -59,6 +65,23 @@ describe('baseDaApiParaOGateway — valor vindo do Portainer', () => {
       /WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL/,
     );
     expect(() => com('rcgcba-api:3001')).toThrow(BadGatewayException);
+  });
+
+  // 11/2026: `${A:-https://${API_HOST}}` no stack colava uma "}" no fim. O
+  // Node aceitava o host; a Evolution GO não, e descartava todo evento.
+  it('recusa lixo no domínio, como a chave sobrando do stack', () => {
+    expect(() => com('https://api.rcgdist.com.br}')).toThrow(
+      BadGatewayException,
+    );
+  });
+
+  it('vazia com API_HOST: o domínio da API do stack', () => {
+    process.env.API_HOST = 'api.rcgdist.com.br';
+    expect(com('')).toBe('https://api.rcgdist.com.br');
+  });
+
+  it('o endereço interno continua aceito', () => {
+    expect(com('http://rcgcba-api:3001')).toBe('http://rcgcba-api:3001');
   });
 });
 

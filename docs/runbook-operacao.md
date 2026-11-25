@@ -1808,6 +1808,28 @@ serviço e reconferir o webhook da Evolution GO.
 Proteção: as stacks versionadas agora usam `${API_HOST:?...}` no roteador da API;
 com a variável vazia o deploy **falha** com mensagem, em vez de publicar `Host(``)`.
 
+### Armadilha: `${...}` dentro de `${...}` na stack cola uma `}` no valor **[verificado em 2026-11-25]**
+
+A linha `WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL: ${WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL:-https://${API_HOST}}`
+entregava à API `https://api.rcgdist.com.br}` — o Swarm/Portainer fecha a
+variável na **primeira** `}` e cola a segunda no fim, **mesmo com a variável
+preenchida**. O Node aceitou o endereço; a Evolution GO não
+(`invalid character "}" in host name` no log dela) e descartou todo evento:
+nenhuma mensagem, recibo ou histórico chegava, e o pareamento funcionava
+normalmente (é o outro sentido). Só quebra a instância que **conecta** depois do
+deploy — o gateway guarda o endereço na conexão —, por isso parecia "parou ao
+reconectar".
+
+Corrigido: a stack passa `WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL: ${WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL:-}`
+e `API_HOST: ${API_HOST}`; o padrão `https://<API_HOST>` é montado na API, que
+agora recusa domínio com caractere inválido (o erro aparece na tela ao conectar).
+**Nunca aninhar `${}` em valor de stack.**
+
+Diagnóstico: Containers → o da Evolution GO → Logs → procurar `webhook failed`;
+a URL inteira aparece na linha. Depois de corrigir a stack, **reconectar cada
+instância** (Atendimento → Desconectar → parear) — só assim o gateway recebe o
+endereço novo.
+
 ### Armadilha: serviços do Swarm não se enxergam (`P1001`, timeout até no Redis) **[a confirmar a causa]**
 
 Em 2026-10-18, depois de um reboot da VPS, `crm_api` ficou em 0/1 com

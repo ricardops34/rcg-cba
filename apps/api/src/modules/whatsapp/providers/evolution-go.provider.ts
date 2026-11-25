@@ -32,15 +32,32 @@ import type {
  * variável — sem isto o sintoma era um "Invalid URL" cru na tela do vendedor.
  */
 export function baseDaApiParaOGateway(): string {
-  const bruto = process.env.WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL?.trim();
-  const base = (bruto || 'http://api:3001')
-    .replace(/^["']+|["']+$/g, '')
-    .trim()
-    .replace(/\/+$/, '');
-  if (!/^https?:\/\/[^/\s]+/i.test(base) || !URL.canParse(base)) {
+  const limpar = (v: string | undefined) =>
+    (v ?? '')
+      .trim()
+      .replace(/^["']+|["']+$/g, '')
+      .trim();
+  // Vazia: o domínio da API do stack (`API_HOST`), e em dev o serviço do
+  // compose. O padrão é montado aqui, e não no stack: `${A:-https://${B}}`
+  // aninhado faz o Swarm colar uma "}" no fim do valor (11/2026).
+  const host = limpar(process.env.API_HOST).replace(/^https?:\/\//i, '');
+  const base = (
+    limpar(process.env.WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL) ||
+    (host ? `https://${host}` : 'http://api:3001')
+  ).replace(/\/+$/, '');
+  // O hostname só com letras, números, ponto e hífen. O Node aceita "}" ou
+  // outro lixo no host e monta a URL; a Evolution GO (Go) a recusa e descarta
+  // todo evento — em silêncio deste lado. Recusar aqui leva o erro para a tela.
+  const url = URL.canParse(base) ? new URL(base) : null;
+  if (
+    !url ||
+    !/^https?:$/.test(url.protocol) ||
+    !/^[a-z0-9.-]+$/i.test(url.hostname)
+  ) {
     throw new BadGatewayException(
-      'WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL inválida na API: informe o endereço ' +
-        'completo, com http:// ou https:// e sem aspas (ex.: https://api.suaempresa.com.br).',
+      `WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL inválida na API ("${base}"): informe o endereço ` +
+        'completo, com http:// ou https://, sem aspas nem caracteres sobrando ' +
+        '(ex.: https://api.suaempresa.com.br).',
     );
   }
   return base;

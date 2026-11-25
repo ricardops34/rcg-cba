@@ -65,9 +65,13 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       # Endereço com que a Evolution GO chama a API de volta.
-      # Padrão: o domínio da API deste stack (https://<API_HOST>).
+      # Vazia = o domínio da API deste stack (https://<API_HOST>), montado na API.
       # Se a Evolution GO estiver na mesma VPS/rede Docker: http://rcgcba-api:3001
-      WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL: ${WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL:-https://${API_HOST}}
+      # NÃO aninhar ${...} aqui: o Swarm fecha na primeira chave e cola a
+      # segunda no fim do valor ("https://api.dominio}") — foi o que derrubou
+      # o webhook de toda instância reconectada em 11/2026.
+      WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL: ${WHATSAPP_EVOLUTION_WEBHOOK_BASE_URL:-}
+      API_HOST: ${API_HOST}
       # Armazenamento de arquivos no MinIO (docs/planos/2026-10-13-armazenamento-arquivos-minio.md).
       # Vazias = tudo em disco, no volume uploads, como antes. As pastas listadas em
       # ARMAZENAMENTO_S3_PASTAS (ex.: whatsapp) passam a gravar no bucket; o que ainda
