@@ -313,7 +313,7 @@ function EvolutionConfig({ config }: { config: WhatsappConfig }) {
                 <span className="text-sm text-muted-foreground">dias</span>
               </div>
               <FieldDescription>
-                Acima de zero, o histórico é pedido sozinho sempre que uma instância conecta ou reconecta, e o gateway o entrega aos poucos, por evento. O botão da aba Instâncias pede de novo, se precisar. Todas as conversas entram, vinculadas ou não a um cliente.
+                Acima de zero, o histórico recente do aparelho entra quando a instância é pareada pelo QR (o gateway entrega aos poucos, por evento), recortado por estes dias. Mensagens que faltarem depois de uma queda só voltam pareando de novo: o gateway atual não atende o pedido de histórico por conversa. Todas as conversas entram, vinculadas ou não a um cliente.
               </FieldDescription>
             </Field>
             <Field>

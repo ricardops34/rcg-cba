@@ -573,56 +573,25 @@ describe('EvolutionGoProvider — envio de mídia (contrato da 0.7.2)', () => {
 });
 
 describe('EvolutionGoProvider — histórico sob demanda', () => {
-  const ctx = {
-    empresaId: 'emp1',
-    sessaoId: 'sess1',
-    config: { evolutionUrl: 'http://gateway:8080' },
-    instancia: { token: 'token-da-instancia' },
-  } as never;
-  const ancora = (jid: string) => ({
-    jid,
-    externoId: `ID-${jid}`,
-    minha: false,
-    criadaEm: new Date('2026-11-20T12:00:00Z'),
-  });
-
-  it('para no primeiro "no signal session" (gateway manda ao contato, não ao aparelho)', async () => {
-    const mockHttp = {
-      chamar: jest
-        .fn()
-        .mockRejectedValue(
-          new Error(
-            'failed to encrypt peer message: no signal session established with 1_1:0',
-          ),
-        ),
-    };
+  it('não chama o gateway: a rota manda o pedido ao contato, não ao aparelho', async () => {
+    const mockHttp = { chamar: jest.fn() };
     const provider = new EvolutionGoProvider(
       mockHttp as unknown as EvolutionGoClient,
     );
-    const r = await provider.importarHistorico(ctx, 30, [
-      ancora('a@s.whatsapp.net'),
-      ancora('b@s.whatsapp.net'),
-      ancora('c@s.whatsapp.net'),
-    ] as never);
-    expect(mockHttp.chamar).toHaveBeenCalledTimes(1);
-    expect(r.conversas).toBe(0);
-  });
-
-  it('outro erro numa conversa não impede as demais', async () => {
-    const mockHttp = {
-      chamar: jest
-        .fn()
-        .mockRejectedValueOnce(new Error('timeout'))
-        .mockResolvedValue({}),
-    };
-    const provider = new EvolutionGoProvider(
-      mockHttp as unknown as EvolutionGoClient,
-    );
-    const r = await provider.importarHistorico(ctx, 30, [
-      ancora('a@s.whatsapp.net'),
-      ancora('b@s.whatsapp.net'),
-    ] as never);
-    expect(mockHttp.chamar).toHaveBeenCalledTimes(2);
-    expect(r.conversas).toBe(1);
+    await expect(
+      provider.importarHistorico(
+        { sessaoId: 'sess1' } as never,
+        30,
+        [
+          {
+            jid: 'a@s.whatsapp.net',
+            externoId: 'X',
+            minha: false,
+            criadaEm: new Date(),
+          },
+        ] as never,
+      ),
+    ).rejects.toThrow(/desconecte e conecte de novo pelo QR/);
+    expect(mockHttp.chamar).not.toHaveBeenCalled();
   });
 });

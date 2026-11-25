@@ -1,4 +1,9 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type {
   WhatsappInterativo,
@@ -1430,65 +1435,36 @@ export class EvolutionGoProvider implements WhatsappProvider {
   }
 
   /**
-   * Pede ao aparelho o histórico de cada conversa.
+   * Histórico sob demanda — **desligado na Evolution GO** (25/11/2026).
    *
-   * Na 0.7.2 `/chat/history-sync` é o pedido **sob demanda** do whatsmeow
-   * (`BuildHistorySyncRequest`, `chat_service.go`): "N mensagens anteriores a
-   * esta", **por conversa**, ancorado numa mensagem que já temos —
-   * `{ messageInfo: { Chat, ID, IsFromMe, Timestamp }, count }`. A versão
-   * anterior mandava só `{ count }`, sem conversa nem âncora, e nada voltava.
+   * `/chat/history-sync` do gateway (`HistorySyncRequest`, conferido no
+   * código da main) manda o pedido à **conversa** —
+   * `SendMessage(messageInfo.Chat, req, Peer: true)` — e não ao próprio
+   * aparelho (`SendPeerMessage`), que é quem tem o histórico. Visto na
+   * produção: quase todos voltam "no signal session established"; os que
+   * passam são a conversa com o próprio número (único que devolve histórico)
+   * ou um **cliente** com quem o aparelho já trocou mensagem — e aí o pedido
+   * técnico sai para o celular do cliente. Nada útil, e não se manda isso a
+   * terceiros.
    *
-   * O material chega depois, como evento `HistorySync` no webhook, e o recorte
-   * pelos dias de histórico é feito lá. `count` fica em 50, o lote que o
-   * aparelho atende por pedido; conversa mais longa pede de novo a partir da
-   * nova mensagem mais antiga.
-   *
-   * Conversa sem nenhuma mensagem gravada não tem âncora: o histórico dela só
-   * vem na sincronização automática do pareamento.
+   * O histórico vem na sincronização do pareamento: desconectar e conectar
+   * de novo pelo QR. Religar aqui só quando o gateway corrigir a rota.
    */
-  async importarHistorico(
+  importarHistorico(
     ctx: ContextoSessao,
     _dias: number,
-    ancoras: AncoraHistorico[],
+    _ancoras: AncoraHistorico[],
   ): Promise<{ encontradas: number; conversas: number }> {
-    let pedidas = 0;
-    for (const ancora of ancoras) {
-      try {
-        await this.http.chamar(ctx.config.evolutionUrl, '/chat/history-sync', {
-          metodo: 'POST',
-          credencial: this.chaveInstancia(ctx),
-          corpo: {
-            count: 50,
-            messageInfo: {
-              Chat: ancora.jid,
-              ID: ancora.externoId,
-              IsFromMe: ancora.minha,
-              IsGroup: false,
-              Timestamp: ancora.criadaEm.toISOString(),
-            },
-          },
-        });
-        pedidas += 1;
-      } catch (erro) {
-        const motivo = erro instanceof Error ? erro.message : String(erro);
-        // Defeito do gateway (0.7.2/main, `HistorySyncRequest`): o pedido vai
-        // à *conversa* (`SendMessage(messageInfo.Chat, …, Peer: true)`) em
-        // vez do próprio aparelho (`SendPeerMessage`). Com o contato não há
-        // sessão de criptografia de aparelho próprio, e todas as demais
-        // recusariam igual — para no primeiro, em vez de martelar o gateway.
-        if (/no signal session established/i.test(motivo)) {
-          this.logger.warn(
-            `Histórico sob demanda indisponível no gateway (pedido enviado ` +
-              `ao contato, não ao aparelho) — sessão ${ctx.sessaoId}: ${motivo}`,
-          );
-          break;
-        }
-        this.logger.warn(
-          `Histórico sob demanda recusado para ${ancora.jid}: ${motivo}`,
-        );
-      }
-    }
-    return { encontradas: 0, conversas: pedidas };
+    this.logger.debug(
+      `Histórico sob demanda desligado na Evolution GO (sessão ${ctx.sessaoId}).`,
+    );
+    return Promise.reject(
+      new BadRequestException(
+        'O gateway de WhatsApp não atende o pedido de histórico por conversa. ' +
+          'Para trazer o histórico do aparelho, desconecte e conecte de novo pelo QR — ' +
+          'o histórico recente vem no pareamento.',
+      ),
+    );
   }
 
   // ----------------------------------------------------------------------
