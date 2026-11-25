@@ -1470,9 +1470,21 @@ export class EvolutionGoProvider implements WhatsappProvider {
         });
         pedidas += 1;
       } catch (erro) {
+        const motivo = erro instanceof Error ? erro.message : String(erro);
+        // Defeito do gateway (0.7.2/main, `HistorySyncRequest`): o pedido vai
+        // à *conversa* (`SendMessage(messageInfo.Chat, …, Peer: true)`) em
+        // vez do próprio aparelho (`SendPeerMessage`). Com o contato não há
+        // sessão de criptografia de aparelho próprio, e todas as demais
+        // recusariam igual — para no primeiro, em vez de martelar o gateway.
+        if (/no signal session established/i.test(motivo)) {
+          this.logger.warn(
+            `Histórico sob demanda indisponível no gateway (pedido enviado ` +
+              `ao contato, não ao aparelho) — sessão ${ctx.sessaoId}: ${motivo}`,
+          );
+          break;
+        }
         this.logger.warn(
-          `Histórico sob demanda recusado para ${ancora.jid}: ` +
-            `${erro instanceof Error ? erro.message : String(erro)}`,
+          `Histórico sob demanda recusado para ${ancora.jid}: ${motivo}`,
         );
       }
     }
