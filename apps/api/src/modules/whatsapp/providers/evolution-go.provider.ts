@@ -722,6 +722,51 @@ export class EvolutionGoProvider implements WhatsappProvider {
     );
   }
 
+  /**
+   * Reenvia ao gateway o endereço do webhook e os eventos assinados, sem
+   * derrubar a conexão: com o cliente rodando, o `/instance/connect` só
+   * atualiza a configuração (ver `forcarReconexao`). É o que faz uma troca de
+   * endereço na stack valer para as instâncias já conectadas, sem reconectar
+   * uma a uma. Só para instância **conectada** — parada, o connect subiria um
+   * cliente novo pedindo QR.
+   */
+  /**
+   * Só o estado da conexão, pelo `/instance/status` — **sem** pedir QR. O
+   * `pareamento` pede o QR quando a instância não está conectada, e na 0.7.2
+   * isso pode subir um segundo cliente para a mesma instância (ver
+   * `aguardarClienteNoGateway`): uma vigia periódica não pode fazer isso.
+   * Falha ao consultar estoura (não é desconexão).
+   */
+  async estadoConexao(ctx: ContextoSessao): Promise<'conectada' | 'desconectada'> {
+    const token = this.chaveInstancia(ctx);
+    if (!token) return 'desconectada';
+    const estado = await this.http.chamar<unknown>(
+      ctx.config.evolutionUrl,
+      '/instance/status',
+      { credencial: token, aceitarAusente: true },
+    );
+    const dados = objeto(estado, 'data') ?? estado;
+    return this.statusDoEstado(dados) === 'conectada' ? 'conectada' : 'desconectada';
+  }
+
+  async atualizarWebhook(ctx: ContextoSessao): Promise<void> {
+    const token = this.chaveInstancia(ctx);
+    const segredo = ctx.instancia.webhookSegredo;
+    if (!token || !segredo) {
+      throw new BadGatewayException(
+        'A instância não tem token ou segredo de webhook gravados — reconecte o WhatsApp.',
+      );
+    }
+    await this.http.chamar(ctx.config.evolutionUrl, '/instance/connect', {
+      metodo: 'POST',
+      credencial: token,
+      corpo: {
+        webhookUrl: this.urlWebhook(ctx, segredo),
+        subscribe: [...EVENTOS],
+      },
+    });
+  }
+
   async desconectar(ctx: ContextoSessao): Promise<void> {
     const token = this.chaveInstancia(ctx);
     if (!token) return;

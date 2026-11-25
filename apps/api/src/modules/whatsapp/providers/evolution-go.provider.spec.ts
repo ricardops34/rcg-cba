@@ -159,6 +159,45 @@ describe('EvolutionGoProvider — Isolamento de Chaves e Autenticação', () => 
     ).rejects.toThrow(BadGatewayException);
   });
 
+  // A vigia (25/11/2026) confere o estado a cada 10 min: nunca pode pedir
+  // QR, que na 0.7.2 sobe um segundo cliente para a mesma instância.
+  it('estadoConexao só consulta o status, nunca o QR', async () => {
+    const ctx = {
+      empresaId: 'emp1',
+      sessaoId: 'sess1',
+      vendedorId: null,
+      vendedorNome: null,
+      transporte: 'evolution_go' as const,
+      config: {
+        workerUrl: null,
+        evolutionUrl: 'http://gateway:8080',
+        evolutionApiKey: 'admin-key',
+        historicoDias: 0,
+        evolutionAlwaysOnline: false,
+        evolutionIgnoreGroups: true,
+        evolutionIgnoreStatus: true,
+        evolutionReadMessages: false,
+        evolutionRejectCall: false,
+        evolutionMsgRejectCall: null,
+        cloudApiPhoneNumberId: null,
+        cloudApiBusinessAccountId: null,
+        cloudApiAccessToken: null,
+        cloudApiAppSecret: null,
+      },
+      instancia: {
+        nome: 'empresa_emp1_empresa',
+        id: 'uuid-123',
+        token: 'token-da-instancia',
+        webhookSegredo: 'segredo',
+      },
+    };
+    mockHttp.chamar.mockResolvedValueOnce({ data: { Connected: false } });
+
+    await expect(provider.estadoConexao(ctx)).resolves.toBe('desconectada');
+    const rotas = mockHttp.chamar.mock.calls.map((c: unknown[]) => c[1]);
+    expect(rotas).toEqual(['/instance/status']);
+  });
+
   it('pareamento retorna estado desconectado amigável quando a instância não tem token', async () => {
     const ctx = {
       empresaId: 'emp1',

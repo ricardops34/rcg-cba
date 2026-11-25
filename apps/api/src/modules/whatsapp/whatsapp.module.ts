@@ -15,6 +15,7 @@ import { WhatsappEtiquetasService } from './whatsapp-etiquetas.service';
 import { WhatsappRoteiroService } from './roteiro/whatsapp-roteiro.service';
 import { WhatsappRoteiroExecucaoService } from './roteiro/whatsapp-roteiro-execucao.service';
 import { WhatsappRecadoService } from './whatsapp-recado.service';
+import { WhatsappConexaoVigiaService } from './whatsapp-conexao-vigia.service';
 import { WhatsappEvolutionController } from './whatsapp-evolution.controller';
 import { ClientesModule } from '../clientes/clientes.module';
 import { WhatsappProviderService } from './providers/whatsapp-provider.service';
@@ -66,6 +67,7 @@ import { WhatsappRespostasRapidasService } from './whatsapp-respostas-rapidas.se
     // Recado interno para a equipe, com agendamento proprio: o agendamento de
     // conversa exige conversaId, e recado interno nao tem conversa.
     WhatsappRecadoService,
+    WhatsappConexaoVigiaService,
     WhatsappTriagemService,
     // Encerra a conversa que parou no meio da triagem — sem ela, `bot` é um
     // limbo do qual nada sai sozinho.

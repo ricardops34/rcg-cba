@@ -240,6 +240,20 @@ export class WhatsappProviderService {
     await provider.forcarReconexao(ctx, numero);
   }
 
+  /** `null` = o transporte não sabe responder sem efeito colateral. */
+  async estadoConexao(
+    empresaId: string,
+    sessaoId: string,
+  ): Promise<'conectada' | 'desconectada' | null> {
+    const { ctx, provider } = await this.provedorDaSessao(empresaId, sessaoId);
+    return provider.estadoConexao ? provider.estadoConexao(ctx) : null;
+  }
+
+  async atualizarWebhook(empresaId: string, sessaoId: string): Promise<void> {
+    const { ctx, provider } = await this.provedorDaSessao(empresaId, sessaoId);
+    await provider.atualizarWebhook?.(ctx);
+  }
+
   async desconectar(
     empresaId: string,
     sessaoId: string,

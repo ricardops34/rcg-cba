@@ -181,6 +181,18 @@ export interface WhatsappProvider {
   forcarReconexao(ctx: ContextoSessao, numero: string | null): Promise<void>;
 
   /**
+   * Reenvia o endereço do webhook a uma instância **conectada**, sem derrubar
+   * a conexão. Opcional: transporte sem webhook configurável não tem.
+   */
+  atualizarWebhook?(ctx: ContextoSessao): Promise<void>;
+
+  /**
+   * Só o estado da conexão, sem efeito colateral (não pede QR). Opcional:
+   * quem não tem, a vigia não confere.
+   */
+  estadoConexao?(ctx: ContextoSessao): Promise<'conectada' | 'desconectada'>;
+
+  /**
    * Encerra a sessão **no WhatsApp**: o aparelho deixa de aparecer em
    * "Aparelhos conectados" e o próximo uso exige novo QR.
    *

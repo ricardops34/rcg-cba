@@ -1826,9 +1826,14 @@ agora recusa domínio com caractere inválido (o erro aparece na tela ao conecta
 **Nunca aninhar `${}` em valor de stack.**
 
 Diagnóstico: Containers → o da Evolution GO → Logs → procurar `webhook failed`;
-a URL inteira aparece na linha. Depois de corrigir a stack, **reconectar cada
-instância** (Atendimento → Desconectar → parear) — só assim o gateway recebe o
-endereço novo.
+a URL inteira aparece na linha.
+
+Depois de corrigir a stack **não é preciso reconectar nada**: 30 s depois de
+subir, a API reenvia o webhook atual a toda instância conectada
+(`WhatsappConexaoVigiaService`, sem QR). A instância que não puder ser
+corrigida — e a que o gateway der como fora do ar em duas conferências
+seguidas (a cada 10 min) — vira **desconectada** com o motivo, e o vendedor vê
+que precisa reconectar. No log da API: `Vigia: sessão … marcada desconectada`.
 
 ### Armadilha: serviços do Swarm não se enxergam (`P1001`, timeout até no Redis) **[a confirmar a causa]**
 
