@@ -4554,7 +4554,7 @@ User Function BJMAPTIT(cMarca, cChave, cMarcaFim, lEnvDel)
 
 			oJson["banco"]                  := IIf(Empty(aBanco[1]), Nil, AllTrim(aBanco[1]))
 			oJson["bancoNome"]              := IIf(Empty(aBanco[2]), Nil, AllTrim(aBanco[2]))
-			oJson["bancoCodigoCompensacao"] := IIf(Empty(BJCodCompen(aBanco[1])), Nil, AllTrim(BJCodCompen(aBanco[1])))
+			oJson["bancoCodigoCompensacao"] := IIf(Empty(BJCodComp(aBanco[1])), Nil, AllTrim(BJCodComp(aBanco[1])))
 			oJson["agencia"]                := IIf(Empty(aBanco[3]), Nil, AllTrim(aBanco[3]))
 			oJson["agenciaDv"]              := IIf(Empty(aBanco[4]), Nil, AllTrim(aBanco[4]))
 			oJson["conta"]                  := IIf(Empty(aBanco[5]), Nil, AllTrim(aBanco[5]))
@@ -4626,7 +4626,7 @@ User Function BJMAPTIT(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
-/*/{Protheus.doc} BJCodCompen
+/*/{Protheus.doc} BJCodComp
 Devolve o codigo de compensacao do banco com o digito, para o cabecalho do boleto.
 @type    Static Function
 @author  Ricardo P Sotomayor
@@ -4634,7 +4634,7 @@ Devolve o codigo de compensacao do banco com o digito, para o cabecalho do bolet
 @param   cBanco, character, Codigo do banco (E1_PORTADO / A6_COD)
 @return  character, Codigo de compensacao com o digito. Ex.: "237-2"
 /*/
-Static Function BJCodCompen(cBanco)
+Static Function BJCodComp(cBanco)
 
 	Local aTabela := {}
 	Local nPos    := 0

@@ -1124,7 +1124,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 			aAdd(aIds, AllTrim(cValToChar(aDados[nX]:GetJsonObject("id"))))
 		EndIf
 		aTotal[1] += 1
-		BJAplicaCliente(aDados[nX], @aTotal, cSeqMae)
+		BJAplicCli(aDados[nX], @aTotal, cSeqMae)
 	Next nX
 
 	// 2. Pendentes e com erro na SZZ que a plataforma nao devolveu agora. Os que a plataforma
@@ -1167,10 +1167,10 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 
 		If oItem:FromJson(cJson) == Nil .And. ValType(oItem:GetJsonObject("id")) == "C"
 			If aScan(aIds, AllTrim(oItem:GetJsonObject("id"))) == 0
-				cDiag += "  recno " + cValToChar(aRecs[nX]) + " id " + oItem:GetJsonObject("id") + ": chamando BJAplicaCliente" + CRLF
+				cDiag += "  recno " + cValToChar(aRecs[nX]) + " id " + oItem:GetJsonObject("id") + ": chamando BJAplicCli" + CRLF
 				MemoWrite("\bjpla\erros\" + cEmpAnt + "\ultimo_get_alteracoes.txt", cDiag)
 				aTotal[1] += 1
-				BJAplicaCliente(oItem, @aTotal, cSeqMae)
+				BJAplicCli(oItem, @aTotal, cSeqMae)
 			Else
 				cDiag += "  recno " + cValToChar(aRecs[nX]) + ": ja veio no GET, tratado acima" + CRLF
 			EndIf
@@ -1184,7 +1184,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 
 Return Nil
 
-/*/{Protheus.doc} BJAplicaCliente
+/*/{Protheus.doc} BJAplicCli
 Aplica na SA1 uma alteracao de cliente aprovada na plataforma e confirma la que
 foi aplicada. Fluxo unico, de cima para baixo:
 1. valida o item recebido;
@@ -1203,7 +1203,7 @@ foi aplicada. Fluxo unico, de cima para baixo:
 @param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
 @return  Nil
 /*/
-Static Function BJAplicaCliente(oAlt, aTotal, cSeqMae)
+Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 
 	Local cIdPlat   := ""
 	Local cChvCli   := ""
@@ -1255,7 +1255,7 @@ Static Function BJAplicaCliente(oAlt, aTotal, cSeqMae)
 
 	// Cliente criado na plataforma: ainda sem chave, entra por inclusao (CRMA980)
 	If AllTrim(cValToChar(oAlt:GetJsonObject("operacao"))) == "incluir"
-		BJIncluiCliente(oAlt, @aTotal, cSeqMae)
+		BJInclCli(oAlt, @aTotal, cSeqMae)
 		Return Nil
 	EndIf
 
@@ -1395,7 +1395,7 @@ Static Function BJAplicaCliente(oAlt, aTotal, cSeqMae)
 
 
 		aMapa   := BJMapaCli()
-		aCampos := BJCamposCli(oAlt, aMapa)
+		aCampos := BJCposCli(oAlt, aMapa)
 
 		If Len(aCampos) == 0
 			cErro    := "Alteracao sem nenhum campo reconhecido no de-para."
@@ -1538,7 +1538,7 @@ Static Function BJAplicaCliente(oAlt, aTotal, cSeqMae)
 		// Falha ao gravar o arquivo nao muda o resultado: a SZZ continua sendo o registro.
 		cTxtLog := "Data/hora : " + DToC(Date()) + " " + Time() + CRLF
 		cTxtLog += "Empresa   : " + cEmpAnt + "/" + cFilAnt + CRLF
-		cTxtLog += "Rotina    : BJAplicaCliente (CRMA980, alteracao)" + CRLF
+		cTxtLog += "Rotina    : BJAplicCli (CRMA980, alteracao)" + CRLF
 		cTxtLog += "Id        : " + cIdPlat + CRLF
 		cTxtLog += "Cliente   : " + cChvCli + CRLF
 		cTxtLog += "Lote/seq  : " + cSeqMae + "/" + cSeq + CRLF
@@ -1609,7 +1609,7 @@ Return Nil
 /*/{Protheus.doc} BJMapaCli
 De-para dos campos de cliente do contrato da plataforma para a SA1. E lista
 branca: campo fora dela nao entra, por mais que a plataforma mande. Usado na
-alteracao (BJAplicaCliente) e na inclusao (BJIncluiCliente).
+alteracao (BJAplicCli) e na inclusao (BJInclCli).
 Tipos: C texto, N numero, D data ISO, B booleano (1=Sim;2=Nao),
 T tipo de contato (texto -> 1 a 4), R referencia a outro cadastro.
 @type    Static Function
@@ -1669,7 +1669,7 @@ Static Function BJMapaCli()
 
 Return aMapa
 
-/*/{Protheus.doc} BJCamposCli
+/*/{Protheus.doc} BJCposCli
 Converte o item da plataforma nos campos da SA1 pelo de-para (BJMapaCli).
 Campo que nao veio, ou que nao existe neste dicionario, e ignorado. Precisa da
 SA1 aberta (FieldPos).
@@ -1680,7 +1680,7 @@ SA1 aberta (FieldPos).
 @param   aMapa , array , De-para (BJMapaCli)
 @return  array, Campos no formato do FWMVCRotAuto {campo, valor, Nil}
 /*/
-Static Function BJCamposCli(oAlt, aMapa)
+Static Function BJCposCli(oAlt, aMapa)
 
 	Local aCampos := {}
 	Local cTexto  := ""
@@ -1749,7 +1749,7 @@ Static Function BJCamposCli(oAlt, aMapa)
 
 Return aCampos
 
-/*/{Protheus.doc} BJIncluiCliente
+/*/{Protheus.doc} BJInclCli
 Inclui na SA1 (CRMA980) um cliente criado na plataforma e devolve a ela a chave
 de integracao e o codigoErp (decisao de 06/11/2026: o ID da plataforma so
 trafega na inclusao; a partir dai a ligacao e pela chave do ERP).
@@ -1772,7 +1772,7 @@ de novo.
 @param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
 @return  Nil
 /*/
-Static Function BJIncluiCliente(oAlt, aTotal, cSeqMae)
+Static Function BJInclCli(oAlt, aTotal, cSeqMae)
 
 	Local cIdPlat   := AllTrim(cValToChar(oAlt:GetJsonObject("id")))
 	Local cIdCli    := AllTrim(cValToChar(oAlt:GetJsonObject("clienteId")))
@@ -1939,7 +1939,7 @@ Static Function BJIncluiCliente(oAlt, aTotal, cSeqMae)
 	// pais Brasil (A1_PAIS 105 / A1_CODPAIS 01058); codigo do municipio pela CC2 (nome + UF).
 	If !lJaInclu .And. Empty(cErro)
 
-		aCampos := BJCamposCli(oAlt, BJMapaCli())
+		aCampos := BJCposCli(oAlt, BJMapaCli())
 
 		If Len(aCampos) == 0
 			cErro := "Inclusao sem nenhum campo reconhecido no de-para."
@@ -3537,12 +3537,12 @@ User Function BJCARGARQ(oProcess)
 
 			// Parte cheia: fecha, sobe e abre a proxima
 			If aArq[1] >= 0 .And. aArq[3] + Len(cBuf) + Len(cLinha) > nMaxParte
-				If !BJFechaParte(aArq, @cBuf, cEntid, aTotal)
+				If !BJFechaPar(aArq, @cBuf, cEntid, aTotal)
 					Exit
 				EndIf
 			EndIf
 
-			If aArq[1] < 0 .And. !BJAbreParte(aArq, cEntid, aTotal)
+			If aArq[1] < 0 .And. !BJAbrePart(aArq, cEntid, aTotal)
 				Exit
 			EndIf
 
@@ -3565,7 +3565,7 @@ User Function BJCARGARQ(oProcess)
 		Next nX
 
 		If Empty(aTotal[4]) .And. aArq[1] >= 0
-			BJFechaParte(aArq, @cBuf, cEntid, aTotal)
+			BJFechaPar(aArq, @cBuf, cEntid, aTotal)
 		EndIf
 
 		aTotal[2] += Len(aDados)
@@ -3618,7 +3618,7 @@ User Function BJCARGARQ(oProcess)
 
 Return aTotal
 
-/*/{Protheus.doc} BJAbreParte
+/*/{Protheus.doc} BJAbrePart
 Abre o arquivo da proxima parte de uma entidade, em \bjcarga.
 Arrays vao por referencia em ADVPL: aArq e aTotal voltam alterados.
 @type    Static Function
@@ -3629,7 +3629,7 @@ Arrays vao por referencia em ADVPL: aArq e aTotal voltam alterados.
 @param   aTotal, array    , Totais do U_BJCARGARQ - a falha vai em aTotal[4]
 @return  logical, .T. se abriu
 /*/
-Static Function BJAbreParte(aArq, cEntid, aTotal)
+Static Function BJAbrePart(aArq, cEntid, aTotal)
 
 	aArq[5] += 1
 	aArq[2] := "\bjcarga\" + cEntid + "_" + DtoS(Date()) + StrTran(Time(), ":", "") + "_" + StrZero(aArq[5], 3) + ".jsonl"
@@ -3644,7 +3644,7 @@ Static Function BJAbreParte(aArq, cEntid, aTotal)
 
 Return .T.
 
-/*/{Protheus.doc} BJFechaParte
+/*/{Protheus.doc} BJFechaPar
 Fecha a parte aberta, compacta se der e sobe para a plataforma.
 Arrays vao por referencia em ADVPL: aArq e aTotal voltam alterados.
 @type    Static Function
@@ -3656,7 +3656,7 @@ Arrays vao por referencia em ADVPL: aArq e aTotal voltam alterados.
 @param   aTotal, array    , Totais do U_BJCARGARQ
 @return  logical, .T. se a plataforma aceitou o arquivo
 /*/
-Static Function BJFechaParte(aArq, cBuf, cEntid, aTotal)
+Static Function BJFechaPar(aArq, cBuf, cEntid, aTotal)
 
 	Local cEnvio  := ""
 	Local cTipo   := "application/x-ndjson"

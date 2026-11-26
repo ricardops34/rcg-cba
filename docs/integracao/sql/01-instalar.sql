@@ -1004,7 +1004,7 @@ BEGIN
     END
 
     -- =======================================================================
-    -- titulos-receber (BJMAPTIT + BJContaTit, BJDadosSA6, BJCodCompen,
+    -- titulos-receber (BJMAPTIT + BJContaTit, BJDadosSA6, BJCodComp,
     -- BJInstrBol): por ano de emissao, so os tipos de TIPOS_TITULO.
     -- Titulo sem carteira (E1_CTRBOL) nao tem boleto: os campos do boleto vao
     -- nulos. O digito do nosso numero vai do E1_DACNOSS; sem ele, nulo - o

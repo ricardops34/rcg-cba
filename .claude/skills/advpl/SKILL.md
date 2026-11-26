@@ -28,6 +28,9 @@ entregar, e peça ao usuário para compilar e testar no ambiente dele.
    usuário, não sugestões. As mais esquecidas:
    - PAT-006 `FWLogMsg`, nunca `ConOut` · PAT-007 `If/Else/EndIf`, nunca `IIf`
    - PAT-009 bloco `/*/{Protheus.doc}` em toda função · PAT-003 só `User`/`Static Function`
+   - **Nome de função com até 10 caracteres** em `.prw` — o compilador corta o
+     resto e avisa ("has more than 10 characters"); dois nomes iguais nos 10
+     primeiros viram a mesma função. O conferidor acusa
    - PAT-002/GUD-004 não envelopar função nativa · CON-001 marcação da fila no
      mesmo `Begin Transaction` do ExecAuto · CON-009 sem `.ch` próprio
    - O código atual ainda tem violações antigas (ConOut, IIf): **não copie o
