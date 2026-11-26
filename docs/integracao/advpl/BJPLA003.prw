@@ -198,9 +198,16 @@ User Function BJVARRE(xEntid, cChave, dDataDe, dDataAte, oProcess, lEnvDel)
 
 	// Carga pesa menos que o dia a dia da mesma classe: sem marca (carga
 	// inicial), com periodo, ou uma entidade/grupo inteiro pedido no monitor. A
-	// recoleta de UMA chave e o usuario esperando por ela - vai como dia a dia.
-	lPesoCarga := lCarga .Or. !Empty(dDataDe) .Or. !Empty(dDataAte) .Or. ;
-		(!Empty(xEntid) .And. Empty(cChave))
+	// recoleta de UMA chave e o usuario esperando por ela - vai como dia a dia,
+	// tenha ou nao data. O Gerar do monitor abre com as datas preenchidas (hoje)
+	// e, com chave, o mapeador nem as usa; contadas como periodo, a chave caia
+	// no peso de carga e esperava o fim da fila (vendedor 000038, lote 013517,
+	// 26/11/2026: 1h30 parado).
+	If Empty(cChave)
+		lPesoCarga := lCarga .Or. !Empty(dDataDe) .Or. !Empty(dDataAte) .Or. !Empty(xEntid)
+	Else
+		lPesoCarga := .F.
+	EndIf
 
 	// Carga inicial nao le excluido: a plataforma esta vazia, nao ha o que
 	// excluir la. Os mapeadores so filtravam o D_E_L_E_T_ com a marca vazia;

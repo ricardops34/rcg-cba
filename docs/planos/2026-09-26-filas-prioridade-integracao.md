@@ -53,6 +53,10 @@ Duas regras fixam os números:
 
 "Carga" é a coleta sem marca (carga inicial), com período (Gerar com datas) ou
 recoleta em massa pelo monitor; "dia a dia" é a coleta agendada pela marca.
+**O Gerar com chave é sempre dia a dia, mesmo com datas** (corrigido em
+26/11/2026): o monitor abre com as datas preenchidas, elas contavam como
+período e a chave ia para o fim da fila — o vendedor 000038 esperou 1h30 no
+lote 013517.
 
 **A marca d'água só vai no último lote da coleta**, e só se a coleta inteira
 passou sem erro e foi completa (regra de 25/09). Os lotes intermediários ficam
