@@ -109,7 +109,7 @@ Decisão do usuário: **reenvio é de lote com erro de processamento** — o Job
 | Situação | O que acontece |
 |---|---|
 | Mensagem pendente (`1`) | Sai sozinha, pelo envio automático e pela prioridade |
-| Erro de **dado** (400, 404, 409, 422) | Vira `3` e o envio **passa para a próxima** mensagem e o próximo lote. **A execução seguinte do Job começa por ele**: fase 1 = lotes com erro (cada mensagem uma vez por execução), fase 2 = não enviados (decisão do usuário, 26/09) |
+| Erro de **dado** (400, 404, 409, 422) | Vira `3` e o envio **passa para a próxima** mensagem e o próximo lote. **A execução seguinte do Job tenta de novo, depois do resto**: fase 1 = não enviados, fase 2 = lotes com erro (cada mensagem uma vez por execução). Decisão do usuário de 26/11, que inverteu a de 26/09 (erros primeiro): erro de dado se repete até o cadastro ser corrigido, e tentado primeiro gastava o limite da API e atrasava o que estava certo |
 | Falha de **API ou rede** (transporte, 5xx, 401, 403, 429) | **Não é erro de processamento**: a mensagem continua `1`, com a falha anotada em `ZZ_RETORN`, e o próximo envio tenta de novo. Marcar `3` encheria os lotes de erro a cada queda da API |
 | Lote vermelho (`3`) | **Reenviar** no monitor (era "Enviar"): recusa lote que não é `3`; relê as mensagens com erro do lote e manda o mesmo payload — o dado tem que ser corrigido na origem antes. Se o erro foi na coleta (nenhuma mensagem falhou no envio), orienta a gerar de novo |
 

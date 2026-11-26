@@ -2212,6 +2212,8 @@ User Function BJDRENA(nLimite, cSeqMae, oProcess)
 	Local lFatiou := .F.
 	Local lParou  := .F.
 	Local nFase   := 1
+	Local cStFase := ""
+	Local cRotulo := ""
 	Local aStatus := {}
 	Local nX      := 0
 
@@ -2312,11 +2314,18 @@ User Function BJDRENA(nLimite, cSeqMae, oProcess)
 			cQuery += "                  AND SZZ.ZZ_FILIAL  = ? "
 			cQuery += "                  AND SZZ.ZZ_CODIGO  = SZY.ZY_CODIGO "
 			cQuery += "                  AND SZZ.ZZ_TIPO    = 'S' "
-			// Duas fases (decisao do usuario, 26/09/2026): primeiro os lotes com
-			// ERRO de processamento ("3"), depois os NAO ENVIADOS ("1"). Um erro
-			// nao segura nada: marca a mensagem e passa para a proxima; a
-			// proxima execucao comeca por ele.
-			cQuery += "                  AND SZZ.ZZ_STATUS  = '" + Iif(nFase == 1, "3", "1") + "') "
+			// Duas fases: primeiro os NAO ENVIADOS ("1"), depois os com ERRO de
+			// processamento ("3") - decisao do usuario de 26/11/2026, que inverte a
+			// de 26/09/2026. Erro de dado quase sempre se repete ate alguem corrigir
+			// o cadastro; tentado primeiro, gastava o limite de requisicoes da API e
+			// atrasava o que estava certo. Um erro nao segura nada: marca a mensagem
+			// e passa para a proxima.
+			If nFase == 1
+				cStFase := "1"
+			Else
+				cStFase := "3"
+			EndIf
+			cQuery += "                  AND SZZ.ZZ_STATUS  = '" + cStFase + "') "
 
 			For nX := 1 To Len(aFeitos)
 				cQuery += "   AND SZY.ZY_CODIGO <> '" + aFeitos[nX] + "' "
@@ -2342,7 +2351,7 @@ User Function BJDRENA(nLimite, cSeqMae, oProcess)
 
 			If Empty(cLote)
 				If nFase == 1
-					// Acabaram os erros: agora os nao enviados, com a lista de
+					// Acabaram os nao enviados: agora os erros, com a lista de
 					// lotes feitos zerada - um lote pode ter as duas coisas.
 					nFase   := 2
 					aFeitos := {}
@@ -2372,14 +2381,14 @@ User Function BJDRENA(nLimite, cSeqMae, oProcess)
 		dbSelectArea("SZZ")
 		SZZ->(dbSetOrder(2))   // ZZ_FILIAL + ZZ_CODIGO + ZZ_STATUS + ZZ_SEQUEN
 
-		// Que status ler: na fase 1 so os com erro, na 2 so os nao enviados. O
+		// Que status ler: na fase 1 so os nao enviados, na 2 so os com erro. O
 		// Reenviar de um lote (cSeqMae) le os dois.
 		If !Empty(cSeqMae)
 			aStatus := {"1", "3"}
 		ElseIf nFase == 1
-			aStatus := {"3"}
-		Else
 			aStatus := {"1"}
+		Else
+			aStatus := {"3"}
 		EndIf
 
 		For nX := 1 To Len(aStatus)
@@ -2443,7 +2452,15 @@ User Function BJDRENA(nLimite, cSeqMae, oProcess)
 
 		aTotal[1] += Len(aFila)
 
-		ConOut("[BJPLA] U_BJDRENA " + Iif(Empty(cSeqMae), Iif(nFase == 1, "erros - ", "nao enviados - "), "reenvio - ") + ;
+		If !Empty(cSeqMae)
+			cRotulo := "reenvio - "
+		ElseIf nFase == 1
+			cRotulo := "nao enviados - "
+		Else
+			cRotulo := "erros - "
+		EndIf
+
+		ConOut("[BJPLA] U_BJDRENA " + cRotulo + ;
 			"lote " + cLote + " (peso " + cValToChar(nPrior) + ") - " + cValToChar(Len(aFila)) + ;
 			" mensagens" + Iif(lFatiou, " (fatia; o lote continua depois)", ""))
 

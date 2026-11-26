@@ -510,7 +510,7 @@ por minuto, e a folga fica para o orçamento.
 | Exigência | Situação |
 |---|---|
 | 1. Crítico antes de histórico | ✍️ **Escrito em 26/09, falta compilar e testar.** Lote com uma classe só e peso (`ZY_PRIOR`, do catálogo); o `U_BJDRENA` escolhe o lote de maior peso a cada fatia de `MV_BJAPI12` mensagens. Ver o [plano](../../planos/2026-09-26-filas-prioridade-integracao.md) |
-| 2. Erro de dado não trava | ✍️ **Escrito em 26/09, falta compilar e testar.** 400, 404, 409 e 422 marcam a mensagem e seguem; rede, 5xx, 401, 403 e 429 param a chamada |
+| 2. Erro de dado não trava | ✍️ **Escrito em 26/09, falta compilar e testar.** 400, 404, 409 e 422 marcam a mensagem e seguem; rede, 5xx, 401, 403 e 429 param a chamada. Desde 26/11 a mensagem com erro é tentada de novo **depois** de todos os não enviados, uma vez por execução |
 | 3. Nada se perde | ✅ No envio, pelo desenho (reenvio é upsert). Dois furos fechados em 25/09 — marca gravada por coleta parcial e lote fechado pelo Cancelar com pendentes —, pendentes de compilação |
 | 4. Conferência | ❌ Não existe |
 
