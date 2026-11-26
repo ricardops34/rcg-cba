@@ -89,8 +89,10 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 	Local aDetail := {}
 	Local cUrl    := ""
 	Local cHeadRt := ""
+	Local aCampos := {}
 	Local nTent   := 0
 	Local nEspera := 0
+	Local nSegRet := 0
 	Local nPos    := 0
 	Local nX      := 0
 	Local oClient := Nil
@@ -140,9 +142,10 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 	While lSegue .And. nTent < nMaxTent
 
 		nTent += 1
-		cResp := ""
-		nHttp := 0
-		cErro := ""
+		cResp   := ""
+		nHttp   := 0
+		cErro   := ""
+		cHeadRt := ""
 
 		// PATCH nao existe no FWRest. O corpo que nao e JSON (o arquivo da carga,
 		// gzip) tambem vai por aqui: o HTTPQuote manda a string como esta, sem
@@ -150,7 +153,6 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 		If cVerbo == "PATCH" .Or. !(cTipo == "application/json")
 
 			cUrl    := cUrlBase + cRota
-			cHeadRt := ""
 			cResp   := HTTPQuote(cUrl, cVerbo, /*cGetParms*/, cBody, nTimeOut, aHeader, @cHeadRt)
 
 			If cResp == Nil
@@ -219,6 +221,25 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 				cResp := oClient:GetLastError()
 			EndIf
 
+			// Cabecalhos da resposta, no mesmo formato texto que o HTTPQuote
+			// devolve em cHeadRt: o 429 traz neles o Retry-After. O FWRest guarda
+			// os cabecalhos em oResponseH:aHeaderFields ({nome, valor}), atributo
+			// que nao e metodo documentado - por isso so e lido depois de
+			// conferido. Faltando, cHeadRt fica vazio e a espera do 429 e o
+			// bloqueio inteiro (ver abaixo).
+			If nHttp == 429 .And. AttIsMemberOf(oClient, "oResponseH")
+				If ValType(oClient:oResponseH) == "O" .And. AttIsMemberOf(oClient:oResponseH, "aHeaderFields")
+					aCampos := oClient:oResponseH:aHeaderFields
+					If ValType(aCampos) == "A"
+						For nX := 1 To Len(aCampos)
+							If ValType(aCampos[nX]) == "A" .And. Len(aCampos[nX]) >= 2
+								cHeadRt += cValToChar(aCampos[nX][1]) + ": " + cValToChar(aCampos[nX][2]) + CRLF
+							EndIf
+						Next nX
+					EndIf
+				EndIf
+			EndIf
+
 			// FWRest nao expoe Destroy(); o objeto sai de escopo e o coletor o libera.
 			oClient := Nil
 
@@ -271,12 +292,27 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 
 			EndIf
 
-			// 429 (limite por IP) e 5xx sao transitorios: espera progressiva e
-			// repete. 4xx de contrato (400/401/404/409) nao se resolve repetindo.
+			// 429 (limite por IP) e 5xx sao transitorios: espera e repete. 4xx de
+			// contrato (400/401/404/409) nao se resolve repetindo.
 			If nHttp == 429 .Or. (nHttp >= 500 .And. nHttp <= 599) .Or. nHttp == 0
 
 				If nTent < nMaxTent
-					nEspera := nTent * nEspRetr
+
+					// 429: a API bloqueia a rota ate o fim da janela de 60s e diz
+					// quanto falta no Retry-After. A espera progressiva (MV_BJAPI06)
+					// acabava dentro do bloqueio e o U_BJDRENA parava (lote 013518,
+					// 26/11/2026). Sem o cabecalho, espera a janela inteira. 1s de
+					// folga para o relogio da API.
+					If nHttp == 429
+						nSegRet := BJSegRetry(cHeadRt)
+						If nSegRet <= 0
+							nSegRet := 60
+						EndIf
+						nEspera := (nSegRet + 1) * 1000
+					Else
+						nEspera := nTent * nEspRetr
+					EndIf
+
 					FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", cVerbo + " " + cRota + " - HTTP " + cValToChar(nHttp) + ;
 						" - tentativa " + cValToChar(nTent) + "/" + cValToChar(nMaxTent) + ;
 						" - aguardando " + cValToChar(nEspera) + "ms", 0, 0, {})
@@ -300,6 +336,60 @@ User Function BJHTTP(cVerbo, cRota, cBody, cResp, nHttp, cErro, cTipo)
 	EndIf
 
 Return lRet
+
+/*/{Protheus.doc} BJSegRetry
+Le, nos cabecalhos de uma resposta HTTP 429, quantos segundos a API pede para
+esperar antes da proxima requisicao (cabecalho Retry-After, em segundos
+inteiros - e o que o limitador da API manda). Formato de data no Retry-After,
+que a especificacao HTTP tambem permite, nao e lido: devolve zero.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   26/11/2026
+@param   cHeadRt, character, Cabecalhos da resposta, uma linha "Nome: valor" por cabecalho
+@return  numeric, Segundos pedidos pela API. Zero quando o cabecalho nao veio ou nao e numero
+@example nSegRet := BJSegRetry(cHeadRt)
+/*/
+Static Function BJSegRetry(cHeadRt)
+
+	Local nSeg    := 0
+	Local nPos    := 0
+	Local nFim    := 0
+	Local nX      := 0
+	Local cTexto  := ""
+	Local cValor  := ""
+	Local lNumero := .F.
+
+	Default cHeadRt := ""
+
+	// Linhas separadas so por LF, venham com CRLF ou LF. Nome de cabecalho nao
+	// diferencia maiusculas. O LF antes do nome evita achar "Retry-After" no
+	// meio de outro nome; o primeiro cabecalho nao tem LF antes, dai o LF
+	// posto na frente do texto.
+	cTexto := Chr(10) + Upper(StrTran(cHeadRt, Chr(13), ""))
+	nPos   := At(Chr(10) + "RETRY-AFTER:", cTexto)
+
+	If nPos > 0
+		cValor := SubStr(cTexto, nPos + Len(Chr(10) + "RETRY-AFTER:"))
+		nFim   := At(Chr(10), cValor)
+		If nFim > 0
+			cValor := Left(cValor, nFim - 1)
+		EndIf
+		cValor := AllTrim(cValor)
+		// So digitos: Val("120abc") daria 120, e valor mal formado nao deve
+		// decidir a espera. IsDigit olha so o primeiro caractere, dai o laco.
+		lNumero := !Empty(cValor)
+		For nX := 1 To Len(cValor)
+			If !IsDigit(SubStr(cValor, nX, 1))
+				lNumero := .F.
+				Exit
+			EndIf
+		Next nX
+		If lNumero
+			nSeg := Val(cValor)
+		EndIf
+	EndIf
+
+Return nSeg
 
 /*/{Protheus.doc} BJCOMUNICA
 Avisa a plataforma que uma execucao de envio ou de retorno terminou. A

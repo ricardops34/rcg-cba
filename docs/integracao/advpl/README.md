@@ -814,6 +814,13 @@ Consequências práticas:
 - O **regime permanente** é confortável: só o que mudou vira requisição.
 - Se dois processos do Protheus (ou o portal antigo) saírem pelo mesmo IP,
   dividem o mesmo balde.
+- **Quando o 429 vem mesmo assim**, o `U_BJHTTP` espera o que a API pede no
+  cabeçalho `Retry-After` (+1 s), ou 60 s se o cabeçalho não vier, e tenta
+  de novo — até `MV_BJAPI05` tentativas. A espera progressiva de
+  `MV_BJAPI06` ficou só para 5xx e falha de rede: no 429 ela terminava
+  dentro do bloqueio e o `U_BJDRENA` parava (lote 013518, 26/11/2026).
+  Num minuto disputado, o envio fica até ~1 min parado e segue, em vez de
+  parar até a próxima execução.
 
 ---
 
