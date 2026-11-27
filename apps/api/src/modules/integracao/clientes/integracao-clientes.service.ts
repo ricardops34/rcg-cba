@@ -38,6 +38,9 @@ const INCLUDE = {
 } satisfies Prisma.ClienteInclude;
 type ClienteComRelacoes = Prisma.ClienteGetPayload<{ include: typeof INCLUDE }>;
 
+const cnpj14 = (v: string | null | undefined) =>
+  (v ?? '').replace(/\D/g, '').length === 14;
+
 @Injectable()
 export class IntegracaoClientesService {
   constructor(
@@ -281,10 +284,17 @@ export class IntegracaoClientesService {
         updatedBy: autor,
       };
 
+      // Cliente novo do ERP — ou que só agora ganhou CNPJ (cadastro
+      // completado no ERP) — entra na fila do preparo: CNAE pela Receita e
+      // sugestão de compra, em segundo plano (ClientesNovosErpService). Aqui
+      // só marca: a consulta externa não cabe dentro da carga do ERP.
+      const cnpjNovo = cnpj14(input.cnpjCpf) && !cnpj14(existente?.cnpjCpf);
+      const preparo = cnpjNovo ? { preparoErpPendente: true } : {};
+
       if (decisao !== 'criar') {
         const atualizadoUpsert = await tx.cliente.update({
           where: { id: existente!.id },
-          data: { ...dados, ...camposDaDecisao(decisao) },
+          data: { ...dados, ...camposDaDecisao(decisao), ...preparo },
           include: INCLUDE,
         });
         await sincronizarContatosErp(tx, empresaId, atualizadoUpsert, autor);
@@ -300,7 +310,7 @@ export class IntegracaoClientesService {
       }
 
       const criado = await tx.cliente.create({
-        data: { ...dados, empresaId, createdBy: autor },
+        data: { ...dados, empresaId, createdBy: autor, ...preparo },
         include: INCLUDE,
       });
       await sincronizarContatosErp(tx, empresaId, criado, autor);

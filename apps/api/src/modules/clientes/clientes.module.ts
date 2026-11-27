@@ -14,9 +14,16 @@ import {
 import { ComodatoBaixasService } from './comodato-baixas.service';
 import { ClienteCampoConfigModule } from '../cliente-campo-config/cliente-campo-config.module';
 import { GeocodificacaoModule } from '../geocodificacao/geocodificacao.module';
+import { SugestaoCompraModule } from '../sugestao-compra/sugestao-compra.module';
+import { ClientesNovosErpService } from './clientes-novos-erp.service';
 
 @Module({
-  imports: [ClienteCampoConfigModule, GeocodificacaoModule],
+  // SugestaoCompraModule: o preparo do cliente novo do ERP calcula a sugestão.
+  imports: [
+    ClienteCampoConfigModule,
+    GeocodificacaoModule,
+    SugestaoCompraModule,
+  ],
   // ClientesController antes do aninhado: as rotas mais específicas de
   // /clientes (consulta-cnpj, posicao…) precisam ser avaliadas antes de :id.
   controllers: [
@@ -33,6 +40,7 @@ import { GeocodificacaoModule } from '../geocodificacao/geocodificacao.module';
     EnriquecimentoService,
     ComodatoBaixasService,
     ClientesReceitaLoteService,
+    ClientesNovosErpService,
   ],
   // ClienteAlteracoesService sai do módulo porque a integração do ERP também
   // enfileira alteração de cliente (ver IntegracaoClientesService).

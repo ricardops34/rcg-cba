@@ -1980,6 +1980,10 @@ model Cliente {
   ultimoAtendimento DateTime? @db.Date
   dataConsultaRfb   DateTime? @db.Date
 
+  // Cliente novo do ERP aguardando o preparo em segundo plano: CNAE pela
+  // Receita e cálculo da sugestão de compra (ClientesNovosErpService).
+  preparoErpPendente Boolean @default(false)
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?

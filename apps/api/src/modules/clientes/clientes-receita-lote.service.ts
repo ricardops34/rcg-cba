@@ -373,7 +373,7 @@ export class ClientesReceitaLoteService {
   ): Promise<Desfecho> {
     const consulta = await this.consultar(cnpj);
     if (!consulta) return 'nao_encontrado';
-    return this.aplicarReceita(empresaId, user, clienteId, consulta, {
+    return this.aplicarReceita(empresaId, user.id, clienteId, consulta, {
       config,
       registrarNaAgenda: false,
       contexto: 'Atualização em lote pela Receita',
@@ -384,10 +384,13 @@ export class ClientesReceitaLoteService {
    * A regra por campo, num lugar só: usada pelo lote e pela consulta de um
    * cliente (`ClientesService.atualizarPelaReceita`, tela e assistente).
    * Quem chama já garantiu que o cliente está no escopo de quem pede.
+   *
+   * `autorId` é o usuário que pediu ou, para o cliente novo que chegou do ERP
+   * (`ClientesNovosErpService`), o marcador da integração que o criou.
    */
   async aplicarReceita(
     empresaId: string,
-    user: AuthenticatedUser,
+    autorId: string,
     clienteId: string,
     consulta: ConsultaCnpjResultado,
     opcoes: {
@@ -396,6 +399,11 @@ export class ClientesReceitaLoteService {
       registrarNaAgenda: boolean;
       /** Início da justificativa gravada na fila ("Atualização em lote..."). */
       contexto: string;
+      /**
+       * Só o ramo (CNAE): os demais campos da Receita ficam de fora. Para o
+       * cliente novo do ERP, cujo cadastro de origem é o ERP.
+       */
+      somenteCnae?: boolean;
     },
   ): Promise<AplicacaoReceita> {
     const config =
@@ -418,7 +426,7 @@ export class ClientesReceitaLoteService {
       const preencher: Record<string, unknown> = {};
       const propor: Record<string, unknown> = {};
 
-      for (const campo of CAMPOS_RECEITA) {
+      for (const campo of opcoes.somenteCnae ? [] : CAMPOS_RECEITA) {
         const valor = consulta[campo];
         // A Receita sem o dado não é motivo para apagar o que o cadastro tem.
         if (vazio(valor)) continue;
@@ -468,7 +476,7 @@ export class ClientesReceitaLoteService {
         atual: atualComCnae,
         input: preencher,
         origem: 'enriquecimento',
-        autorId: user.id,
+        autorId,
         aplicarDireto: true,
         justificativa: `${opcoes.contexto}: campo vazio no cadastro.`,
       });
@@ -478,7 +486,7 @@ export class ClientesReceitaLoteService {
         atual: atualComCnae,
         input: propor,
         origem: 'enriquecimento',
-        autorId: user.id,
+        autorId,
         aplicarDireto: false,
         justificativa: `${opcoes.contexto}: valor diferente do cadastro.`,
         registrarNaAgenda: opcoes.registrarNaAgenda,

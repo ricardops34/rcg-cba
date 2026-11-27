@@ -237,7 +237,7 @@ export class ClientesService {
     const consulta = await this.enriquecimento.consultarCnpj(cnpj);
     const aplicacao = await this.receita.aplicarReceita(
       empresaId,
-      user,
+      user.id,
       clienteId,
       consulta,
       { registrarNaAgenda: true, contexto: 'Consulta do CNPJ na Receita' },

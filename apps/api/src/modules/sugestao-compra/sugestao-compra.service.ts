@@ -1213,102 +1213,127 @@ export class SugestaoCompraService {
     clienteId: string,
     meses?: number,
   ): Promise<SugestaoCompraGerarResultado> {
-    const loteId = randomUUID();
-
     return this.prisma.withTenant(
       empresaId,
       async (tx) => {
         const escopo = await resolverEscopoVendedores(tx, empresaId, user);
-        const cliente = await tx.cliente.findFirst({
-          where: {
-            id: clienteId,
-            empresaId,
-            deletedAt: null,
-            ...(escopo ? { vendedorId: { in: escopo } } : {}),
-          },
-          select: {
-            id: true,
-            ativo: true,
-            dataBloqueio: true,
-            dataReativacao: true,
-            cnpjCpf: true,
-          },
-        });
-        if (!cliente) throw new NotFoundException('Cliente não encontrado');
-        if (!cliente.ativo) {
-          throw new BadRequestException(
-            'Cliente inativo — não é possível gerar sugestão de compra',
-          );
-        }
-        const bloqueado =
-          cliente.dataBloqueio != null &&
-          (cliente.dataReativacao == null ||
-            cliente.dataReativacao < cliente.dataBloqueio);
-        if (bloqueado) {
-          throw new BadRequestException(
-            'Cliente bloqueado — não é possível gerar sugestão de compra',
-          );
-        }
-
-        // CPF ou sem CNAE: não há ramo para comparar. A sugestão que tiver
-        // ficado de um cálculo antigo sai, e o motivo volta para a tela.
-        const inelegivel = await this.motivoInelegivel(
-          tx,
-          empresaId,
-          clienteId,
-          cliente.cnpjCpf,
-        );
-        if (inelegivel) {
-          await tx.sugestaoCompraGerada.deleteMany({
-            where: { empresaId, clienteId, origem: 'local' },
-          });
-          return {
-            loteId,
-            clientesProcessados: 1,
-            clientesComSugestao: 0,
-            sugestoesGravadas: 0,
-            aviso: inelegivel,
-          };
-        }
-
-        const queryPadrao = {
-          ...sugestaoCompraQuerySchema.parse({}),
-          ...(meses ? { meses } : {}),
-        };
-        const mesesResolvido = await this.parametros.obterNumero(
-          empresaId,
-          'SUGESTAO_COMPRA_MESES',
-          queryPadrao.meses,
-          tx,
-        );
-        const desde = new Date();
-        desde.setMonth(desde.getMonth() - mesesResolvido);
-
-        const linhas = await this.gerarLinhasParaCliente(
-          tx,
-          empresaId,
-          clienteId,
-          desde,
-          queryPadrao,
-          loteId,
-        );
-
-        await tx.sugestaoCompraGerada.deleteMany({
-          where: { empresaId, clienteId, origem: 'local' },
-        });
-        if (linhas.length > 0) {
-          await tx.sugestaoCompraGerada.createMany({ data: linhas });
-        }
-
-        return {
-          loteId,
-          clientesProcessados: 1,
-          clientesComSugestao: linhas.length > 0 ? 1 : 0,
-          sugestoesGravadas: linhas.length,
-        };
+        return this.gerarUm(tx, empresaId, clienteId, escopo, meses);
       },
       { timeout: 30_000 },
     );
+  }
+
+  /**
+   * O mesmo cálculo de `gerarParaCliente`, sem usuário: para o cliente novo
+   * que chegou do ERP (ver `ClientesNovosErpService`). Não há escopo de
+   * carteira a aplicar — ninguém pediu; é o sistema preparando o cadastro.
+   */
+  async gerarParaClienteSistema(
+    empresaId: string,
+    clienteId: string,
+  ): Promise<SugestaoCompraGerarResultado> {
+    return this.prisma.withTenant(
+      empresaId,
+      (tx) => this.gerarUm(tx, empresaId, clienteId, null),
+      { timeout: 30_000 },
+    );
+  }
+
+  private async gerarUm(
+    tx: TenantTx,
+    empresaId: string,
+    clienteId: string,
+    escopo: string[] | null,
+    meses?: number,
+  ): Promise<SugestaoCompraGerarResultado> {
+    const loteId = randomUUID();
+    const cliente = await tx.cliente.findFirst({
+      where: {
+        id: clienteId,
+        empresaId,
+        deletedAt: null,
+        ...(escopo ? { vendedorId: { in: escopo } } : {}),
+      },
+      select: {
+        id: true,
+        ativo: true,
+        dataBloqueio: true,
+        dataReativacao: true,
+        cnpjCpf: true,
+      },
+    });
+    if (!cliente) throw new NotFoundException('Cliente não encontrado');
+    if (!cliente.ativo) {
+      throw new BadRequestException(
+        'Cliente inativo — não é possível gerar sugestão de compra',
+      );
+    }
+    const bloqueado =
+      cliente.dataBloqueio != null &&
+      (cliente.dataReativacao == null ||
+        cliente.dataReativacao < cliente.dataBloqueio);
+    if (bloqueado) {
+      throw new BadRequestException(
+        'Cliente bloqueado — não é possível gerar sugestão de compra',
+      );
+    }
+
+    // CPF ou sem CNAE: não há ramo para comparar. A sugestão que tiver
+    // ficado de um cálculo antigo sai, e o motivo volta para a tela.
+    const inelegivel = await this.motivoInelegivel(
+      tx,
+      empresaId,
+      clienteId,
+      cliente.cnpjCpf,
+    );
+    if (inelegivel) {
+      await tx.sugestaoCompraGerada.deleteMany({
+        where: { empresaId, clienteId, origem: 'local' },
+      });
+      return {
+        loteId,
+        clientesProcessados: 1,
+        clientesComSugestao: 0,
+        sugestoesGravadas: 0,
+        aviso: inelegivel,
+      };
+    }
+
+    const queryPadrao = {
+      ...sugestaoCompraQuerySchema.parse({}),
+      ...(meses ? { meses } : {}),
+    };
+    const mesesResolvido = await this.parametros.obterNumero(
+      empresaId,
+      'SUGESTAO_COMPRA_MESES',
+      queryPadrao.meses,
+      tx,
+    );
+    const desde = new Date();
+    desde.setMonth(desde.getMonth() - mesesResolvido);
+
+    const linhas = await this.gerarLinhasParaCliente(
+      tx,
+      empresaId,
+      clienteId,
+      desde,
+      queryPadrao,
+      loteId,
+    );
+
+    await tx.sugestaoCompraGerada.deleteMany({
+      where: { empresaId, clienteId, origem: 'local' },
+    });
+    if (linhas.length > 0) {
+      await tx.sugestaoCompraGerada.createMany({ data: linhas });
+    }
+
+    return {
+      loteId,
+      clientesProcessados: 1,
+      clientesComSugestao: linhas.length > 0 ? 1 : 0,
+      sugestoesGravadas: linhas.length,
+    };
   }
 
   /** Produtos distintos que o cliente comprou no período. */
