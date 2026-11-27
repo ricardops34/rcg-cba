@@ -233,7 +233,13 @@ function MaskedNumberInput({
   className?: string;
   disabled?: boolean;
 }) {
-  const display = (value || 0).toLocaleString("pt-BR", {
+  // Enquanto o campo está em edição, mostra o que foi digitado, e não o valor
+  // que volta do formulário: no Desconto (%) o valor volta recalculado a partir
+  // do preço arredondado em centavos (digita 0,05 e volta 0,07, por exemplo),
+  // e o dígito seguinte entrava sobre o número errado. Ao sair do campo, volta
+  // a mostrar o valor do formulário.
+  const [digitado, setDigitado] = useState<number | null>(null);
+  const display = (digitado ?? value ?? 0).toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -246,8 +252,11 @@ function MaskedNumberInput({
       value={suffix ? `${display}${suffix}` : display}
       onChange={(e) => {
         const digitos = e.target.value.replace(/\D/g, "");
-        onChange(digitos ? Number(digitos) / 100 : 0);
+        const novo = digitos ? Number(digitos) / 100 : 0;
+        setDigitado(novo);
+        onChange(novo);
       }}
+      onBlur={() => setDigitado(null)}
     />
   );
 }
