@@ -137,16 +137,17 @@ export function MapaLocal({
     origem: PontoMapa;
     de: "empresa" | "eu";
   } | null>(null);
-  // Quais links de navegação a empresa liberou (GEO_NAVEGAR_*). Mesma
-  // consulta do ponto da empresa, que pode estar desligada acima: aqui só
-  // roda quando há rota na tela.
-  const { data: navegacaoEmpresa } = useQuery({
+  // Se a empresa liga as rotas (GEO_ROTAS_LIGADAS) e quais links de
+  // navegação liberou (GEO_NAVEGAR_*). Mesma consulta do ponto da empresa,
+  // que pode estar desligada acima.
+  const { data: rotasEmpresa } = useQuery({
     queryKey: ["geocodificacao", "empresa"],
     queryFn: () => apiFetch<GeocodificacaoEmpresaLocal>("/geocodificacao/empresa"),
-    enabled: !!rota,
+    enabled: permitirRota,
     staleTime: 5 * 60_000,
-    select: (e) => e.navegacao,
+    select: (e) => ({ ligadas: e.rotas, navegacao: e.navegacao }),
   });
+  const navegacaoEmpresa = rotasEmpresa?.navegacao;
   const [calculandoRota, setCalculandoRota] = useState(false);
   const pontoEmpresa =
     empresa && !coordenadaVazia(empresa.latitude, empresa.longitude)
@@ -325,7 +326,7 @@ export function MapaLocal({
             Usar minha localização
           </Button>
         )}
-        {permitirRota && alvo && !mudou && (
+        {permitirRota && rotasEmpresa?.ligadas && alvo && !mudou && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" size="sm" variant="outline" disabled={calculandoRota}>

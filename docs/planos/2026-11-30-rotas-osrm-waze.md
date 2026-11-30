@@ -21,10 +21,13 @@ Waze entra como navegação, ao lado do Google Maps, cada um ligado por parâmet
 
 | Parâmetro | Valores | Padrão |
 |---|---|---|
+| `GEO_ROTAS_LIGADAS` | liga as ferramentas de rota; desligado, some o painel de rotas de visita (Mapa e Rotas) e o Calcular rota da aba Mapa, e a API recusa calcular/criar rota | `true` |
 | `GEO_ROTAS_MOTOR` | `nenhum` (ordem por proximidade, linha reta), `google`, `osrm` | sem o parâmetro: `google` se `GEO_ROTAS_GOOGLE` estava ligado, senão `nenhum` |
 | `GEO_OSRM_URL` | URL do servidor OSRM | `https://router.project-osrm.org` (servidor de demonstração) |
 | `GEO_NAVEGAR_GOOGLE` | liga o "Abrir no Google Maps" | `true` (como era) |
 | `GEO_NAVEGAR_WAZE` | liga o "Abrir no Waze" | `false` |
+
+`GEO_ROTAS_LIGADAS` foi pedido no mesmo dia: "quando desabilitado, não exibimos nenhuma ferramenta de rota". É separado do motor: `nenhum` continua sendo a ordem por proximidade em linha reta.
 
 `GEO_ROTAS_GOOGLE` continua sendo lido só para a migração do valor; a tela
 grava `GEO_ROTAS_MOTOR`.

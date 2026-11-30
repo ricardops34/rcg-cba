@@ -97,6 +97,14 @@ export const GEO_PARAMETROS = {
     descricao:
       '(Antigo — ver GEO_ROTAS_MOTOR) Calcula as rotas pela Google Routes API',
   },
+  rotasLigadas: {
+    parametro: 'GEO_ROTAS_LIGADAS',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'true',
+    descricao:
+      'Liga as ferramentas de rota (rotas de visita e Calcular rota no mapa); desligado, elas não aparecem',
+  },
   rotasMotor: {
     parametro: 'GEO_ROTAS_MOTOR',
     tipo: 'texto',
@@ -150,6 +158,7 @@ export type GeoConfig = {
   url: string;
   chave: string | null;
   aoSalvar: boolean;
+  rotasLigadas: boolean;
   rotasMotor: RotasMotor;
   osrmUrl: string;
   navegarGoogle: boolean;
@@ -542,6 +551,11 @@ export class GeocodificacaoService {
         P.aoSalvar.parametro,
         true,
       ),
+      rotasLigadas: await this.parametros.obterBoolean(
+        empresaId,
+        P.rotasLigadas.parametro,
+        true,
+      ),
       rotasMotor,
       osrmUrl: osrmUrl || GEO_OSRM_URL_PADRAO,
       navegarGoogle: await this.parametros.obterBoolean(
@@ -560,6 +574,18 @@ export class GeocodificacaoService {
         Number(P.loteLimite.padrao),
       ),
     };
+  }
+
+  /**
+   * GEO_ROTAS_LIGADAS desligado: a tela esconde as ferramentas de rota, e a
+   * API recusa — esconder o botão não basta para quem chama direto.
+   */
+  exigirRotasLigadas(c: GeoConfig) {
+    if (!c.rotasLigadas) {
+      throw new ConflictException(
+        'As rotas estão desligadas nesta empresa (Administração > Geolocalização).',
+      );
+    }
   }
 
   /** Ativo e pronto: o Google exige a chave; o Nominatim não tem chave. */
@@ -583,6 +609,7 @@ export class GeocodificacaoService {
       [P.nominatimUrl, dados.nominatimUrl.trim()],
       [P.url, dados.url.trim()],
       [P.aoSalvar, String(dados.aoSalvar)],
+      [P.rotasLigadas, String(dados.rotasLigadas)],
       [P.rotasMotor, dados.rotasMotor],
       [P.osrmUrl, dados.osrmUrl.trim()],
       [P.navegarGoogle, String(dados.navegarGoogle)],
@@ -857,6 +884,7 @@ export class GeocodificacaoService {
       aviso,
     });
     const cfg = await this.config(empresaId);
+    this.exigirRotasLigadas(cfg);
     const calculo = await this.calcularPeloMotor(cfg, origem, destino);
     if (!calculo) return linhaReta(null);
     const r = calculo.resultado;
@@ -906,6 +934,7 @@ export class GeocodificacaoService {
       cep: e.cep,
       latitude: vazia ? null : e.latitude,
       longitude: vazia ? null : e.longitude,
+      rotas: cfg.rotasLigadas,
       navegacao: { google: cfg.navegarGoogle, waze: cfg.navegarWaze },
     };
   }

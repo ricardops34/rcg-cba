@@ -71,6 +71,10 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
   aoSalvar: z
     .boolean()
     .describe("GEO_AO_SALVAR — busca ao salvar o cliente"),
+  rotasLigadas: z
+    .boolean()
+    .default(true)
+    .describe("GEO_ROTAS_LIGADAS — desligado, nenhuma ferramenta de rota aparece no sistema"),
   rotasMotor: z
     .enum(ROTAS_MOTORES)
     .default("nenhum")
@@ -197,6 +201,8 @@ export type GeocodificacaoEmpresaLocal = {
   latitude: number | null;
   longitude: number | null;
   /** Links de navegação liberados na empresa (GEO_NAVEGAR_GOOGLE / GEO_NAVEGAR_WAZE). */
+  /** GEO_ROTAS_LIGADAS: falso esconde toda ferramenta de rota. */
+  rotas: boolean;
   navegacao: { google: boolean; waze: boolean };
 };
 

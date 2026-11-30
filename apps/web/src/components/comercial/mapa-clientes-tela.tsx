@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { PosicaoClienteMapaQuery } from "@plataforma/contracts";
+import type { GeocodificacaoEmpresaLocal, PosicaoClienteMapaQuery } from "@plataforma/contracts";
 import { Card, CardContent } from "@/components/ui/card";
 import { RotasPainel, type ParadaEscolhida } from "@/components/gerencial/rotas-painel";
 import type { RotaNoMapa } from "@/components/comercial/mapa-clientes-leaflet";
@@ -36,6 +36,15 @@ export function MapaClientesTela({
   // mapa só destaca os escolhidos.
   const [escolhidas, setEscolhidas] = useState<ParadaEscolhida[]>([]);
   const [rotaNoMapa, setRotaNoMapa] = useState<RotaNoMapa | null>(null);
+  // GEO_ROTAS_LIGADAS desligado: a tela fica só com o mapa, sem o painel.
+  const { data: rotasLigadas } = useQuery({
+    queryKey: ["geocodificacao", "empresa"],
+    queryFn: () => apiFetch<GeocodificacaoEmpresaLocal>("/geocodificacao/empresa"),
+    enabled: comRotas,
+    staleTime: 5 * 60_000,
+    select: (e) => e.rotas,
+  });
+  const mostrarRotas = comRotas && rotasLigadas === true;
   const selecao = useMemo(
     () => (escolhidas.length ? { ids: new Set(escolhidas.map((e) => e.id)) } : null),
     [escolhidas],
@@ -184,7 +193,7 @@ export function MapaClientesTela({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        {comRotas && (
+        {mostrarRotas && (
           <Card className="flex min-h-0 flex-col md:w-96 md:shrink-0">
             <CardContent className="flex min-h-0 flex-1 flex-col">
               <RotasPainel

@@ -92,6 +92,8 @@ export class RotasVisitaService {
     user: AuthenticatedUser,
     input: RotaVisitaCalcular,
   ): Promise<RotaVisitaCalculo> {
+    const cfg = await this.geo.config(empresaId);
+    this.geo.exigirRotasLigadas(cfg);
     const clientes = await this.prisma.withTenant(empresaId, (tx) =>
       this.clientesDaRota(tx, empresaId, user, input.clienteIds),
     );
@@ -115,7 +117,6 @@ export class RotasVisitaService {
       aviso,
     });
 
-    const cfg = await this.geo.config(empresaId);
     if (
       cfg.rotasMotor === 'nenhum' ||
       (cfg.rotasMotor === 'google' && !cfg.chave)
@@ -173,6 +174,7 @@ export class RotasVisitaService {
     user: AuthenticatedUser,
     input: RotaVisitaCreate,
   ): Promise<RotaVisitaDetalhe> {
+    this.geo.exigirRotasLigadas(await this.geo.config(empresaId));
     const id = await this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       if (escopo && !escopo.includes(input.vendedorId)) {

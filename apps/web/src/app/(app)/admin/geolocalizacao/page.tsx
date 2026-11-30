@@ -108,6 +108,7 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
     url: cfg.url,
     chave: "",
     aoSalvar: cfg.aoSalvar,
+    rotasLigadas: cfg.rotasLigadas,
     rotasMotor: cfg.rotasMotor,
     osrmUrl: cfg.osrmUrl,
     navegarGoogle: cfg.navegarGoogle,
@@ -118,7 +119,8 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
     setForm((f) => ({ ...f, [chave]: valor }));
   // A chave do Google serve às coordenadas e às rotas: aparece se qualquer
   // uma das duas usar o Google.
-  const usaGoogle = form.provedor === "google" || form.rotasMotor === "google";
+  const usaGoogle =
+    form.provedor === "google" || (form.rotasLigadas && form.rotasMotor === "google");
 
   const salvar = useMutation({
     mutationFn: (dados: Form) =>
@@ -256,6 +258,21 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
               </FieldDescription>
             </div>
 
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <FieldLabel>Ferramentas de rota (GEO_ROTAS_LIGADAS)</FieldLabel>
+                <FieldDescription>
+                  Desligado, nenhuma ferramenta de rota aparece: some o painel de rotas de visita
+                  do Mapa e Rotas e o Calcular rota da aba Mapa do cliente.
+                </FieldDescription>
+              </div>
+              <Switch
+                checked={form.rotasLigadas}
+                onCheckedChange={(v) => muda("rotasLigadas", v)}
+              />
+            </div>
+
+            {form.rotasLigadas && (<>
             <div className="space-y-1.5 sm:max-w-md">
               <FieldLabel htmlFor="geo-rotas-motor">Cálculo das rotas (GEO_ROTAS_MOTOR)</FieldLabel>
               <Select
@@ -325,6 +342,7 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
                 onCheckedChange={(v) => muda("navegarWaze", v)}
               />
             </div>
+            </>)}
           </div>
 
           <div className="space-y-1.5 sm:max-w-xs">
