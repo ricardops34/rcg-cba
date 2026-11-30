@@ -1,10 +1,12 @@
 import { z } from "zod";
+import type { RotaCalculadaPor } from "./geocodificacao";
 
 /**
  * Rotas de visita (Gerencial > Mapa e Rotas, 20/11/2026 —
- * docs/planos/2026-11-20-mapas-clientes-rotas.md). O caminho vem da Google
- * Routes API quando ligada em Administração > Geolocalização (GEO_ROTAS_GOOGLE),
- * senão da ordem por proximidade em linha reta. Cada parada vira uma atividade
+ * docs/planos/2026-11-20-mapas-clientes-rotas.md). O caminho vem do motor
+ * escolhido em Administração > Geolocalização (GEO_ROTAS_MOTOR: Google ou OSRM,
+ * docs/planos/2026-11-30-rotas-osrm-waze.md), senão da ordem por proximidade
+ * em linha reta. Cada parada vira uma atividade
  * `visita` na Agenda do vendedor; visita feita = atividade concluída.
  */
 export const ROTA_MAX_PARADAS_GOOGLE = 25;
@@ -24,14 +26,14 @@ export const rotaVisitaCalcularSchema = z.object({
 export type RotaVisitaCalcular = z.infer<typeof rotaVisitaCalcularSchema>;
 
 export type RotaVisitaCalculo = {
-  calculadaPor: "google" | "linha_reta";
+  calculadaPor: RotaCalculadaPor;
   /** Os clientes na ordem da visita. */
   clienteIds: string[];
   distanciaMetros: number | null;
   duracaoSegundos: number | null;
-  /** Caminho pelas ruas (encoded polyline do Google); nulo na linha reta. */
+  /** Caminho pelas ruas (encoded polyline, precisão 5); nulo na linha reta. */
   polilinha: string | null;
-  /** Por que não foi pelo Google (desligado, chave recusada, mais de 25 paradas). */
+  /** Por que não foi pelo motor configurado (chave recusada, fora do ar, mais de 25 paradas no Google). */
   aviso: string | null;
 };
 
@@ -43,7 +45,7 @@ export const rotaVisitaCreateSchema = z.object({
   retornar: z.boolean(),
   /** Já na ordem da visita. */
   clienteIds: z.array(z.string().uuid()).min(1).max(ROTA_MAX_PARADAS),
-  calculadaPor: z.enum(["google", "linha_reta"]),
+  calculadaPor: z.enum(["google", "osrm", "linha_reta"]),
   distanciaMetros: z.number().int().nonnegative().nullable(),
   duracaoSegundos: z.number().int().nonnegative().nullable(),
   polilinha: z.string().max(200_000).nullable(),
@@ -63,7 +65,7 @@ export type RotaVisitaResumo = {
   data: string;
   vendedorId: string;
   vendedorNome: string;
-  calculadaPor: "google" | "linha_reta";
+  calculadaPor: RotaCalculadaPor;
   distanciaMetros: number | null;
   duracaoSegundos: number | null;
   total: number;

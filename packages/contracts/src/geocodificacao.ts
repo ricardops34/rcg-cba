@@ -17,6 +17,32 @@ export const GEOCODIFICACAO_PROVEDOR_ROTULO: Record<GeocodificacaoProvedor, stri
 
 export const GEO_NOMINATIM_URL_PADRAO = "https://nominatim.openstreetmap.org/search";
 
+/**
+ * Motor de cálculo das rotas (GEO_ROTAS_MOTOR, 30/11/2026,
+ * docs/planos/2026-11-30-rotas-osrm-waze.md). O Waze não tem API pública de
+ * cálculo: entra só como navegação (GEO_NAVEGAR_WAZE).
+ */
+export const ROTAS_MOTORES = ["nenhum", "google", "osrm"] as const;
+export type RotasMotor = (typeof ROTAS_MOTORES)[number];
+
+export const ROTAS_MOTOR_ROTULO: Record<RotasMotor, string> = {
+  nenhum: "Sem cálculo (ordem por proximidade, distância em linha reta)",
+  google: "Google (Routes API, pago, com trânsito)",
+  osrm: "OpenStreetMap (OSRM, gratuito, sem trânsito)",
+};
+
+/** Servidor de demonstração do projeto OSRM — uso eventual, sem garantia. */
+export const GEO_OSRM_URL_PADRAO = "https://router.project-osrm.org";
+
+/** Quem calculou a rota: um dos motores, ou a linha reta quando nenhum respondeu. */
+export type RotaCalculadaPor = "google" | "osrm" | "linha_reta";
+
+export const ROTA_CALCULADA_POR_ROTULO: Record<RotaCalculadaPor, string> = {
+  google: "pelas ruas (Google)",
+  osrm: "pelas ruas (OpenStreetMap)",
+  linha_reta: "em linha reta (aprox.)",
+};
+
 export const geocodificacaoConfiguracaoUpdateSchema = z.object({
   ativo: z.boolean().describe("GEO_ATIVO — habilita a busca de coordenadas"),
   provedor: z
@@ -45,10 +71,25 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
   aoSalvar: z
     .boolean()
     .describe("GEO_AO_SALVAR — busca ao salvar o cliente"),
-  rotasGoogle: z
+  rotasMotor: z
+    .enum(ROTAS_MOTORES)
+    .default("nenhum")
+    .describe("GEO_ROTAS_MOTOR — quem calcula as rotas: nenhum, google (pago, usa GEO_CHAVE) ou osrm (gratuito)"),
+  osrmUrl: z
+    .string()
+    .trim()
+    .url("Informe uma URL válida")
+    .max(300)
+    .default(GEO_OSRM_URL_PADRAO)
+    .describe("GEO_OSRM_URL — endereço do servidor OSRM"),
+  navegarGoogle: z
+    .boolean()
+    .default(true)
+    .describe("GEO_NAVEGAR_GOOGLE — mostra o Abrir no Google Maps nas rotas"),
+  navegarWaze: z
     .boolean()
     .default(false)
-    .describe("GEO_ROTAS_GOOGLE — calcula as rotas de visita pela Google Routes API (pago, usa GEO_CHAVE)"),
+    .describe("GEO_NAVEGAR_WAZE — mostra o Abrir no Waze nas rotas"),
   loteLimite: z.coerce
     .number()
     .int()
@@ -136,12 +177,12 @@ export const geocodificacaoRotaSchema = z.object({
 export type GeocodificacaoRotaPedido = z.infer<typeof geocodificacaoRotaSchema>;
 
 export type GeocodificacaoRota = {
-  calculadaPor: "google" | "linha_reta";
+  calculadaPor: RotaCalculadaPor;
   distanciaMetros: number;
   duracaoSegundos: number | null;
-  /** Caminho pelas ruas (encoded polyline do Google); nulo na linha reta. */
+  /** Caminho pelas ruas (encoded polyline, precisão 5 — Google e OSRM); nulo na linha reta. */
   polilinha: string | null;
-  /** Por que não foi pelo Google, quando ele está ligado e recusou. */
+  /** Por que não foi pelo motor configurado, quando ele está ligado e recusou. */
   aviso: string | null;
 };
 
@@ -155,6 +196,8 @@ export type GeocodificacaoEmpresaLocal = {
   cep: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Links de navegação liberados na empresa (GEO_NAVEGAR_GOOGLE / GEO_NAVEGAR_WAZE). */
+  navegacao: { google: boolean; waze: boolean };
 };
 
 export const GEOCODIFICACAO_PRECISAO_ROTULO: Record<string, string> = {

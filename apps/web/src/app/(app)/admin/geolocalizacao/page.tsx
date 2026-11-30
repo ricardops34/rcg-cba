@@ -7,7 +7,11 @@ import {
   GEOCODIFICACAO_PRECISAO_ROTULO,
   GEOCODIFICACAO_PROVEDORES,
   GEOCODIFICACAO_PROVEDOR_ROTULO,
+  GEO_OSRM_URL_PADRAO,
+  ROTAS_MOTORES,
+  ROTAS_MOTOR_ROTULO,
   type GeocodificacaoProvedor,
+  type RotasMotor,
   type GeocodificacaoConfiguracao,
   type GeocodificacaoEmpresaLocal,
   type GeocodificacaoConfiguracaoUpdate,
@@ -104,11 +108,17 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
     url: cfg.url,
     chave: "",
     aoSalvar: cfg.aoSalvar,
-    rotasGoogle: cfg.rotasGoogle,
+    rotasMotor: cfg.rotasMotor,
+    osrmUrl: cfg.osrmUrl,
+    navegarGoogle: cfg.navegarGoogle,
+    navegarWaze: cfg.navegarWaze,
     loteLimite: String(cfg.loteLimite),
   }));
   const muda = <K extends keyof Form>(chave: K, valor: Form[K]) =>
     setForm((f) => ({ ...f, [chave]: valor }));
+  // A chave do Google serve às coordenadas e às rotas: aparece se qualquer
+  // uma das duas usar o Google.
+  const usaGoogle = form.provedor === "google" || form.rotasMotor === "google";
 
   const salvar = useMutation({
     mutationFn: (dados: Form) =>
@@ -208,7 +218,7 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
             </FieldDescription>
           </div>
 
-          <div className={form.provedor === "google" ? "space-y-1.5" : "hidden"}>
+          <div className={usaGoogle ? "space-y-1.5" : "hidden"}>
             <FieldLabel htmlFor="geo-chave">Chave da API do Google (GEO_CHAVE)</FieldLabel>
             <Input
               id="geo-chave"
@@ -221,8 +231,8 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
               onChange={(e) => muda("chave", e.target.value)}
             />
             <FieldDescription>
-              Google Cloud &gt; APIs e serviços &gt; Credenciais, com a Geocoding API ativada no
-              projeto. Restrinja a chave a essa API.
+              Google Cloud &gt; APIs e serviços &gt; Credenciais, com a Geocoding API (coordenadas)
+              e/ou a Routes API (rotas) ativadas no projeto. Restrinja a chave a essas APIs.
             </FieldDescription>
           </div>
 
@@ -237,16 +247,84 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
             <Switch checked={form.aoSalvar} onCheckedChange={(v) => muda("aoSalvar", v)} />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-3 rounded-lg border p-3">
             <div>
-              <FieldLabel>Calcular rotas de visita pelo Google</FieldLabel>
+              <p className="font-medium">Rotas</p>
               <FieldDescription>
-                Gerencial &gt; Mapa e Rotas: ordem otimizada e caminho pelas ruas (até 25 paradas),
-                pela Routes API com a chave do Google acima — ative a Routes API no projeto e na
-                chave. Desligado, a ordem é por proximidade, sem custo (GEO_ROTAS_GOOGLE).
+                Gerencial &gt; Mapa e Rotas e aba Mapa do cliente. O Waze não oferece cálculo de
+                rota para outros sistemas: ele entra só como navegação, no celular.
               </FieldDescription>
             </div>
-            <Switch checked={form.rotasGoogle} onCheckedChange={(v) => muda("rotasGoogle", v)} />
+
+            <div className="space-y-1.5 sm:max-w-md">
+              <FieldLabel htmlFor="geo-rotas-motor">Cálculo das rotas (GEO_ROTAS_MOTOR)</FieldLabel>
+              <Select
+                value={form.rotasMotor}
+                onValueChange={(v) => muda("rotasMotor", v as RotasMotor)}
+              >
+                <SelectTrigger id="geo-rotas-motor" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROTAS_MOTORES.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {ROTAS_MOTOR_ROTULO[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                {form.rotasMotor === "google"
+                  ? "Ordem otimizada e caminho pelas ruas com o trânsito, até 25 paradas, pela Routes API com a chave do Google — ative a Routes API no projeto e na chave. Pago por cálculo."
+                  : form.rotasMotor === "osrm"
+                    ? "Ordem otimizada e caminho pelas ruas pelo mapa do OpenStreetMap, sem custo e sem trânsito em tempo real (o tempo é estimado pela via)."
+                    : "Sem custo: a ordem é por proximidade e a distância, em linha reta."}
+              </FieldDescription>
+            </div>
+
+            {form.rotasMotor === "osrm" && (
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="geo-osrm-url">URL do servidor OSRM (GEO_OSRM_URL)</FieldLabel>
+                <Input
+                  id="geo-osrm-url"
+                  value={form.osrmUrl}
+                  onChange={(e) => muda("osrmUrl", e.target.value)}
+                  className="font-mono text-xs"
+                />
+                <FieldDescription>
+                  {GEO_OSRM_URL_PADRAO} é o servidor de demonstração do projeto OSRM: serve para
+                  testar, mas aceita 1 pedido por segundo e não tem garantia. Para o uso do dia a
+                  dia, informe um servidor OSRM próprio.
+                </FieldDescription>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <FieldLabel>Abrir no Google Maps (GEO_NAVEGAR_GOOGLE)</FieldLabel>
+                <FieldDescription>
+                  Botão que abre a rota no Google Maps, com as paradas em trechos de até 10 pontos.
+                </FieldDescription>
+              </div>
+              <Switch
+                checked={form.navegarGoogle}
+                onCheckedChange={(v) => muda("navegarGoogle", v)}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <FieldLabel>Abrir no Waze (GEO_NAVEGAR_WAZE)</FieldLabel>
+                <FieldDescription>
+                  Botão que abre o Waze navegando até cada parada. O Waze não aceita paradas
+                  intermediárias: é um destino por vez.
+                </FieldDescription>
+              </div>
+              <Switch
+                checked={form.navegarWaze}
+                onCheckedChange={(v) => muda("navegarWaze", v)}
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5 sm:max-w-xs">

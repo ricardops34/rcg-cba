@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   ROTA_MAX_PARADAS_GOOGLE,
+  type RotaCalculadaPor,
   type RotaVisitaCalcular,
   type RotaVisitaCalculo,
   type RotaVisitaCreate,
@@ -20,9 +21,15 @@ import {
 } from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
-import { GeocodificacaoService } from '../geocodificacao/geocodificacao.service';
-import { calcularRotaGoogle } from '../geocodificacao/google-routes';
+import {
+  GeocodificacaoService,
+  NOME_MOTOR,
+} from '../geocodificacao/geocodificacao.service';
 import { comprimento, ordenarParadas, type Ponto } from './rotas-ordem';
+
+/** O valor gravado como veio; o que não for motor conhecido é linha reta. */
+const calculadaPor = (v: string): RotaCalculadaPor =>
+  v === 'google' || v === 'osrm' ? v : 'linha_reta';
 
 /**
  * Rotas de visita (Gerencial > Mapa e Rotas, 20/11/2026,
@@ -109,32 +116,42 @@ export class RotasVisitaService {
     });
 
     const cfg = await this.geo.config(empresaId);
-    if (!cfg.rotasGoogle || !cfg.chave) {
+    if (
+      cfg.rotasMotor === 'nenhum' ||
+      (cfg.rotasMotor === 'google' && !cfg.chave)
+    ) {
       return linhaReta(null);
     }
-    if (clientes.length > ROTA_MAX_PARADAS_GOOGLE + (input.retornar ? 0 : 1)) {
+    // O limite de paradas é do Google; o OSRM aceita a rota inteira.
+    if (
+      cfg.rotasMotor === 'google' &&
+      clientes.length > ROTA_MAX_PARADAS_GOOGLE + (input.retornar ? 0 : 1)
+    ) {
       return linhaReta(
         `O Google otimiza até ${ROTA_MAX_PARADAS_GOOGLE} paradas por rota; esta foi ordenada por proximidade.`,
       );
     }
 
     // Sem retorno, o destino é a última parada da ordem por proximidade; o
-    // Google reordena as do meio.
+    // motor reordena as do meio.
     const destinoIdx = input.retornar ? null : ordem[ordem.length - 1];
     const meio = input.retornar ? ordem : ordem.slice(0, -1);
-    const r = await calcularRotaGoogle(
-      cfg.chave,
+    const calculo = await this.geo.calcularPeloMotor(
+      cfg,
       input.origem,
       destinoIdx === null ? input.origem : pontos[destinoIdx],
       meio.map((i) => pontos[i]),
       true,
     );
+    if (!calculo) return linhaReta(null);
+    const r = calculo.resultado;
+    const nome = NOME_MOTOR[calculo.motor];
     if (!r.ok) {
       this.logger.warn(
-        `Routes API recusou (empresa ${empresaId}): ${r.motivo}`,
+        `Rota pelo ${nome} recusada (empresa ${empresaId}): ${r.motivo}`,
       );
       return linhaReta(
-        `Google não calculou (${r.motivo}); a rota foi ordenada por proximidade.`,
+        `O ${nome} não calculou (${r.motivo}); a rota foi ordenada por proximidade.`,
       );
     }
     const otimizada = r.ordemIntermediarios
@@ -142,7 +159,7 @@ export class RotasVisitaService {
       : meio;
     const final = destinoIdx === null ? otimizada : [...otimizada, destinoIdx];
     return {
-      calculadaPor: 'google',
+      calculadaPor: calculo.motor,
       clienteIds: final.map((i) => clientes[i].id),
       distanciaMetros: r.distanciaMetros,
       duracaoSegundos: r.duracaoSegundos,
@@ -277,7 +294,7 @@ export class RotasVisitaService {
         data: r.data.toISOString().slice(0, 10),
         vendedorId: r.vendedorId,
         vendedorNome: r.vendedor.nome,
-        calculadaPor: r.calculadaPor === 'google' ? 'google' : 'linha_reta',
+        calculadaPor: calculadaPor(r.calculadaPor),
         distanciaMetros: r.distanciaMetros,
         duracaoSegundos: r.duracaoSegundos,
         total: r.paradas.length,
@@ -353,7 +370,7 @@ export class RotasVisitaService {
         data: r.data.toISOString().slice(0, 10),
         vendedorId: r.vendedorId,
         vendedorNome: r.vendedor.nome,
-        calculadaPor: r.calculadaPor === 'google' ? 'google' : 'linha_reta',
+        calculadaPor: calculadaPor(r.calculadaPor),
         distanciaMetros: r.distanciaMetros,
         duracaoSegundos: r.duracaoSegundos,
         total: paradas.length,

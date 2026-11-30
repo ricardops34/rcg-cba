@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   ROTA_MAX_PARADAS,
+  ROTA_CALCULADA_POR_ROTULO,
   type PosicaoClienteMapa,
   type PosicaoClienteMapaPin,
   type PosicaoClienteMapaQuery,
@@ -28,6 +29,7 @@ import {
 } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { decodificarPolilinha } from "@/lib/polilinha";
+import { linksGoogleMaps, linkWaze } from "@/lib/navegacao";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
@@ -57,26 +59,6 @@ const tempo = (s: number | null) => {
   return h ? `${h} h ${min} min` : `${min} min`;
 };
 const dataBr = (iso: string) => iso.split("-").reverse().join("/");
-
-/**
- * Links do Google Maps para navegar no celular. O link aceita poucas paradas
- * intermediárias, então a rota vai em trechos de até 10 pontos.
- */
-function linksGoogleMaps(pontos: Array<[number, number]>): string[] {
-  const trechos: string[] = [];
-  for (let i = 0; i < pontos.length - 1; i += 9) {
-    const trecho = pontos.slice(i, i + 10);
-    const [origem, ...resto] = trecho;
-    const destino = resto[resto.length - 1];
-    const meio = resto.slice(0, -1);
-    const p = (x: [number, number]) => `${x[0]},${x[1]}`;
-    trechos.push(
-      `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${p(origem)}&destination=${p(destino)}` +
-        (meio.length ? `&waypoints=${meio.map(p).join("|")}` : ""),
-    );
-  }
-  return trechos;
-}
 
 /**
  * Rotas de visita (Gerencial > Mapa e Rotas, 20/11/2026): escolher os clientes
@@ -478,14 +460,44 @@ export function RotasPainel({
                   <span className="font-medium">{km(calculo.distanciaMetros)}</span>
                   {tempo(calculo.duracaoSegundos) && ` · ${tempo(calculo.duracaoSegundos)} dirigindo`}
                   {" · "}
-                  {calculo.calculadaPor === "google" ? "caminho pelo Google" : "em linha reta (aprox.)"}
+                  {ROTA_CALCULADA_POR_ROTULO[calculo.calculadaPor]}
                 </p>
-                {linksGoogleMaps(pontosDaRota).map((url, i, todos) => (
+                {empresa?.navegacao.google !== false && linksGoogleMaps(pontosDaRota).map((url, i, todos) => (
                   <a key={url} href={url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-primary hover:underline">
                     <ExternalLink className="size-3" />
                     Abrir no Google Maps{todos.length > 1 ? ` — trecho ${i + 1} de ${todos.length}` : ""}
                   </a>
                 ))}
+                {/* O Waze não aceita paradas intermediárias: um link por parada,
+                    saindo de onde o celular estiver. */}
+                {empresa?.navegacao.waze && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-muted-foreground">Abrir no Waze:</span>
+                    {ordenadas.map((e, i) => (
+                      <a
+                        key={e.id}
+                        href={linkWaze([e.latitude, e.longitude])}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={e.razaoSocial}
+                        className="rounded border px-1.5 tabular-nums text-primary hover:bg-muted"
+                      >
+                        {i + 1}
+                      </a>
+                    ))}
+                    {retornar && origem && (
+                      <a
+                        href={linkWaze(origem)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Volta ao ponto de partida"
+                        className="rounded border px-1.5 text-primary hover:bg-muted"
+                      >
+                        volta
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 

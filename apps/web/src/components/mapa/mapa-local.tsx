@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   GEOCODIFICACAO_PRECISAO_ROTULO,
+  ROTA_CALCULADA_POR_ROTULO,
   type GeocodificacaoBuscar,
   type GeocodificacaoEmpresaLocal,
   type GeocodificacaoRota,
@@ -25,6 +26,7 @@ import {
 } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { decodificarPolilinha } from "@/lib/polilinha";
+import { linkGoogleMapsTrecho, linkWaze } from "@/lib/navegacao";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -135,6 +137,16 @@ export function MapaLocal({
     origem: PontoMapa;
     de: "empresa" | "eu";
   } | null>(null);
+  // Quais links de navegação a empresa liberou (GEO_NAVEGAR_*). Mesma
+  // consulta do ponto da empresa, que pode estar desligada acima: aqui só
+  // roda quando há rota na tela.
+  const { data: navegacaoEmpresa } = useQuery({
+    queryKey: ["geocodificacao", "empresa"],
+    queryFn: () => apiFetch<GeocodificacaoEmpresaLocal>("/geocodificacao/empresa"),
+    enabled: !!rota,
+    staleTime: 5 * 60_000,
+    select: (e) => e.navegacao,
+  });
   const [calculandoRota, setCalculandoRota] = useState(false);
   const pontoEmpresa =
     empresa && !coordenadaVazia(empresa.latitude, empresa.longitude)
@@ -383,18 +395,36 @@ export function MapaLocal({
           )}
           <span className="text-xs text-muted-foreground">
             {rota.de === "empresa" ? "da empresa" : "de onde você está"} ·{" "}
-            {rota.resultado.calculadaPor === "google" ? "pelas ruas (Google)" : "em linha reta"}
+            {ROTA_CALCULADA_POR_ROTULO[rota.resultado.calculadaPor]}
           </span>
           {alvo && (
-            <a
-              className="ml-auto flex items-center gap-1 text-xs text-primary hover:underline"
-              href={`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${rota.origem.latitude},${rota.origem.longitude}&destination=${alvo.latitude},${alvo.longitude}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink className="size-3" />
-              Navegar no Google Maps
-            </a>
+            <span className="ml-auto flex items-center gap-3">
+              {navegacaoEmpresa?.google !== false && (
+                <a
+                  className="flex items-center gap-1 text-xs text-primary hover:underline"
+                  href={linkGoogleMapsTrecho(
+                    [rota.origem.latitude, rota.origem.longitude],
+                    [alvo.latitude, alvo.longitude],
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink className="size-3" />
+                  Navegar no Google Maps
+                </a>
+              )}
+              {navegacaoEmpresa?.waze && (
+                <a
+                  className="flex items-center gap-1 text-xs text-primary hover:underline"
+                  href={linkWaze([alvo.latitude, alvo.longitude])}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink className="size-3" />
+                  Navegar no Waze
+                </a>
+              )}
+            </span>
           )}
         </div>
       )}

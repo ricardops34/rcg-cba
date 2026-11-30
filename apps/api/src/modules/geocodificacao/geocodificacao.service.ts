@@ -6,6 +6,9 @@ import {
 } from '@nestjs/common';
 import {
   GEO_NOMINATIM_URL_PADRAO,
+  GEO_OSRM_URL_PADRAO,
+  ROTAS_MOTORES,
+  type RotasMotor,
   type GeocodificacaoEmpresaLocal,
   type GeocodificacaoRota,
   type GeocodificacaoProvedor,
@@ -18,7 +21,9 @@ import {
   calcularRotaGoogle,
   distanciaLinhaReta,
   type PontoRota,
+  type ResultadoRoutes,
 } from './google-routes';
+import { calcularRotaOsrm } from './osrm-routes';
 
 /**
  * Coordenadas do cliente pela Geocoding API do Google
@@ -80,13 +85,47 @@ export const GEO_PARAMETROS = {
     descricao:
       'Busca as coordenadas ao salvar o cliente quando o endereço muda ou elas estão vazias',
   },
+  /**
+   * Substituído por GEO_ROTAS_MOTOR (30/11/2026). Só é lido para a empresa
+   * que ainda não tem o motor gravado: ligado vira 'google'.
+   */
   rotasGoogle: {
     parametro: 'GEO_ROTAS_GOOGLE',
     tipo: 'booleano',
     tamanho: null,
     padrao: 'false',
     descricao:
-      'Calcula as rotas de visita pela Google Routes API (pago, usa GEO_CHAVE); desligado, a ordem é por proximidade',
+      '(Antigo — ver GEO_ROTAS_MOTOR) Calcula as rotas pela Google Routes API',
+  },
+  rotasMotor: {
+    parametro: 'GEO_ROTAS_MOTOR',
+    tipo: 'texto',
+    tamanho: 20,
+    padrao: 'nenhum',
+    descricao:
+      'Quem calcula as rotas: nenhum (ordem por proximidade), google (Routes API, pago, usa GEO_CHAVE) ou osrm (OpenStreetMap, gratuito)',
+  },
+  osrmUrl: {
+    parametro: 'GEO_OSRM_URL',
+    tipo: 'texto',
+    tamanho: 300,
+    padrao: GEO_OSRM_URL_PADRAO,
+    descricao:
+      'URL do servidor OSRM (OpenStreetMap) usado quando GEO_ROTAS_MOTOR = osrm',
+  },
+  navegarGoogle: {
+    parametro: 'GEO_NAVEGAR_GOOGLE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'true',
+    descricao: 'Mostra o "Abrir no Google Maps" nas rotas e no mapa do cliente',
+  },
+  navegarWaze: {
+    parametro: 'GEO_NAVEGAR_WAZE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'false',
+    descricao: 'Mostra o "Abrir no Waze" nas rotas e no mapa do cliente',
   },
   loteLimite: {
     parametro: 'GEO_LOTE_LIMITE',
@@ -98,6 +137,12 @@ export const GEO_PARAMETROS = {
   },
 } as const;
 
+/** Nome do motor nos avisos ao usuário. */
+export const NOME_MOTOR = {
+  google: 'Google',
+  osrm: 'OpenStreetMap (OSRM)',
+} as const;
+
 export type GeoConfig = {
   ativo: boolean;
   provedor: GeocodificacaoProvedor;
@@ -105,7 +150,10 @@ export type GeoConfig = {
   url: string;
   chave: string | null;
   aoSalvar: boolean;
-  rotasGoogle: boolean;
+  rotasMotor: RotasMotor;
+  osrmUrl: string;
+  navegarGoogle: boolean;
+  navegarWaze: boolean;
   loteLimite: number;
 };
 
@@ -462,6 +510,23 @@ export class GeocodificacaoService {
     const nominatimUrl = (
       await this.parametros.obterTexto(empresaId, P.nominatimUrl.parametro)
     )?.trim();
+    const osrmUrl = (
+      await this.parametros.obterTexto(empresaId, P.osrmUrl.parametro)
+    )?.trim();
+    const motorGravado = (
+      await this.parametros.obterTexto(empresaId, P.rotasMotor.parametro)
+    )?.trim() as RotasMotor | undefined;
+    // Empresa sem GEO_ROTAS_MOTOR gravado: herda o GEO_ROTAS_GOOGLE antigo.
+    const rotasMotor: RotasMotor =
+      motorGravado && ROTAS_MOTORES.includes(motorGravado)
+        ? motorGravado
+        : (await this.parametros.obterBoolean(
+              empresaId,
+              P.rotasGoogle.parametro,
+              false,
+            ))
+          ? 'google'
+          : 'nenhum';
     return {
       ativo: await this.parametros.obterBoolean(
         empresaId,
@@ -477,9 +542,16 @@ export class GeocodificacaoService {
         P.aoSalvar.parametro,
         true,
       ),
-      rotasGoogle: await this.parametros.obterBoolean(
+      rotasMotor,
+      osrmUrl: osrmUrl || GEO_OSRM_URL_PADRAO,
+      navegarGoogle: await this.parametros.obterBoolean(
         empresaId,
-        P.rotasGoogle.parametro,
+        P.navegarGoogle.parametro,
+        true,
+      ),
+      navegarWaze: await this.parametros.obterBoolean(
+        empresaId,
+        P.navegarWaze.parametro,
         false,
       ),
       loteLimite: await this.parametros.obterNumero(
@@ -511,7 +583,10 @@ export class GeocodificacaoService {
       [P.nominatimUrl, dados.nominatimUrl.trim()],
       [P.url, dados.url.trim()],
       [P.aoSalvar, String(dados.aoSalvar)],
-      [P.rotasGoogle, String(dados.rotasGoogle)],
+      [P.rotasMotor, dados.rotasMotor],
+      [P.osrmUrl, dados.osrmUrl.trim()],
+      [P.navegarGoogle, String(dados.navegarGoogle)],
+      [P.navegarWaze, String(dados.navegarWaze)],
       [P.loteLimite, String(dados.loteLimite)],
     ];
     // Cifrada (PARAMETROS_CRYPTO_KEY); cifrar antes da transação faz uma
@@ -726,9 +801,48 @@ export class GeocodificacaoService {
   }
 
   /**
-   * Rota de um ponto a outro (aba Mapa do cliente). Pelo Google quando as
-   * rotas pelo Google estão ligadas; senão, ou se ele recusar, a distância em
-   * linha reta — com o aviso do motivo no segundo caso.
+   * Calcula pelo motor configurado (GEO_ROTAS_MOTOR). Null quando não há
+   * motor pronto — nenhum escolhido, ou Google sem chave: quem chama cai na
+   * linha reta sem aviso, como sempre foi com o Google desligado.
+   */
+  async calcularPeloMotor(
+    cfg: GeoConfig,
+    origem: PontoRota,
+    destino: PontoRota,
+    intermediarios: PontoRota[] = [],
+    otimizar = false,
+  ): Promise<{ motor: 'google' | 'osrm'; resultado: ResultadoRoutes } | null> {
+    if (cfg.rotasMotor === 'google' && cfg.chave) {
+      return {
+        motor: 'google',
+        resultado: await calcularRotaGoogle(
+          cfg.chave,
+          origem,
+          destino,
+          intermediarios,
+          otimizar,
+        ),
+      };
+    }
+    if (cfg.rotasMotor === 'osrm') {
+      return {
+        motor: 'osrm',
+        resultado: await calcularRotaOsrm(
+          cfg.osrmUrl,
+          origem,
+          destino,
+          intermediarios,
+          otimizar,
+        ),
+      };
+    }
+    return null;
+  }
+
+  /**
+   * Rota de um ponto a outro (aba Mapa do cliente). Pelo motor configurado;
+   * sem motor, ou se ele recusar, a distância em linha reta — com o aviso do
+   * motivo no segundo caso.
    */
   async rota(
     empresaId: string,
@@ -743,18 +857,20 @@ export class GeocodificacaoService {
       aviso,
     });
     const cfg = await this.config(empresaId);
-    if (!cfg.rotasGoogle || !cfg.chave) return linhaReta(null);
-    const r = await calcularRotaGoogle(cfg.chave, origem, destino);
+    const calculo = await this.calcularPeloMotor(cfg, origem, destino);
+    if (!calculo) return linhaReta(null);
+    const r = calculo.resultado;
+    const nome = NOME_MOTOR[calculo.motor];
     if (!r.ok) {
       this.logger.warn(
-        `Routes API recusou (empresa ${empresaId}): ${r.motivo}`,
+        `Rota pelo ${nome} recusada (empresa ${empresaId}): ${r.motivo}`,
       );
       return linhaReta(
-        `O Google não calculou (${r.motivo}); distância em linha reta.`,
+        `O ${nome} não calculou (${r.motivo}); distância em linha reta.`,
       );
     }
     return {
-      calculadaPor: 'google',
+      calculadaPor: calculo.motor,
       distanciaMetros:
         r.distanciaMetros ?? Math.round(distanciaLinhaReta(origem, destino)),
       duracaoSegundos: r.duracaoSegundos,
@@ -765,6 +881,7 @@ export class GeocodificacaoService {
 
   /** A empresa ativa como referência nos mapas. RLS: o grupo do usuário. */
   async empresaLocal(empresaId: string): Promise<GeocodificacaoEmpresaLocal> {
+    const cfg = await this.config(empresaId);
     const e = await this.prisma.empresa.findUniqueOrThrow({
       where: { id: empresaId },
       select: {
@@ -789,6 +906,7 @@ export class GeocodificacaoService {
       cep: e.cep,
       latitude: vazia ? null : e.latitude,
       longitude: vazia ? null : e.longitude,
+      navegacao: { google: cfg.navegarGoogle, waze: cfg.navegarWaze },
     };
   }
 
