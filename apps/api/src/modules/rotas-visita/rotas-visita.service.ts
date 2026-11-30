@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -25,11 +26,11 @@ import {
   GeocodificacaoService,
   NOME_MOTOR,
 } from '../geocodificacao/geocodificacao.service';
-import { comprimento, ordenarParadas, type Ponto } from './rotas-ordem';
+import { ordenarParadas, type Ponto } from './rotas-ordem';
 
-/** O valor gravado como veio; o que não for motor conhecido é linha reta. */
+/** O motor gravado com a rota (só existem rotas pelas ruas). */
 const calculadaPor = (v: string): RotaCalculadaPor =>
-  v === 'google' || v === 'osrm' ? v : 'linha_reta';
+  v === 'google' ? 'google' : 'osrm';
 
 /**
  * Rotas de visita (Gerencial > Mapa e Rotas, 20/11/2026,
@@ -101,40 +102,23 @@ export class RotasVisitaService {
       latitude: c.latitude!,
       longitude: c.longitude!,
     }));
-    const ordem = ordenarParadas(input.origem, pontos, input.retornar);
-    const linhaReta = (aviso: string | null): RotaVisitaCalculo => ({
-      calculadaPor: 'linha_reta',
-      clienteIds: ordem.map((i) => clientes[i].id),
-      distanciaMetros: Math.round(
-        comprimento(
-          input.origem,
-          ordem.map((i) => pontos[i]),
-          input.retornar,
-        ),
-      ),
-      duracaoSegundos: null,
-      polilinha: null,
-      aviso,
-    });
+    // Ordem trocada à mão: o motor só traça o caminho nela. Senão a ordem
+    // por proximidade é o ponto de partida, e o motor reordena as do meio.
+    const ordem = input.manterOrdem
+      ? pontos.map((_, i) => i)
+      : ordenarParadas(input.origem, pontos, input.retornar);
 
-    if (
-      cfg.rotasMotor === 'nenhum' ||
-      (cfg.rotasMotor === 'google' && !cfg.chave)
-    ) {
-      return linhaReta(null);
-    }
     // O limite de paradas é do Google; o OSRM aceita a rota inteira.
     if (
       cfg.rotasMotor === 'google' &&
       clientes.length > ROTA_MAX_PARADAS_GOOGLE + (input.retornar ? 0 : 1)
     ) {
-      return linhaReta(
-        `O Google otimiza até ${ROTA_MAX_PARADAS_GOOGLE} paradas por rota; esta foi ordenada por proximidade.`,
+      throw new BadRequestException(
+        `O Google calcula até ${ROTA_MAX_PARADAS_GOOGLE} paradas por rota; divida a rota.`,
       );
     }
 
-    // Sem retorno, o destino é a última parada da ordem por proximidade; o
-    // motor reordena as do meio.
+    // Sem retorno, o destino é a última parada da ordem.
     const destinoIdx = input.retornar ? null : ordem[ordem.length - 1];
     const meio = input.retornar ? ordem : ordem.slice(0, -1);
     const calculo = await this.geo.calcularPeloMotor(
@@ -142,17 +126,16 @@ export class RotasVisitaService {
       input.origem,
       destinoIdx === null ? input.origem : pontos[destinoIdx],
       meio.map((i) => pontos[i]),
-      true,
+      !input.manterOrdem,
     );
-    if (!calculo) return linhaReta(null);
     const r = calculo.resultado;
-    const nome = NOME_MOTOR[calculo.motor];
     if (!r.ok) {
+      const nome = NOME_MOTOR[calculo.motor];
       this.logger.warn(
         `Rota pelo ${nome} recusada (empresa ${empresaId}): ${r.motivo}`,
       );
-      return linhaReta(
-        `O ${nome} não calculou (${r.motivo}); a rota foi ordenada por proximidade.`,
+      throw new BadGatewayException(
+        `O ${nome} não calculou a rota: ${r.motivo}.`,
       );
     }
     const otimizada = r.ordemIntermediarios
@@ -165,7 +148,6 @@ export class RotasVisitaService {
       distanciaMetros: r.distanciaMetros,
       duracaoSegundos: r.duracaoSegundos,
       polilinha: r.polilinha,
-      aviso: null,
     };
   }
 
@@ -174,7 +156,7 @@ export class RotasVisitaService {
     user: AuthenticatedUser,
     input: RotaVisitaCreate,
   ): Promise<RotaVisitaDetalhe> {
-    this.geo.exigirRotasLigadas(await this.geo.config(empresaId));
+    await this.exigirLigadas(empresaId);
     const id = await this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       if (escopo && !escopo.includes(input.vendedorId)) {
@@ -250,11 +232,17 @@ export class RotasVisitaService {
     return resolverEscopoVendedores(tx, empresaId, user);
   }
 
-  listar(
+  /** GEO_ROTAS_LIGADAS desligado: nada de rota, nem as salvas. */
+  private async exigirLigadas(empresaId: string) {
+    this.geo.exigirRotasLigadas(await this.geo.config(empresaId));
+  }
+
+  async listar(
     empresaId: string,
     user: AuthenticatedUser,
     q: RotaVisitaQuery,
   ): Promise<RotaVisitaResumo[]> {
+    await this.exigirLigadas(empresaId);
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await this.escopoOuTudo(tx, empresaId, user);
       const rotas = await tx.rotaVisita.findMany({
@@ -307,11 +295,12 @@ export class RotasVisitaService {
     });
   }
 
-  detalhe(
+  async detalhe(
     empresaId: string,
     user: AuthenticatedUser,
     id: string,
   ): Promise<RotaVisitaDetalhe> {
+    await this.exigirLigadas(empresaId);
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await this.escopoOuTudo(tx, empresaId, user);
       const r = await tx.rotaVisita.findFirst({
@@ -390,7 +379,8 @@ export class RotasVisitaService {
    * Exclui a rota e as visitas dela que ainda não foram feitas. As feitas
    * ficam na Agenda: são o registro do que aconteceu.
    */
-  remover(empresaId: string, user: AuthenticatedUser, id: string) {
+  async remover(empresaId: string, user: AuthenticatedUser, id: string) {
+    await this.exigirLigadas(empresaId);
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await this.escopoOuTudo(tx, empresaId, user);
       const r = await tx.rotaVisita.findFirst({

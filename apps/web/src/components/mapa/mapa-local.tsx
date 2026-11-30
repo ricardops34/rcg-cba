@@ -26,7 +26,7 @@ import {
 } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { decodificarPolilinha } from "@/lib/polilinha";
-import { linkGoogleMapsTrecho, linkWaze } from "@/lib/navegacao";
+import { avisarErroRota, linkGoogleMapsTrecho, linkWaze } from "@/lib/navegacao";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -192,18 +192,11 @@ export function MapaLocal({
         de,
         desenho: {
           origem: [origem.latitude, origem.longitude],
-          caminho: r.polilinha
-            ? decodificarPolilinha(r.polilinha)
-            : [
-                [origem.latitude, origem.longitude],
-                [alvo.latitude, alvo.longitude],
-              ],
-          linhaReta: !r.polilinha,
+          caminho: r.polilinha ? decodificarPolilinha(r.polilinha) : [],
         },
       });
-      if (r.aviso) toast.warning(r.aviso);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Não foi possível calcular a rota");
+      avisarErroRota(err);
     } finally {
       setCalculandoRota(false);
     }

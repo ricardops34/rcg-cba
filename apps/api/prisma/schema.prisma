@@ -2944,7 +2944,7 @@ model Estado {
 // docs/planos/2026-11-20-mapas-clientes-rotas.md): clientes em ordem para um
 // vendedor numa data. Cada parada vira uma Atividade `visita` na Agenda dele;
 // visita feita = atividade concluída. O caminho vem da Google Routes API
-// (`calculadaPor = google`) ou da ordem por proximidade (`linha_reta`).
+// ou do OSRM (`calculadaPor = google | osrm`) — nunca linha reta (30/11/2026).
 model RotaVisita {
   id              String   @id @default(uuid())
   empresaId       String

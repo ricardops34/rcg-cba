@@ -22,25 +22,30 @@ export const GEO_NOMINATIM_URL_PADRAO = "https://nominatim.openstreetmap.org/sea
  * docs/planos/2026-11-30-rotas-osrm-waze.md). O Waze não tem API pública de
  * cálculo: entra só como navegação (GEO_NAVEGAR_WAZE).
  */
-export const ROTAS_MOTORES = ["nenhum", "google", "osrm"] as const;
+export const ROTAS_MOTORES = ["google", "osrm"] as const;
 export type RotasMotor = (typeof ROTAS_MOTORES)[number];
 
 export const ROTAS_MOTOR_ROTULO: Record<RotasMotor, string> = {
-  nenhum: "Sem cálculo (ordem por proximidade, distância em linha reta)",
   google: "Google (Routes API, pago, com trânsito)",
   osrm: "OpenStreetMap (OSRM, gratuito, sem trânsito)",
 };
 
 /** Servidor de demonstração do projeto OSRM — uso eventual, sem garantia. */
+/** Aviso quando a rotina de rota roda sem motor pronto. */
+export const ROTAS_NAO_CONFIGURADA =
+  "Integração de rotas não configurada (Administração > Geolocalização > Rotas).";
+
 export const GEO_OSRM_URL_PADRAO = "https://router.project-osrm.org";
 
-/** Quem calculou a rota: um dos motores, ou a linha reta quando nenhum respondeu. */
-export type RotaCalculadaPor = "google" | "osrm" | "linha_reta";
+/**
+ * Quem calculou a rota. Não existe rota em linha reta (30/11/2026): sem o
+ * caminho pelas ruas não há rota — o motor fora do ar vira erro na tela.
+ */
+export type RotaCalculadaPor = "google" | "osrm";
 
 export const ROTA_CALCULADA_POR_ROTULO: Record<RotaCalculadaPor, string> = {
   google: "pelas ruas (Google)",
   osrm: "pelas ruas (OpenStreetMap)",
-  linha_reta: "em linha reta (aprox.)",
 };
 
 export const geocodificacaoConfiguracaoUpdateSchema = z.object({
@@ -77,8 +82,9 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
     .describe("GEO_ROTAS_LIGADAS — desligado, nenhuma ferramenta de rota aparece no sistema"),
   rotasMotor: z
     .enum(ROTAS_MOTORES)
-    .default("nenhum")
-    .describe("GEO_ROTAS_MOTOR — quem calcula as rotas: nenhum, google (pago, usa GEO_CHAVE) ou osrm (gratuito)"),
+    .nullable()
+    .default(null)
+    .describe("GEO_ROTAS_MOTOR — quem calcula as rotas: google (pago, usa GEO_CHAVE) ou osrm (gratuito); vazio = integração não configurada"),
   osrmUrl: z
     .string()
     .trim()
@@ -184,10 +190,8 @@ export type GeocodificacaoRota = {
   calculadaPor: RotaCalculadaPor;
   distanciaMetros: number;
   duracaoSegundos: number | null;
-  /** Caminho pelas ruas (encoded polyline, precisão 5 — Google e OSRM); nulo na linha reta. */
+  /** Caminho pelas ruas (encoded polyline, precisão 5 — Google e OSRM). */
   polilinha: string | null;
-  /** Por que não foi pelo motor configurado, quando ele está ligado e recusou. */
-  aviso: string | null;
 };
 
 /** A empresa ativa como ponto de referência nos mapas. */

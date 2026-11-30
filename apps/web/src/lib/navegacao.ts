@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { ApiError } from "@/lib/api-client";
+
 /**
  * Links que abrem a navegação no celular (docs/planos/2026-11-30-rotas-osrm-waze.md).
  * Quais aparecem é da empresa: GEO_NAVEGAR_GOOGLE e GEO_NAVEGAR_WAZE, que
@@ -36,3 +39,13 @@ export const linkGoogleMapsTrecho = (origem: PontoNavegacao, destino: PontoNaveg
  */
 export const linkWaze = (destino: PontoNavegacao) =>
   `https://waze.com/ul?ll=${p(destino)}&navigate=yes`;
+
+/**
+ * Erro da rotina de rota na tela. 409 é configuração (integração de rotas
+ * não configurada, rotas desligadas): aviso, não falha. O resto — motor fora
+ * do ar, limite de paradas — é erro com o motivo. Nunca há rota substituta.
+ */
+export function avisarErroRota(err: unknown) {
+  if (err instanceof ApiError && err.status === 409) toast.warning(err.message);
+  else toast.error(err instanceof ApiError ? err.message : "Não foi possível calcular a rota");
+}

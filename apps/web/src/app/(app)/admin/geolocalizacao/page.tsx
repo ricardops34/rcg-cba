@@ -99,6 +99,9 @@ export default function GeolocalizacaoPage() {
   );
 }
 
+/** Valor do select para o motor vazio (o Select não aceita valor vazio). */
+const NAO_CONFIGURADA = "nao-configurada";
+
 function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Form>(() => ({
@@ -276,13 +279,16 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
             <div className="space-y-1.5 sm:max-w-md">
               <FieldLabel htmlFor="geo-rotas-motor">Cálculo das rotas (GEO_ROTAS_MOTOR)</FieldLabel>
               <Select
-                value={form.rotasMotor}
-                onValueChange={(v) => muda("rotasMotor", v as RotasMotor)}
+                value={form.rotasMotor ?? NAO_CONFIGURADA}
+                onValueChange={(v) =>
+                  muda("rotasMotor", v === NAO_CONFIGURADA ? null : (v as RotasMotor))
+                }
               >
                 <SelectTrigger id="geo-rotas-motor" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={NAO_CONFIGURADA}>Não configurada</SelectItem>
                   {ROTAS_MOTORES.map((m) => (
                     <SelectItem key={m} value={m}>
                       {ROTAS_MOTOR_ROTULO[m]}
@@ -295,7 +301,7 @@ function Configuracao({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
                   ? "Ordem otimizada e caminho pelas ruas com o trânsito, até 25 paradas, pela Routes API com a chave do Google — ative a Routes API no projeto e na chave. Pago por cálculo."
                   : form.rotasMotor === "osrm"
                     ? "Ordem otimizada e caminho pelas ruas pelo mapa do OpenStreetMap, sem custo e sem trânsito em tempo real (o tempo é estimado pela via)."
-                    : "Sem custo: a ordem é por proximidade e a distância, em linha reta."}
+                    : "Sem motor, a rotina de rota não calcula nada e avisa: Integração de rotas não configurada."}
               </FieldDescription>
             </div>
 

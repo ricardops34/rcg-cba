@@ -8,6 +8,7 @@ import {
   GEO_NOMINATIM_URL_PADRAO,
   GEO_OSRM_URL_PADRAO,
   ROTAS_MOTORES,
+  ROTAS_NAO_CONFIGURADA,
   type RotasMotor,
   type GeocodificacaoEmpresaLocal,
   type GeocodificacaoRota,
@@ -109,9 +110,9 @@ export const GEO_PARAMETROS = {
     parametro: 'GEO_ROTAS_MOTOR',
     tipo: 'texto',
     tamanho: 20,
-    padrao: 'nenhum',
+    padrao: '',
     descricao:
-      'Quem calcula as rotas: nenhum (ordem por proximidade), google (Routes API, pago, usa GEO_CHAVE) ou osrm (OpenStreetMap, gratuito)',
+      'Quem calcula as rotas (vazio = integração não configurada): google (Routes API, pago, usa GEO_CHAVE) ou osrm (OpenStreetMap, gratuito)',
   },
   osrmUrl: {
     parametro: 'GEO_OSRM_URL',
@@ -159,7 +160,8 @@ export type GeoConfig = {
   chave: string | null;
   aoSalvar: boolean;
   rotasLigadas: boolean;
-  rotasMotor: RotasMotor;
+  /** Null: integração de rotas não configurada. */
+  rotasMotor: RotasMotor | null;
   osrmUrl: string;
   navegarGoogle: boolean;
   navegarWaze: boolean;
@@ -525,8 +527,9 @@ export class GeocodificacaoService {
     const motorGravado = (
       await this.parametros.obterTexto(empresaId, P.rotasMotor.parametro)
     )?.trim() as RotasMotor | undefined;
-    // Empresa sem GEO_ROTAS_MOTOR gravado: herda o GEO_ROTAS_GOOGLE antigo.
-    const rotasMotor: RotasMotor =
+    // Empresa sem GEO_ROTAS_MOTOR gravado (ou com o antigo "nenhum"): herda o
+    // GEO_ROTAS_GOOGLE antigo; sem ele, não configurada — nunca linha reta.
+    const rotasMotor: RotasMotor | null =
       motorGravado && ROTAS_MOTORES.includes(motorGravado)
         ? motorGravado
         : (await this.parametros.obterBoolean(
@@ -535,7 +538,7 @@ export class GeocodificacaoService {
               false,
             ))
           ? 'google'
-          : 'nenhum';
+          : null;
     return {
       ativo: await this.parametros.obterBoolean(
         empresaId,
@@ -610,7 +613,9 @@ export class GeocodificacaoService {
       [P.url, dados.url.trim()],
       [P.aoSalvar, String(dados.aoSalvar)],
       [P.rotasLigadas, String(dados.rotasLigadas)],
-      [P.rotasMotor, dados.rotasMotor],
+      [P.rotasMotor, dados.rotasMotor ?? ''],
+      // O antigo acompanha: motor vazio não pode voltar a herdar o Google.
+      [P.rotasGoogle, String(dados.rotasMotor === 'google')],
       [P.osrmUrl, dados.osrmUrl.trim()],
       [P.navegarGoogle, String(dados.navegarGoogle)],
       [P.navegarWaze, String(dados.navegarWaze)],
@@ -828,9 +833,9 @@ export class GeocodificacaoService {
   }
 
   /**
-   * Calcula pelo motor configurado (GEO_ROTAS_MOTOR). Null quando não há
-   * motor pronto — nenhum escolhido, ou Google sem chave: quem chama cai na
-   * linha reta sem aviso, como sempre foi com o Google desligado.
+   * Calcula pelo motor configurado (GEO_ROTAS_MOTOR). Sem motor, ou Google
+   * sem a chave, é a integração não configurada: o aviso volta à tela e nada
+   * é calculado — não existe rota em linha reta (30/11/2026).
    */
   async calcularPeloMotor(
     cfg: GeoConfig,
@@ -838,7 +843,10 @@ export class GeocodificacaoService {
     destino: PontoRota,
     intermediarios: PontoRota[] = [],
     otimizar = false,
-  ): Promise<{ motor: 'google' | 'osrm'; resultado: ResultadoRoutes } | null> {
+  ): Promise<{ motor: RotasMotor; resultado: ResultadoRoutes }> {
+    if (!cfg.rotasMotor || (cfg.rotasMotor === 'google' && !cfg.chave)) {
+      throw new ConflictException(ROTAS_NAO_CONFIGURADA);
+    }
     if (cfg.rotasMotor === 'google' && cfg.chave) {
       return {
         motor: 'google',
@@ -851,50 +859,39 @@ export class GeocodificacaoService {
         ),
       };
     }
-    if (cfg.rotasMotor === 'osrm') {
-      return {
-        motor: 'osrm',
-        resultado: await calcularRotaOsrm(
-          cfg.osrmUrl,
-          origem,
-          destino,
-          intermediarios,
-          otimizar,
-        ),
-      };
-    }
-    return null;
+    return {
+      motor: 'osrm',
+      resultado: await calcularRotaOsrm(
+        cfg.osrmUrl,
+        origem,
+        destino,
+        intermediarios,
+        otimizar,
+      ),
+    };
   }
 
   /**
-   * Rota de um ponto a outro (aba Mapa do cliente). Pelo motor configurado;
-   * sem motor, ou se ele recusar, a distância em linha reta — com o aviso do
-   * motivo no segundo caso.
+   * Rota de um ponto a outro (aba Mapa do cliente), pelo motor configurado.
+   * Se ele recusar ou estiver fora do ar, o motivo volta como erro — a tela
+   * não mostra rota que não dá para fazer.
    */
   async rota(
     empresaId: string,
     origem: PontoRota,
     destino: PontoRota,
   ): Promise<GeocodificacaoRota> {
-    const linhaReta = (aviso: string | null): GeocodificacaoRota => ({
-      calculadaPor: 'linha_reta',
-      distanciaMetros: Math.round(distanciaLinhaReta(origem, destino)),
-      duracaoSegundos: null,
-      polilinha: null,
-      aviso,
-    });
     const cfg = await this.config(empresaId);
     this.exigirRotasLigadas(cfg);
     const calculo = await this.calcularPeloMotor(cfg, origem, destino);
-    if (!calculo) return linhaReta(null);
     const r = calculo.resultado;
-    const nome = NOME_MOTOR[calculo.motor];
     if (!r.ok) {
+      const nome = NOME_MOTOR[calculo.motor];
       this.logger.warn(
         `Rota pelo ${nome} recusada (empresa ${empresaId}): ${r.motivo}`,
       );
-      return linhaReta(
-        `O ${nome} não calculou (${r.motivo}); distância em linha reta.`,
+      throw new BadGatewayException(
+        `O ${nome} não calculou a rota: ${r.motivo}.`,
       );
     }
     return {
@@ -903,7 +900,6 @@ export class GeocodificacaoService {
         r.distanciaMetros ?? Math.round(distanciaLinhaReta(origem, destino)),
       duracaoSegundos: r.duracaoSegundos,
       polilinha: r.polilinha,
-      aviso: null,
     };
   }
 

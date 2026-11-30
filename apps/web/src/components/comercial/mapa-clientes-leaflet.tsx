@@ -141,12 +141,12 @@ function CamadaClientes({
   return null;
 }
 
-/** A rota no mapa: caminho (ou retas), paradas numeradas e o ponto de partida. */
+/** A rota no mapa: caminho pelas ruas, paradas numeradas e o ponto de partida. */
 export type RotaNoMapa = {
   origem: [number, number];
   retornar: boolean;
   paradas: Array<{ latitude: number; longitude: number; rotulo: string; feita?: boolean }>;
-  /** Caminho pelas ruas; sem ele, retas entre as paradas. */
+  /** Caminho pelas ruas; sem ele (ainda não calculada), só os pins numerados. */
   caminho: Array<[number, number]> | null;
 };
 
@@ -171,17 +171,14 @@ function CamadaRota({ rota }: { rota: RotaNoMapa }) {
   const map = useMap();
   useEffect(() => {
     const grupo = L.featureGroup();
-    const pontos: Array<[number, number]> = [
-      rota.origem,
-      ...rota.paradas.map((p) => [p.latitude, p.longitude] as [number, number]),
-      ...(rota.retornar ? [rota.origem] : []),
-    ];
-    L.polyline(rota.caminho ?? pontos, {
-      color: "#2563eb",
-      weight: rota.caminho ? 5 : 3,
-      opacity: 0.8,
-      dashArray: rota.caminho ? undefined : "8 8",
-    }).addTo(grupo);
+    // Sem caminho pelas ruas não há linha: nunca retas entre as paradas.
+    if (rota.caminho) {
+      L.polyline(rota.caminho, {
+        color: "#2563eb",
+        weight: 5,
+        opacity: 0.8,
+      }).addTo(grupo);
+    }
     L.marker(rota.origem, { icon: ICONE_ORIGEM, zIndexOffset: 900 })
       .bindTooltip("Partida")
       .addTo(grupo);

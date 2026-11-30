@@ -60,11 +60,10 @@ function Enquadrar({ pontos, chave }: { pontos: PontoMapa[]; chave: string }) {
   return null;
 }
 
-/** A rota até o alvo: caminho pelas ruas, ou reta tracejada, e o ponto de partida. */
+/** A rota até o alvo: caminho pelas ruas e o ponto de partida. */
 export type RotaLocal = {
   origem: [number, number];
   caminho: Array<[number, number]>;
-  linhaReta: boolean;
 };
 
 const ICONE_PARTIDA = L.divIcon({
@@ -81,9 +80,8 @@ function CamadaRotaLocal({ rota }: { rota: RotaLocal }) {
     const grupo = L.featureGroup([
       L.polyline(rota.caminho, {
         color: "#2563eb",
-        weight: rota.linhaReta ? 3 : 5,
+        weight: 5,
         opacity: 0.85,
-        dashArray: rota.linhaReta ? "8 8" : undefined,
       }),
       L.marker(rota.origem, { icon: ICONE_PARTIDA }).bindTooltip("Partida"),
     ]);

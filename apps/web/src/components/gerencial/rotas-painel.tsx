@@ -29,7 +29,7 @@ import {
 } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { decodificarPolilinha } from "@/lib/polilinha";
-import { linksGoogleMaps, linkWaze } from "@/lib/navegacao";
+import { avisarErroRota, linksGoogleMaps, linkWaze } from "@/lib/navegacao";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
@@ -196,14 +196,17 @@ export function RotasPainel({
     );
   };
 
+  // Sem ordem: o motor otimiza. Com a ordem trocada à mão, só traça o
+  // caminho nela — nunca linha reta (30/11/2026).
   const calcular = useMutation({
-    mutationFn: () =>
+    mutationFn: (ordemManual?: ParadaEscolhida[]) =>
       apiFetch<RotaVisitaCalculo>("/rotas-visita/calcular", {
         method: "POST",
         body: {
           origem: { latitude: origem![0], longitude: origem![1] },
-          clienteIds: escolhidas.map((e) => e.id),
+          clienteIds: (ordemManual ?? escolhidas).map((e) => e.id),
           retornar,
+          manterOrdem: !!ordemManual,
         },
       }),
     onSuccess: (c) => {
@@ -213,9 +216,8 @@ export function RotasPainel({
         c.clienteIds.map((id) => porId.get(id)!).filter(Boolean),
         c,
       );
-      if (c.aviso) toast.warning(c.aviso);
     },
-    onError: (e) => toast.error(erro(e, "Não foi possível calcular a rota")),
+    onError: avisarErroRota,
   });
 
   const salvar = useMutation({
@@ -251,12 +253,13 @@ export function RotasPainel({
     const j = i + d;
     if (j < 0 || j >= lista.length) return;
     [lista[i], lista[j]] = [lista[j], lista[i]];
-    // A ordem manual vale como cálculo em linha reta (sem caminho pelas ruas).
-    const c: RotaVisitaCalculo | null = calculo
-      ? { ...calculo, clienteIds: lista.map((e) => e.id), calculadaPor: "linha_reta", polilinha: null, duracaoSegundos: null }
-      : null;
-    setCalculo(c);
-    desenhar(lista, c);
+    // Já calculada: o motor refaz o caminho na ordem nova. Antes do cálculo,
+    // só muda a ordem dos pins.
+    if (calculo) calcular.mutate(lista);
+    else {
+      mudarEscolhidas(lista);
+      desenhar(lista, null);
+    }
   };
 
   const pontosDaRota: Array<[number, number]> = origem
@@ -507,7 +510,7 @@ export function RotasPainel({
                 variant="outline"
                 className="flex-1"
                 disabled={!origem || escolhidas.length === 0 || calcular.isPending}
-                onClick={() => calcular.mutate()}
+                onClick={() => calcular.mutate(undefined)}
               >
                 {calcular.isPending ? <Loader2 className="size-4 animate-spin" /> : <Route className="size-4" />}
                 Calcular rota

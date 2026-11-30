@@ -40,9 +40,10 @@ export class RotasVisitaController {
   @ApiOperation({
     summary: 'Calcular a rota (sem gravar)',
     description:
-      'Ordena as paradas: pela Google Routes API quando GEO_ROTAS_GOOGLE está ligado (até 25 ' +
-      'paradas, com o caminho pelas ruas), senão por proximidade em linha reta. Se o Google ' +
-      'recusar, volta a ordem por proximidade com o aviso do motivo. Requer mapa-rotas.cadastrar.',
+      'Ordena as paradas e traça o caminho pelas ruas no motor de GEO_ROTAS_MOTOR (Google, até 25 ' +
+      'paradas, ou OSRM). Sem motor configurado: 409 "Integração de rotas não configurada"; motor ' +
+      'fora do ar: 502 com o motivo. Nunca devolve rota em linha reta. Com manterOrdem, só traça ' +
+      'o caminho na ordem dada. Requer mapa-rotas.cadastrar.',
   })
   @RequirePermission('mapa-rotas', 'cadastrar')
   @HttpCode(200)

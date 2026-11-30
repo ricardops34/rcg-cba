@@ -5,8 +5,8 @@ import type { RotaCalculadaPor } from "./geocodificacao";
  * Rotas de visita (Gerencial > Mapa e Rotas, 20/11/2026 —
  * docs/planos/2026-11-20-mapas-clientes-rotas.md). O caminho vem do motor
  * escolhido em Administração > Geolocalização (GEO_ROTAS_MOTOR: Google ou OSRM,
- * docs/planos/2026-11-30-rotas-osrm-waze.md), senão da ordem por proximidade
- * em linha reta. Cada parada vira uma atividade
+ * docs/planos/2026-11-30-rotas-osrm-waze.md) — sem ele não há rota, nunca em
+ * linha reta. Cada parada vira uma atividade
  * `visita` na Agenda do vendedor; visita feita = atividade concluída.
  */
 export const ROTA_MAX_PARADAS_GOOGLE = 25;
@@ -22,6 +22,8 @@ export const rotaVisitaCalcularSchema = z.object({
   clienteIds: z.array(z.string().uuid()).min(1, "Escolha ao menos um cliente").max(ROTA_MAX_PARADAS),
   /** Volta ao ponto de partida no fim. */
   retornar: z.boolean().default(true),
+  /** Ordem trocada à mão: o motor só traça o caminho, sem reordenar. */
+  manterOrdem: z.boolean().default(false),
 });
 export type RotaVisitaCalcular = z.infer<typeof rotaVisitaCalcularSchema>;
 
@@ -31,10 +33,8 @@ export type RotaVisitaCalculo = {
   clienteIds: string[];
   distanciaMetros: number | null;
   duracaoSegundos: number | null;
-  /** Caminho pelas ruas (encoded polyline, precisão 5); nulo na linha reta. */
+  /** Caminho pelas ruas (encoded polyline, precisão 5). */
   polilinha: string | null;
-  /** Por que não foi pelo motor configurado (chave recusada, fora do ar, mais de 25 paradas no Google). */
-  aviso: string | null;
 };
 
 export const rotaVisitaCreateSchema = z.object({
@@ -45,7 +45,7 @@ export const rotaVisitaCreateSchema = z.object({
   retornar: z.boolean(),
   /** Já na ordem da visita. */
   clienteIds: z.array(z.string().uuid()).min(1).max(ROTA_MAX_PARADAS),
-  calculadaPor: z.enum(["google", "osrm", "linha_reta"]),
+  calculadaPor: z.enum(["google", "osrm"]),
   distanciaMetros: z.number().int().nonnegative().nullable(),
   duracaoSegundos: z.number().int().nonnegative().nullable(),
   polilinha: z.string().max(200_000).nullable(),
