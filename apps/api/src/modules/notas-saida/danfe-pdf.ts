@@ -226,7 +226,13 @@ function carimbo(doc: jsPDF, texto: string) {
 // ---------------------------------------------------------------------------
 
 /** Canhoto: recibo de entrega destacável, só na primeira folha. */
-export function canhoto(doc: jsPDF, nfe: NfeDados, y: number) {
+export function canhoto(
+  doc: jsPDF,
+  nfe: NfeDados,
+  y: number,
+  /** O que se recebe: o leiaute da NT 2026.010 (e o ERP) diz produtos/serviços da NF-e. */
+  objeto = 'OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO',
+) {
   const larguraNota = 30;
   const larguraRecibo = W - larguraNota;
   const altura = 16;
@@ -236,7 +242,7 @@ export function canhoto(doc: jsPDF, nfe: NfeDados, y: number) {
   doc.setFont(FONTE, 'normal');
   doc.setFontSize(6.5);
   doc.text(
-    `RECEBEMOS DE ${nfe.emitente.nome ?? ''} OS PRODUTOS CONSTANTES DA NOTA FISCAL INDICADA AO LADO`,
+    `RECEBEMOS DE ${nfe.emitente.nome ?? ''} ${objeto}`,
     MARGEM + 0.8,
     y + 3,
     { maxWidth: larguraRecibo - 1.6 },

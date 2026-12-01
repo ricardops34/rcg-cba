@@ -441,7 +441,12 @@ export function montarDanfePdfRtc(
   };
 
   // ---- Primeira folha, na ordem do DANFE do ERP (e do modelo da NT).
-  let y = canhoto(doc, nfe, MARGEM);
+  let y = canhoto(
+    doc,
+    nfe,
+    MARGEM,
+    'OS PRODUTOS/SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA AO LADO',
+  );
   y = cabecalho(doc, nfe, y, logo, folhas, opcoesCabecalho);
   y = destinatario(doc, nfe, y, 'DESTINATÁRIO / REMETENTE');
   y = fatura(doc, nfe, y, 'FATURA / DUPLICATAS');
