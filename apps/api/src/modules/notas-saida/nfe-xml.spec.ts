@@ -214,16 +214,33 @@ describe('montarDanfePdf', () => {
 
   it('emitida a partir de 01/12/2026 sai no leiaute da NT 2026.010', () => {
     const pdf = texto(montarDanfePdf(extrairNfe(XML_RTC)));
-    expect(pdf).toContain('REGIME TRIBUT');
+    // 4.2: CRT e a área reservada do regime de apuração (sem conteúdo).
+    expect(pdf).toContain('DIGO DO REGIME TRIBUT');
     expect(pdf).toContain('3 - REGIME NORMAL');
-    expect(pdf).toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).toContain('TIPO DE REGIME DE APURA');
+    // 4.1: os três blocos de totais, na ordem do modelo.
+    const produtos = pdf.indexOf('TOTAL DOS PRODUTOS E TOTAL DA NOTA');
+    const icms = pdf.indexOf('TOTAL DO ICMS / IPI');
+    const rtc = pdf.indexOf('TOTAL DO IBS / CBS / IS');
+    expect(produtos).toBeGreaterThan(-1);
+    expect(icms).toBeGreaterThan(produtos);
+    expect(rtc).toBeGreaterThan(icms);
     expect(pdf).toContain('VALOR DO IMPOSTO SELETIVO');
     expect(pdf).toContain('VALOR DA CBS MONOF');
     expect(pdf).toContain('4,44');
+    // 4.3: colunas novas dos itens.
+    expect(pdf).toContain('BASES DE C');
+    expect(pdf).toContain('VALOR DOS TRIBUTOS');
+    expect(pdf).toContain('IBS MUN');
     // Faixa do item: CST, cClassTrib e a alíquota efetiva (não a cheia).
     expect(pdf).toContain('cClassTrib 200034');
-    expect(pdf).toContain('CBS 0,36% 0,90');
-    expect(pdf).not.toContain('CBS 0,90% 0,90');
+    expect(pdf).toContain('0,36%');
+    expect(pdf).toContain('0,04%');
+    expect(pdf).not.toContain('0,90%');
+    // 4.4: sem FCP/DIFAL, sem ICMS monofásico e sem ISSQN no XML, não saem.
+    expect(pdf).not.toContain('VALOR DO FCP');
+    expect(pdf).not.toContain('ICMS MONOF');
+    expect(pdf).not.toContain('ISSQN');
   });
 
   it('emitida antes de 01/12/2026 mantém o leiaute antigo', () => {
@@ -237,8 +254,9 @@ describe('montarDanfePdf', () => {
         ),
       ),
     );
-    expect(pdf).not.toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).not.toContain('TOTAL DO IBS / CBS / IS');
     expect(pdf).not.toContain('REGIME TRIBUT');
+    expect(pdf).toContain('COD. PROD');
     expect(pdf).not.toContain('cClassTrib');
   });
 
@@ -253,9 +271,43 @@ describe('montarDanfePdf', () => {
         ),
       ),
     );
-    expect(pdf).toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).toContain('TOTAL DO IBS / CBS / IS');
     expect(pdf).not.toContain('MONOF');
     expect(pdf).not.toContain('cClassTrib');
+  });
+
+  it('no leiaute novo, FCP/DIFAL e informação adicional do item saem quando o XML traz', () => {
+    const pdf = texto(
+      montarDanfePdf(
+        extrairNfe(
+          XML_RTC.replace(
+            '<vNF>312.50</vNF>',
+            '<vFCP>2.50</vFCP><vICMSUFDest>7.10</vICMSUFDest><vNF>312.50</vNF>',
+          )
+            .replace('</prod>', '</prod><infAdProd>LOTE 42</infAdProd>')
+            .replace(/<cobr>.*?<\/cobr>/s, ''),
+        ),
+      ),
+    );
+    expect(pdf).toContain('VALOR DO FCP');
+    expect(pdf).toContain('7,10');
+    expect(pdf).toContain('LOTE 42');
+    // Fatura é facultativa: sem duplicata no XML, o quadro não sai.
+    expect(pdf).not.toContain('FATURA / DUPLICATAS');
+  });
+
+  it('no leiaute novo, itens continuam na folha seguinte com o cabeçalho e o CRT', () => {
+    const nfe = extrairNfe(XML_RTC);
+    nfe.itens = Array.from({ length: 40 }, (_, i) => ({
+      ...nfe.itens[0],
+      codigo: `P-${i + 1}`,
+    }));
+    const pdf = texto(montarDanfePdf(nfe));
+    // Quatro linhas por item (bases de ICMS, IBS/CBS, IS e IPI): 40 itens
+    // ocupam três folhas.
+    expect(pdf).toContain('FOLHA 01/03');
+    expect(pdf).toContain('FOLHA 03/03');
+    expect(pdf).toContain('P-40');
   });
 
   it('itens que não cabem na primeira folha continuam na seguinte', () => {

@@ -168,6 +168,9 @@ export type NfeItem = {
   valorIpi: number | null;
   aliquotaIcms: number | null;
   aliquotaIpi: number | null;
+  baseIpi: number | null;
+  /** infAdProd — informações adicionais do item. */
+  informacoesAdicionais: string | null;
   /** IBS/CBS/IS do item (Reforma Tributária); null quando o XML não traz os grupos. */
   rtc: NfeItemRtc | null;
 };
@@ -266,6 +269,15 @@ export type NfeDados = {
     valorOutros: number | null;
     valorIpi: number | null;
     valorTotal: number | null;
+    // Campos de exibição condicionada no leiaute da NT 2026.010.
+    valorFcp: number | null;
+    valorFcpSt: number | null;
+    valorDifal: number | null;
+    valorFcpUfDestino: number | null;
+    baseIcmsMono: number | null;
+    valorIcmsMono: number | null;
+    baseIcmsMonoRetencao: number | null;
+    valorIcmsMonoRetencao: number | null;
   };
   /** Null quando o XML não traz `IBSCBSTot` nem `ISTot`. */
   totaisRtc: NfeTotaisRtc | null;
@@ -438,6 +450,8 @@ export function extrairNfe(conteudo: string): NfeDados {
       valorIpi: numero(ipi, 'vIPI'),
       aliquotaIcms: numero(icmsGrupo, 'pICMS'),
       aliquotaIpi: numero(ipi, 'pIPI'),
+      baseIpi: numero(ipi, 'vBC'),
+      informacoesAdicionais: texto(det, 'infAdProd'),
       rtc: lerItemRtc(det),
     };
   });
@@ -484,6 +498,14 @@ export function extrairNfe(conteudo: string): NfeDados {
       valorOutros: numero(total, 'vOutro'),
       valorIpi: numero(total, 'vIPI'),
       valorTotal: numero(total, 'vNF'),
+      valorFcp: numero(total, 'vFCP'),
+      valorFcpSt: numero(total, 'vFCPST'),
+      valorDifal: numero(total, 'vICMSUFDest'),
+      valorFcpUfDestino: numero(total, 'vFCPUFDest'),
+      baseIcmsMono: numero(total, 'qBCMono'),
+      valorIcmsMono: numero(total, 'vICMSMono'),
+      baseIcmsMonoRetencao: numero(total, 'qBCMonoReten'),
+      valorIcmsMonoRetencao: numero(total, 'vICMSMonoReten'),
     },
     totaisRtc: lerTotaisRtc(infNFe),
     transporte: {
