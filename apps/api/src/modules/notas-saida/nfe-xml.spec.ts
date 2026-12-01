@@ -27,6 +27,79 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <protNFe><infProt><cStat>100</cStat><nProt>150260000123456</nProt><dhRecbto>2026-06-30T10:20:00-04:00</dhRecbto></infProt></protNFe>
 </nfeProc>`;
 
+/**
+ * A mesma nota emitida em dezembro/2026, com os grupos da Reforma Tributária
+ * como o ERP já manda (IBSCBS por item, IBSCBSTot), mais o que ainda não
+ * apareceu na produção: redução de alíquota (gRed), IS e monofásico.
+ */
+const XML_RTC = XML.replace(
+  '<dhEmi>2026-06-30T10:15:00-04:00</dhEmi>',
+  '<dhEmi>2026-12-01T08:00:00-04:00</dhEmi>',
+)
+  .replace(
+    '<IEST>987654321</IEST></emit>',
+    '<IEST>987654321</IEST><CRT>3</CRT></emit>',
+  )
+  .replace(
+    '</IPI></imposto></det>',
+    '</IPI><IS><CSTIS>000</CSTIS><cClassTribIS>000001</cClassTribIS><vBCIS>250.00</vBCIS><pIS>2.0000</pIS><vIS>5.00</vIS></IS>' +
+      '<IBSCBS><CST>200</CST><cClassTrib>200034</cClassTrib><gIBSCBS><vBC>250.00</vBC>' +
+      '<gIBSUF><pIBSUF>0.1000</pIBSUF><gRed><pRedAliq>60.0000</pRedAliq><pAliqEfet>0.0400</pAliqEfet></gRed><vIBSUF>0.10</vIBSUF></gIBSUF>' +
+      '<gIBSMun><pIBSMun>0</pIBSMun><vIBSMun>0</vIBSMun></gIBSMun><vIBS>0.10</vIBS>' +
+      '<gCBS><pCBS>0.9000</pCBS><gRed><pRedAliq>60.0000</pRedAliq><pAliqEfet>0.3600</pAliqEfet></gRed><vCBS>0.90</vCBS></gCBS></gIBSCBS></IBSCBS></imposto></det>',
+  )
+  .replace(
+    '</ICMSTot></total>',
+    '</ICMSTot><ISTot><vIS>5.00</vIS></ISTot><IBSCBSTot><vBCIBSCBS>250.00</vBCIBSCBS>' +
+      '<gIBS><gIBSUF><vDif>0</vDif><vDevTrib>0</vDevTrib><vIBSUF>0.10</vIBSUF></gIBSUF><gIBSMun><vDif>0</vDif><vDevTrib>0</vDevTrib><vIBSMun>0</vIBSMun></gIBSMun><vIBS>0.10</vIBS></gIBS>' +
+      '<gCBS><vDif>0</vDif><vDevTrib>0</vDevTrib><vCBS>0.90</vCBS></gCBS>' +
+      '<gMono><vIBSMono>1.11</vIBSMono><vCBSMono>2.22</vCBSMono><vIBSMonoReten>3.33</vIBSMonoReten><vCBSMonoReten>4.44</vCBSMonoReten></gMono>' +
+      '</IBSCBSTot><vNFTot>318.50</vNFTot></total>',
+  );
+
+describe('extrairNfe — Reforma Tributária', () => {
+  const nfe = extrairNfe(XML_RTC);
+
+  it('lê o CRT e os tributos do item, com a alíquota efetiva quando há redução', () => {
+    expect(nfe.crt).toBe('3');
+    expect(nfe.itens[0].rtc).toEqual({
+      cst: '200',
+      classificacao: '200034',
+      base: 250,
+      aliquotaIbsUf: 0.04,
+      valorIbsUf: 0.1,
+      aliquotaIbsMun: 0,
+      valorIbsMun: 0,
+      aliquotaCbs: 0.36,
+      valorCbs: 0.9,
+      baseIs: 250,
+      aliquotaIs: 2,
+      valorIs: 5,
+    });
+    // Item sem os grupos: nada inventado.
+    expect(nfe.itens[1].rtc).toBeNull();
+  });
+
+  it('lê os totais de IBS/CBS/IS e os monofásicos', () => {
+    expect(nfe.totaisRtc).toEqual({
+      valorCbs: 0.9,
+      valorIbsUf: 0.1,
+      valorIbsMun: 0,
+      valorIs: 5,
+      monofasico: {
+        valorIbs: 1.11,
+        valorCbs: 2.22,
+        valorIbsRetencao: 3.33,
+        valorCbsRetencao: 4.44,
+      },
+    });
+  });
+
+  it('nota sem os grupos não tem totais da Reforma', () => {
+    expect(extrairNfe(XML).totaisRtc).toBeNull();
+  });
+});
+
 describe('extrairNfe', () => {
   const nfe = extrairNfe(XML);
 
@@ -137,6 +210,52 @@ describe('montarDanfePdf', () => {
     // Protocolo com data e hora, como no ERP.
     expect(pdf).toContain('150260000123456 30/06/2026 10:20:00');
     expect(pdf).toContain('Operacao sujeita a LC 224');
+  });
+
+  it('emitida a partir de 01/12/2026 sai no leiaute da NT 2026.010', () => {
+    const pdf = texto(montarDanfePdf(extrairNfe(XML_RTC)));
+    expect(pdf).toContain('REGIME TRIBUT');
+    expect(pdf).toContain('3 - REGIME NORMAL');
+    expect(pdf).toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).toContain('VALOR DO IMPOSTO SELETIVO');
+    expect(pdf).toContain('VALOR DA CBS MONOF');
+    expect(pdf).toContain('4,44');
+    // Faixa do item: CST, cClassTrib e a alíquota efetiva (não a cheia).
+    expect(pdf).toContain('cClassTrib 200034');
+    expect(pdf).toContain('CBS 0,36% 0,90');
+    expect(pdf).not.toContain('CBS 0,90% 0,90');
+  });
+
+  it('emitida antes de 01/12/2026 mantém o leiaute antigo', () => {
+    const pdf = texto(
+      montarDanfePdf(
+        extrairNfe(
+          XML_RTC.replace(
+            '<dhEmi>2026-12-01T08:00:00-04:00</dhEmi>',
+            '<dhEmi>2026-11-30T23:59:59-04:00</dhEmi>',
+          ),
+        ),
+      ),
+    );
+    expect(pdf).not.toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).not.toContain('REGIME TRIBUT');
+    expect(pdf).not.toContain('cClassTrib');
+  });
+
+  it('no leiaute novo, nota sem os grupos imprime o quadro em branco', () => {
+    const pdf = texto(
+      montarDanfePdf(
+        extrairNfe(
+          XML.replace(
+            '<dhEmi>2026-06-30T10:15:00-04:00</dhEmi>',
+            '<dhEmi>2026-12-05T08:00:00-04:00</dhEmi>',
+          ),
+        ),
+      ),
+    );
+    expect(pdf).toContain('TOTAL DO IBS/CBS/IS');
+    expect(pdf).not.toContain('MONOF');
+    expect(pdf).not.toContain('cClassTrib');
   });
 
   it('itens que não cabem na primeira folha continuam na seguinte', () => {

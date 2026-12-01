@@ -79,6 +79,37 @@ const numeroNota = (v: string | null | undefined) =>
 const chaveFormatada = (chave: string) =>
   chave.replace(/(\d{4})(?=\d)/g, '$1 ');
 
+/**
+ * NT 2026.010 v1.00 (Reforma Tributária): novo leiaute do DANFE em produção
+ * a partir de 01/12/2026 — CRT do emitente, quadro "Total do IBS/CBS/IS" e os
+ * tributos da Reforma em cada item. Vale pela **data de emissão** da nota
+ * (pedido do usuário, 01/12/2026): a 2ª via de uma nota anterior sai no
+ * leiaute com que foi emitida.
+ */
+export const INICIO_LEIAUTE_RTC = '2026-12-01';
+
+export const usaLeiauteRtc = (nfe: NfeDados) =>
+  (nfe.dataEmissao ?? '').slice(0, 10) >= INICIO_LEIAUTE_RTC;
+
+/** Alíquota com 2 a 4 casas: "0,10%", "0,0350%". */
+const aliquota = (v: number | null | undefined) =>
+  `${(v ?? 0).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  })}%`;
+
+/** Valor de quadro da Reforma: vazio quando o XML não traz o grupo. */
+const valorOuVazio = (v: number | null | undefined) =>
+  v == null ? '' : decimal(v);
+
+/** CRT (emit/CRT) como sai no quadro do emitente. */
+const REGIME_TRIBUTARIO: Record<string, string> = {
+  '1': '1 - SIMPLES NACIONAL',
+  '2': '2 - SN EXCESSO SUBLIMITE',
+  '3': '3 - REGIME NORMAL',
+  '4': '4 - SIMPLES NACIONAL MEI',
+};
+
 /** Rótulos do modFrete como o DANFE do ERP os escreve. */
 const MODALIDADE_FRETE: Record<string, string> = {
   '0': '0-REMETENTE',
@@ -414,6 +445,32 @@ function cabecalho(
   ]);
 
   // ---- Inscrições do emitente
+  if (usaLeiauteRtc(nfe)) {
+    // NT 2026.010: o CRT do emitente passa a ser impresso. O "Tipo de Regime
+    // de Apuração do IBS e da CBS" fica de fora até a NT que cria a tag.
+    return linhaDeCampos(doc, y, [
+      {
+        largura: larguraEmitente - 20,
+        rotulo: 'INSCRIÇÃO ESTADUAL',
+        valor: nfe.emitente.inscricaoEstadual ?? '',
+      },
+      {
+        largura: larguraDanfe + 10,
+        rotulo: 'INSC.ESTADUAL DO SUBST.TRIB.',
+        valor: nfe.emitente.inscricaoEstadualSt ?? '',
+      },
+      {
+        largura: larguraChave - 30,
+        rotulo: 'CNPJ/CPF',
+        valor: documento(nfe.emitente.documento),
+      },
+      {
+        largura: 40,
+        rotulo: 'REGIME TRIBUTÁRIO (CRT)',
+        valor: REGIME_TRIBUTARIO[nfe.crt ?? ''] ?? nfe.crt ?? '',
+      },
+    ]);
+  }
   y = linhaDeCampos(doc, y, [
     {
       largura: larguraEmitente,
@@ -603,6 +660,39 @@ function imposto(doc: jsPDF, nfe: NfeDados, y: number) {
   return y;
 }
 
+/**
+ * Quadro "TOTAL DO IBS/CBS/IS" (NT 2026.010), logo após o do ICMS/IPI. Sem o
+ * grupo no XML, os valores saem em branco — o DANFE não preenche o que a
+ * nota não traz. Os monofásicos só aparecem quando o XML tem `gMono`.
+ */
+function impostoRtc(doc: jsPDF, nfe: NfeDados, y: number) {
+  const t = nfe.totaisRtc;
+  y = secao(doc, y, 'TOTAL DO IBS/CBS/IS');
+  const c4 = W / 4;
+  const quadro = (rotulo: string, valor: number | null | undefined) => ({
+    largura: c4,
+    rotulo,
+    valor: valorOuVazio(valor),
+    alinhamento: 'center' as const,
+  });
+  y = linhaDeCampos(doc, y, [
+    quadro('VALOR DA CBS', t?.valorCbs),
+    quadro('VALOR DO IBS UF', t?.valorIbsUf),
+    quadro('VALOR DO IBS MUNICÍPIO', t?.valorIbsMun),
+    quadro('VALOR DO IMPOSTO SELETIVO', t?.valorIs),
+  ]);
+  const mono = t?.monofasico;
+  if (mono) {
+    y = linhaDeCampos(doc, y, [
+      quadro('VALOR DO IBS MONOFÁSICO', mono.valorIbs),
+      quadro('VALOR DA CBS MONOFÁSICA', mono.valorCbs),
+      quadro('VALOR DO IBS MONOFÁSICO POR RETENÇÃO', mono.valorIbsRetencao),
+      quadro('VALOR DA CBS MONOFÁSICA POR RETENÇÃO', mono.valorCbsRetencao),
+    ]);
+  }
+  return y;
+}
+
 function transporte(doc: jsPDF, nfe: NfeDados, y: number) {
   const t = nfe.transporte;
   y = secao(doc, y, 'TRANSPORTADOR/VOLUMES TRANSPORTADOS');
@@ -758,6 +848,41 @@ const COLUNAS: Coluna[] = [
 ];
 
 const ALTURA_LINHA_ITEM = 2.7;
+/** Faixa da Reforma Tributária embaixo do item (leiaute NT 2026.010). */
+const ALTURA_FAIXA_RTC = 2.9;
+
+/**
+ * Tributos da Reforma do item numa linha só: CST e cClassTrib (que a NT põe
+ * junto da descrição), base e, por tributo, alíquota e valor. A alíquota já
+ * vem do leitor como a NT manda imprimir (efetiva quando há redução).
+ */
+function textoRtcItem(item: NfeItem): string {
+  const r = item.rtc;
+  if (!r) return '';
+  const partes = [
+    [
+      'IBS/CBS',
+      r.cst ? `CST ${r.cst}` : '',
+      r.classificacao ? `cClassTrib ${r.classificacao}` : '',
+      r.base != null ? `BC ${decimal(r.base)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  ];
+  if (r.valorIbsUf != null || r.aliquotaIbsUf != null)
+    partes.push(`IBS UF ${aliquota(r.aliquotaIbsUf)} ${decimal(r.valorIbsUf)}`);
+  if (r.valorIbsMun != null || r.aliquotaIbsMun != null)
+    partes.push(
+      `IBS Mun ${aliquota(r.aliquotaIbsMun)} ${decimal(r.valorIbsMun)}`,
+    );
+  if (r.valorCbs != null || r.aliquotaCbs != null)
+    partes.push(`CBS ${aliquota(r.aliquotaCbs)} ${decimal(r.valorCbs)}`);
+  if (r.valorIs != null || r.baseIs != null)
+    partes.push(
+      `IS BC ${decimal(r.baseIs)} ${aliquota(r.aliquotaIs)} ${decimal(r.valorIs)}`,
+    );
+  return partes.join('  |  ');
+}
 
 /** Quadro dos itens: cabeçalho e as linhas verticais até o fim do quadro. */
 function quadroItens(doc: jsPDF, y: number, fundo: number) {
@@ -785,6 +910,7 @@ function escreverItens(
   inicio: number,
   y: number,
   fundo: number,
+  leiauteRtc = false,
 ) {
   let i = inicio;
   y += 0.6;
@@ -796,8 +922,39 @@ function escreverItens(
       COLUNAS[1].valor(item),
       COLUNAS[1].largura - 2,
     ) as string[];
-    const altura = descricao.length * ALTURA_LINHA_ITEM + 1.2;
+    const faixaRtc = leiauteRtc ? textoRtcItem(item) : '';
+    const altura =
+      descricao.length * ALTURA_LINHA_ITEM +
+      1.2 +
+      (faixaRtc ? ALTURA_FAIXA_RTC : 0);
     if (y + altura > fundo) break;
+
+    if (faixaRtc) {
+      // Faixa que atravessa as colunas a partir da descrição: o fundo branco
+      // cobre as linhas verticais do quadro nesse trecho.
+      const xFaixa = MARGEM + COLUNAS[0].largura;
+      const yFaixa = y + descricao.length * ALTURA_LINHA_ITEM + 0.5;
+      doc.setFillColor(255, 255, 255);
+      doc.rect(
+        xFaixa + 0.1,
+        yFaixa,
+        W - COLUNAS[0].largura - 0.2,
+        ALTURA_FAIXA_RTC,
+        'F',
+      );
+      doc.setFontSize(5.8);
+      doc.text(
+        (
+          doc.splitTextToSize(
+            faixaRtc,
+            W - COLUNAS[0].largura - 1.2,
+          ) as string[]
+        )[0] ?? '',
+        xFaixa + 0.6,
+        yFaixa + 2.1,
+      );
+      doc.setFontSize(6.5);
+    }
 
     let x = MARGEM;
     COLUNAS.forEach((c, n) => {
@@ -904,6 +1061,7 @@ export function montarDanfePdf(
   const logo = opcoes.logo ?? null;
   const folhas: MarcaFolha[] = [];
   const fundoPagina = ALTURA_PAGINA - MARGEM;
+  const leiauteRtc = usaLeiauteRtc(nfe);
 
   // ---- Primeira folha: tudo, com os itens entre o transporte e o rodapé.
   let y = canhoto(doc, nfe, MARGEM);
@@ -911,6 +1069,7 @@ export function montarDanfePdf(
   y = destinatario(doc, nfe, y);
   y = fatura(doc, nfe, y);
   y = imposto(doc, nfe, y);
+  if (leiauteRtc) y = impostoRtc(doc, nfe, y);
   y = transporte(doc, nfe, y);
   y = secao(doc, y, 'DADOS DO PRODUTO / SERVIÇO');
 
@@ -921,6 +1080,7 @@ export function montarDanfePdf(
     0,
     quadroItens(doc, y, fundoItens),
     fundoItens,
+    leiauteRtc,
   );
   rodape(doc, nfe, fundoItens, opcoes);
 
@@ -936,6 +1096,7 @@ export function montarDanfePdf(
       proximo,
       quadroItens(doc, yc, fundoPagina),
       fundoPagina,
+      leiauteRtc,
     );
     if (proximo === antes) break; // item que não cabe nem numa folha vazia
   }

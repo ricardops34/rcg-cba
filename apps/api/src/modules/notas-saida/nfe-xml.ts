@@ -168,6 +168,43 @@ export type NfeItem = {
   valorIpi: number | null;
   aliquotaIcms: number | null;
   aliquotaIpi: number | null;
+  /** IBS/CBS/IS do item (Reforma Tributária); null quando o XML não traz os grupos. */
+  rtc: NfeItemRtc | null;
+};
+
+/**
+ * Tributos da Reforma Tributária de um item (grupos `IBSCBS` e `IS` do
+ * `imposto`, NT 2025.002). As alíquotas já são as que o DANFE imprime (NT
+ * 2026.010): com redução (`gRed`), a efetiva `pAliqEfet`; sem, a do grupo.
+ */
+export type NfeItemRtc = {
+  cst: string | null;
+  classificacao: string | null;
+  base: number | null;
+  aliquotaIbsUf: number | null;
+  valorIbsUf: number | null;
+  aliquotaIbsMun: number | null;
+  valorIbsMun: number | null;
+  aliquotaCbs: number | null;
+  valorCbs: number | null;
+  baseIs: number | null;
+  aliquotaIs: number | null;
+  valorIs: number | null;
+};
+
+/** Totais da Reforma Tributária (`IBSCBSTot`, `ISTot`). */
+export type NfeTotaisRtc = {
+  valorCbs: number | null;
+  valorIbsUf: number | null;
+  valorIbsMun: number | null;
+  valorIs: number | null;
+  /** Monofásicos — só existem quando o XML traz `gMono`. */
+  monofasico: {
+    valorIbs: number | null;
+    valorCbs: number | null;
+    valorIbsRetencao: number | null;
+    valorCbsRetencao: number | null;
+  } | null;
 };
 
 export type NfeDuplicata = {
@@ -211,6 +248,8 @@ export type NfeDados = {
   protocolo: string | null;
   dataProtocolo: string | null;
   cancelada: boolean;
+  /** Código de Regime Tributário do emitente (`emit/CRT`). */
+  crt: string | null;
   emitente: NfeParte;
   destinatario: NfeParte;
   itens: NfeItem[];
@@ -228,6 +267,8 @@ export type NfeDados = {
     valorIpi: number | null;
     valorTotal: number | null;
   };
+  /** Null quando o XML não traz `IBSCBSTot` nem `ISTot`. */
+  totaisRtc: NfeTotaisRtc | null;
   transporte: {
     modalidadeFrete: string | null;
     transportador: string | null;
@@ -280,6 +321,57 @@ function lerParte(no: NoXml | null, tagEndereco: string): NfeParte {
     inscricaoEstadualSt: texto(no, 'IEST'),
     inscricaoMunicipal: texto(no, 'IM'),
     endereco: lerEndereco(buscar(no, tagEndereco)),
+  };
+}
+
+/** Alíquota que o DANFE imprime: a efetiva (`gRed/pAliqEfet`) quando há redução. */
+function aliquotaImpressa(grupo: NoXml | null, tag: string): number | null {
+  return numero(buscar(grupo, 'gRed'), 'pAliqEfet') ?? numero(grupo, tag);
+}
+
+function lerItemRtc(det: NoXml): NfeItemRtc | null {
+  const ibscbs = buscar(det, 'IBSCBS');
+  const is = buscar(det, 'IS');
+  if (!ibscbs && !is) return null;
+  const g = buscar(ibscbs, 'gIBSCBS');
+  const uf = buscar(g, 'gIBSUF');
+  const mun = buscar(g, 'gIBSMun');
+  const cbs = buscar(g, 'gCBS');
+  return {
+    cst: texto(ibscbs, 'CST'),
+    classificacao: texto(ibscbs, 'cClassTrib'),
+    base: numero(g, 'vBC'),
+    aliquotaIbsUf: aliquotaImpressa(uf, 'pIBSUF'),
+    valorIbsUf: numero(uf, 'vIBSUF'),
+    aliquotaIbsMun: aliquotaImpressa(mun, 'pIBSMun'),
+    valorIbsMun: numero(mun, 'vIBSMun'),
+    aliquotaCbs: aliquotaImpressa(cbs, 'pCBS'),
+    valorCbs: numero(cbs, 'vCBS'),
+    baseIs: numero(is, 'vBCIS'),
+    // Para o IS a alíquota impressa é sempre o pIS (NT 2026.010).
+    aliquotaIs: numero(is, 'pIS'),
+    valorIs: numero(is, 'vIS'),
+  };
+}
+
+function lerTotaisRtc(infNFe: NoXml): NfeTotaisRtc | null {
+  const tot = buscar(infNFe, 'IBSCBSTot');
+  const isTot = buscar(infNFe, 'ISTot');
+  if (!tot && !isTot) return null;
+  const mono = buscar(tot, 'gMono');
+  return {
+    valorCbs: numero(buscar(tot, 'gCBS'), 'vCBS'),
+    valorIbsUf: numero(buscar(tot, 'gIBSUF'), 'vIBSUF'),
+    valorIbsMun: numero(buscar(tot, 'gIBSMun'), 'vIBSMun'),
+    valorIs: numero(isTot, 'vIS'),
+    monofasico: mono
+      ? {
+          valorIbs: numero(mono, 'vIBSMono'),
+          valorCbs: numero(mono, 'vCBSMono'),
+          valorIbsRetencao: numero(mono, 'vIBSMonoReten'),
+          valorCbsRetencao: numero(mono, 'vCBSMonoReten'),
+        }
+      : null,
   };
 }
 
@@ -346,6 +438,7 @@ export function extrairNfe(conteudo: string): NfeDados {
       valorIpi: numero(ipi, 'vIPI'),
       aliquotaIcms: numero(icmsGrupo, 'pICMS'),
       aliquotaIpi: numero(ipi, 'pIPI'),
+      rtc: lerItemRtc(det),
     };
   });
 
@@ -374,6 +467,7 @@ export function extrairNfe(conteudo: string): NfeDados {
     protocolo: texto(infProt, 'nProt'),
     dataProtocolo: texto(infProt, 'dhRecbto'),
     cancelada,
+    crt: texto(buscar(infNFe, 'emit'), 'CRT'),
     emitente: lerParte(buscar(infNFe, 'emit'), 'enderEmit'),
     destinatario: lerParte(buscar(infNFe, 'dest'), 'enderDest'),
     itens,
@@ -391,6 +485,7 @@ export function extrairNfe(conteudo: string): NfeDados {
       valorIpi: numero(total, 'vIPI'),
       valorTotal: numero(total, 'vNF'),
     },
+    totaisRtc: lerTotaisRtc(infNFe),
     transporte: {
       modalidadeFrete: texto(transp, 'modFrete'),
       transportador: texto(transporta, 'xNome'),
