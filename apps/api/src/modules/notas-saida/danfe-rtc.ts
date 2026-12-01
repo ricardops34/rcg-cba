@@ -458,7 +458,7 @@ export function montarDanfePdfRtc(
     quadroItens(doc, y, fundoItens),
     fundoItens,
   );
-  dadosAdicionais(doc, nfe, fundoItens, opcoes);
+  dadosAdicionais(doc, nfe, fundoItens);
 
   // ---- Folhas seguintes: cabeçalho e o resto dos itens até o pé da página.
   while (proximo < nfe.itens.length) {

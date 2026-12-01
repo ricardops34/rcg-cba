@@ -232,7 +232,7 @@ export class NotasSaidaService {
     const logo =
       (await carregarLogo(empresa?.logoDanfeUrl)) ??
       (await carregarLogo(empresa?.logoUrl));
-    const pdf = montarDanfePdf(dados, { segundaVia: true, logo });
+    const pdf = montarDanfePdf(dados, { logo });
 
     // Registrado depois de o PDF existir: XML ilegível vira 409, e o histórico
     // não pode registrar uma 2ª via que ninguém recebeu.

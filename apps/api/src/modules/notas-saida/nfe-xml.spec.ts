@@ -198,7 +198,7 @@ describe('montarDanfePdf', () => {
   const texto = (pdf: Buffer) => pdf.toString('latin1');
 
   it('imprime como o DANFE do ERP: número com 9 dígitos, frete, folha e datas do XML', () => {
-    const pdf = texto(montarDanfePdf(extrairNfe(XML), { segundaVia: true }));
+    const pdf = texto(montarDanfePdf(extrairNfe(XML)));
     expect(pdf.startsWith('%PDF')).toBe(true);
     expect(pdf).toContain('N. 000116067');
     expect(pdf).toContain('0-REMETENTE');
@@ -331,6 +331,20 @@ describe('montarDanfePdf', () => {
     expect(Number(total)).toBeGreaterThan(1);
     expect(pdf).toContain(`FOLHA ${total}/${total}`);
     expect(pdf).toContain('P-40');
+  });
+
+  it('só imprime o que o XML traz: nada de texto acrescentado pela plataforma', () => {
+    for (const xml of [XML, XML_RTC]) {
+      const pdf = texto(montarDanfePdf(extrairNfe(xml)));
+      expect(pdf).not.toContain('REIMPRESSO');
+      expect(pdf).not.toContain('2ª VIA');
+    }
+    // Sem protocolo no XML: campo vazio e o carimbo, sem texto inventado.
+    const semProtocolo = texto(
+      montarDanfePdf(extrairNfe(XML.replace(/<protNFe>.*?<\/protNFe>/s, ''))),
+    );
+    expect(semProtocolo).not.toContain('NOTA SEM PROTOCOLO');
+    expect(semProtocolo).toContain('SEM VALOR FISCAL');
   });
 
   it('itens que não cabem na primeira folha continuam na seguinte', () => {

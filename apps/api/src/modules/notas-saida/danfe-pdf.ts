@@ -423,7 +423,9 @@ export function cabecalho(
       rotulo: 'PROTOCOLO DE AUTORIZAÇÃO DE USO',
       valor: nfe.protocolo
         ? `${nfe.protocolo} ${dataBr(nfe.dataProtocolo)} ${horaBr(nfe.dataProtocolo)}${opcoes.protocoloComFuso ? fusoBr(nfe.dataProtocolo) : ''}`.trim()
-        : 'NOTA SEM PROTOCOLO DE AUTORIZAÇÃO NO ARQUIVO XML',
+        : // Sem protocolo no XML, o campo fica vazio: o DANFE não leva texto que
+          // a nota não traz. O aviso é o carimbo "SEM VALOR FISCAL".
+          '',
     },
   ]);
 
@@ -856,7 +858,7 @@ export const ALTURA_ADICIONAIS = 34;
 /** ISSQN (título + quadro) e dados adicionais (título + quadro). */
 const ALTURA_RODAPE = 3 + H + 3 + ALTURA_ADICIONAIS;
 
-function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
+function rodape(doc: jsPDF, nfe: NfeDados, y: number) {
   y = secao(doc, y, 'CALCULO DO ISSQN');
   const c4 = W / 4;
   y = linhaDeCampos(doc, y, [
@@ -886,7 +888,7 @@ function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
     },
   ]);
 
-  dadosAdicionais(doc, nfe, y, opcoes);
+  dadosAdicionais(doc, nfe, y);
 }
 
 /**
@@ -898,13 +900,13 @@ function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
  * contribuinte (`infCpl`) — sai em "Informações complementares", nessa ordem,
  * como o ERP imprime. "Reservado ao fisco" é a área de uso do próprio fisco e
  * sai sempre em branco.
+ *
+ * O DANFE é documento fiscal: só leva o que a legislação e o XML preveem, cada
+ * coisa no seu campo (decisão do usuário, 01/12/2026). Por isso não há mais a
+ * marca "DOCUMENTO REIMPRESSO (2ª VIA)" que a plataforma acrescentava. O
+ * protocolo segue aqui porque vem do XML e o ERP o imprime neste quadro.
  */
-export function dadosAdicionais(
-  doc: jsPDF,
-  nfe: NfeDados,
-  y: number,
-  opcoes: DanfePdfOpcoes,
-) {
+export function dadosAdicionais(doc: jsPDF, nfe: NfeDados, y: number) {
   y = secao(doc, y, 'DADOS ADICIONAIS');
   const larguraInfo = 120;
   campoMultilinha(
@@ -918,7 +920,6 @@ export function dadosAdicionais(
       nfe.informacoesFisco ?? '',
       nfe.informacoesComplementares ?? '',
       nfe.protocolo ? `Protocolo: ${nfe.protocolo}` : '',
-      opcoes.segundaVia ? 'DOCUMENTO REIMPRESSO (2ª VIA).' : '',
     ]
       .filter(Boolean)
       .join('\n'),
@@ -939,8 +940,6 @@ export function dadosAdicionais(
 // ---------------------------------------------------------------------------
 
 export type DanfePdfOpcoes = {
-  /** Marca o papel como reimpressão — é sempre 2ª via quando sai daqui. */
-  segundaVia?: boolean;
   /** Logo do emitente, no quadro de identificação. */
   logo?: LogoPdf | null;
 };
@@ -976,7 +975,7 @@ export function montarDanfePdf(
     quadroItens(doc, y, fundoItens),
     fundoItens,
   );
-  rodape(doc, nfe, fundoItens, opcoes);
+  rodape(doc, nfe, fundoItens);
 
   // ---- Folhas seguintes: cabeçalho e o resto dos itens até o pé da página.
   while (proximo < nfe.itens.length) {
