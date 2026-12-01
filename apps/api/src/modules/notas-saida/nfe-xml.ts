@@ -305,7 +305,7 @@ export type NfeDados = {
     valor: number | null;
   };
   informacoesComplementares: string | null;
-  /** infAdFisco — o quadro "Reservado ao fisco" do DANFE. */
+  /** infAdFisco — sai em "Informações complementares" (ver `dadosAdicionais`). */
   informacoesFisco: string | null;
 };
 

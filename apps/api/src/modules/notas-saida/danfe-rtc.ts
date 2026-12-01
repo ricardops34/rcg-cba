@@ -4,8 +4,8 @@ import {
   ALTURA_PAGINA,
   type Alinhamento,
   cabecalho,
-  campoMultilinha,
   canhoto,
+  dadosAdicionais,
   decimal,
   destinatario,
   documento,
@@ -425,45 +425,6 @@ function escreverItens(
 // Calculada na hora do uso, não no carregamento: danfe-pdf.ts e este arquivo se
 // importam um ao outro, e no carregamento as constantes de lá ainda não existem.
 const alturaRodape = () => 3 + ALTURA_ADICIONAIS;
-
-function dadosAdicionais(
-  doc: jsPDF,
-  nfe: NfeDados,
-  y: number,
-  opcoes: DanfePdfOpcoes,
-) {
-  y = secao(doc, y, 'DADOS ADICIONAIS');
-  const larguraInfo = 120;
-  campoMultilinha(
-    doc,
-    MARGEM,
-    y,
-    larguraInfo,
-    ALTURA_ADICIONAIS,
-    'INFORMAÇÕES COMPLEMENTARES',
-    // As informações de interesse do fisco (infAdFisco — hoje, a menção à
-    // LC 224/2025) vão aqui, antes das do contribuinte, como o ERP imprime
-    // (pedido do usuário, 01/12/2026, com o DANFE da nota 118650).
-    [
-      nfe.informacoesFisco ?? '',
-      nfe.informacoesComplementares ?? '',
-      nfe.protocolo ? `Protocolo: ${nfe.protocolo}` : '',
-      opcoes.segundaVia ? 'DOCUMENTO REIMPRESSO (2ª VIA).' : '',
-    ]
-      .filter(Boolean)
-      .join('\n'),
-  );
-  // "Reservado ao fisco" é área de uso do fisco: sai em branco, como no ERP.
-  campoMultilinha(
-    doc,
-    MARGEM + larguraInfo,
-    y,
-    W - larguraInfo,
-    ALTURA_ADICIONAIS,
-    'RESERVADO AO FISCO',
-    '',
-  );
-}
 
 /** Monta o DANFE no leiaute da NT 2026.010 e devolve os bytes do PDF. */
 export function montarDanfePdfRtc(

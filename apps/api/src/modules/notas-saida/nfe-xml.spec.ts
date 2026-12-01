@@ -209,7 +209,14 @@ describe('montarDanfePdf', () => {
     expect(pdf).toContain('28/07/2026');
     // Protocolo com data e hora, como no ERP.
     expect(pdf).toContain('150260000123456 30/06/2026 10:20:00');
-    expect(pdf).toContain('Operacao sujeita a LC 224');
+    // infAdFisco em "Informações complementares", antes do protocolo;
+    // "Reservado ao fisco" em branco — nos dois leiautes.
+    const reservado = pdf.indexOf('RESERVADO AO FISCO');
+    expect(pdf.indexOf('Operacao sujeita a LC 224')).toBeGreaterThan(-1);
+    expect(pdf.indexOf('Operacao sujeita a LC 224')).toBeLessThan(
+      pdf.indexOf('Protocolo: 150260000123456'),
+    );
+    expect(pdf.indexOf('Operacao sujeita a LC 224', reservado)).toBe(-1);
   });
 
   it('emitida a partir de 01/12/2026 sai no leiaute da NT 2026.010', () => {

@@ -886,6 +886,25 @@ function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
     },
   ]);
 
+  dadosAdicionais(doc, nfe, y, opcoes);
+}
+
+/**
+ * Dados adicionais — igual nos dois leiautes (este e o da NT 2026.010).
+ *
+ * "Informações complementares" e "Reservado ao fisco" não se misturam
+ * (decisão do usuário, 01/12/2026): tudo o que vem do XML — as informações de
+ * interesse do fisco (`infAdFisco`, hoje a menção à LC 224/2025) e as do
+ * contribuinte (`infCpl`) — sai em "Informações complementares", nessa ordem,
+ * como o ERP imprime. "Reservado ao fisco" é a área de uso do próprio fisco e
+ * sai sempre em branco.
+ */
+export function dadosAdicionais(
+  doc: jsPDF,
+  nfe: NfeDados,
+  y: number,
+  opcoes: DanfePdfOpcoes,
+) {
   y = secao(doc, y, 'DADOS ADICIONAIS');
   const larguraInfo = 120;
   campoMultilinha(
@@ -896,6 +915,7 @@ function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
     ALTURA_ADICIONAIS,
     'INFORMAÇÕES COMPLEMENTARES',
     [
+      nfe.informacoesFisco ?? '',
       nfe.informacoesComplementares ?? '',
       nfe.protocolo ? `Protocolo: ${nfe.protocolo}` : '',
       opcoes.segundaVia ? 'DOCUMENTO REIMPRESSO (2ª VIA).' : '',
@@ -910,7 +930,7 @@ function rodape(doc: jsPDF, nfe: NfeDados, y: number, opcoes: DanfePdfOpcoes) {
     W - larguraInfo,
     ALTURA_ADICIONAIS,
     'RESERVADO AO FISCO',
-    nfe.informacoesFisco ?? '',
+    '',
   );
 }
 
