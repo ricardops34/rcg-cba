@@ -35,10 +35,20 @@ export class CondicoesPagamentoController {
     summary: 'Listar condições de pagamento',
     description:
       'Condições de pagamento da empresa ativa. Busca por descrição ou código ERP. ' +
-      'Requer condicoes-pagamento.visualizar.',
+      'Requer condicoes-pagamento.visualizar, orcamentos.cadastrar ou orcamentos.editar.',
   })
   @ApiPaginationQuery()
-  @RequirePermission('condicoes-pagamento', 'visualizar')
+  // O seletor do orçamento lista daqui: quem monta orçamento precisa enxergar
+  // as condições sem depender da permissão do cadastro — antes dependia, e o
+  // seletor ficava só com "Sem condição" + a do cliente para o perfil que não a
+  // tinha (reportado pelo usuário em 19/11 e de novo em 01/12/2026). Só leitura;
+  // editar a marcação segue exigindo condicoes-pagamento.editar.
+  @RequirePermission(
+    'condicoes-pagamento',
+    'visualizar',
+    ['orcamentos', 'cadastrar'],
+    ['orcamentos', 'editar'],
+  )
   @Get()
   findAll(
     @Query() query: CondicaoPagamentoQueryDto,
