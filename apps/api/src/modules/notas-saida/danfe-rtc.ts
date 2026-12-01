@@ -8,7 +8,9 @@ import {
   canhoto,
   decimal,
   destinatario,
+  documento,
   type DanfePdfOpcoes,
+  fatura,
   finalizarDanfe,
   FONTE,
   linhaDeCampos,
@@ -21,28 +23,28 @@ import {
 import type { NfeDados, NfeItem } from './nfe-xml';
 
 /**
- * DANFE no leiaute da **NT 2026.010 v1.00** (DANFE Reforma Tributária),
- * modelo de referência principal — retrato (página 8 da NT).
+ * DANFE no leiaute da **NT 2026.010 v1.00** (DANFE Reforma Tributária), para
+ * nota emitida a partir de 01/12/2026 — data de implantação em produção da NT.
+ * O critério é a data de emissão, por pedido do usuário (01/12/2026): a 2ª via
+ * de uma nota anterior sai no leiaute com que foi emitida (`danfe-pdf.ts`).
  *
- * Vale para nota emitida a partir de 01/12/2026, data de implantação em
- * produção da NT (não há período de teste). O critério é a data de emissão,
- * por pedido do usuário (01/12/2026): a 2ª via de uma nota anterior sai no
- * leiaute com que foi emitida (`danfe-pdf.ts`).
+ * Reproduz o DANFE que o ERP passou a imprimir nesse leiaute (pedido do
+ * usuário, 01/12/2026, com o PDF da nota 118650 como modelo), pelo mesmo
+ * motivo do leiaute antigo: o cliente recebe pelo WhatsApp o mesmo papel do
+ * faturamento. O ERP segue o modelo retrato da NT com estes traços próprios,
+ * que aqui se repetem:
+ * - a fatura continua na faixa de caixas do leiaute antigo;
+ * - os quadros e linhas condicionais (FCP/DIFAL, ICMS monofásico, IBS/CBS
+ *   monofásicos, ISSQN) saem sempre, em branco quando o XML não traz o campo;
+ * - nos itens, rótulo e valor ligados por pontos ("ICMS.......188,55"), com as
+ *   alíquotas uma por linha.
  *
- * O que a NT muda, e onde está aqui:
- * - 4.1 quadro "TOTAL DO IBS / CBS / IS" depois de "TOTAL DO ICMS / IPI" →
- *   `totais`;
- * - 4.2 Código do Regime Tributário (CRT) e a área reservada do Tipo de
- *   Regime de Apuração do IBS/CBS → `regimeEmitente`;
- * - 4.3 cClassTrib, bases, alíquotas e valores do IBS/CBS/IS por item, com
- *   a alíquota efetiva (`gRed/pAliqEfet`) quando há redução ou compra
- *   governamental → `COLUNAS` e o leitor (`nfe-xml.ts`);
- * - 4.4 campos e quadros de exibição condicionada: o que o XML não traz não
- *   é impresso, nem inventado (FCP/DIFAL, monofásicos, fatura, ISSQN).
+ * Divergências do ERP que **não** se copiam, por serem erro de impressão:
+ * ponto decimal em alíquota de ICMS/IPI ("17.00%") e quatro casas no valor do
+ * ICMS do item ("32,0500"). Aqui é tudo vírgula, e valor com duas casas.
  *
- * Fica de fora o QR Code (4.5): a NT condiciona a exibição a ele existir no
- * XML (`infNFeSupl/qrCode`), e nenhuma nota do ERP o traz hoje; a regra de
- * formação para o modelo 55 ainda sai em NT futura.
+ * O QR Code (NT, 4.5) fica de fora: a exibição depende de ele existir no XML,
+ * e nem o ERP o imprime.
  */
 
 export const INICIO_LEIAUTE_RTC = '2026-12-01';
@@ -57,14 +59,9 @@ export const usaLeiauteRtc = (nfe: NfeDados) =>
 /** Valor de quadro: em branco quando o XML não traz o campo (NT, 4.4). */
 const valor = (v: number | null | undefined) => (v == null ? '' : decimal(v));
 
-/** Alíquota com 2 a 4 casas ("0,10%", "0,0350%"); em branco se ausente. */
-const aliquota = (v: number | null | undefined) =>
-  v == null
-    ? ''
-    : `${v.toLocaleString('pt-BR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 4,
-      })}%`;
+/** Alíquota: 2 casas para ICMS/IPI, 4 para IBS/CBS (como o XML e o ERP). */
+const aliquota = (v: number | null | undefined, casas: 2 | 4) =>
+  v == null ? '' : `${decimal(v, casas)}%`;
 
 /** Quantidade (base quantitativa do monofásico): 2 a 4 casas. */
 const quantidade = (v: number | null | undefined) =>
@@ -75,11 +72,11 @@ const quantidade = (v: number | null | undefined) =>
         maximumFractionDigits: 4,
       });
 
-/** Algum dos valores existe e não é zero — critério das linhas condicionais. */
-const temValor = (...valores: Array<number | null | undefined>) =>
-  valores.some((v) => v != null && v !== 0);
+/** "ICMS" + valor → "ICMS.......188,55": rótulo completado com pontos. */
+const pontilhado = (rotulo: string, tamanho: number, v: string) =>
+  `${rotulo.padEnd(tamanho, '.')}${v}`;
 
-/** CRT (emit/CRT, C21) como o modelo da NT o escreve ("3 - REGIME NORMAL"). */
+/** CRT (emit/CRT, C21) como o ERP e o modelo da NT o escrevem. */
 const REGIME_TRIBUTARIO: Record<string, string> = {
   '1': '1 - SIMPLES NACIONAL',
   '2': '2 - SIMPLES NACIONAL - EXCESSO DE SUBLIMITE DE RECEITA BRUTA',
@@ -92,67 +89,41 @@ const REGIME_TRIBUTARIO: Record<string, string> = {
 // ---------------------------------------------------------------------------
 
 /**
- * Linha do emitente que a NT acrescenta (4.2): CRT e a área reservada ao
- * Tipo de Regime de Apuração do IBS e da CBS — sem conteúdo até a NT que
- * define a tag ("Não imprimir conteúdo enquanto não houver definição").
+ * Inscrições do emitente e a linha que a NT acrescenta (4.2): CRT e a área
+ * reservada ao Tipo de Regime de Apuração do IBS e da CBS — sem conteúdo até
+ * a NT que define a tag. Larguras e rótulos como no DANFE do ERP.
  */
-function regimeEmitente(doc: jsPDF, nfe: NfeDados, y: number) {
+function inscricoes(doc: jsPDF, nfe: NfeDados, y: number) {
+  y = linhaDeCampos(doc, y, [
+    {
+      largura: 64,
+      rotulo: 'INSCRIÇÃO ESTADUAL',
+      valor: nfe.emitente.inscricaoEstadual ?? '',
+    },
+    {
+      largura: 63,
+      rotulo: 'INSCRIÇÃO ESTADUAL DO SUBSTITUTO TRIBUTÁRIO',
+      valor: nfe.emitente.inscricaoEstadualSt ?? '',
+    },
+    {
+      largura: W - 127,
+      rotulo: 'CNPJ / CPF',
+      valor: documento(nfe.emitente.documento),
+    },
+  ]);
   return linhaDeCampos(doc, y, [
     {
-      largura: 114,
+      largura: 127,
       rotulo: 'CÓDIGO DO REGIME TRIBUTÁRIO',
       valor: REGIME_TRIBUTARIO[nfe.crt ?? ''] ?? nfe.crt ?? '',
     },
     {
-      largura: W - 114,
+      largura: W - 127,
       rotulo: 'TIPO DE REGIME DE APURAÇÃO DO IBS E DA CBS',
       valor: '',
     },
   ]);
 }
-
-/**
- * Fatura/duplicatas: três por linha, cada uma com número, vencimento e valor
- * (modelo da NT). Quadro facultativo: sem duplicata no XML, não sai.
- */
-function fatura(doc: jsPDF, nfe: NfeDados, y: number) {
-  if (nfe.duplicatas.length === 0) return y;
-  y = secao(doc, y, 'FATURA / DUPLICATAS');
-  const porLinha = 3;
-  const bloco = W / porLinha;
-  for (let i = 0; i < nfe.duplicatas.length; i += porLinha) {
-    const quadros: Quadro[] = [];
-    for (let c = 0; c < porLinha; c++) {
-      const dup = nfe.duplicatas[i + c];
-      quadros.push(
-        {
-          largura: bloco * 0.38,
-          rotulo: 'FATURA/DUPLICATA',
-          valor: dup?.numero ?? '',
-        },
-        {
-          largura: bloco * 0.3,
-          rotulo: 'VENCIMENTO',
-          valor: dup?.vencimento ? dataCurta(dup.vencimento) : '',
-        },
-        {
-          largura: bloco * 0.32,
-          rotulo: 'VALOR',
-          valor: dup ? valor(dup.valor) : '',
-          alinhamento: 'right',
-        },
-      );
-    }
-    y = linhaDeCampos(doc, y, quadros);
-  }
-  return y;
-}
-
-/** "2026-12-28" → "28/12/2026", sem passar por fuso. */
-const dataCurta = (v: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : v;
-};
 
 type Quadro = {
   largura: number;
@@ -163,22 +134,17 @@ type Quadro = {
 };
 
 /** N quadros de mesma largura numa linha. */
-const iguais = (
-  quadros: Array<[rotulo: string, valor: string]>,
-  opcoes: { alinhamento?: Alinhamento } = {},
-): Quadro[] =>
+const iguais = (quadros: Array<[rotulo: string, valor: string]>): Quadro[] =>
   quadros.map(([rotulo, v]) => ({
     largura: W / quadros.length,
     rotulo,
     valor: v,
-    alinhamento: opcoes.alinhamento ?? 'left',
   }));
 
 /**
- * Área de totais do modelo da NT: "TOTAL DOS PRODUTOS E TOTAL DA NOTA",
- * "TOTAL DO ICMS / IPI" e o novo "TOTAL DO IBS / CBS / IS" (4.1). As linhas
- * de FCP/DIFAL, ICMS monofásico e IBS/CBS monofásicos são condicionadas à
- * existência da informação no XML (4.4).
+ * Área de totais (NT 4.1): "TOTAL DOS PRODUTOS E TOTAL DA NOTA", "TOTAL DO
+ * ICMS / IPI" e o novo "TOTAL DO IBS / CBS / IS". As linhas condicionais saem
+ * sempre, como no ERP, com o valor em branco quando o XML não o traz (4.4).
  */
 function totais(doc: jsPDF, nfe: NfeDados, y: number) {
   const t = nfe.totais;
@@ -191,16 +157,11 @@ function totais(doc: jsPDF, nfe: NfeDados, y: number) {
       ['VALOR DO FRETE', valor(t.valorFrete)],
       ['VALOR DO SEGURO', valor(t.valorSeguro)],
       ['DESCONTO', valor(t.valorDesconto)],
-      ['OUTRAS DESPESAS ACESSÓRIAS', valor(t.valorOutros)],
+      ['OUTRAS DESPESAS', valor(t.valorOutros)],
     ]),
   );
   y = linhaDeCampos(doc, y, [
-    {
-      largura: W,
-      rotulo: 'VALOR TOTAL DA NOTA',
-      valor: valor(t.valorTotal),
-      negrito: true,
-    },
+    { largura: W, rotulo: 'VALOR TOTAL DA NOTA', valor: valor(t.valorTotal) },
   ]);
 
   y = secao(doc, y, 'TOTAL DO ICMS / IPI');
@@ -215,45 +176,32 @@ function totais(doc: jsPDF, nfe: NfeDados, y: number) {
       ['VALOR DO IPI', valor(t.valorIpi)],
     ]),
   );
-  if (temValor(t.valorFcp, t.valorFcpSt, t.valorDifal, t.valorFcpUfDestino)) {
-    y = linhaDeCampos(
-      doc,
-      y,
-      iguais([
-        ['VALOR DO FCP', valor(t.valorFcp)],
-        ['VALOR DO FCP RETIDO POR ST', valor(t.valorFcpSt)],
-        ['VALOR DO DIFAL NA UF DE DESTINO', valor(t.valorDifal)],
-        ['VALOR DO FCP NA UF DE DESTINO', valor(t.valorFcpUfDestino)],
-      ]),
-    );
-  }
-  if (
-    temValor(
-      t.baseIcmsMono,
-      t.valorIcmsMono,
-      t.baseIcmsMonoRetencao,
-      t.valorIcmsMonoRetencao,
-    )
-  ) {
-    y = linhaDeCampos(
-      doc,
-      y,
-      iguais([
-        ['BC DO ICMS MONOFÁSICO', quantidade(t.baseIcmsMono)],
-        ['VALOR DO ICMS MONOFÁSICO', valor(t.valorIcmsMono)],
-        [
-          'BC DO ICMS MONOFÁSICO POR RETENÇÃO',
-          quantidade(t.baseIcmsMonoRetencao),
-        ],
-        [
-          'VALOR DO ICMS MONOFÁSICO POR RETENÇÃO',
-          valor(t.valorIcmsMonoRetencao),
-        ],
-      ]),
-    );
-  }
+  y = linhaDeCampos(
+    doc,
+    y,
+    iguais([
+      ['VALOR DO FCP', valor(t.valorFcp)],
+      ['VALOR DO FCP RETIDO POR ST', valor(t.valorFcpSt)],
+      ['VALOR DO DIFAL NA UF DE DESTINO', valor(t.valorDifal)],
+      ['VALOR DO FCP NA UF DE DESTINO', valor(t.valorFcpUfDestino)],
+    ]),
+  );
+  y = linhaDeCampos(
+    doc,
+    y,
+    iguais([
+      ['BC DO ICMS MONOFÁSICO', quantidade(t.baseIcmsMono)],
+      ['VALOR DO ICMS MONOFÁSICO', valor(t.valorIcmsMono)],
+      [
+        'BC DO ICMS MONOFÁSICO POR RETENÇÃO',
+        quantidade(t.baseIcmsMonoRetencao),
+      ],
+      ['VALOR DO ICMS MONOFÁSICO POR RETENÇÃO', valor(t.valorIcmsMonoRetencao)],
+    ]),
+  );
 
   const r = nfe.totaisRtc;
+  const mono = r?.monofasico;
   y = secao(doc, y, 'TOTAL DO IBS / CBS / IS');
   y = linhaDeCampos(
     doc,
@@ -265,173 +213,126 @@ function totais(doc: jsPDF, nfe: NfeDados, y: number) {
       ['VALOR DO IMPOSTO SELETIVO', valor(r?.valorIs)],
     ]),
   );
-  // "Exibir quando informado o grupo de monofasia (gMono – W57)".
-  const mono = r?.monofasico;
-  if (mono) {
-    y = linhaDeCampos(
-      doc,
-      y,
-      iguais([
-        ['VALOR DO IBS MONOFÁSICO', valor(mono.valorIbs)],
-        ['VALOR DA CBS MONOFÁSICA', valor(mono.valorCbs)],
-        ['VALOR DO IBS MONOFÁSICO POR RETENÇÃO', valor(mono.valorIbsRetencao)],
-        ['VALOR DA CBS MONOFÁSICA POR RETENÇÃO', valor(mono.valorCbsRetencao)],
-      ]),
-    );
-  }
-  return y;
+  return linhaDeCampos(
+    doc,
+    y,
+    iguais([
+      ['VALOR DO IBS MONOFÁSICO', valor(mono?.valorIbs)],
+      ['VALOR DA CBS MONOFÁSICA', valor(mono?.valorCbs)],
+      ['VALOR DO IBS MONOFÁSICO POR RETENÇÃO', valor(mono?.valorIbsRetencao)],
+      ['VALOR DA CBS MONOFÁSICA POR RETENÇÃO', valor(mono?.valorCbsRetencao)],
+    ]),
+  );
 }
 
-/** Cálculo do ISSQN: suprimido quando não se aplica (sem ISSQNtot no XML). */
+/** Cálculo do ISSQN: sai sempre, como no ERP; em branco sem ISSQNtot. */
 function issqn(doc: jsPDF, nfe: NfeDados, y: number) {
   const i = nfe.issqn;
-  if (i.valorServicos == null && i.base == null && i.valor == null) return y;
   y = secao(doc, y, 'CÁLCULO DO ISSQN');
-  return linhaDeCampos(doc, y, [
-    ...iguais([
+  return linhaDeCampos(
+    doc,
+    y,
+    iguais([
       ['INSCRIÇÃO MUNICIPAL', nfe.emitente.inscricaoMunicipal ?? ''],
       ['VALOR TOTAL DOS SERVIÇOS', valor(i.valorServicos)],
       ['BASE DE CÁLCULO DO ISSQN', valor(i.base)],
       ['VALOR DO ISSQN', valor(i.valor)],
     ]),
-  ]);
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Itens — "DADOS DOS PRODUTOS / SERVIÇOS" do modelo da NT
+// Itens — "DADOS DOS PRODUTOS / SERVIÇOS"
 // ---------------------------------------------------------------------------
-
-/** Linha de texto numa célula: rótulo à esquerda e valor à direita. */
-type Par = [rotulo: string, valor: string];
-
-type Celula =
-  | { tipo: 'texto'; linhas: string[]; alinhamento: Alinhamento }
-  /** Uma ou duas colunas de pares rótulo/valor por linha. */
-  | { tipo: 'pares'; linhas: Par[][] };
 
 type Coluna = {
   rotulo: string;
   largura: number;
-  celula: (item: NfeItem, doc: jsPDF, largura: number) => Celula;
+  /** Linhas da célula; a descrição recebe o doc para quebrar na largura. */
+  linhas: (item: NfeItem, doc: jsPDF, largura: number) => string[];
 };
 
-const texto = (
-  linhas: string[],
-  alinhamento: Alinhamento = 'left',
-): Celula => ({
-  tipo: 'texto',
-  linhas,
-  alinhamento,
-});
-
-/** Larguras somam a largura útil (196 mm). */
+/** Larguras como no DANFE do ERP; somam a largura útil (196 mm). */
 const COLUNAS: Coluna[] = [
   {
     rotulo: 'DESCRIÇÃO DO PRODUTO / SERVIÇO',
-    largura: 48,
-    celula: (i, doc, largura) => {
+    largura: 55,
+    linhas: (i, doc, largura) => {
       const quebra = (t: string) =>
         doc.splitTextToSize(t, largura - 1.2) as string[];
-      // O código do produto entra antes da descrição: o modelo não tem coluna
-      // própria para ele, e é o que o cliente usa para recomprar.
-      const descricao = [i.codigo, i.descricao].filter(Boolean).join(' - ');
       const classificacao = [
         i.ncm ? `NCM ${i.ncm}` : '',
         i.rtc?.classificacao ? `cClassTrib ${i.rtc.classificacao}` : '',
       ]
         .filter(Boolean)
         .join('  ');
-      return texto([
-        ...quebra(descricao),
+      return [
+        ...quebra([i.codigo, i.descricao].filter(Boolean).join(' - ')),
         ...(i.informacoesAdicionais ? quebra(i.informacoesAdicionais) : []),
         ...(classificacao ? [classificacao] : []),
-      ]);
+      ];
     },
   },
   {
     rotulo: 'CST / CFOP',
-    largura: 14,
-    celula: (i) =>
-      texto(
-        [i.cst ? `CST ${i.cst}` : '', i.cfop ? `CFOP ${i.cfop}` : ''],
-        'center',
-      ),
+    largura: 16.5,
+    linhas: (i) => [
+      pontilhado('CST', 7, i.cst ?? ''),
+      pontilhado('CFOP', 7, i.cfop ?? ''),
+    ],
   },
   {
     rotulo: 'QTD / UN',
-    largura: 15,
-    celula: (i) => texto([decimal(i.quantidade, 4), i.unidade ?? ''], 'right'),
+    largura: 11,
+    linhas: (i) => [decimal(i.quantidade, 4), i.unidade ?? ''],
   },
   {
     rotulo: 'VLR UNIT',
-    largura: 15,
-    celula: (i) => texto([decimal(i.valorUnitario, 4)], 'right'),
+    largura: 12.5,
+    linhas: (i) => [decimal(i.valorUnitario, 4)],
   },
   {
     rotulo: 'VLR TOTAL',
-    largura: 15,
-    celula: (i) => texto([decimal(i.valorTotal)], 'right'),
+    largura: 13,
+    linhas: (i) => [decimal(i.valorTotal)],
   },
   {
     rotulo: 'BASES DE CÁLCULO',
     largura: 24,
-    celula: (i) => ({
-      tipo: 'pares',
-      linhas: [
-        [['ICMS', valor(i.baseIcms)]],
-        [['IBS / CBS', valor(i.rtc?.base)]],
-        [['IS', valor(i.rtc?.baseIs)]],
-        [['IPI', valor(i.baseIpi)]],
-      ],
-    }),
+    linhas: (i) => [
+      pontilhado('ICMS', 11, valor(i.baseIcms)),
+      pontilhado('IBS / CBS', 11, valor(i.rtc?.base)),
+      pontilhado('IS', 11, valor(i.rtc?.baseIs)),
+      pontilhado('IPI', 11, valor(i.baseIpi)),
+    ],
   },
   {
     rotulo: 'ALÍQUOTAS',
-    largura: 33,
-    celula: (i) => ({
-      tipo: 'pares',
-      linhas: [
-        [
-          ['ICMS', aliquota(i.aliquotaIcms)],
-          ['CBS', aliquota(i.rtc?.aliquotaCbs)],
-        ],
-        [
-          ['IBS UF', aliquota(i.rtc?.aliquotaIbsUf)],
-          ['IPI', aliquota(i.aliquotaIpi)],
-        ],
-        [
-          ['IBS MUN', aliquota(i.rtc?.aliquotaIbsMun)],
-          ['IS', aliquota(i.rtc?.aliquotaIs)],
-        ],
-      ],
-    }),
+    largura: 30,
+    // NT 4.3: a alíquota de IBS/CBS já vem do leitor como a efetiva quando
+    // há gRed (redução ou compra governamental).
+    linhas: (i) => [
+      pontilhado('ICMS', 9, aliquota(i.aliquotaIcms, 2)),
+      pontilhado('CBS', 9, aliquota(i.rtc?.aliquotaCbs, 4)),
+      pontilhado('IBS UF', 9, aliquota(i.rtc?.aliquotaIbsUf, 4)),
+      pontilhado('IPI', 9, aliquota(i.aliquotaIpi, 2)),
+      `${pontilhado('IBS MUN', 9, aliquota(i.rtc?.aliquotaIbsMun, 4))} / ${pontilhado('IS', 9, aliquota(i.rtc?.aliquotaIs, 4))}`,
+    ],
   },
   {
     rotulo: 'VALOR DOS TRIBUTOS',
-    largura: 32,
-    celula: (i) => ({
-      tipo: 'pares',
-      linhas: [
-        [
-          ['ICMS', valor(i.valorIcms)],
-          ['CBS', valor(i.rtc?.valorCbs)],
-        ],
-        [
-          ['IBS UF', valor(i.rtc?.valorIbsUf)],
-          ['IPI', valor(i.valorIpi)],
-        ],
-        [
-          ['IBS MUN', valor(i.rtc?.valorIbsMun)],
-          ['IS', valor(i.rtc?.valorIs)],
-        ],
-      ],
-    }),
+    largura: 33.5,
+    linhas: (i) => [
+      `${pontilhado('ICMS', 9, valor(i.valorIcms))} / ${pontilhado('CBS', 9, valor(i.rtc?.valorCbs))}`,
+      `${pontilhado('IBS UF', 9, valor(i.rtc?.valorIbsUf))} / ${pontilhado('IPI', 9, valor(i.valorIpi))}`,
+      `${pontilhado('IBS MUN', 9, valor(i.rtc?.valorIbsMun))} / ${pontilhado('IS', 9, valor(i.rtc?.valorIs))}`,
+    ],
   },
 ];
 
 const TAMANHO_ITEM = 5.6;
-const ALTURA_LINHA = 2.35;
-const ALTURA_CABECALHO_ITENS = 5;
+const ALTURA_LINHA = 2.6;
+const ALTURA_CABECALHO_ITENS = 4.5;
 
 function quadroItens(doc: jsPDF, y: number, fundo: number) {
   doc.setLineWidth(0.15);
@@ -447,53 +348,36 @@ function quadroItens(doc: jsPDF, y: number, fundo: number) {
   let x = MARGEM;
   COLUNAS.forEach((c, i) => {
     if (i > 0) doc.line(x, y, x, fundo);
-    doc.text(c.rotulo, x + c.largura / 2, y + 3.3, {
-      align: 'center',
-      maxWidth: c.largura - 1,
-    });
+    doc.text(c.rotulo, x + 0.6, y + 3, { maxWidth: c.largura - 1 });
     x += c.largura;
   });
   return y + ALTURA_CABECALHO_ITENS;
 }
 
-const linhasDaCelula = (c: Celula) => c.linhas.length;
-
-function desenharCelula(
+/**
+ * Escreve uma linha na célula; se não couber (valor grande em coluna
+ * estreita), a fonte encolhe só nessa linha em vez de invadir a vizinha.
+ */
+function escreverLinha(
   doc: jsPDF,
-  celula: Celula,
+  t: string,
   x: number,
-  largura: number,
   y: number,
+  largura: number,
 ) {
-  celula.linhas.forEach((linha, n) => {
-    const yl = y + 2 + n * ALTURA_LINHA;
-    if (celula.tipo === 'texto') {
-      const t = linha as string;
-      const posX =
-        celula.alinhamento === 'right'
-          ? x + largura - 0.6
-          : celula.alinhamento === 'center'
-            ? x + largura / 2
-            : x + 0.6;
-      doc.text(t, posX, yl, { align: celula.alinhamento });
-      return;
-    }
-    // Pares: a célula se divide em tantas metades quantos pares há na linha;
-    // rótulo encostado à esquerda e valor à direita de cada metade.
-    const pares = linha as Par[];
-    const parte = largura / pares.length;
-    pares.forEach(([rotulo, v], k) => {
-      const xp = x + k * parte;
-      doc.text(rotulo, xp + 0.6, yl);
-      doc.text(v, xp + parte - 0.6, yl, { align: 'right' });
-    });
-  });
+  let tamanho = TAMANHO_ITEM;
+  while (tamanho > 4 && doc.getTextWidth(t) > largura - 1.2) {
+    tamanho -= 0.2;
+    doc.setFontSize(tamanho);
+  }
+  doc.text(t, x + 0.6, y);
+  doc.setFontSize(TAMANHO_ITEM);
 }
 
 /**
  * Escreve os itens a partir de `inicio` e devolve quantos couberam. Cada item
- * ocupa o número de linhas da célula mais alta (no mínimo as quatro das
- * bases de cálculo).
+ * ocupa o número de linhas da célula mais alta (no mínimo as cinco das
+ * alíquotas), com separador tracejado como no ERP.
  */
 function escreverItens(
   doc: jsPDF,
@@ -508,17 +392,28 @@ function escreverItens(
   doc.setFontSize(TAMANHO_ITEM);
   for (; i < itens.length; i++) {
     const item = itens[i];
-    const celulas = COLUNAS.map((c) => c.celula(item, doc, c.largura));
-    const altura = Math.max(...celulas.map(linhasDaCelula)) * ALTURA_LINHA + 1;
+    const celulas = COLUNAS.map((c) => c.linhas(item, doc, c.largura));
+    const altura =
+      Math.max(...celulas.map((c) => c.length)) * ALTURA_LINHA + 1.2;
     if (y + altura > fundo) break;
 
     let x = MARGEM;
-    celulas.forEach((celula, n) => {
-      desenharCelula(doc, celula, x, COLUNAS[n].largura, y);
+    celulas.forEach((linhas, n) => {
+      linhas.forEach((t, k) =>
+        escreverLinha(
+          doc,
+          t,
+          x,
+          y + 2.2 + k * ALTURA_LINHA,
+          COLUNAS[n].largura,
+        ),
+      );
       x += COLUNAS[n].largura;
     });
     y += altura;
+    doc.setLineDashPattern([0.8, 0.8], 0);
     doc.line(MARGEM, y, MARGEM + W, y);
+    doc.setLineDashPattern([], 0);
   }
   return i;
 }
@@ -574,16 +469,19 @@ export function montarDanfePdfRtc(
   const logo = opcoes.logo ?? null;
   const folhas: MarcaFolha[] = [];
   const fundoPagina = ALTURA_PAGINA - MARGEM;
+  const opcoesCabecalho = {
+    protocoloComFuso: true,
+    inscricoes: (y: number) => inscricoes(doc, nfe, y),
+  };
 
-  // ---- Primeira folha, na ordem do modelo retrato da NT.
+  // ---- Primeira folha, na ordem do DANFE do ERP (e do modelo da NT).
   let y = canhoto(doc, nfe, MARGEM);
-  y = cabecalho(doc, nfe, y, logo, folhas);
-  y = regimeEmitente(doc, nfe, y);
-  y = destinatario(doc, nfe, y);
-  y = fatura(doc, nfe, y);
+  y = cabecalho(doc, nfe, y, logo, folhas, opcoesCabecalho);
+  y = destinatario(doc, nfe, y, 'DESTINATÁRIO / REMETENTE');
+  y = fatura(doc, nfe, y, 'FATURA / DUPLICATAS');
   y = totais(doc, nfe, y);
   y = issqn(doc, nfe, y);
-  y = transporte(doc, nfe, y);
+  y = transporte(doc, nfe, y, 'TRANSPORTADOR / VOLUMES TRANSPORTADOS');
   y = secao(doc, y, 'DADOS DOS PRODUTOS / SERVIÇOS');
 
   const fundoItens = fundoPagina - alturaRodape();
@@ -599,8 +497,7 @@ export function montarDanfePdfRtc(
   // ---- Folhas seguintes: cabeçalho e o resto dos itens até o pé da página.
   while (proximo < nfe.itens.length) {
     doc.addPage();
-    let yc = cabecalho(doc, nfe, MARGEM, logo, folhas);
-    yc = regimeEmitente(doc, nfe, yc);
+    let yc = cabecalho(doc, nfe, MARGEM, logo, folhas, opcoesCabecalho);
     yc = secao(doc, yc, 'DADOS DOS PRODUTOS / SERVIÇOS');
     const antes = proximo;
     proximo = escreverItens(

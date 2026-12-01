@@ -58,6 +58,10 @@ const dataBr = (v: string | null | undefined) => {
 const horaBr = (v: string | null | undefined) =>
   /T(\d{2}:\d{2}:\d{2})/.exec(v ?? '')?.[1] ?? '';
 
+/** Fuso do horário do XML ("-04:00"), como o ERP imprime no leiaute da NT 2026.010. */
+const fusoBr = (v: string | null | undefined) =>
+  /T\d{2}:\d{2}:\d{2}(?:\.\d+)?([+-]\d{2}:\d{2})$/.exec(v ?? '')?.[1] ?? '';
+
 export const documento = (v: string | null | undefined) => {
   const d = (v ?? '').replace(/\D/g, '');
   if (d.length === 14)
@@ -275,6 +279,15 @@ export function cabecalho(
   y: number,
   logo: LogoPdf | null,
   folhas: MarcaFolha[],
+  /**
+   * Variações do leiaute da NT 2026.010 (danfe-rtc.ts): protocolo com o fuso,
+   * como o ERP passou a imprimir, e a linha de inscrições desenhada por lá.
+   * Sem opções, o cabeçalho de sempre.
+   */
+  opcoes: {
+    protocoloComFuso?: boolean;
+    inscricoes?: (y: number) => number;
+  } = {},
 ) {
   const altura = 33;
   const larguraEmitente = 80;
@@ -409,12 +422,13 @@ export function cabecalho(
       largura: larguraChave,
       rotulo: 'PROTOCOLO DE AUTORIZAÇÃO DE USO',
       valor: nfe.protocolo
-        ? `${nfe.protocolo} ${dataBr(nfe.dataProtocolo)} ${horaBr(nfe.dataProtocolo)}`.trim()
+        ? `${nfe.protocolo} ${dataBr(nfe.dataProtocolo)} ${horaBr(nfe.dataProtocolo)}${opcoes.protocoloComFuso ? fusoBr(nfe.dataProtocolo) : ''}`.trim()
         : 'NOTA SEM PROTOCOLO DE AUTORIZAÇÃO NO ARQUIVO XML',
     },
   ]);
 
   // ---- Inscrições do emitente
+  if (opcoes.inscricoes) return opcoes.inscricoes(y);
   y = linhaDeCampos(doc, y, [
     {
       largura: larguraEmitente,
@@ -435,11 +449,16 @@ export function cabecalho(
   return y;
 }
 
-export function destinatario(doc: jsPDF, nfe: NfeDados, y: number) {
+export function destinatario(
+  doc: jsPDF,
+  nfe: NfeDados,
+  y: number,
+  titulo = 'DESTINATARIO/REMETENTE',
+) {
   const d = nfe.destinatario;
   const e = d.endereco;
   const larguraData = 30;
-  y = secao(doc, y, 'DESTINATARIO/REMETENTE');
+  y = secao(doc, y, titulo);
   y = linhaDeCampos(doc, y, [
     {
       largura: W - larguraData - 45,
@@ -498,8 +517,13 @@ export function destinatario(doc: jsPDF, nfe: NfeDados, y: number) {
  * Fatura: uma faixa de caixas, cada uma com número, vencimento e valor
  * empilhados — como no DANFE do ERP, que desenha a faixa mesmo vazia.
  */
-function fatura(doc: jsPDF, nfe: NfeDados, y: number) {
-  y = secao(doc, y, 'FATURA');
+export function fatura(
+  doc: jsPDF,
+  nfe: NfeDados,
+  y: number,
+  titulo = 'FATURA',
+) {
+  y = secao(doc, y, titulo);
   const porLinha = 10;
   const largura = W / porLinha;
   const altura = 10;
@@ -604,9 +628,14 @@ function imposto(doc: jsPDF, nfe: NfeDados, y: number) {
   return y;
 }
 
-export function transporte(doc: jsPDF, nfe: NfeDados, y: number) {
+export function transporte(
+  doc: jsPDF,
+  nfe: NfeDados,
+  y: number,
+  titulo = 'TRANSPORTADOR/VOLUMES TRANSPORTADOS',
+) {
   const t = nfe.transporte;
-  y = secao(doc, y, 'TRANSPORTADOR/VOLUMES TRANSPORTADOS');
+  y = secao(doc, y, titulo);
   // Larguras da primeira linha; as de baixo se alinham a elas.
   const frete = 30;
   const antt = 22;

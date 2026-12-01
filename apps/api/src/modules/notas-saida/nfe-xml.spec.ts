@@ -232,15 +232,19 @@ describe('montarDanfePdf', () => {
     expect(pdf).toContain('BASES DE C');
     expect(pdf).toContain('VALOR DOS TRIBUTOS');
     expect(pdf).toContain('IBS MUN');
-    // Faixa do item: CST, cClassTrib e a alíquota efetiva (não a cheia).
+    // Item no estilo do ERP: cClassTrib, rótulo pontilhado e a alíquota
+    // efetiva (não a cheia) quando há gRed.
     expect(pdf).toContain('cClassTrib 200034');
-    expect(pdf).toContain('0,36%');
-    expect(pdf).toContain('0,04%');
-    expect(pdf).not.toContain('0,90%');
-    // 4.4: sem FCP/DIFAL, sem ICMS monofásico e sem ISSQN no XML, não saem.
-    expect(pdf).not.toContain('VALOR DO FCP');
-    expect(pdf).not.toContain('ICMS MONOF');
-    expect(pdf).not.toContain('ISSQN');
+    expect(pdf).toContain('CST....000');
+    expect(pdf).toContain('CBS......0,3600%');
+    expect(pdf).toContain('IBS UF...0,0400%');
+    expect(pdf).not.toContain('0,9000%');
+    // Como o ERP: linhas condicionais e ISSQN saem sempre, em branco.
+    expect(pdf).toContain('VALOR DO FCP');
+    expect(pdf).toContain('ICMS MONOF');
+    expect(pdf).toContain('ISSQN');
+    // Protocolo com o fuso, como o ERP imprime.
+    expect(pdf).toContain('150260000123456 30/06/2026 10:20:00-04:00');
   });
 
   it('emitida antes de 01/12/2026 mantém o leiaute antigo', () => {
@@ -272,8 +276,9 @@ describe('montarDanfePdf', () => {
       ),
     );
     expect(pdf).toContain('TOTAL DO IBS / CBS / IS');
-    expect(pdf).not.toContain('MONOF');
+    // Sem os grupos, nenhum valor da Reforma: só os rótulos.
     expect(pdf).not.toContain('cClassTrib');
+    expect(pdf).not.toContain('0,1000%');
   });
 
   it('no leiaute novo, FCP/DIFAL e informação adicional do item saem quando o XML traz', () => {
@@ -292,8 +297,8 @@ describe('montarDanfePdf', () => {
     expect(pdf).toContain('VALOR DO FCP');
     expect(pdf).toContain('7,10');
     expect(pdf).toContain('LOTE 42');
-    // Fatura é facultativa: sem duplicata no XML, o quadro não sai.
-    expect(pdf).not.toContain('FATURA / DUPLICATAS');
+    // Fatura na faixa do leiaute antigo, com o título novo, mesmo vazia.
+    expect(pdf).toContain('FATURA / DUPLICATAS');
   });
 
   it('no leiaute novo, itens continuam na folha seguinte com o cabeçalho e o CRT', () => {
@@ -303,10 +308,10 @@ describe('montarDanfePdf', () => {
       codigo: `P-${i + 1}`,
     }));
     const pdf = texto(montarDanfePdf(nfe));
-    // Quatro linhas por item (bases de ICMS, IBS/CBS, IS e IPI): 40 itens
-    // ocupam três folhas.
-    expect(pdf).toContain('FOLHA 01/03');
-    expect(pdf).toContain('FOLHA 03/03');
+    // Cinco linhas por item (as alíquotas): várias folhas, numeradas.
+    const total = /FOLHA 01\/(\d{2})/.exec(pdf)?.[1];
+    expect(Number(total)).toBeGreaterThan(1);
+    expect(pdf).toContain(`FOLHA ${total}/${total}`);
     expect(pdf).toContain('P-40');
   });
 
