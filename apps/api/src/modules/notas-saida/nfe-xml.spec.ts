@@ -245,6 +245,17 @@ describe('montarDanfePdf', () => {
     expect(pdf).toContain('ISSQN');
     // Protocolo com o fuso, como o ERP imprime.
     expect(pdf).toContain('150260000123456 30/06/2026 10:20:00-04:00');
+    // infAdFisco em "Informações complementares", antes do infCpl e do
+    // protocolo; "Reservado ao fisco" em branco, como no ERP.
+    const fisco = pdf.indexOf('Operacao sujeita a LC 224');
+    const complementar = pdf.indexOf('Pedido 4455.');
+    const protocolo = pdf.indexOf('Protocolo: 150260000123456');
+    const reservado = pdf.indexOf('RESERVADO AO FISCO');
+    expect(fisco).toBeGreaterThan(-1);
+    expect(complementar).toBeGreaterThan(fisco);
+    expect(protocolo).toBeGreaterThan(complementar);
+    expect(reservado).toBeGreaterThan(protocolo);
+    expect(pdf.indexOf('Operacao sujeita a LC 224', reservado)).toBe(-1);
   });
 
   it('emitida antes de 01/12/2026 mantém o leiaute antigo', () => {

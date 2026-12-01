@@ -441,7 +441,11 @@ function dadosAdicionais(
     larguraInfo,
     ALTURA_ADICIONAIS,
     'INFORMAÇÕES COMPLEMENTARES',
+    // As informações de interesse do fisco (infAdFisco — hoje, a menção à
+    // LC 224/2025) vão aqui, antes das do contribuinte, como o ERP imprime
+    // (pedido do usuário, 01/12/2026, com o DANFE da nota 118650).
     [
+      nfe.informacoesFisco ?? '',
       nfe.informacoesComplementares ?? '',
       nfe.protocolo ? `Protocolo: ${nfe.protocolo}` : '',
       opcoes.segundaVia ? 'DOCUMENTO REIMPRESSO (2ª VIA).' : '',
@@ -449,6 +453,7 @@ function dadosAdicionais(
       .filter(Boolean)
       .join('\n'),
   );
+  // "Reservado ao fisco" é área de uso do fisco: sai em branco, como no ERP.
   campoMultilinha(
     doc,
     MARGEM + larguraInfo,
@@ -456,7 +461,7 @@ function dadosAdicionais(
     W - larguraInfo,
     ALTURA_ADICIONAIS,
     'RESERVADO AO FISCO',
-    nfe.informacoesFisco ?? '',
+    '',
   );
 }
 
