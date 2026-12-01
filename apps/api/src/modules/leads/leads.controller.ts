@@ -24,7 +24,10 @@ import {
 } from './dto/lead.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -175,7 +178,7 @@ export class LeadsController {
     summary: 'Um lead',
     description: 'Mesmo recorte da listagem. Requer leads.visualizar.',
   })
-  @RequirePermission('leads', 'visualizar')
+  @RequirePermission('leads', 'visualizar', ...MONTA_ORCAMENTO)
   @Get(':id')
   obter(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.obter(user.empresaAtivaId, user, id);

@@ -37,7 +37,10 @@ import {
 } from './dto/cliente.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -69,7 +72,12 @@ export class ClientesController {
       'o escopo hierárquico continua valendo aqui.',
   })
   @ApiPaginationQuery()
-  @RequirePermission('clientes', 'visualizar', ['posicao-cliente', 'visualizar'])
+  @RequirePermission(
+    'clientes',
+    'visualizar',
+    ['posicao-cliente', 'visualizar'],
+    ...MONTA_ORCAMENTO,
+  )
   @Get()
   findAll(
     @Query() query: ClienteQueryDto,
@@ -277,10 +285,12 @@ export class ClientesController {
       'Requer clientes.visualizar ou posicao-cliente.visualizar — esta segunda rota também ' +
       'busca o cliente pré-selecionado ao abrir "Incluir Orçamento" na Posição de Cliente.',
   })
-  @RequirePermission('clientes', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'clientes',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    ...MONTA_ORCAMENTO,
+  )
   @Get(':id')
   findOne(
     @Param('id') id: string,
@@ -302,7 +312,7 @@ export class ClientesController {
       'mix de produtos comprados. Notas inativas ficam de fora, e as de comodato saem separadas ' +
       'em `comodatos` (não entram em `notas` nem no resumo). Requer posicao-cliente.visualizar.',
   })
-  @RequirePermission('posicao-cliente', 'visualizar')
+  @RequirePermission('posicao-cliente', 'visualizar', ...MONTA_ORCAMENTO)
   @Get(':id/posicao')
   posicao(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.posicao(user.empresaAtivaId, user, id);
@@ -317,10 +327,12 @@ export class ClientesController {
       '(orçamento aberto a partir da Posição de Cliente). Com `?paraOrcamento=true` segue o ' +
       'escopo do orçamento (vendedor que atende outras carteiras vê o mix de qualquer cliente).',
   })
-  @RequirePermission('clientes', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'clientes',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    ...MONTA_ORCAMENTO,
+  )
   @Get(':id/mix')
   mix(
     @Param('id') id: string,

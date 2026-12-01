@@ -18,7 +18,10 @@ import {
 } from './dto/atividade.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -40,7 +43,7 @@ export class AtividadesController {
       '"vencidas" (atalho: vencimento no passado e não concluída). Requer atividades.visualizar.',
   })
   @ApiPaginationQuery()
-  @RequirePermission('atividades', 'visualizar')
+  @RequirePermission('atividades', 'visualizar', ...MONTA_ORCAMENTO)
   @Get()
   findAll(@Query() query: AtividadeQueryDto, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findAll(user.empresaAtivaId, user, query);

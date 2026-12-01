@@ -36,7 +36,10 @@ import {
 } from './dto/produto.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -81,6 +84,7 @@ export class ProdutosController {
     'visualizar',
     ['produtos-cadastro', 'visualizar'],
     ['posicao-cliente', 'visualizar'],
+    ...MONTA_ORCAMENTO,
   )
   @Get()
   findAll(
@@ -116,6 +120,7 @@ export class ProdutosController {
     'visualizar',
     ['posicao-cliente', 'visualizar'],
     ['produtos-cadastro', 'visualizar'],
+    ...MONTA_ORCAMENTO,
   )
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {

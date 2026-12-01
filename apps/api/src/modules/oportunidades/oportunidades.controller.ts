@@ -18,7 +18,10 @@ import {
 } from './dto/oportunidade.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -39,7 +42,7 @@ export class OportunidadesController {
       'filtra por estágio, cliente, vendedor e ativo. Requer oportunidades.visualizar.',
   })
   @ApiPaginationQuery()
-  @RequirePermission('oportunidades', 'visualizar')
+  @RequirePermission('oportunidades', 'visualizar', ...MONTA_ORCAMENTO)
   @Get()
   findAll(@Query() query: OportunidadeQueryDto, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findAll(user.empresaAtivaId, user, query);

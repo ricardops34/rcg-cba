@@ -15,7 +15,10 @@ import {
 } from './dto/condicao-pagamento.dto';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../common/guards/permissions.guard';
-import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
+import {
+  MONTA_ORCAMENTO,
+  RequirePermission,
+} from '../../../common/decorators/require-permission.decorator';
 import { ApiPaginationQuery } from '../../../common/decorators/api-pagination-query.decorator';
 import {
   CurrentUser,
@@ -43,12 +46,7 @@ export class CondicoesPagamentoController {
   // seletor ficava só com "Sem condição" + a do cliente para o perfil que não a
   // tinha (reportado pelo usuário em 19/11 e de novo em 01/12/2026). Só leitura;
   // editar a marcação segue exigindo condicoes-pagamento.editar.
-  @RequirePermission(
-    'condicoes-pagamento',
-    'visualizar',
-    ['orcamentos', 'cadastrar'],
-    ['orcamentos', 'editar'],
-  )
+  @RequirePermission('condicoes-pagamento', 'visualizar', ...MONTA_ORCAMENTO)
   @Get()
   findAll(
     @Query() query: CondicaoPagamentoQueryDto,
