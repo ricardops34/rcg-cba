@@ -54,7 +54,7 @@ function Invoke-RegistryPreflight {
         )
     }
     $dockerArgs += @(
-        "node:20-alpine",
+        "node:24-alpine",
         "npm", "ping",
         "--registry=https://registry.npmjs.org",
         "--fetch-timeout=10000",

@@ -14,7 +14,7 @@
 # isso o padrão é o relativo: um endereço absoluto aqui amarraria a imagem a um
 # cliente e faria o cookie de sessão virar "de terceiros" nos demais domínios.
 
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN --mount=type=secret,id=npm_ca,required=false \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   npm install -g pnpm@10.0.0
@@ -42,7 +42,7 @@ RUN --mount=type=secret,id=npm_ca,required=false \
   pnpm --filter @plataforma/contracts build \
   && pnpm --filter web build
 
-FROM node:20-alpine AS runtime
+FROM node:24-alpine AS runtime
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=build /app/apps/web/.next/standalone ./

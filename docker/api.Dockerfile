@@ -8,7 +8,7 @@
 # No boot o container aplica as migrations pendentes (prisma migrate deploy)
 # antes de subir — por isso `prisma` é dependência de produção no package.json.
 
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN --mount=type=secret,id=npm_ca,required=false \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   npm install -g pnpm@10.0.0

@@ -22,7 +22,7 @@
 # scripts bypassam RLS).
 # Sem restart policy — é um job de rodar uma vez e sair.
 
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 RUN npm install -g pnpm@10.0.0
 WORKDIR /app
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
