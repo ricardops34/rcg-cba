@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dataCoagida } from "./common";
 
 /**
  * WhatsApp do vendedor — Fatia 1 (conectar e conversar).
@@ -1091,7 +1092,7 @@ export type WhatsappAgendamentoStatus = z.infer<
  */
 export const whatsappAgendarMensagemSchema = z.object({
   texto: z.string().trim().min(1, "Mensagem vazia").max(4096),
-  enviarEm: z.coerce.date().refine((d) => d.getTime() > Date.now(), {
+  enviarEm: dataCoagida().refine((d) => d.getTime() > Date.now(), {
     message: "Escolha uma data e hora no futuro",
   }),
   importante: z.boolean().optional().describe("Destaque na agenda"),
@@ -1107,8 +1108,7 @@ export type WhatsappAgendarMensagem = z.infer<
 export const whatsappAtualizarAgendamentoSchema = z
   .object({
     texto: z.string().trim().min(1, "Mensagem vazia").max(4096).optional(),
-    enviarEm: z.coerce
-      .date()
+    enviarEm: dataCoagida()
       .refine((d) => d.getTime() > Date.now(), {
         message: "Escolha uma data e hora no futuro",
       })
@@ -1168,8 +1168,7 @@ export const whatsappAtualizarAtendimentoSchema = z
   .object({
     titulo: z.string().trim().min(1, "Informe o que será feito").max(150).optional(),
     descricao: z.string().trim().max(1000).nullable().optional(),
-    dataVencimento: z.coerce
-      .date()
+    dataVencimento: dataCoagida()
       .refine((d) => d.getTime() > Date.now(), {
         message: "Escolha uma data e hora no futuro",
       })
@@ -1269,7 +1268,7 @@ export const whatsappAgendarVisitaSchema = z.object({
     .default("retorno_whatsapp"),
   titulo: z.string().trim().min(1, "Informe o que será feito").max(150),
   descricao: z.string().trim().max(1000).optional(),
-  dataVencimento: z.coerce.date().nullable().optional(),
+  dataVencimento: dataCoagida().nullable().optional(),
   /**
    * Na data e hora marcadas, avisa o vendedor no sino e leva à conversa. Sem
    * data, não há o que avisar: a API ignora.
@@ -1306,7 +1305,7 @@ export type WhatsappEnviarOrcamento = z.infer<
 export const whatsappNovoOrcamentoSchema = z.object({
   titulo: z.string().trim().min(1, "Informe um título").max(150),
   condicaoPagamentoId: z.string().uuid().nullable().optional(),
-  dataValidade: z.coerce.date().nullable().optional(),
+  dataValidade: dataCoagida().nullable().optional(),
   observacao: z.string().trim().max(1000).optional(),
   itens: z
     .array(
@@ -1450,7 +1449,7 @@ export const whatsappRecadoCriarSchema = z.object({
    * Nulo/ausente = enviar agora. Com data, a varredura despacha na hora
    * marcada — a mesma rotina de minuto em minuto do agendamento de conversa.
    */
-  enviarEm: z.coerce.date().nullable().optional(),
+  enviarEm: dataCoagida().nullable().optional(),
   enviarPlataforma: z.boolean().default(true),
   enviarWhatsapp: z.boolean().default(true),
 });
@@ -1463,7 +1462,7 @@ export const whatsappRecadoEditarSchema = z.object({
     .min(1, "Escolha pelo menos uma pessoa")
     .max(200)
     .optional(),
-  enviarEm: z.coerce.date().nullable().optional(),
+  enviarEm: dataCoagida().nullable().optional(),
   enviarPlataforma: z.boolean().optional(),
   enviarWhatsapp: z.boolean().optional(),
 });

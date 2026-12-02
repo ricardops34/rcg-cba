@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -18,7 +24,7 @@ export const clienteCreateSchema = z.object({
   inscricaoMunicipal: opt(20),
   contribuinteIcms: z.boolean().nullable().optional(),
   rg: opt(20),
-  dataNascimento: z.coerce.date().nullable().optional(),
+  dataNascimento: dataCoagida().nullable().optional(),
 
   contato: opt(100),
   email: z.string().trim().max(120).email("E-mail inválido").optional().or(z.literal("")),
@@ -63,12 +69,12 @@ export const clienteCreateSchema = z.object({
   carteira: z.boolean().nullable().optional(),
   site: opt(150),
   limiteCredito: z.coerce.number().min(0).nullable().optional(),
-  vencimentoLimite: z.coerce.date().nullable().optional(),
+  vencimentoLimite: dataCoagida().nullable().optional(),
   observacao: opt(1000),
 
-  dataBloqueio: z.coerce.date().nullable().optional(),
+  dataBloqueio: dataCoagida().nullable().optional(),
   observacaoBloqueio: opt(500),
-  dataReativacao: z.coerce.date().nullable().optional(),
+  dataReativacao: dataCoagida().nullable().optional(),
   observacaoReativacao: opt(500),
 });
 export type ClienteCreate = z.infer<typeof clienteCreateSchema>;
@@ -115,7 +121,7 @@ const vendedorVinculoSchema = z.object({
   // excluído, inativo ou desligado.
   ativo: z.boolean().optional(),
   desligado: z.boolean().optional(),
-  deletedAt: z.coerce.date().nullable().optional(),
+  deletedAt: dataCoagida().nullable().optional(),
 });
 
 export const clienteSchema = clienteCreateSchema.extend({

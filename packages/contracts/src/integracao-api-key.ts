@@ -1,9 +1,13 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  dataCoagida,
+} from "./common";
 
 /** Chave que já nasce vencida não serve a ninguém e esconde o erro de digitação da data. */
-const expiracaoFutura = z.coerce
-  .date()
+const expiracaoFutura = dataCoagida()
   .nullable()
   .optional()
   .refine((d) => d == null || d.getTime() > Date.now(), "A data de expiração precisa ser futura");

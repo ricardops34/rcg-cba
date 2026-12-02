@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 export const tipoAtividadeSchema = z.enum(["ligacao", "reuniao", "email", "visita", "tarefa", "retorno_whatsapp"]);
 export type TipoAtividade = z.infer<typeof tipoAtividadeSchema>;
@@ -14,10 +20,10 @@ export const atividadeCreateSchema = z.object({
   tipo: tipoAtividadeSchema.default("tarefa"),
   titulo: z.string().trim().min(1, "Informe um título").max(150),
   descricao: z.string().trim().max(1000).optional().or(z.literal("")),
-  dataVencimento: z.coerce.date().nullable().optional(),
+  dataVencimento: dataCoagida().nullable().optional(),
   manterDiaNaoUtil: z.boolean().optional().describe("Confirma agendamento manual em feriado ou fim de semana"),
   concluida: z.boolean().default(false),
-  dataConclusao: z.coerce.date().nullable().optional(),
+  dataConclusao: dataCoagida().nullable().optional(),
   ativo: z.boolean().default(true),
   importante: z.boolean().optional().describe("Destaque na agenda e nas listas"),
 });
@@ -92,8 +98,8 @@ export const atividadeQuerySchema = paginationQuerySchema.extend({
   vencidas: booleanQueryParam.describe(
     "Atalho: dataVencimento no passado e concluida=false",
   ),
-  dataInicio: z.coerce.date().optional().describe("Filtra dataVencimento >= dataInicio (uso: agenda)"),
-  dataFim: z.coerce.date().optional().describe("Filtra dataVencimento <= dataFim (uso: agenda)"),
+  dataInicio: dataCoagida().optional().describe("Filtra dataVencimento >= dataInicio (uso: agenda)"),
+  dataFim: dataCoagida().optional().describe("Filtra dataVencimento <= dataFim (uso: agenda)"),
 });
 export type AtividadeQuery = z.infer<typeof atividadeQuerySchema>;
 

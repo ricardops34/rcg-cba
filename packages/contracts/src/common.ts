@@ -123,3 +123,21 @@ export function semDefault(campo: z.ZodType): z.ZodType {
   }
   return campo;
 }
+
+/**
+ * Data no Swagger como `string` `date-time` — é como ela viaja no JSON. O
+ * conversor do zod 4 (usado pelo nestjs-zod) recusa `Date` e derrubava a API
+ * na subida ("Date cannot be represented in JSON Schema"). A validação não muda.
+ */
+export function comoDataNoSwagger<T extends z.ZodType>(schema: T): T {
+  schema._zod.toJSONSchema = () => ({ type: "string", format: "date-time" });
+  return schema;
+}
+
+/**
+ * `z.coerce.date()` que o Swagger sabe descrever. Embrulhado num pipe porque
+ * `.describe()`/`.refine()` clonam o schema e o clone perderia o ajuste; o
+ * clone do pipe mantém as partes internas. Valida igual: coage e confere Date.
+ */
+export const dataCoagida = () =>
+  z.pipe(comoDataNoSwagger(z.coerce.date()), comoDataNoSwagger(z.date()));

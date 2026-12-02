@@ -5,6 +5,7 @@ import {
   booleanQueryParam,
   paginationQuerySchema,
   parcial,
+  dataCoagida,
 } from "./common";
 
 export const statusOrcamentoSchema = z.enum([
@@ -217,11 +218,11 @@ const orcamentoCreateBase = z.object({
   tabelaPrecoId: z.string().uuid().nullable().optional(),
   titulo: z.string().trim().min(1, "Informe um título").max(150),
   status: statusOrcamentoSchema.default("rascunho"),
-  dataValidade: z.coerce.date().nullable().optional(),
+  dataValidade: dataCoagida().nullable().optional(),
   // Ao ser definida (na criação ou numa edição que muda o valor), gera
   // automaticamente uma Atividade de acompanhamento vinculada a este
   // orçamento — ver OrcamentosService.
-  dataRetorno: z.coerce.date().nullable().optional(),
+  dataRetorno: dataCoagida().nullable().optional(),
   observacao: z.string().trim().max(1000).optional().or(z.literal("")),
   // Ordem/pedido de compra que o cliente exige no pedido. Vai para o C6_PEDCLI
   // do ERP, que tem 9 caracteres — por isso o limite aqui.
@@ -501,28 +502,22 @@ export const orcamentoQuerySchema = paginationQuerySchema.extend({
   vendedorId: z.string().uuid().optional(),
   clienteId: z.string().uuid().optional(),
   oportunidadeId: z.string().uuid().optional(),
-  dataInicio: z.coerce
-    .date()
+  dataInicio: dataCoagida()
     .optional()
     .describe("Filtra createdAt >= dataInicio (uso: agenda)"),
-  dataFim: z.coerce
-    .date()
+  dataFim: dataCoagida()
     .optional()
     .describe("Filtra createdAt <= dataFim (uso: agenda)"),
-  retornoInicio: z.coerce
-    .date()
+  retornoInicio: dataCoagida()
     .optional()
     .describe("Filtra dataRetorno >= retornoInicio (uso: agenda no celular)"),
-  retornoFim: z.coerce
-    .date()
+  retornoFim: dataCoagida()
     .optional()
     .describe("Filtra dataRetorno <= retornoFim (uso: agenda no celular)"),
-  validadeInicio: z.coerce
-    .date()
+  validadeInicio: dataCoagida()
     .optional()
     .describe("Filtra dataValidade >= validadeInicio"),
-  validadeFim: z.coerce
-    .date()
+  validadeFim: dataCoagida()
     .optional()
     .describe("Filtra dataValidade <= validadeFim"),
   /**

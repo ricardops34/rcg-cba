@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { paginationQuerySchema } from "./common";
+import {
+  paginationQuerySchema,
+  dataCoagida,
+} from "./common";
 
 /**
  * Auditoria de acesso: o que aconteceu na porta de entrada do sistema
@@ -121,8 +124,8 @@ export const acessoQuerySchema = paginationQuerySchema.extend({
     .union([z.boolean(), z.enum(["true", "false"])])
     .transform((v) => v === true || v === "true")
     .optional(),
-  dataInicio: z.coerce.date().optional(),
-  dataFim: z.coerce.date().optional(),
+  dataInicio: dataCoagida().optional(),
+  dataFim: dataCoagida().optional(),
 });
 export type AcessoQuery = z.infer<typeof acessoQuerySchema>;
 

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -44,7 +50,7 @@ export const vendedorCreateSchema = z.object({
   nomeReduzido: opt(50),
   telefone: opt(15),
   email: z.string().trim().max(100).email("E-mail inválido").optional().or(z.literal("")),
-  dataNascimento: z.coerce.date().nullable().optional(),
+  dataNascimento: dataCoagida().nullable().optional(),
   usuarioId: z.string().uuid().nullable().optional(),
   tipo: tipoVendedorSchema.default("vendedor"),
   vinculo: vinculoVendedorSchema.nullable().optional(),

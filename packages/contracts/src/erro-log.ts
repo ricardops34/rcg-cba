@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { paginationQuerySchema } from "./common";
+import {
+  paginationQuerySchema,
+  dataCoagida,
+} from "./common";
 
 /**
  * Log de erros (Plataforma > Erros). Ver `docs/planos/log-de-erros.md`.
@@ -154,8 +157,8 @@ export const erroLogQuerySchema = paginationQuerySchema.extend({
   origem: erroOrigemSchema.optional(),
   tipo: erroTipoSchema.optional(),
   empresaId: z.string().uuid().optional(),
-  dataInicio: z.coerce.date().optional(),
-  dataFim: z.coerce.date().optional(),
+  dataInicio: dataCoagida().optional(),
+  dataFim: dataCoagida().optional(),
 });
 export type ErroLogQuery = z.infer<typeof erroLogQuerySchema>;
 

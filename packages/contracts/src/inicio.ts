@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 /**
  * Tela inicial (Início) — o que o usuário vê ao entrar no sistema.
@@ -36,8 +41,8 @@ export const comunicadoCreateSchema = z.object({
   titulo: z.string().trim().min(1, "Informe o título").max(120),
   texto: z.string().trim().min(1, "Informe o texto"),
   // Coerção porque o formulário manda string de <input type="datetime-local">.
-  inicioEm: z.coerce.date().optional(),
-  fimEm: z.coerce.date().nullable().optional(),
+  inicioEm: dataCoagida().optional(),
+  fimEm: dataCoagida().nullable().optional(),
   fixado: z.boolean().optional(),
   ativo: z.boolean().optional(),
   perfisIds: z.array(z.string().uuid()).optional(),

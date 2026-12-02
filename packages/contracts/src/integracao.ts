@@ -4,6 +4,8 @@ import {
   booleanQueryParam,
   paginationQuerySchema,
   parcial,
+  dataCoagida,
+  comoDataNoSwagger,
 } from "./common";
 import { tipoPessoaSchema } from "./cliente";
 import {
@@ -73,7 +75,7 @@ function normalizarDataCivil(value: unknown): unknown {
   return data;
 }
 
-const dataCivilSchema = z.preprocess(normalizarDataCivil, z.date());
+const dataCivilSchema = z.preprocess(normalizarDataCivil, comoDataNoSwagger(z.date()));
 
 // ------------------------------------------------------------------
 // Categorias
@@ -770,8 +772,7 @@ export const integracaoEstoqueCreateSchema = z.object({
     .nullable()
     .optional()
     .describe("Saldo disponível para venda (SaldoSB2 no ERP)"),
-  dataEnvio: z.coerce
-    .date()
+  dataEnvio: dataCoagida()
     .describe("Data e hora UTC em que o saldo foi coletado para envio"),
   reserva: z.coerce.number().nullable().optional(),
   custo: z.coerce.number().nullable().optional(),
@@ -1539,8 +1540,7 @@ export const integracaoTituloReceberBaixaSchema = z.object({
     .min(1)
     .max(60)
     .describe("Chave de identidade do movimento de baixa no ERP"),
-  data: z.coerce
-    .date()
+  data: dataCoagida()
     .nullable()
     .optional()
     .describe("Data da baixa (E5_DATA no ERP)"),
@@ -1972,7 +1972,7 @@ export const integracaoOrcamentoCreateSchema = z.object({
   titulo: z.string().trim().min(1).max(150),
   status: statusOrcamentoSchema.default("rascunho"),
   dataValidade: dataCivilSchema.nullable().optional(),
-  dataRetorno: z.coerce.date().nullable().optional(),
+  dataRetorno: dataCoagida().nullable().optional(),
   observacao: z.string().trim().max(1000).nullable().optional(),
   ativo: z.boolean().default(true),
   itens: z

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dataCoagida } from "./common";
 
 /**
  * Roteiro semanal de atendimentos por WhatsApp
@@ -135,7 +136,7 @@ export const roteiroGravarSchema = z.object({
     .array(
       z.object({
         clienteId: z.string().uuid(),
-        quando: z.coerce.date(),
+        quando: dataCoagida(),
         motivos: z.array(roteiroMotivoSchema).default([]),
         detalhe: z.string().max(300).nullable().optional(),
       }),
@@ -154,7 +155,7 @@ export type RoteiroCancelar = z.infer<typeof roteiroCancelarSchema>;
 
 /** Remarcar um item para outro horário livre: o motivo é obrigatório. */
 export const roteiroRemarcarSchema = z.object({
-  quando: z.coerce.date(),
+  quando: dataCoagida(),
   motivo: motivoTexto,
 });
 export type RoteiroRemarcar = z.infer<typeof roteiroRemarcarSchema>;

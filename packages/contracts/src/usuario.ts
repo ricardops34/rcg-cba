@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 export const usuarioCreateSchema = z.object({
   nome: z.string().trim().min(2).max(120).describe("Nome completo do usuário"),
@@ -94,7 +100,7 @@ export const usuarioEmpresaCreateSchema = z.object({
     (v) => v === "" || /^(?:\+?55[\s.-]?)?\(?[1-9]\d\)?[\s.-]?9?\d{4}[\s.-]?\d{4}$/.test(v),
     "Informe o WhatsApp com DDD (ex.: 65 99999-9999)",
   ).optional(),
-  dataNascimento: z.coerce.date().nullable().optional(),
+  dataNascimento: dataCoagida().nullable().optional(),
   ativo: z.boolean().default(true).describe("Vínculo ativo permite login nesta empresa"),
 });
 export type UsuarioEmpresaCreate = z.infer<typeof usuarioEmpresaCreateSchema>;

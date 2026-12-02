@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
+import {
+  auditFieldsSchema,
+  booleanQueryParam,
+  paginationQuerySchema,
+  parcial,
+  dataCoagida,
+} from "./common";
 
 export const estagioOportunidadeSchema = z.enum([
   "prospeccao",
@@ -17,8 +23,8 @@ export const oportunidadeCreateSchema = z.object({
   titulo: z.string().trim().min(1, "Informe um título").max(150),
   estagio: estagioOportunidadeSchema.default("prospeccao"),
   valorPrevisto: z.coerce.number().min(0).nullable().optional(),
-  dataPrevisao: z.coerce.date().nullable().optional(),
-  dataFechamento: z.coerce.date().nullable().optional(),
+  dataPrevisao: dataCoagida().nullable().optional(),
+  dataFechamento: dataCoagida().nullable().optional(),
   motivoPerda: z.string().trim().max(300).optional().or(z.literal("")),
   observacao: z.string().trim().max(1000).optional().or(z.literal("")),
   ativo: z.boolean().default(true),
