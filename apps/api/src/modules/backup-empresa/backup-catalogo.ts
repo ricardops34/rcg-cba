@@ -44,6 +44,9 @@ export const FORA: Record<string, string> = {
   Municipio: 'referência pública',
   Cep: 'referência pública',
   Cnae: 'referência pública',
+  NaturezaJuridica: 'referência pública (tabela da Receita)',
+  PushAssinatura:
+    'do aparelho do usuário, com as chaves do navegador; o navegador assina de novo',
   // Segredo ou sessão: restaurar não deve trazer de volta.
   SenhaHistorico: 'hash de senhas antigas',
   SenhaRedefinicao: 'link de redefinição de senha',

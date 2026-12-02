@@ -218,6 +218,13 @@ try {
 
     if ($script:notasOriginal) {
         $script:notasOriginal = $null
+        # Sem diferenca para o HEAD: o arquivo carimbado ja foi commitado (ex.: a mao
+        # durante o build). Nada a fazer; nao e falha.
+        & git -C $PSScriptRoot diff --quiet HEAD -- "apps/web/src/lib/historico-versoes.ts"
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "Historico de versoes: notas $versao ja estavam commitadas." -ForegroundColor Green
+            return
+        }
         & git -C $PSScriptRoot commit -q -m "Notas da versao $versao" -- "apps/web/src/lib/historico-versoes.ts"
         if ($LASTEXITCODE -ne 0) {
             Write-Host "Aviso: as notas foram carimbadas como $versao, mas o commit falhou; faca o commit de historico-versoes.ts a mao." -ForegroundColor Yellow

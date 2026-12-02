@@ -29,6 +29,7 @@ const EXCECOES: Record<string, string> = {
   'AuthController.updateMe': 'do próprio usuário (JwtAuthGuard)',
   'AuthController.updateRotinaInicial': 'do próprio usuário (JwtAuthGuard)',
   'AuthController.updateTamanhoPagina': 'do próprio usuário (JwtAuthGuard)',
+  'AuthController.updateAtalhosInicio': 'do próprio usuário (JwtAuthGuard)',
   'AuthController.updateNotificacoesSilenciadas':
     'do próprio usuário (JwtAuthGuard)',
   'RecuperacaoSenhaController.esqueci': 'público; limite por IP e por conta',

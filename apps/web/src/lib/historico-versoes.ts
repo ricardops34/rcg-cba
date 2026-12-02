@@ -30,6 +30,29 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Atualização de segurança dos componentes do sistema, com correções publicadas pelos fornecedores das bibliotecas usadas.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Administração > WhatsApp: ao trocar o endereço do gateway, ou ao testar um endereço diferente do salvo, é preciso informar a Chave de API de novo. A chave guardada só é usada no endereço em que foi cadastrada.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Aviso no celular: o sistema só aceita assinaturas dos serviços de notificação dos próprios navegadores.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.02-1529",
     notas: [
       {

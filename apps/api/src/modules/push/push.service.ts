@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as webpush from 'web-push';
-import type { PushAssinaturaInput, PushConfig } from '@plataforma/contracts';
+import {
+  endpointDePushValido,
+  type PushAssinaturaInput,
+  type PushConfig,
+} from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import type { PushPayload } from './push-texto';
@@ -128,6 +132,12 @@ export class PushService {
     let aceitos = 0;
     await Promise.all(
       assinaturas.map(async (a) => {
+        // Gravada antes da trava do schema (SEC-19): não sai POST para fora
+        // dos serviços de push; a assinatura é descartada.
+        if (!endpointDePushValido(a.endpoint)) {
+          await this.prisma.pushAssinatura.deleteMany({ where: { id: a.id } });
+          return;
+        }
         try {
           await webpush.sendNotification(
             { endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } },

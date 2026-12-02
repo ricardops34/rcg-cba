@@ -137,6 +137,17 @@ file:line citation or a live test result, not a guess.
 - [ ] If SVG is an accepted type, confirm CSP (`script-src`) blocks inline
       script execution for anything served from the uploads path.
 
+### E2. SSRF / credential redirection (found 2026-12-02: SEC-18..21)
+- [ ] List every URL the *server* calls that comes from the DB or the request
+      (`grep -rn "\.url(" packages/contracts/src`). For each: who can set it
+      (tenant permission vs. `PlatformAdminGuard`), and what goes with the
+      call. A stored secret must never follow a URL that someone can change
+      without re-entering that secret (pattern: `mesmoEndereco` in
+      `whatsapp-config.service.ts`). "Test connection" routes are the usual
+      leak: they take the URL from the body and the key from the DB.
+- [ ] Browser-supplied callback URLs (push endpoints) are restricted to the
+      known services (`endpointDePushValido` in `contracts/src/push.ts`).
+
 ### F. Transport / headers
 - [ ] `helmet()` (or equivalent) is applied in `main.ts`, and any override of
       its defaults (e.g. `crossOriginResourcePolicy`) has a documented reason.

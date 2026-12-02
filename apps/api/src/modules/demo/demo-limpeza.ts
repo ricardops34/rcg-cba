@@ -151,7 +151,12 @@ const ORDEM_DE_EXCLUSAO = [
   // --- CRM ----------------------------------------------------------------
   'Atividade',
   'Oportunidade',
+  // Prospecção: os filhos do lead antes dele; a coleta (que o lead aponta) depois.
+  'LeadCnae',
+  'LeadDistribuicao',
+  'LeadEvento',
   'Lead',
+  'LeadColeta',
   'SugestaoCompraGerada',
   // Histórico das execuções da Sugestão de Compra: dado de negócio, não
   // auditoria de acesso. Só aponta para a empresa (preservada).
@@ -177,6 +182,9 @@ const ORDEM_DE_EXCLUSAO = [
   'ClienteHistorico',
   'ClienteCnae',
   'ClienteContato',
+  // Rotas de visita: a parada aponta para o cliente; a rota, para o vendedor.
+  'RotaVisitaParada',
+  'RotaVisita',
   'Cliente',
   // --- produto e o que pende dele ----------------------------------------
   'ProdutoFichaTrecho',
@@ -200,6 +208,8 @@ const ORDEM_DE_EXCLUSAO = [
   // --- por último: a carteira ---------------------------------------------
   // Vendedor sai depois de tudo o que o referencia. O usuário fica (é acesso);
   // o que some é o cadastro comercial dele, como numa base recém-criada.
+  // A região desenhada aponta para o vendedor: sai antes dele.
+  'VendedorRegiao',
   'Vendedor',
 ] as const;
 

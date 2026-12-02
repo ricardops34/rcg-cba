@@ -1,10 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, PrismaService } from '../../common/prisma/prisma.service';
 import type { WhatsappConfigUpdate } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { cifrarSegredo, decifrarSeHouver, ultimos4 } from './whatsapp-cripto';
 import type { TemplateSincronizado } from './providers/whatsapp-provider';
 import { WhatsappProviderService } from './providers/whatsapp-provider.service';
+
+/** Mesmo endereço do gateway, ignorando espaços e barras no fim. */
+export function mesmoEndereco(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const normalizar = (u: string | null | undefined) =>
+    (u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+  return normalizar(a) === normalizar(b);
+}
 
 /**
  * Configuração do WhatsApp por empresa (singleton, padrão do AgenteConfig e
@@ -27,7 +37,6 @@ export class WhatsappConfigService {
     private readonly prisma: PrismaService,
     private readonly provider: WhatsappProviderService,
   ) {}
-
 
   async obter(empresaId: string) {
     return this.prisma.withTenant(empresaId, (tx) =>
@@ -93,11 +102,26 @@ export class WhatsappConfigService {
         : undefined;
 
     return this.prisma.withTenant(empresaId, async (tx) => {
-      await tx.whatsappConfig.upsert({
+      const atual = await tx.whatsappConfig.upsert({
         where: { empresaId },
         create: { empresaId },
         update: {},
+        select: { evolutionUrl: true, evolutionApiKeyCifrada: true },
       });
+      // A chave guardada só vai para o endereço com que foi guardada: trocar o
+      // endereço mantendo a chave mandaria a GLOBAL_API_KEY para onde quem
+      // editou quisesse (SEC-18).
+      if (
+        resto.evolutionUrl !== undefined &&
+        resto.evolutionUrl?.trim() &&
+        chaveEvolution === undefined &&
+        atual.evolutionApiKeyCifrada &&
+        !mesmoEndereco(resto.evolutionUrl, atual.evolutionUrl)
+      ) {
+        throw new BadRequestException(
+          'Ao trocar o endereço da Evolution GO, informe a Chave de API de novo.',
+        );
+      }
       const atualizada = await tx.whatsappConfig.update({
         where: { empresaId },
         data: {
@@ -154,6 +178,13 @@ export class WhatsappConfigService {
       if (!url) {
         url = config?.evolutionUrl?.trim() ?? '';
       }
+      // Testar outro endereço com a chave guardada entregaria a chave a ele
+      // (SEC-18): para um endereço novo, a chave tem de vir junto.
+      if (!chave && !mesmoEndereco(url, config?.evolutionUrl)) {
+        throw new BadRequestException(
+          'Para testar um endereço diferente do salvo, informe a Chave de API.',
+        );
+      }
       if (!chave && config?.evolutionApiKeyCifrada) {
         chave = decifrarSeHouver(config.evolutionApiKeyCifrada)?.trim() ?? '';
       }
@@ -161,7 +192,6 @@ export class WhatsappConfigService {
 
     return this.provider.testarGateway(url ?? '', chave ?? '');
   }
-
 
   /** Só o verify token — leitura direta, sem upsert (webhook não autenticado). */
   async webhookVerifyToken(empresaId: string): Promise<string | null> {
