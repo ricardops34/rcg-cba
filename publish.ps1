@@ -161,7 +161,8 @@ try {
                 # Relativo, para a imagem servir a qualquer cliente (ver web.Dockerfile).
                 "NEXT_PUBLIC_API_URL=/api/v1",
                 "--build-arg",
-                "NEXT_PUBLIC_APP_VERSION=1.0"
+                # Mesma tag da imagem: a versao na tela aponta a imagem do rollback.
+                "NEXT_PUBLIC_APP_VERSION=$versao"
             )
     }
 

@@ -26,8 +26,6 @@ COPY apps/web/package.json apps/web/
 FROM base AS build
 ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_APP_VERSION=1.0
-ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN --mount=type=secret,id=npm_ca,required=false \
   --mount=type=cache,id=rcgcba-pnpm-store-node20,target=/root/.local/share/pnpm/store,sharing=locked \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
@@ -35,6 +33,10 @@ RUN --mount=type=secret,id=npm_ca,required=false \
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
 COPY apps/web apps/web
+# Versao = tag da imagem (publish.ps1). Fica depois do install de proposito:
+# muda a cada publicacao e, antes dele, invalidaria o cache do pnpm install.
+ARG NEXT_PUBLIC_APP_VERSION=
+ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN --mount=type=secret,id=npm_ca,required=false \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   pnpm --filter @plataforma/contracts build \

@@ -40,6 +40,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ajudaPorRota } from "@/lib/ajuda-rotinas";
+import { VERSAO_APP } from "@/lib/versao";
 import { useTour } from "@/components/tour/tour-provider";
 
 export function AppTopbar({
@@ -190,7 +191,7 @@ export function AppTopbar({
               <Info className="size-4.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Sobre o sistema</TooltipContent>
+          <TooltipContent>Sobre o sistema · versão {VERSAO_APP}</TooltipContent>
         </Tooltip>
 
         <Button
@@ -300,6 +301,11 @@ export function AppTopbar({
               <LogOut className="size-4" />
               Sair
             </DropdownMenuItem>
+            {/* Versão à vista para o usuário informar ao suporte qual
+                publicação está usando (é a tag da imagem; ver lib/versao). */}
+            <p className="px-2 pt-2 text-center text-[11px] text-muted-foreground">
+              Versão <span className="font-mono">{VERSAO_APP}</span>
+            </p>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

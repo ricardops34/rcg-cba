@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GaleriaAjuda } from "@/components/ajuda/galeria-ajuda";
 import { DialogConsultaTermos } from "@/components/termos/dialog-consulta-termos";
+import { VERSAO_APP } from "@/lib/versao";
 
 const IMAGENS_SOBRE = [
   {
@@ -29,7 +30,7 @@ const IMAGENS_SOBRE = [
 ];
 
 export default function SobrePage() {
-  const versao = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.0";
+  const versao = VERSAO_APP;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
