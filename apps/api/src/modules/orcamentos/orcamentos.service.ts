@@ -1670,6 +1670,91 @@ export class OrcamentosService {
   }
 
   /**
+   * Orçamento recusado pelo ERP (MATA410) volta para rascunho, para o vendedor
+   * corrigir e efetivar de novo (decisão do usuário, 2026-12-02 — antes o único
+   * caminho era copiar). Só sem pedido: sem chave, sem código do ERP e sem
+   * situação de pedido. A decisão do cliente é desfeita (ela valia para o
+   * orçamento como estava) e o erro sai do orçamento — o motivo fica no
+   * histórico. Efetivado de novo, ele volta à fila de pendentes com o mesmo
+   * id; o AdvPL só pula id com mensagem *executada* na SZZ e o C5_XIDPLA
+   * impede pedido duplicado.
+   */
+  async reabrirAposErroErp(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const orcamento = await this.buscarParaAcao(
+        tx,
+        empresaId,
+        { tipo: 'usuario', user },
+        id,
+      );
+      if (
+        orcamento.status !== 'aprovado' ||
+        !orcamento.erroIntegracao ||
+        orcamento.chave ||
+        orcamento.codigoErp ||
+        orcamento.situacaoErp ||
+        orcamento.origem === 'erp'
+      ) {
+        throw new ConflictException(
+          'Só orçamento recusado pelo ERP, sem pedido gerado, pode ser reaberto',
+        );
+      }
+      // Só reabre se continuar como foi lido: o ERP pode ter vinculado um
+      // pedido entre a leitura e aqui.
+      const { count } = await tx.orcamento.updateMany({
+        where: {
+          id,
+          status: 'aprovado',
+          chave: null,
+          codigoErp: null,
+          situacaoErp: null,
+          erroIntegracao: { not: null },
+        },
+        data: {
+          status: 'rascunho',
+          erroIntegracao: null,
+          erroIntegracaoEm: null,
+          clienteDecisao: null,
+          clienteDecididoEm: null,
+          clienteDecididoPorContatoId: null,
+          clienteDecisaoObservacao: null,
+          clienteDecisaoCanal: null,
+          clienteDecisaoIp: null,
+          clienteDecisaoAgente: null,
+          decididoPorUsuarioId: null,
+          updatedBy: user.id,
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException(
+          'O orçamento mudou no ERP enquanto era reaberto — atualize a tela',
+        );
+      }
+      const atualizado = await tx.orcamento.findUniqueOrThrow({
+        where: { id },
+        include: INCLUDE,
+      });
+      await registrarAtividadeOrcamento(
+        tx,
+        empresaId,
+        user.id,
+        'alteracao',
+        atualizado,
+        `Reaberto para correção após recusa do ERP. Motivo do ERP: ${orcamento.erroIntegracao}`,
+      );
+      return ocultarComissaoDosItens(
+        atualizado,
+        user,
+        await this.comissaoOcultaParaTodos(empresaId),
+      );
+    });
+  }
+
+  /**
    * Monta a proposta comercial em PDF e devolve os bytes do arquivo.
    *
    * Era gerada no navegador; veio para cá porque o envio pelo WhatsApp precisa

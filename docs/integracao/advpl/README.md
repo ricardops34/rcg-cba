@@ -718,7 +718,11 @@ foi o próprio vendedor. Os dois campos só entram se existirem no dicionário.
 plataforma (`PATCH /integracao/orcamentos/pendentes/{id}/erro`): o orçamento
 mostra **Erro de integração** com o motivo e sai da fila de pendentes — o
 ERP não tenta de novo; o vendedor copia para um novo (decisão de
-29/09/2026).
+29/09/2026) ou **reabre** o orçamento (`POST /orcamentos/{id}/reabrir`, desde
+02/12/2026): ele volta a rascunho, sem o erro; corrigido e efetivado de novo,
+reaparece na fila com o **mesmo id**. Nada muda no AdvPL: o `U_BJACHOU` só
+pula id com mensagem *executada* na SZZ (a de erro não conta) e o
+`C5_XIDPLA` continua impedindo segundo pedido.
 
 ### Situação do pedido volta para o orçamento
 

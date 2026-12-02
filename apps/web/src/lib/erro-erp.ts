@@ -11,7 +11,7 @@
 const AJUDAS_CONHECIDAS: Record<string, { resumo: string; acao: string }> = {
   LJLIMINFER: {
     resumo: "Valor total abaixo do mínimo da condição de pagamento",
-    acao: "Copie o orçamento e aumente o valor ou escolha outra condição de pagamento.",
+    acao: "Aumente o valor ou escolha outra condição de pagamento e efetive de novo.",
   },
 };
 

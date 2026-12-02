@@ -96,6 +96,7 @@ import {
   FileDown,
   Info,
   Plus,
+  RotateCcw,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -1438,6 +1439,41 @@ export function OrcamentoFormContent({
     }
   };
 
+  /**
+   * Recusado pelo ERP, sem pedido: o vendedor reabre o orçamento (volta a
+   * rascunho), corrige e efetiva de novo — ele volta à fila do ERP com o
+   * mesmo número. O servidor confere tudo de novo (reabrirAposErroErp).
+   */
+  const podeReabrirErroErp =
+    !!registro &&
+    registro.status === "aprovado" &&
+    !!registro.erroIntegracao &&
+    !registro.codigoErp &&
+    !registro.situacaoErp &&
+    registro.origem !== "erp" &&
+    !registro.somenteVisualizar &&
+    hasPermission("orcamentos", "editar");
+  const [reabrindo, setReabrindo] = useState(false);
+  const reabrirErroErp = async () => {
+    if (!registro) return;
+    setReabrindo(true);
+    try {
+      const atualizado = await apiFetch<Orcamento>(`/orcamentos/${registro.id}/reabrir`, {
+        method: "POST",
+      });
+      setSalvoNaSessao(atualizado);
+      form.setValue("status", atualizado.status);
+      setAba("orcamento");
+      void queryClient.invalidateQueries({ queryKey: ["atividades"] });
+      void queryClient.invalidateQueries({ queryKey: ["orcamentos"] });
+      toast.success("Orçamento reaberto — corrija, salve e efetive de novo para reenviar ao ERP");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Não foi possível reabrir o orçamento");
+    } finally {
+      setReabrindo(false);
+    }
+  };
+
   // Busca/ordenação da aba Mix acontecem no cliente: a rota devolve o mix
   // inteiro de uma vez (sem paginação), então não vale ida ao servidor.
   const [mixBusca, setMixBusca] = useState("");
@@ -1836,7 +1872,31 @@ export function OrcamentoFormContent({
         noValidate
       >
         <CardContent>
-          {bloqueado && (
+          {/* Recusado pelo ERP: o motivo, já traduzido, e o caminho para
+              corrigir sem precisar copiar. */}
+          {bloqueado && registro?.erroIntegracao && !registro.codigoErp && !registro.situacaoErp && registro.origem !== "erp" && !registro.somenteVisualizar ? (
+            <div className="mb-3 space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+              <p className="font-medium text-destructive">
+                Recusado pelo ERP: {tratarErroErp(registro.erroIntegracao).resumo}
+              </p>
+              <p className="text-muted-foreground">
+                {podeReabrirErroErp
+                  ? "Reabra o orçamento para corrigir e efetivar de novo — ele volta para o ERP com o mesmo número. Ou use “Copiar” para gerar um novo."
+                  : "Use “Copiar” para gerar um novo. O retorno completo está na aba “Aprovação e integração”."}
+              </p>
+              {podeReabrirErroErp && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={reabrindo}
+                  onClick={() => void reabrirErroErp()}
+                >
+                  <RotateCcw className="size-3.5" />
+                  {reabrindo ? "Reabrindo..." : "Reabrir para correção"}
+                </Button>
+              )}
+            </div>
+          ) : bloqueado && (
             <p data-tour="orcamento-bloqueio" className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
               {registro?.somenteVisualizar
                 ? "Orçamento de outro vendedor para um cliente da sua carteira — só para consulta. Use “Copiar” para gerar um novo a partir dele."
@@ -3155,6 +3215,18 @@ export function OrcamentoFormContent({
                               </summary>
                               <p className="mt-1 whitespace-pre-wrap break-words">{erro.original}</p>
                             </details>
+                          )}
+                          {podeReabrirErroErp && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={reabrindo}
+                              onClick={() => void reabrirErroErp()}
+                            >
+                              <RotateCcw className="size-3.5" />
+                              {reabrindo ? "Reabrindo..." : "Reabrir para correção"}
+                            </Button>
                           )}
                         </div>
                       );

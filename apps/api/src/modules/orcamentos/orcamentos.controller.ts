@@ -157,6 +157,19 @@ export class OrcamentosController {
   }
 
   @ApiOperation({
+    summary: 'Reabrir orçamento recusado pelo ERP',
+    description:
+      'Orçamento efetivado que o ERP recusou (Erro de integração), sem pedido gerado, volta a ' +
+      'rascunho para o vendedor corrigir e efetivar de novo. Desfaz a decisão do cliente e ' +
+      'registra o motivo do ERP no histórico. 409 em qualquer outra situação. Requer orcamentos.editar.',
+  })
+  @RequirePermission('orcamentos', 'editar')
+  @Post(':id/reabrir')
+  reabrir(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.reabrirAposErroErp(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
     summary: 'Solicitar autorização de desconto',
     description:
       'Primeira etapa da liberação de um orçamento com item cujo desconto alcançou ou passou o ' +

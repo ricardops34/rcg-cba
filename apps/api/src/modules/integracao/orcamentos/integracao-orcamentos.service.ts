@@ -249,8 +249,9 @@ export class IntegracaoOrcamentosService {
         cliente: { chave: { not: null } },
         status: 'aprovado' as const,
         // Recusado pelo ERP sai da fila e fica como erro; o caminho é copiar
-        // (decisão do usuário, 29/09/2026). Sem isto o ERP tentaria de novo
-        // a cada ciclo, com o mesmo erro.
+        // (decisão do usuário, 29/09/2026) ou reabrir, que limpa o erro e
+        // devolve à fila quando efetivado de novo (2026-12-02). Sem isto o
+        // ERP tentaria de novo a cada ciclo, com o mesmo erro.
         erroIntegracao: null,
         deletedAt: null,
       };
