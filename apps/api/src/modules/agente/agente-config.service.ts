@@ -1,3 +1,4 @@
+import { mesmoEndereco } from '../../common/external-http/url-publica';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   PrismaService,
@@ -96,6 +97,36 @@ export class AgenteConfigService {
       const info = PROVEDORES[provedorAlvo];
       if (!info) {
         throw new BadRequestException(`Provedor desconhecido: ${provedorAlvo}`);
+      }
+
+      // SEC-21: a credencial guardada só segue para o endereço em que foi
+      // cadastrada (ou o oficial do provedor). Trocar o endereço sem informar a
+      // chave de novo entregaria a chave/token a quem editou a configuração.
+      if (
+        resto.baseUrl !== undefined &&
+        !apiKey &&
+        !mesmoEndereco(resto.baseUrl, atual.baseUrl) &&
+        !mesmoEndereco(resto.baseUrl, info.baseUrl)
+      ) {
+        const guardada = await tx.agenteCredencial.findUnique({
+          where: { empresaId_provedor: { empresaId, provedor: provedorAlvo } },
+          select: { apiKeyCifrada: true, refreshTokenCifrado: true },
+        });
+        if (guardada?.apiKeyCifrada || guardada?.refreshTokenCifrado) {
+          throw new BadRequestException(
+            'Ao trocar o endereço do provedor, informe a chave de API de novo.',
+          );
+        }
+      }
+      if (
+        resto.embeddingBaseUrl !== undefined &&
+        !embeddingApiKey &&
+        atual.embeddingApiKeyCifrada &&
+        !mesmoEndereco(resto.embeddingBaseUrl, atual.embeddingBaseUrl)
+      ) {
+        throw new BadRequestException(
+          'Ao trocar o endereço dos embeddings, informe a chave de novo.',
+        );
       }
 
       // Chave nova grava na credencial do provedor alvo — nunca sobrescreve a

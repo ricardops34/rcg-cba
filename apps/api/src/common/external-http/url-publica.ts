@@ -50,3 +50,17 @@ function ipReservado(ip: string): boolean {
     v6.startsWith('fd')
   );
 }
+
+/**
+ * Mesmo endereço de serviço, ignorando espaços, barras no fim e caixa. Base da
+ * regra "a chave guardada só segue para o endereço em que foi cadastrada"
+ * (SEC-18 WhatsApp, SEC-21 agente, GEO_URL).
+ */
+export function mesmoEndereco(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const normalizar = (u: string | null | undefined) =>
+    (u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+  return normalizar(a) === normalizar(b);
+}

@@ -6,15 +6,8 @@ import { cifrarSegredo, decifrarSeHouver, ultimos4 } from './whatsapp-cripto';
 import type { TemplateSincronizado } from './providers/whatsapp-provider';
 import { WhatsappProviderService } from './providers/whatsapp-provider.service';
 
-/** Mesmo endereço do gateway, ignorando espaços e barras no fim. */
-export function mesmoEndereco(
-  a: string | null | undefined,
-  b: string | null | undefined,
-): boolean {
-  const normalizar = (u: string | null | undefined) =>
-    (u ?? '').trim().replace(/\/+$/, '').toLowerCase();
-  return normalizar(a) === normalizar(b);
-}
+export { mesmoEndereco } from '../../common/external-http/url-publica';
+import { mesmoEndereco } from '../../common/external-http/url-publica';
 
 /**
  * Configuração do WhatsApp por empresa (singleton, padrão do AgenteConfig e
