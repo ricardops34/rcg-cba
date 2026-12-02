@@ -71,8 +71,8 @@ export function NotaEntradaDetalheContent({
     onSelecionarProduto && it.produto ? () => onSelecionarProduto(it.produto!.id) : undefined;
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
+      <Card className="@container">
+        <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:gap-4 @xl:grid-cols-4">
           <Info label="Emissão" value={dataBr(nota.dtEmissao)} />
           <Info label="Entrada" value={dataBr(nota.dtEntrada)} />
           <Info label="Espécie" value={nota.especieFiscal || "—"} />

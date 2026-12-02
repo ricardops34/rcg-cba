@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -262,7 +262,10 @@ export function PainelFiltros({
       )}
 
       <Sheet open={aberto} onOpenChange={setAberto}>
-        <SheetContent className="w-full gap-0 sm:max-w-md">
+        <ResizableSheetContent
+          defaultWidth={480}
+          storageKey="plataforma-cortina-largura-filtros-relatorio"
+        >
           <SheetHeader>
             <SheetTitle>Filtros</SheetTitle>
             <SheetDescription>Escolha e clique em Aplicar para gerar o relatório.</SheetDescription>
@@ -283,7 +286,7 @@ export function PainelFiltros({
               <Button type="submit">Aplicar</Button>
             </SheetFooter>
           </form>
-        </SheetContent>
+        </ResizableSheetContent>
       </Sheet>
     </div>
   );

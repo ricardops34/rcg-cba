@@ -53,8 +53,8 @@ export function EstoqueDetalheConteudo({ detalhe }: { detalhe: EstoqueDetalhe })
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="@container">
+        <CardContent className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @xl:grid-cols-4">
           <Info label="Código ERP" value={produto.codigoErp} />
           <Info label="Categoria" value={produto.categoria?.descricao ?? "—"} />
           <Info label="Saldo total" value={quantidade(saldoTotal)} />

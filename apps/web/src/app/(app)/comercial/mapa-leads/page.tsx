@@ -31,7 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { LeadAcoes } from "@/components/comercial/lead-acoes";
 import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
 import { ColetaLeadsForm } from "@/components/comercial/coleta-leads-form";
@@ -572,7 +573,10 @@ export default function MapaLeadsPage() {
 
       {podeGerar && (
         <Sheet open={gerarAberto} onOpenChange={setGerarAberto}>
-          <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+          <ResizableSheetContent
+            defaultWidth={760}
+            storageKey="plataforma-cortina-largura-gerar-leads"
+          >
             <SheetHeader>
               <SheetTitle>Gerar leads na base da Receita</SheetTitle>
             </SheetHeader>
@@ -583,7 +587,7 @@ export default function MapaLeadsPage() {
               </p>
               <ColetaLeadsForm onIniciada={() => setGerarAberto(false)} />
             </div>
-          </SheetContent>
+          </ResizableSheetContent>
         </Sheet>
       )}
     </div>

@@ -56,6 +56,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Mensagens de validação dos formulários em português também nos casos em que antes apareciam em inglês.",
       },
+      {
+        tipo: "correcao",
+        modulo: "CRM",
+        texto:
+          "Mapa de Leads > Gerar leads na base da Receita: o painel agora pode ser redimensionado e os campos se reorganizam conforme a largura, sem ficar cortados.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Sistema",
+        texto:
+          "Os painéis de filtros dos relatórios e de conexão do WhatsApp também podem ser redimensionados, e o de conexão passou a rolar em telas baixas. Os detalhes de notas, títulos e estoque se ajustam à largura do painel.",
+      },
     ],
   },
   {

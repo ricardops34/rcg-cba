@@ -63,8 +63,8 @@ export function NotaSaidaDetalheContent({
   const podeVerComissao = useAuthStore((s) => s.hasPermission)("comissao", "visualizar");
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
+      <Card className="@container">
+        <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:gap-4 @xl:grid-cols-4">
           <Info label="Emissão" value={dataCivilBr(nota.dtEmissao)} />
           <Info label="Espécie" value={nota.especieFiscal || "—"} />
           {nota.tipo === "D" ? (

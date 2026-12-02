@@ -31,8 +31,8 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
 /** Corpo do detalhe de um título a receber — usado tanto na página cheia quanto na cortina. */
 export function TituloReceberDetalheContent({ titulo }: { titulo: TituloReceberDetalhe }) {
   return (
-    <Card>
-      <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4 lg:grid-cols-4">
+    <Card className="@container">
+      <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:gap-4 @xl:grid-cols-4">
         <Info label="Status" value={<TituloStatusBadge status={titulo.status} />} />
         <Info label="Cliente" value={titulo.cliente?.razaoSocial ?? "—"} />
         <Info

@@ -148,8 +148,10 @@ export function ColetaLeadsForm({
   });
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-[8rem_1fr_1.5fr]">
+    // @container: a grade segue a largura do painel (cortina redimensionável ou
+    // página), não a da janela — em cortina estreita, `md:` forçava 3 colunas.
+    <div className="@container space-y-4">
+      <div className="grid gap-3 [&>*]:min-w-0 @md:grid-cols-[8rem_1fr] @3xl:grid-cols-[8rem_1fr_1.5fr]">
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">Estado</p>
           <Select
@@ -182,7 +184,7 @@ export function ColetaLeadsForm({
           />
           <Escolhidos valores={municipios} opcoes={opcoesMunicipio} onChange={setMunicipios} />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 @md:col-span-2 @3xl:col-span-1">
           <p className={`text-xs ${excedeCnaes ? "text-destructive" : "text-muted-foreground"}`}>
             Atividades (CNAE){limites && ` — até ${limites.maxCnaes}`}
           </p>
@@ -197,7 +199,7 @@ export function ColetaLeadsForm({
         </div>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-[10rem_1fr_10rem]">
+      <div className="grid gap-3 [&>*]:min-w-0 @md:grid-cols-2 @3xl:grid-cols-[10rem_1fr_10rem]">
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">MEI</p>
           <Select value={mei} onValueChange={(v) => setMei(v as ProspeccaoMei)}>
@@ -232,7 +234,7 @@ export function ColetaLeadsForm({
           />
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 [&>*]:min-w-0 @md:grid-cols-2">
         <div className="space-y-1.5">
           <p className="text-xs text-muted-foreground">Ruas (parte do nome, separadas por vírgula)</p>
           <Input

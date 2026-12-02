@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { useImagemQr } from "./use-imagem-qr";
@@ -82,7 +82,10 @@ export function ConexaoSheet({
 
   return (
     <Sheet open={aberto} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md">
+      <ResizableSheetContent
+        defaultWidth={520}
+        storageKey="plataforma-cortina-largura-conexao-whatsapp"
+      >
         <SheetHeader>
           <SheetTitle>Conexão do WhatsApp</SheetTitle>
           <SheetDescription>
@@ -217,7 +220,7 @@ export function ConexaoSheet({
             </Button>
           ) : null}
         </div>
-      </SheetContent>
+      </ResizableSheetContent>
     </Sheet>
   );
 }
