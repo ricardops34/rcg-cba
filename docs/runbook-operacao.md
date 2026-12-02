@@ -634,6 +634,30 @@ docker exec -e DATABASE_URL="postgresql://plataforma:plataforma@postgres:5432/pl
 Tabela nova com `empresaId` **precisa** de RLS na mesma migration — ver
 `apps/api/prisma/migrations/README.md`.
 
+### Dependência nova no container de dev da API **[verificado em dev, 2026-12-02]**
+
+O container monta o repositório inteiro do Windows, mas só tem volume próprio
+para `node_modules` da raiz, de `apps/api` e de `packages/contracts`. Um
+`pnpm install` **dentro** dele reescreve os links de `apps/web`,
+`apps/portal-cliente` e `apps/whatsapp-worker` no disco do Windows em formato
+Linux — o Windows não os segue (`EACCES`, `Cannot find module ...next`). Depois
+de mudar pacotes:
+
+```bash
+# no container (o node_modules dele é volume próprio)
+docker exec plataforma-comercial-dev-api-1 sh -c "cd /app && pnpm install --frozen-lockfile"
+```
+
+e, no host, refazer os links dos outros apps (o pnpm acha que está em dia e
+não refaz sozinho):
+
+```powershell
+foreach($p in "apps\web\node_modules","apps\portal-cliente\node_modules","apps\whatsapp-worker\node_modules"){ cmd /c rmdir /s /q $p }
+Remove-Item node_modules\.pnpm-workspace-state.json -Force
+npx pnpm@10 install --frozen-lockfile
+pnpm --filter @plataforma/api exec prisma generate
+```
+
 ### Menu, rotina ou módulo novo: `sincronizar-catalogo` **[verificado em dev, 2026-08-26]**
 
 Estrutura de navegação **não** entra por migration: ela mora em
