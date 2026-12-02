@@ -56,4 +56,8 @@ grava `GEO_ROTAS_MOTOR`.
   para uso eventual (1 pedido/s, sem garantia). Para uso diário, subir um OSRM
   próprio na VPS com o recorte do mapa da região — decisão de infraestrutura
   ainda não tomada; o parâmetro `GEO_OSRM_URL` já aceita o endereço.
+  **Decisão de 02/12/2026 (SEC-20):** `GEO_OSRM_URL`, `GEO_URL` e
+  `GEO_NOMINATIM_URL` só aceitam `https` em endereço público, e a API confere
+  o IP resolvido na hora da chamada. O OSRM próprio precisa de domínio
+  público com https (rota no Traefik), não `http://osrm:5000` na rede interna.
 - Conferência visual e publicar.

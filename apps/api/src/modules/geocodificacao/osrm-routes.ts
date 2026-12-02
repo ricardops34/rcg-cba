@@ -1,3 +1,4 @@
+import { motivoUrlNaoPublica } from '../../common/external-http/url-publica';
 import type { PontoRota, ResultadoRoutes } from './google-routes';
 
 /**
@@ -40,6 +41,9 @@ export async function calcularRotaOsrm(
     ? `${base}/trip/v1/driving/${caminho}?${comum}&source=first&` +
       (circular ? 'roundtrip=true' : 'destination=last&roundtrip=false')
     : `${base}/route/v1/driving/${caminho}?${comum}`;
+
+  const recusa = await motivoUrlNaoPublica(base);
+  if (recusa) return { ok: false, motivo: `servidor OSRM: ${recusa}` };
 
   try {
     const resposta = await fetch(url, {

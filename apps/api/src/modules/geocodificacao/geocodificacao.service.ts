@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -15,6 +16,7 @@ import {
   type GeocodificacaoProvedor,
   type GeocodificacaoTesteResultado,
 } from '@plataforma/contracts';
+import { motivoUrlNaoPublica } from '../../common/external-http/url-publica';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { cifrarParametro } from '../parametros/parametros-cripto';
@@ -606,6 +608,18 @@ export class GeocodificacaoService {
     dados: Omit<GeoConfig, 'chave'> & { chave?: string | null },
   ) {
     const P = GEO_PARAMETROS;
+    // A chave guardada só segue para o endereço em que foi cadastrada (como a
+    // do WhatsApp, SEC-18): trocar a GEO_URL exige informar a chave de novo.
+    if (!dados.chave?.trim()) {
+      const atual = await this.config(empresaId);
+      const normalizar = (u: string | null | undefined) =>
+        (u ?? '').trim().replace(/\/+$/, '').toLowerCase();
+      if (atual.chave && normalizar(atual.url) !== normalizar(dados.url)) {
+        throw new BadRequestException(
+          'Ao trocar o endereço da Geocoding API, informe a chave de novo.',
+        );
+      }
+    }
     const valores: Array<[(typeof P)[keyof typeof P], string]> = [
       [P.ativo, String(dados.ativo)],
       [P.provedor, dados.provedor],
@@ -739,6 +753,10 @@ export class GeocodificacaoService {
       url.searchParams.set('city', municipio);
       url.searchParams.set('state', uf);
     }
+    const recusa = await motivoUrlNaoPublica(url.toString());
+    if (recusa) {
+      return { tipo: 'erro', fatal: true, mensagem: `Nominatim: ${recusa}` };
+    }
     await aguardarVezNominatim();
     try {
       const resposta = await fetch(url, {
@@ -795,6 +813,11 @@ export class GeocodificacaoService {
     url.searchParams.set('components', opcoes.components ?? 'country:BR');
     url.searchParams.set('region', 'br');
     url.searchParams.set('language', 'pt-BR');
+    // A chave vai na URL: endereço interno ou de terceiro não recebe a chamada.
+    const recusa = await motivoUrlNaoPublica(cfg.url);
+    if (recusa) {
+      return { tipo: 'erro', fatal: true, mensagem: `Geocoding: ${recusa}` };
+    }
     try {
       const resposta = await fetch(url, { signal: AbortSignal.timeout(8_000) });
       const corpo: unknown = await resposta.json().catch(() => null);

@@ -38,6 +38,41 @@ export const ROTAS_NAO_CONFIGURADA =
 export const GEO_OSRM_URL_PADRAO = "https://router.project-osrm.org";
 
 /**
+ * Endereço de serviço externo que o servidor chama (SEC-20): só https e só
+ * host público. Recusa nome sem ponto (nome de container: `minio`, `postgres`),
+ * `localhost`, `.local`/`.internal`, IP de rede privada/reservada e IPv6
+ * literal — senão um administrador de empresa faria a API sondar a rede
+ * interna da plataforma. A API confere de novo na hora da chamada, com o IP
+ * resolvido (`garantirUrlPublica`).
+ */
+export function urlHttpsPublica(endereco: string): boolean {
+  const m = /^https:\/\/([a-z0-9.-]+)(:\d{1,5})?(\/[^\s]*)?$/i.exec(endereco.trim());
+  if (!m) return false;
+  const host = m[1].toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".")) return false;
+  if (/(^|\.)(localhost|local|internal|lan|home|corp|intranet)$/.test(host)) return false;
+  if (/^[0-9.]+$/.test(host)) return !ipv4Reservado(host);
+  return true;
+}
+
+/** IPv4 de rede privada, loopback, link-local, CGNAT ou reservado. */
+export function ipv4Reservado(ip: string): boolean {
+  const p = ip.split(".").map(Number);
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = p;
+  return (
+    a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19))
+  );
+}
+
+const MENSAGEM_URL_PUBLICA = "Informe um endereço https público (rede interna não é aceita)";
+
+/**
  * Quem calculou a rota. Não existe rota em linha reta (30/11/2026): sem o
  * caminho pelas ruas não há rota — o motor fora do ar vira erro na tela.
  */
@@ -59,6 +94,7 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
     .trim()
     .url("Informe uma URL válida")
     .max(300)
+    .refine(urlHttpsPublica, MENSAGEM_URL_PUBLICA)
     .default(GEO_NOMINATIM_URL_PADRAO)
     .describe("GEO_NOMINATIM_URL — endereço do serviço Nominatim"),
   url: z
@@ -66,6 +102,7 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
     .trim()
     .url("Informe uma URL válida")
     .max(300)
+    .refine(urlHttpsPublica, MENSAGEM_URL_PUBLICA)
     .describe("GEO_URL — endereço da Geocoding API"),
   chave: z
     .string()
@@ -90,6 +127,7 @@ export const geocodificacaoConfiguracaoUpdateSchema = z.object({
     .trim()
     .url("Informe uma URL válida")
     .max(300)
+    .refine(urlHttpsPublica, MENSAGEM_URL_PUBLICA)
     .default(GEO_OSRM_URL_PADRAO)
     .describe("GEO_OSRM_URL — endereço do servidor OSRM"),
   navegarGoogle: z

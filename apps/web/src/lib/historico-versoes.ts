@@ -50,6 +50,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Aviso no celular: o sistema só aceita assinaturas dos serviços de notificação dos próprios navegadores.",
       },
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Administração > Geolocalização: os endereços dos serviços de mapa e de rotas precisam ser https públicos, e trocar o endereço da busca de coordenadas exige informar a chave de novo.",
+      },
     ],
   },
   {
