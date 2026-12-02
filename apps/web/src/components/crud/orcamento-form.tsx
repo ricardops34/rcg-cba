@@ -39,6 +39,7 @@ import {
   inputParaDataCivil as inputToDate,
 } from "@/lib/data";
 import { regraDescontoLabel } from "@/lib/regra-desconto";
+import { tratarErroErp } from "@/lib/erro-erp";
 import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import {
@@ -562,7 +563,7 @@ function compararMix(
  * cheia (`OrcamentoForm`) quanto na cortina lateral (`OrcamentoSheet`, aberta
  * sobre a cortina dos orçamentos do cliente, na Posição de Cliente).
  */
-const TEXTO_ADVERTENCIAS = "Pontos de atenção do orçamento: situação do cliente (títulos vencidos, cadastro bloqueado), desconto no limite da regra e situação de estoque (sem saldo, saldo menor que a quantidade pedida ou saldo prestes a zerar). Salvar continua liberado em todos os casos; só o desconto igual ou acima do máximo trava a proposta em PDF e a efetivação, até haver autorização.";
+const TEXTO_ADVERTENCIAS = "Pontos de atenção do orçamento: situação do cliente (títulos vencidos, cadastro bloqueado), desconto no limite da regra e situação de estoque (sem saldo, saldo menor que a quantidade pedida ou saldo prestes a zerar). Salvar continua liberado em todos os casos. O desconto igual ou acima do máximo trava a proposta em PDF e a efetivação até haver autorização; o total abaixo do valor mínimo da condição de pagamento trava PDF, envio ao cliente e efetivação até ser corrigido.";
 
 /** Os ícones da escala de desconto — a mesma cor que aparece no ícone de cada linha da aba Itens. */
 function LegendaDescontos() {
@@ -1129,8 +1130,9 @@ export function OrcamentoFormContent({
   );
 
   // Acréscimo financeiro da condição de pagamento soma sobre o total dos
-  // itens; valor mínimo só vira aviso, não bloqueia salvar (decisão do
-  // usuário, 2026-11-19).
+  // itens. Valor mínimo: salvar continua liberado, com advertência (decisão
+  // do usuário, 2026-11-19); PDF, envio ao cliente e efetivação ficam travados
+  // (2026-12-02) — o servidor recusa de todo jeito (valor-minimo-condicao.ts).
   const condicaoSelecionadaId = form.watch("condicaoPagamentoId");
   const condicaoSelecionada = opcoesCondicaoComCliente.find(
     (c) => c.id === condicaoSelecionadaId,
@@ -1219,9 +1221,12 @@ export function OrcamentoFormContent({
     });
   }
 
+  const textoAbaixoDoMinimo = `Total de ${moeda(totalComAcrescimo)} abaixo do mínimo de ${moeda(condicaoSelecionada?.valorMinimo)} da condição de pagamento. Pode salvar, mas PDF, envio ao cliente e efetivação ficam bloqueados até o total alcançar o mínimo ou a condição ser trocada.`;
+
   const totalAdvertencias =
     linhasCalculadas.reduce((n, l) => n + l.advertencias.length, 0) +
-    advertenciasDoCliente.length;
+    advertenciasDoCliente.length +
+    (abaixoDoMinimo ? 1 : 0);
 
   /**
    * Situação do cliente nos títulos em aberto, no mesmo código de cores da
@@ -1356,6 +1361,10 @@ export function OrcamentoFormContent({
       toast.error(
         "Desconto igual ou acima do máximo da regra — é preciso autorizar antes de gerar o PDF",
       );
+      return;
+    }
+    if (abaixoDoMinimo) {
+      toast.error("Total abaixo do valor mínimo da condição de pagamento — não é possível gerar o PDF");
       return;
     }
     setGerandoPdf(true);
@@ -1679,6 +1688,7 @@ export function OrcamentoFormContent({
       // cache anterior.
       void queryClient.invalidateQueries({ queryKey: ["atividades"] });
       toast.success(registro ? "Orçamento atualizado" : "Orçamento cadastrado");
+      if (abaixoDoMinimo) toast.warning(textoAbaixoDoMinimo, { duration: 10000 });
       // Desconto acima do máximo ainda sem pedido: já oferece o pedido de
       // liberação aqui, em vez de o vendedor ter de voltar ao orçamento para
       // justificar. Quem pode autorizar não precisa pedir; recusado também
@@ -2221,12 +2231,21 @@ export function OrcamentoFormContent({
                         value={s.value}
                         // Efetivar exige a autorização do desconto; o servidor
                         // recusa de todo jeito, aqui a opção nem fica clicável.
-                        disabled={s.value === "aprovado" && travadoPorDesconto}
+                        // Abaixo do mínimo da condição, nem efetivar nem marcar
+                        // como enviado (o que já estava enviado continua).
+                        disabled={
+                          (s.value === "aprovado" && (travadoPorDesconto || abaixoDoMinimo)) ||
+                          (s.value === "enviado" &&
+                            abaixoDoMinimo &&
+                            registro?.status !== "enviado")
+                        }
                       >
                         {s.label}
-                        {s.value === "aprovado" && travadoPorDesconto
-                          ? " (requer autorização)"
-                          : ""}
+                        {(s.value === "aprovado" || s.value === "enviado") && abaixoDoMinimo
+                          ? " (abaixo do mínimo)"
+                          : s.value === "aprovado" && travadoPorDesconto
+                            ? " (requer autorização)"
+                            : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2310,9 +2329,9 @@ export function OrcamentoFormContent({
                 <div className="text-lg font-semibold">{moeda(totalCalculado)}</div>
               )}
               {abaixoDoMinimo && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
-                  <TriangleAlert className="size-3.5 shrink-0" />
-                  Total abaixo do valor mínimo da condição ({moeda(condicaoSelecionada?.valorMinimo)}).
+                <p className="mt-1 flex items-start gap-1.5 text-xs text-destructive">
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                  {textoAbaixoDoMinimo}
                 </p>
               )}
             </Field>
@@ -2675,6 +2694,20 @@ export function OrcamentoFormContent({
                     <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
                       Nenhuma advertência neste orçamento.
                     </p>
+                  )}
+
+                  {abaixoDoMinimo && (
+                    <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2.5">
+                      <p className="text-sm font-medium">Condição de pagamento</p>
+                      <ul className="space-y-1.5">
+                        <AdvertenciaLinha
+                          titulo="Total abaixo do valor mínimo"
+                          detalhe={textoAbaixoDoMinimo}
+                          corTitulo="text-destructive"
+                          corIcone="text-destructive"
+                        />
+                      </ul>
+                    </div>
                   )}
 
                   {/* Advertências do cliente (títulos vencidos, bloqueio) vêm
@@ -3108,9 +3141,24 @@ export function OrcamentoFormContent({
                       Motivo da recusa no ERP
                       {registro.erroIntegracaoEm ? ` (${dataHoraBr(registro.erroIntegracaoEm)})` : ""}
                     </FieldLabel>
-                    <p className="whitespace-pre-wrap rounded-lg border px-3 py-2 text-sm">
-                      {registro.erroIntegracao}
-                    </p>
+                    {(() => {
+                      const erro = tratarErroErp(registro.erroIntegracao);
+                      return (
+                        <div className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+                          <p className="font-medium text-destructive">{erro.resumo}</p>
+                          {erro.acao && <p>{erro.acao}</p>}
+                          {/* O texto cru fica à mão para o suporte do ERP. */}
+                          {(erro.acao || erro.resumo !== erro.original) && (
+                            <details className="text-xs text-muted-foreground">
+                              <summary className="cursor-pointer">
+                                Retorno completo do ERP{erro.codigo ? ` (${erro.codigo})` : ""}
+                              </summary>
+                              <p className="mt-1 whitespace-pre-wrap break-words">{erro.original}</p>
+                            </details>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </Field>
                 )}
 
@@ -3207,11 +3255,13 @@ export function OrcamentoFormContent({
               type="button"
               variant="outline"
               className="col-span-2 sm:col-span-1 sm:mr-auto"
-              disabled={gerandoPdf || travadoPorDesconto}
+              disabled={gerandoPdf || travadoPorDesconto || abaixoDoMinimo}
               title={
                 travadoPorDesconto
                   ? "Desconto igual ou acima do máximo da regra — autorize antes de gerar o PDF"
-                  : undefined
+                  : abaixoDoMinimo
+                    ? "Total abaixo do valor mínimo da condição de pagamento"
+                    : undefined
               }
               onClick={() => void baixarPdf()}
             >

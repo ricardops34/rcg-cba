@@ -22,6 +22,9 @@ function montar(opcoes: {
   link?: Record<string, unknown> | null;
   jaDecidido?: boolean;
   base?: string | null;
+  /** Subtotal 100; a condição tem este mínimo (e o acréscimo, se houver). */
+  minimo?: number;
+  acrescimo?: number;
 }) {
   const base = opcoes.base ?? null;
   const orc = {
@@ -51,6 +54,13 @@ function montar(opcoes: {
     orcamento: {
       findFirst: jest.fn().mockResolvedValue(orc),
       findFirstOrThrow: jest.fn().mockResolvedValue(orc),
+      findUnique: jest.fn().mockResolvedValue({
+        vlrTotal: 100,
+        condicaoPagamento: {
+          valorMinimo: opcoes.minimo ?? null,
+          acrescimoFinanceiro: opcoes.acrescimo ?? null,
+        },
+      }),
       update: jest.fn().mockResolvedValue(orc),
       updateMany: jest
         .fn()
@@ -144,6 +154,21 @@ describe('OrcamentoLinkService — gerar', () => {
     },
   );
 
+  it('total abaixo do mínimo da condição não gera link', async () => {
+    const { servico, tx } = montar({ minimo: 150 });
+    await expect(servico.gerar(EMPRESA, usuario, 'o1')).rejects.toThrow(
+      /abaixo do valor mínimo/,
+    );
+    expect(tx.orcamentoLink.create).not.toHaveBeenCalled();
+  });
+
+  it('o acréscimo da condição conta para alcançar o mínimo', async () => {
+    // 100 + 10% = 110 ≥ 105
+    const { servico, tx } = montar({ minimo: 105, acrescimo: 10 });
+    await servico.gerar(EMPRESA, usuario, 'o1');
+    expect(tx.orcamentoLink.create).toHaveBeenCalled();
+  });
+
   it('orçamento vencido e sem itens não geram link', async () => {
     await expect(
       montar({ dataValidade: ONTEM }).servico.gerar(EMPRESA, usuario, 'o1'),
@@ -172,6 +197,14 @@ describe('OrcamentoLinkService — decidir', () => {
         }),
       }),
     );
+  });
+
+  it('total abaixo do mínimo: o cliente não aprova pelo link', async () => {
+    const { servico, tx } = montar({ minimo: 150 });
+    await expect(
+      servico.decidir(TOKEN, 'aprovado', undefined, origem),
+    ).rejects.toThrow(ConflictException);
+    expect(tx.orcamento.updateMany).not.toHaveBeenCalled();
   });
 
   it('segunda resposta (corrida) é recusada', async () => {

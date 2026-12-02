@@ -26,6 +26,7 @@ describe('PortalClienteService', () => {
     const tx = {
       orcamento: {
         findFirst: jest.fn().mockResolvedValue(atual),
+        findUnique: jest.fn().mockResolvedValue({ vlrTotal: 100, condicaoPagamento: null }),
         update: jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...atual, ...data })),
       },
       atividade: { create: jest.fn().mockResolvedValue({ id: 'atividade-1' }) },
@@ -47,6 +48,30 @@ describe('PortalClienteService', () => {
       }),
     );
     expect(tx.atividade.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('não permite aprovar orçamento abaixo do valor mínimo da condição', async () => {
+    const tx = {
+      orcamento: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'orcamento-1',
+          status: 'enviado',
+          dataValidade: null,
+        }),
+        findUnique: jest.fn().mockResolvedValue({
+          vlrTotal: 100,
+          condicaoPagamento: { valorMinimo: 150, acrescimoFinanceiro: null },
+        }),
+        update: jest.fn(),
+      },
+    };
+    const prisma = { withTenant: jest.fn((_empresaId, callback) => callback(tx)) };
+    const service = new PortalClienteService(prisma as never);
+
+    await expect(service.decidirOrcamento(user, 'orcamento-1', 'aprovado')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(tx.orcamento.update).not.toHaveBeenCalled();
   });
 
   it('não permite aprovar orçamento que não esteja enviado', async () => {

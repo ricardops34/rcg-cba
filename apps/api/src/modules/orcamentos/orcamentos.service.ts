@@ -67,6 +67,7 @@ import {
   itensMudaram,
 } from './orcamento-alterado';
 import { resolverTabelaDoOrcamento } from './resolver-tabela-do-orcamento';
+import { garantirValorMinimoCondicao } from './valor-minimo-condicao';
 import { montarOrcamentoPdf } from './orcamento-pdf';
 import { proximoNumeroOrcamento } from './proximo-numero-orcamento';
 import {
@@ -1013,6 +1014,18 @@ export class OrcamentosService {
         );
       }
 
+      // Abaixo do mínimo da condição grava (é advertência), mas não nasce
+      // efetivado nem enviado ao cliente.
+      if (orcamento.status === 'aprovado' || orcamento.status === 'enviado') {
+        await garantirValorMinimoCondicao(
+          tx,
+          orcamento.id,
+          orcamento.status === 'aprovado'
+            ? 'não é possível efetivar'
+            : 'não é possível enviar ao cliente',
+        );
+      }
+
       if (header.dataRetorno) {
         await criarAtividadeRetorno(tx, empresaId, user.id, {
           orcamentoId: orcamento.id,
@@ -1311,6 +1324,22 @@ export class OrcamentosService {
         throw new ConflictException(
           'Orçamento com desconto igual ou acima do máximo da regra — ' +
             'solicite a autorização de desconto antes de efetivar',
+        );
+      }
+
+      // Valor mínimo da condição: salvar abaixo dele é permitido (advertência),
+      // efetivar ou passar a "enviado" não. Conferido depois da gravação — vale
+      // o total como ficou.
+      if (
+        header.status === 'aprovado' ||
+        (header.status === 'enviado' && orcamento.status !== 'enviado')
+      ) {
+        await garantirValorMinimoCondicao(
+          tx,
+          id,
+          header.status === 'aprovado'
+            ? 'não é possível efetivar'
+            : 'não é possível enviar ao cliente',
         );
       }
 
@@ -1671,6 +1700,7 @@ export class OrcamentosService {
             'solicite a autorização de desconto antes de gerar o PDF',
         );
       }
+      await garantirValorMinimoCondicao(tx, id, 'não é possível gerar o PDF');
 
       const orcamento = await tx.orcamento.findFirstOrThrow({
         where: { id },

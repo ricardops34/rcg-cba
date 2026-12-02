@@ -20,6 +20,7 @@ import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-fil
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
+import { tratarErroErp } from "@/lib/erro-erp";
 import {
   useVendedoresEscopo,
   vendedorFiltroLabel,
@@ -137,7 +138,7 @@ function integracaoIndicador(o: Orcamento) {
   if (o.comQuebra) legenda += " — com quebra";
   if (o.codigoErp) legenda += ` (pedido ${o.codigoErp})`;
   if (situacao === "erro_integracao" && o.erroIntegracao) {
-    legenda += `: ${o.erroIntegracao}`;
+    legenda += `: ${tratarErroErp(o.erroIntegracao).resumo}`;
   }
   return { icone: visual.icone, cor: visual.cor, legenda };
 }

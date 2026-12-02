@@ -20,6 +20,10 @@ import {
   orcamentoExigeAutorizacao,
   registrarAtividadeOrcamento,
 } from './registrar-atividade-orcamento';
+import {
+  garantirValorMinimoCondicao,
+  orcamentoAbaixoDoMinimo,
+} from './valor-minimo-condicao';
 
 export type DecisaoLink = 'aprovado' | 'recusado';
 
@@ -112,6 +116,11 @@ export class OrcamentoLinkService {
             'solicite a autorização de desconto antes de gerar o link',
         );
       }
+      await garantirValorMinimoCondicao(
+        tx,
+        orcamentoId,
+        'não é possível gerar o link',
+      );
 
       const existente = await this.linkAtivo(tx, empresaId, orcamentoId);
       if (existente) return existente;
@@ -321,6 +330,8 @@ export class OrcamentoLinkService {
     ) {
       return 'pendente';
     }
+    // Total abaixo do mínimo da condição: o cliente não aprova.
+    if (await orcamentoAbaixoDoMinimo(tx, orc.id)) return 'pendente';
     return 'aberto';
   }
 
