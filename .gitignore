@@ -39,3 +39,10 @@ docs/integracao/windows/publish/
 # Reversa
 #.reversa/config.user.toml
 #_reversa_sdd/
+
+# Propostas comerciais e documentos gerados localmente
+proposta_comercial*.pdf
+
+# Stack do ambiente de demonstração (não vai para o git)
+docker/stack.bjsoft.prod.yml
+docker/stack.rcg.prod.yml
