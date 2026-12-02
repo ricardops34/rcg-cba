@@ -1,9 +1,15 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  type OnModuleInit,
 } from '@nestjs/common';
+import {
+  abrirParametro,
+  cifrarParametro,
+} from '../parametros/parametros-cripto';
 import {
   PrismaService,
   type TenantTx,
@@ -60,8 +66,18 @@ type LinkRow = {
  * a transação do tenant certo. Quem adivinhar a empresa ainda precisa dos 32
  * bytes aleatórios.
  */
+/**
+ * SEC-14: no banco fica o SHA-256 do token, não o token. Quem lê a tabela não
+ * usa o link; a rota pública procura pelo hash do que recebeu.
+ */
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 @Injectable()
-export class OrcamentoLinkService {
+export class OrcamentoLinkService implements OnModuleInit {
+  private readonly logger = new Logger(OrcamentoLinkService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametros: ParametrosService,
@@ -130,7 +146,8 @@ export class OrcamentoLinkService {
         data: {
           empresaId,
           orcamentoId,
-          token,
+          token: hashToken(token),
+          tokenCifrado: cifrarParametro(token),
           expiraEm: orc.dataValidade,
           createdBy: user.id,
         },
@@ -296,12 +313,70 @@ export class OrcamentoLinkService {
       throw new NotFoundException('Link inválido');
     }
     return this.prisma.withTenant(empresaId, async (tx) => {
-      const link = await tx.orcamentoLink.findUnique({ where: { token } });
+      let link = await tx.orcamentoLink.findUnique({
+        where: { token: hashToken(token) },
+      });
+      if (!link) {
+        // Link de antes do SEC-14, ainda com o token em claro: vale, e é
+        // convertido agora (sem a chave mestra, segue como está).
+        link = await tx.orcamentoLink.findUnique({ where: { token } });
+        if (link && !link.tokenCifrado) await this.converter(tx, link);
+      }
       if (!link || link.empresaId !== empresaId) {
         throw new NotFoundException('Link inválido');
       }
       return fn(tx, link);
     });
+  }
+
+  /**
+   * SEC-14: troca o token em claro de um link antigo pelo hash + cifrado. Sem
+   * PARAMETROS_CRYPTO_KEY não converte (e o link segue funcionando como antes).
+   */
+  private async converter(
+    tx: TenantTx,
+    link: { id: string; token: string },
+  ): Promise<boolean> {
+    let cifrado: string;
+    try {
+      cifrado = cifrarParametro(link.token);
+    } catch {
+      return false;
+    }
+    await tx.orcamentoLink.update({
+      where: { id: link.id },
+      data: { token: hashToken(link.token), tokenCifrado: cifrado },
+    });
+    return true;
+  }
+
+  /** Converte, na subida, os links antigos que ainda guardam o token em claro. */
+  async onModuleInit() {
+    try {
+      const empresas = await this.prisma.empresa.findMany({
+        where: { deletedAt: null },
+        select: { id: true },
+      });
+      let convertidos = 0;
+      for (const { id } of empresas) {
+        convertidos += await this.prisma.withTenant(id, async (tx) => {
+          const legados = await tx.orcamentoLink.findMany({
+            where: { empresaId: id, tokenCifrado: null },
+            select: { id: true, token: true },
+          });
+          let n = 0;
+          for (const l of legados) if (await this.converter(tx, l)) n++;
+          return n;
+        });
+      }
+      if (convertidos > 0) {
+        this.logger.log(
+          `SEC-14: ${convertidos} link(s) de orçamento convertidos para hash + cifra`,
+        );
+      }
+    } catch (erro) {
+      this.logger.error(`Falha ao converter links de orçamento: ${erro}`);
+    }
   }
 
   private async situacao(
@@ -348,14 +423,17 @@ export class OrcamentoLinkService {
       where: { empresaId, orcamentoId, revogadoEm: null },
       orderBy: { createdAt: 'desc' },
     });
-    return link
-      ? {
-          token: link.token,
-          url: await this.montarUrl(empresaId, link.token, tx),
-          expiraEm: link.expiraEm,
-          usadoEm: link.usadoEm,
-        }
-      : null;
+    if (!link) return null;
+    // Token legível só para quem pode ver o orçamento; no banco fica o hash.
+    const token = link.tokenCifrado
+      ? abrirParametro(link.tokenCifrado)
+      : link.token;
+    return {
+      token,
+      url: await this.montarUrl(empresaId, token, tx),
+      expiraEm: link.expiraEm,
+      usadoEm: link.usadoEm,
+    };
   }
 
   /**

@@ -4464,7 +4464,10 @@ model OrcamentoLink {
   id          String    @id @default(uuid())
   empresaId   String
   orcamentoId String
-  token       String    @unique
+  /// SHA-256 do token (SEC-14); links antigos guardam o token em claro até a conversão.
+  token        String    @unique
+  /// Token cifrado (PARAMETROS_CRYPTO_KEY), para recopiar o link.
+  tokenCifrado String?
   expiraEm    DateTime? @db.Date
   revogadoEm  DateTime?
   usadoEm     DateTime?

@@ -1,11 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment -- matchers do jest devolvem any */
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { OrcamentoLinkService } from './orcamento-link.service';
+import { OrcamentoLinkService, hashToken } from './orcamento-link.service';
+import { abrirParametro } from '../parametros/parametros-cripto';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 jest.mock('../../common/escopo/escopo-vendedores', () => ({
   resolverEscopoOrcamentos: jest.fn().mockResolvedValue(null),
 }));
+
+process.env.PARAMETROS_CRYPTO_KEY ??= Buffer.alloc(32, 5).toString('base64');
 
 const EMPRESA = '7f8226bb-7076-4c08-92f3-0693333d618e';
 const TOKEN = `${EMPRESA}.abc`;
@@ -254,5 +257,52 @@ describe('OrcamentoLinkService — decidir', () => {
         origem,
       ),
     ).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('OrcamentoLinkService — token guardado sem estar em claro (SEC-14)', () => {
+  it('grava o hash e o token cifrado; o vendedor recebe o token legível', async () => {
+    const { servico, tx } = montar({});
+    const r = await servico.gerar(EMPRESA, usuario, 'o1');
+    const dados = (
+      (tx.orcamentoLink.create.mock.calls as unknown[][])[0][0] as {
+        data: { token: string; tokenCifrado: string };
+      }
+    ).data;
+    expect(dados.token).toBe(hashToken(r.token));
+    expect(dados.token).not.toContain(EMPRESA);
+    expect(abrirParametro(dados.tokenCifrado)).toBe(r.token);
+  });
+
+  it('a rota pública procura pelo hash do token recebido', async () => {
+    const { servico, tx } = montar({});
+    await servico.ver(TOKEN).catch(() => undefined);
+    expect(tx.orcamentoLink.findUnique).toHaveBeenCalledWith({
+      where: { token: hashToken(TOKEN) },
+    });
+  });
+
+  it('link antigo (token em claro) continua valendo e é convertido', async () => {
+    const { servico, tx } = montar({});
+    const antigo = {
+      id: 'l1',
+      empresaId: EMPRESA,
+      orcamentoId: 'o1',
+      revogadoEm: null,
+      token: TOKEN,
+      tokenCifrado: null,
+    };
+    tx.orcamentoLink.findUnique.mockReset();
+    tx.orcamentoLink.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(antigo);
+    await servico.ver(TOKEN).catch(() => undefined);
+    const conversao = (
+      tx.orcamentoLink.update.mock.calls as unknown[][]
+    )[0][0] as {
+      data: { token: string; tokenCifrado: string };
+    };
+    expect(conversao.data.token).toBe(hashToken(TOKEN));
+    expect(abrirParametro(conversao.data.tokenCifrado)).toBe(TOKEN);
   });
 });

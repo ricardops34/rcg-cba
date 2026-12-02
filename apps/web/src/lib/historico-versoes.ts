@@ -45,6 +45,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
           "Nova rodada de atualização de segurança dos componentes do sistema, incluindo a biblioteca de validação dos formulários.",
       },
       {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Link de aprovação do orçamento: o código do link passa a ficar protegido no banco de dados. Os links já enviados aos clientes continuam funcionando.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Sistema",
         texto:

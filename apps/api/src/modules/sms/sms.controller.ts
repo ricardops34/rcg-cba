@@ -17,7 +17,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { SkipThrottle } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import {
   ENVIO_SMS_RESULTADO_EXAMPLE,
@@ -239,7 +239,10 @@ export class SmsController {
  * não repetir à toa.
  */
 @ApiTags('sms')
-@SkipThrottle()
+// SEC-16: limite por IP folgado — a iAgente manda uma confirmação por SMS
+// enviado e pode vir em rajada (aviso de vencimento em lote); o teto só
+// barra volume anormal. O global (200/min) cortaria a rajada legítima.
+@Throttle({ default: { limit: 1200, ttl: 60_000 } })
 @Controller('sms/webhook')
 export class SmsWebhookController {
   constructor(private readonly webhook: SmsWebhookService) {}

@@ -1019,7 +1019,9 @@ com `mail.rcgdist.com.br`, que aceita os dois).
 ### Pré-requisito: `PARAMETROS_CRYPTO_KEY` **[escrito em 2026-10-15, não rodado na VPS]**
 
 Desde 2026-10-15, `SMTP_SENHA` e `SMS_TOKEN` (todo parâmetro de tipo `senha`)
-ficam **cifrados** no banco, com chave própria. Antes do deploy que traz isso,
+ficam **cifrados** no banco, com chave própria. Desde 2026-12-02 (SEC-14) a
+mesma chave cifra o token do **link de aprovação do orçamento**: sem ela,
+**gerar link é recusado** (os já enviados seguem abrindo). Antes do deploy que traz isso,
 na stack principal (Stacks → rcgcba → Env), definir:
 
 ```bash
