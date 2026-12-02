@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, ImageIcon, Info, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, History, ImageIcon, Info, Sparkles } from "lucide-react";
 import { AJUDAS_ROTINAS } from "@/lib/ajuda-rotinas";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -100,6 +100,22 @@ export default function CentralAjudaPage() {
                   Visão geral do sistema
                 </Badge>
               </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/ajuda/versoes">
+          <Card className="group h-full transition-all hover:border-primary/40 hover:shadow-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between gap-3 text-base">
+                <span>Histórico de versões</span>
+                <History className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Novidades, melhorias e correções de cada atualização da plataforma.
+              </p>
             </CardContent>
           </Card>
         </Link>

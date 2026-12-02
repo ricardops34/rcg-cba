@@ -134,6 +134,26 @@ try {
 
     # Tag de versao alem de latest: permite voltar a imagem anterior (rollback).
     $versao = Get-Date -Format "yyyy.MM.dd-HHmm"
+
+    # Historico de versoes: o bloco `versao: "a-publicar"` recebe a tag antes do
+    # build (a imagem web sai com as notas carimbadas); o commit so acontece se a
+    # publicacao terminar, e em caso de falha o arquivo volta ao texto original.
+    # Build local (-BuildOnly) e alvos sem a aplicacao (scripts/receita) nao carimbam.
+    $script:notasPath = Join-Path $PSScriptRoot "apps\web\src\lib\historico-versoes.ts"
+    $script:notasOriginal = $null
+    if (-not $BuildOnly -and $Target -in @("all", "api", "web")) {
+        $texto = [IO.File]::ReadAllText($script:notasPath)
+        $regexMarcador = [regex]'(?m)^(\s*)versao: "a-publicar",'
+        if ($regexMarcador.IsMatch($texto)) {
+            $script:notasOriginal = $texto
+            $carimbado = $regexMarcador.Replace($texto, "`${1}versao: `"$versao`",", 1)
+            [IO.File]::WriteAllText($script:notasPath, $carimbado, [Text.UTF8Encoding]::new($false))
+            Write-Host "Historico de versoes: notas pendentes carimbadas como $versao." -ForegroundColor Green
+        }
+        else {
+            Write-Host "Historico de versoes: nenhuma nota pendente para esta publicacao." -ForegroundColor Yellow
+        }
+    }
     # Transicao do nome: publica no nome novo (plataforma-*) e no antigo (rcgcba-*).
     # A stack ainda aponta para o antigo ate a troca ser validada; ver
     # docs/planos/2026-10-27-imagens-docker-nome-e-privacidade.md.
@@ -195,8 +215,20 @@ try {
         Write-Host " Sucesso! Imagens publicadas (versao $versao)." -ForegroundColor Green
     }
     Write-Host "=========================================" -ForegroundColor Cyan
+
+    if ($script:notasOriginal) {
+        $script:notasOriginal = $null
+        & git -C $PSScriptRoot commit -q -m "Notas da versao $versao" -- "apps/web/src/lib/historico-versoes.ts"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Aviso: as notas foram carimbadas como $versao, mas o commit falhou; faca o commit de historico-versoes.ts a mao." -ForegroundColor Yellow
+        }
+    }
 }
 catch {
+    # Publicacao incompleta: as notas voltam a "a-publicar" para a proxima.
+    if ($script:notasOriginal) {
+        [IO.File]::WriteAllText($script:notasPath, $script:notasOriginal, [Text.UTF8Encoding]::new($false))
+    }
     Write-Host "`n$($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }

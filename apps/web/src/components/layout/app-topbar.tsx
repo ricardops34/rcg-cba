@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import {
   Check,
   CirclePlay,
   HelpCircle,
+  History,
   Info,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/tooltip";
 import { ajudaPorRota } from "@/lib/ajuda-rotinas";
 import { VERSAO_APP } from "@/lib/versao";
+import { EVENTO_NOVIDADES_VISTAS, haNovidadeNaoVista } from "@/lib/historico-versoes";
 import { useTour } from "@/components/tour/tour-provider";
 
 export function AppTopbar({
@@ -59,6 +61,14 @@ export function AppTopbar({
   const { iniciarTourAtual, tourDisponivel } = useTour();
   const [searchOpen, setSearchOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  // Lido do navegador depois de montar (localStorage não existe no servidor).
+  const [novidade, setNovidade] = useState(false);
+  useEffect(() => {
+    const atualizar = () => setNovidade(haNovidadeNaoVista());
+    atualizar();
+    window.addEventListener(EVENTO_NOVIDADES_VISTAS, atualizar);
+    return () => window.removeEventListener(EVENTO_NOVIDADES_VISTAS, atualizar);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -210,8 +220,8 @@ export function AppTopbar({
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full"
-              aria-label="Conta"
+              className="relative rounded-full"
+              aria-label={novidade ? "Conta — há novidades na versão" : "Conta"}
               data-tour="conta"
             >
               <Avatar className="size-8 ring-2 ring-background">
@@ -220,6 +230,12 @@ export function AppTopbar({
                   {user ? initials(user.nome) : "?"}
                 </AvatarFallback>
               </Avatar>
+              {novidade && (
+                <span
+                  className="absolute right-0.5 top-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
+                  aria-hidden
+                />
+              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={8} className="w-80 max-w-[calc(100vw-1rem)] rounded-xl p-2">
@@ -302,10 +318,20 @@ export function AppTopbar({
               Sair
             </DropdownMenuItem>
             {/* Versão à vista para o usuário informar ao suporte qual
-                publicação está usando (é a tag da imagem; ver lib/versao). */}
-            <p className="px-2 pt-2 text-center text-[11px] text-muted-foreground">
+                publicação está usando (é a tag da imagem; ver lib/versao).
+                Leva ao histórico; o selo marca versão nova ainda não aberta. */}
+            <DropdownMenuItem
+              className="mt-1 justify-center gap-2 py-1.5 text-[11px] text-muted-foreground"
+              onClick={() => router.push("/ajuda/versoes")}
+            >
+              <History className="size-3.5" />
               Versão <span className="font-mono">{VERSAO_APP}</span>
-            </p>
+              {novidade && (
+                <span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-medium text-primary-foreground">
+                  Novidades
+                </span>
+              )}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -1,0 +1,98 @@
+/**
+ * Histórico de versões: o que cada publicação trouxe, em linguagem de usuário.
+ *
+ * Como manter:
+ * - Cada entrega acrescenta notas no bloco `versao: "a-publicar"` do topo
+ *   (crie o bloco se não houver). Texto para quem usa a tela, não para quem
+ *   programa — e sem nome de cliente, ERP ou marca: a imagem é a mesma para
+ *   todos os clientes.
+ * - O publish.ps1 troca `versao: "a-publicar"` pela tag da imagem
+ *   (`yyyy.MM.dd-HHmm`) antes do build e faz o commit das notas. Não edite a
+ *   linha do marcador à mão: o script procura exatamente esse texto.
+ * - Mais recente primeiro.
+ */
+
+export type TipoNota = "novidade" | "melhoria" | "correcao";
+
+export interface NotaVersao {
+  tipo: TipoNota;
+  /** Área do sistema, como aparece no menu (Orçamentos, Dashboard...). */
+  modulo: string;
+  texto: string;
+}
+
+export interface VersaoPublicada {
+  versao: string;
+  notas: NotaVersao[];
+}
+
+export const VERSAO_A_PUBLICAR = "a-publicar";
+
+export const HISTORICO_VERSOES: VersaoPublicada[] = [
+  {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Sistema",
+        texto:
+          "Histórico de versões: veja o que mudou em cada atualização em Ajuda > Histórico de versões. Um aviso no menu da conta indica quando há novidades.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Sistema",
+        texto:
+          "A versão em uso aparece no menu da conta e na página Sobre o sistema, para facilitar o contato com o suporte.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "Na listagem, o selo Aprovado fica vermelho quando o pedido foi recusado na integração, para destacar o que precisa de correção.",
+      },
+    ],
+  },
+];
+
+/** Versões já publicadas (sem o bloco pendente), mais recente primeiro. */
+export const VERSOES_PUBLICADAS = HISTORICO_VERSOES.filter(
+  (v) => v.versao !== VERSAO_A_PUBLICAR,
+);
+
+/** Data legível a partir da tag `yyyy.MM.dd-HHmm`; null se não for uma tag. */
+export function dataDaVersao(versao: string): string | null {
+  const m = /^(\d{4})\.(\d{2})\.(\d{2})-(\d{2})(\d{2})$/.exec(versao);
+  if (!m) return null;
+  const data = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return data.toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+const CHAVE_VISTA = "plataforma:historico-versoes:vista";
+
+/** Há versão publicada que o usuário ainda não abriu neste navegador? */
+export function haNovidadeNaoVista(): boolean {
+  const ultima = VERSOES_PUBLICADAS[0]?.versao;
+  if (!ultima) return false;
+  try {
+    return localStorage.getItem(CHAVE_VISTA) !== ultima;
+  } catch {
+    return false;
+  }
+}
+
+export const EVENTO_NOVIDADES_VISTAS = "historico-versoes:vistas";
+
+export function marcarNovidadesVistas(): void {
+  const ultima = VERSOES_PUBLICADAS[0]?.versao;
+  if (!ultima) return;
+  try {
+    localStorage.setItem(CHAVE_VISTA, ultima);
+    window.dispatchEvent(new Event(EVENTO_NOVIDADES_VISTAS));
+  } catch {
+    // Navegador sem armazenamento local: o selo apenas não some.
+  }
+}

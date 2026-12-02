@@ -68,7 +68,13 @@ export default function SobrePage() {
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between gap-3">
               <span className="text-muted-foreground">Versão</span>
-              <span className="font-mono font-semibold">{versao}</span>
+              <Link
+                href="/ajuda/versoes"
+                className="font-mono font-semibold text-primary hover:underline"
+                title="Ver o histórico de versões"
+              >
+                {versao}
+              </Link>
             </div>
             <div className="flex justify-between gap-3">
               <span className="text-muted-foreground">Aplicação</span>

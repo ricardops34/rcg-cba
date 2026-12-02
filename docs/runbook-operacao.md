@@ -755,6 +755,15 @@ publica a imagem de seed/migrations (`plataforma-scripts`). A stack lê `API_IMA
 `WEB_IMAGE`; sem elas usa o nome antigo `:latest`. Voltar versão = definir a variável
 com a tag anterior. Os repositórios são **públicos** (decisão de 28/10/2026).
 
+**Versão e histórico de versões (desde 02/12/2026).** A tag de versão também vai
+para o web (`NEXT_PUBLIC_APP_VERSION`) e aparece no menu da conta e em Ajuda >
+Sobre. Com alvo `all`, `api` ou `web` (sem `-BuildOnly`), o script troca o bloco
+`versao: "a-publicar"` de `apps/web/src/lib/historico-versoes.ts` pela tag antes
+do build e, **se a publicação terminar**, faz sozinho o commit
+`Notas da versao <tag>` (só desse arquivo; não faz push). Se falhar, o arquivo
+volta a `a-publicar`. Por isso, antes de publicar, as notas pendentes devem estar
+escritas e o arquivo sem alterações de outra natureza.
+
 O script publica cada imagem **antes** de buildar a próxima — um erro no meio
 deixa o conjunto desalinhado em produção. Rode os builds antes para pegar erros:
 
