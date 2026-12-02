@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "Feriados: os feriados nacionais do ano seguinte passam a ser gerados sozinhos a partir de novembro, para todas as empresas. Os estaduais e municipais continuam sendo cadastrados em Administração > Feriados.",
+      },
+      {
         tipo: "correcao",
         modulo: "Segurança",
         texto:

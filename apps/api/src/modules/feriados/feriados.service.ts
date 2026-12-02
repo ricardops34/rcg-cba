@@ -152,4 +152,37 @@ export class FeriadosService {
     this.horarios.invalidarFeriados(empresaId);
     return { criados: count, existentes: nacionais.length - count };
   }
+
+  /**
+   * Geração automática (varredura): grava os nacionais do ano **só se a
+   * empresa ainda não tem nenhum nacional nele**. Ano já gerado fica como
+   * está, para não trazer de volta um feriado que alguém excluiu de propósito.
+   * Devolve quantos criou (0 quando o ano já estava gerado).
+   */
+  async garantirNacionaisDoAno(empresaId: string, ano: number) {
+    const inicio = paraData(`${ano}-01-01`);
+    const fim = paraData(`${ano + 1}-01-01`);
+    const criados = await this.prisma.withTenant(empresaId, async (tx) => {
+      const existentes = await tx.feriado.count({
+        where: {
+          empresaId,
+          origem: { in: ['nacional_fixo', 'nacional_movel'] },
+          data: { gte: inicio, lt: fim },
+        },
+      });
+      if (existentes > 0) return 0;
+      const { count } = await tx.feriado.createMany({
+        data: feriadosNacionais(ano).map((f) => ({
+          empresaId,
+          data: paraData(f.data),
+          descricao: f.nome,
+          origem: f.origem,
+        })),
+        skipDuplicates: true,
+      });
+      return count;
+    });
+    if (criados > 0) this.horarios.invalidarFeriados(empresaId);
+    return criados;
+  }
 }
