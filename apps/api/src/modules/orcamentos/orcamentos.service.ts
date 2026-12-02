@@ -121,7 +121,17 @@ const SEM_PROSPECT = {
 };
 
 const CLIENTE_SELECT = {
-  select: { id: true, razaoSocial: true, nomeFantasia: true, chave: true },
+  // Endereço vai na listagem para diferenciar clientes de mesmo nome.
+  select: {
+    id: true,
+    razaoSocial: true,
+    nomeFantasia: true,
+    chave: true,
+    endereco: true,
+    bairro: true,
+    municipio: true,
+    uf: true,
+  },
 };
 const VENDEDOR_SELECT = {
   // email/telefone saem no cabeçalho da proposta em PDF (contato do vendedor).

@@ -356,6 +356,11 @@ export const orcamentoSchema = z.object({
       nomeFantasia: z.string().nullable(),
       /** Chave do ERP; nula enquanto o cliente cadastrado na plataforma não chegou lá. */
       chave: z.string().nullable().optional(),
+      /** Endereço: na listagem, diferencia clientes de mesmo nome. */
+      endereco: z.string().nullable().optional(),
+      bairro: z.string().nullable().optional(),
+      municipio: z.string().nullable().optional(),
+      uf: z.string().nullable().optional(),
     })
     .nullable(),
   vendedor: z.object({

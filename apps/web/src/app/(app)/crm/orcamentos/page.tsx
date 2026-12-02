@@ -117,6 +117,18 @@ const dataBr = dataCivilBr;
 // Acompanhamento do pedido no ERP (situacaoIntegracaoOrcamento): só faz
 // sentido depois de aprovado, que é quando o orçamento vai ao ERP. A marca de
 // quebra acompanha a situação na legenda.
+/**
+ * Endereço do cliente numa linha (rua · bairro · cidade/UF), para diferenciar
+ * clientes de mesmo nome na listagem. Sem cadastro, só a praça digitada.
+ */
+function enderecoCliente(o: Orcamento): string {
+  const c = o.cliente;
+  const municipio = c ? c.municipio : o.prospectMunicipio;
+  const uf = c ? c.uf : o.prospectUf;
+  const cidade = [municipio?.trim(), uf?.trim()].filter(Boolean).join("/");
+  return [c?.endereco?.trim(), c?.bairro?.trim(), cidade].filter(Boolean).join(" · ");
+}
+
 function integracaoIndicador(o: Orcamento) {
   const situacao = situacaoIntegracaoOrcamento(o);
   if (situacao === "nao_enviado") return null;
@@ -386,9 +398,14 @@ export default function OrcamentosPage() {
     {
       header: "Cliente",
       cell: (o) => (
-        <span className="text-xs">
-          {o.cliente ? o.cliente.nomeFantasia || o.cliente.razaoSocial : `${o.prospectNome ?? ""} (não cliente)`}
-        </span>
+        <div className="text-xs">
+          <span>
+            {o.cliente ? o.cliente.nomeFantasia || o.cliente.razaoSocial : `${o.prospectNome ?? ""} (não cliente)`}
+          </span>
+          {enderecoCliente(o) ? (
+            <span className="block text-muted-foreground">{enderecoCliente(o)}</span>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -679,6 +696,9 @@ export default function OrcamentosPage() {
                     {o.vendedor.nomeReduzido || o.vendedor.nome}
                     {o.dataValidade ? ` · válido até ${dataBr(o.dataValidade)}` : ""}
                   </p>
+                  {enderecoCliente(o) ? (
+                    <p className="break-words text-xs text-muted-foreground">{enderecoCliente(o)}</p>
+                  ) : null}
                   {o.dataRetorno ? (
                     <p className="text-xs text-muted-foreground">
                       Retorno{" "}
