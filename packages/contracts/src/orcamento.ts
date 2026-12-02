@@ -170,7 +170,10 @@ export const orcamentoItemLinhaSchema = z.object({
     .number()
     .int("A quantidade deve ser um número inteiro")
     .positive("Informe uma quantidade"),
-  vlrUnitario: z.coerce.number().min(0, "Informe o preço unitário"),
+  // Item sem preço não entra em orçamento (decisão do usuário, 01/12/2026).
+  vlrUnitario: z.coerce
+    .number()
+    .positive("Item sem preço não pode entrar no orçamento"),
 });
 
 /**

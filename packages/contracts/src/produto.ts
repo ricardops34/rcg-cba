@@ -139,6 +139,12 @@ export const produtoQuerySchema = paginationQuerySchema.extend({
    * Estoque do orçamento. Usado pelo seletor de produto do orçamento.
    */
   comSaldo: booleanQueryParam,
+  /**
+   * Só produtos com preço maior que zero nesta tabela de preço. O seletor de
+   * produto do orçamento manda a tabela do orçamento: produto sem preço não
+   * entra em orçamento (decisão do usuário, 01/12/2026).
+   */
+  comPrecoNaTabela: z.string().uuid().optional(),
 });
 export type ProdutoQuery = z.infer<typeof produtoQuerySchema>;
 

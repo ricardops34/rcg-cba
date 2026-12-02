@@ -28,6 +28,10 @@ const saldoBr = (n: number) =>
  *
  * `apenasCategoriaAtiva` (orçamento, 17/11/2026): só produto de categoria ativa
  * e marcada como usada — o mesmo catálogo de Comercial › Produtos.
+ *
+ * `exigirPreco` + `tabelaPreco` (orçamento, 01/12/2026): só produto com preço
+ * maior que zero na tabela de preço do orçamento — produto sem preço não entra
+ * em orçamento. Sem tabela, a lista fica vazia com o aviso.
  */
 export function ProdutoCombobox({
   value,
@@ -35,18 +39,22 @@ export function ProdutoCombobox({
   placeholder = "Selecionar produto",
   mostrarSaldo = false,
   apenasCategoriaAtiva = false,
+  exigirPreco = false,
+  tabelaPreco = null,
 }: {
   value: string | null;
   onChange: (produto: Produto | null) => void;
   placeholder?: string;
   mostrarSaldo?: boolean;
   apenasCategoriaAtiva?: boolean;
+  exigirPreco?: boolean;
+  tabelaPreco?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const { data } = useQuery({
-    queryKey: ["produtos", "combobox", search, mostrarSaldo, apenasCategoriaAtiva],
+    queryKey: ["produtos", "combobox", search, mostrarSaldo, apenasCategoriaAtiva, exigirPreco, tabelaPreco],
     queryFn: () =>
       apiFetch<{ data: Array<Produto & { saldoEstoque?: number }> }>("/produtos", {
         query: {
@@ -55,11 +63,13 @@ export function ProdutoCombobox({
           ativo: true,
           ...(mostrarSaldo ? { comSaldo: true } : {}),
           ...(apenasCategoriaAtiva ? { categoriaAtiva: true } : {}),
+          ...(exigirPreco && tabelaPreco ? { comPrecoNaTabela: tabelaPreco } : {}),
         },
       }),
-    enabled: open,
+    enabled: open && (!exigirPreco || !!tabelaPreco),
   });
-  const opcoesBusca = data?.data ?? [];
+  const semTabela = exigirPreco && !tabelaPreco;
+  const opcoesBusca = semTabela ? [] : (data?.data ?? []);
 
   // Mantém o rótulo do valor selecionado mesmo quando ele não está na página
   // atual de resultados da busca.
@@ -79,7 +89,7 @@ export function ProdutoCombobox({
   // resultados padrão — senão o combobox abre "vazio" pra quem já escolheu
   // um produto fora dessa primeira página.
   const opcoes: Array<Produto & { saldoEstoque?: number }> =
-    !search && value && selecionadoQuery.data && !opcoesBusca.some((p) => p.id === value)
+    !search && !exigirPreco && value && selecionadoQuery.data && !opcoesBusca.some((p) => p.id === value)
       ? [selecionadoQuery.data, ...opcoesBusca]
       : opcoesBusca;
 
@@ -106,7 +116,13 @@ export function ProdutoCombobox({
         <Command shouldFilter={false}>
           <CommandInput placeholder="Buscar produto..." value={search} onValueChange={setSearch} />
           <CommandList>
-            <CommandEmpty>Nenhum produto encontrado.</CommandEmpty>
+            <CommandEmpty>
+              {semTabela
+                ? "O orçamento ainda não tem tabela de preço."
+                : exigirPreco
+                  ? "Nenhum produto com preço na tabela do orçamento."
+                  : "Nenhum produto encontrado."}
+            </CommandEmpty>
             {opcoes.map((p) => (
               <CommandItem
                 key={p.id}

@@ -8,6 +8,38 @@ import { resolverTabelaPrecoCliente } from '../../common/precos/resolver-tabela-
 import { resolverRegrasDescontoDosItens } from '../../common/precos/resolver-regra-desconto-item';
 
 /**
+ * Orçamento feito na plataforma (tela, WhatsApp, agente) não leva item sem
+ * preço (decisão do usuário, 01/12/2026): todo item precisa de preço maior que
+ * zero na tabela de preço do orçamento, e preço unitário maior que zero. A
+ * tela já não oferece produto sem preço; aqui é a barreira, para quem chamar a
+ * API direto. A integração com o ERP não passa por aqui — lá o ERP é dono do
+ * número.
+ */
+export async function garantirItensComPreco(
+  tx: TenantTx,
+  empresaId: string,
+  itens: Array<{
+    produtoId: string;
+    vlrTabela: number | null;
+    vlrUnitario: number;
+  }>,
+) {
+  const semPreco = itens.filter(
+    (i) => !(i.vlrTabela != null && i.vlrTabela > 0) || !(i.vlrUnitario > 0),
+  );
+  if (semPreco.length === 0) return;
+  const produtos = await tx.produto.findMany({
+    where: { empresaId, id: { in: semPreco.map((i) => i.produtoId) } },
+    select: { codigoErp: true, descricao: true },
+  });
+  const nomes = produtos.map((p) => `${p.codigoErp} — ${p.descricao}`);
+  throw new BadRequestException(
+    `Item sem preço na tabela de preço do orçamento: ${nomes.join('; ')}. ` +
+      'Remova o item ou escolha uma tabela que tenha preço para ele.',
+  );
+}
+
+/**
  * Resolve vlrTabela de cada item na Tabela de Preço que vale pro cliente
  * (ver resolverTabelaPrecoCliente — cai na tabela padrão de capital/interior
  * quando a do cadastro está vazia ou inativa) e calcula desconto/total a
@@ -38,8 +70,7 @@ export async function calcularItensOrcamento(
    */
   tabelaPrecoEscolhida?: string | null,
 ) {
-  if (itens.length === 0)
-    return { data: [], vlrTotal: 0 };
+  if (itens.length === 0) return { data: [], vlrTotal: 0 };
 
   const produtoIds = itens.map((i) => i.produtoId);
   const tabelaPrecoId =

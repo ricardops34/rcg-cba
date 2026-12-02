@@ -1490,6 +1490,16 @@ export function OrcamentoFormContent({
     form.setValue(`itens.${index}.vlrUnitario`, novoPreco);
   };
 
+  /**
+   * Item de orçamento precisa de preço maior que zero na tabela do orçamento
+   * (decisão do usuário, 01/12/2026). O seletor já só lista produto com preço;
+   * Mix e Sugestão passam por aqui, e o servidor recusa o que escapar.
+   */
+  const temPreco = (vlrTabela: number | null | undefined): vlrTabela is number =>
+    vlrTabela != null && vlrTabela > 0;
+  const avisarSemPreco = (rotulo: string) =>
+    toast.error(`${rotulo} não tem preço na tabela do orçamento — não pode entrar no orçamento.`);
+
   // Trocou a tabela: refaz o preço de todas as linhas por ela.
   const trocarTabela = async (novaId: string) => {
     form.setValue("tabelaPrecoId", novaId);
@@ -1502,121 +1512,146 @@ export function OrcamentoFormContent({
         }).catch(() => null),
       ),
     );
+    let semPreco = 0;
     respostas.forEach((resp, idx) => {
-      if (!resp) return;
-      form.setValue(
-        `itens.${idx}.vlrUnitario`,
-        resp.vlrTabela ?? resp.ultimoPreco ?? form.getValues(`itens.${idx}.vlrUnitario`),
-      );
+      if (temPreco(resp?.vlrTabela)) {
+        form.setValue(`itens.${idx}.vlrUnitario`, resp.vlrTabela);
+      } else {
+        // Sem preço na tabela nova: zera a linha, e o vendedor remove o item
+        // (o servidor não grava orçamento com item sem preço).
+        form.setValue(`itens.${idx}.vlrUnitario`, 0);
+        semPreco++;
+      }
     });
     setInfoPorLinha((arr) =>
       arr.map((v, i) =>
-        respostas[i] && v
-          ? { ...v, vlrTabela: respostas[i].vlrTabela, regra: respostas[i].regraDesconto }
+        v
+          ? {
+              ...v,
+              vlrTabela: respostas[i]?.vlrTabela ?? null,
+              regra: respostas[i]?.regraDesconto ?? v.regra,
+            }
           : v,
       ),
     );
-    toast.success("Preços refeitos pela tabela escolhida");
+    if (semPreco > 0) {
+      toast.error(
+        `${semPreco} ${semPreco === 1 ? "item não tem" : "itens não têm"} preço na tabela escolhida — remova ${semPreco === 1 ? "o item" : "os itens"} para salvar.`,
+      );
+    } else {
+      toast.success("Preços refeitos pela tabela escolhida");
+    }
   };
 
   const onSelecionarProduto = async (index: number, produto: Produto | null) => {
     if (!produto) return;
-    form.setValue(`itens.${index}.produtoId`, produto.id);
-    if (!podeOrcar) return;
+    const produtoLabel = `${produto.codigoErp} — ${produto.descricao}`;
+    if (!podeOrcar) {
+      form.setValue(`itens.${index}.produtoId`, produto.id);
+      return;
+    }
+    let resp: PrecoProdutoResposta;
     try {
-      const resp = await apiFetch<PrecoProdutoResposta>("/orcamentos/preco-produto", {
+      resp = await apiFetch<PrecoProdutoResposta>("/orcamentos/preco-produto", {
         query: { ...quemConsulta, produtoId: produto.id, ...consultaTabela() },
       });
-      form.setValue(`itens.${index}.vlrUnitario`, resp.vlrTabela ?? resp.ultimoPreco ?? 0);
-      setInfoPorLinha((arr) =>
-        arr.map((v, i) =>
-          i === index
-            ? {
-                vlrTabela: resp.vlrTabela,
-                saldoEstoque: resp.saldoEstoque,
-                regra: resp.regraDesconto,
-                produtoLabel: `${produto.codigoErp} — ${produto.descricao}`,
-              }
-            : v,
-        ),
-      );
     } catch {
-      // Sem preço disponível — fica com o que já estava, o vendedor ajusta na mão.
+      toast.error(`Não foi possível consultar o preço de ${produtoLabel}.`);
+      return;
     }
+    if (!temPreco(resp.vlrTabela)) {
+      avisarSemPreco(produtoLabel);
+      return;
+    }
+    form.setValue(`itens.${index}.produtoId`, produto.id);
+    form.setValue(`itens.${index}.vlrUnitario`, resp.vlrTabela);
+    setInfoPorLinha((arr) =>
+      arr.map((v, i) =>
+        i === index
+          ? {
+              vlrTabela: resp.vlrTabela,
+              saldoEstoque: resp.saldoEstoque,
+              regra: resp.regraDesconto,
+              produtoLabel,
+            }
+          : v,
+      ),
+    );
   };
 
   /**
-   * Adiciona um item a partir da aba Mix, respeitando os valores/% da última
-   * venda: reaplica o desconto praticado na última compra (ultimoDesconto)
-   * sobre o preço de tabela vigente hoje, em vez de reusar o preço antigo
-   * como está — se não houver tabela vigente ou desconto anterior, cai no
-   * último preço praticado.
+   * Adiciona um item a partir da aba Mix, respeitando o % da última venda:
+   * reaplica o desconto praticado na última compra (ultimoDesconto) sobre o
+   * preço de tabela vigente hoje. Sem preço na tabela, não entra.
    */
   const adicionarDoMix = (produto: PosicaoClienteMix) =>
     adicionarProduto({
       produtoId: produto.produtoId,
       codigoErp: produto.codigoErp,
       descricao: produto.descricao,
-      vlrTabela: produto.precoTabela,
-      vlrUnitario:
-        produto.precoTabela != null && produto.ultimoDesconto != null
-          ? Math.round(produto.precoTabela * (1 - produto.ultimoDesconto / 100) * 100) / 100
-          : (produto.ultimoPrecoUnitario ?? produto.precoTabela ?? 0),
+      ultimoDesconto: produto.ultimoDesconto,
     });
 
   /**
    * Item vindo da Sugestão de compra: o cliente nunca comprou o produto, então
-   * não há desconto anterior a reaplicar — entra pelo preço da tabela dele.
+   * não há desconto anterior a reaplicar — entra pelo preço da tabela.
    */
   const adicionarDaSugestao = (item: SugestaoCompraCalculadaItem) =>
     adicionarProduto({
       produtoId: item.produtoId,
       codigoErp: item.codigoErp,
       descricao: item.descricao,
-      vlrTabela: item.precoTabelaCliente,
-      vlrUnitario: item.precoTabelaCliente ?? 0,
+      ultimoDesconto: null,
     });
 
+  /**
+   * Consulta o preço na tabela do orçamento **antes** de incluir a linha: sem
+   * preço maior que zero, o item não entra.
+   */
   const adicionarProduto = async (produto: {
     produtoId: string;
     codigoErp: string;
     descricao: string;
-    vlrTabela: number | null;
-    vlrUnitario: number;
+    ultimoDesconto: number | null;
   }) => {
     if (itensAtuais.some((it) => it.produtoId === produto.produtoId)) {
       toast.info("Produto já está nos itens do orçamento");
       return;
     }
     const produtoLabel = `${produto.codigoErp} — ${produto.descricao}`;
-    const novoIndex = itensAtuais.length;
-    linhas.append({ produtoId: produto.produtoId, quantidade: 1, vlrUnitario: produto.vlrUnitario });
-    setInfoPorLinha((arr) => [
-      ...arr,
-      { vlrTabela: produto.vlrTabela, saldoEstoque: null, produtoLabel },
-    ]);
-    toast.success("Item adicionado ao orçamento");
-
-    if (!podeOrcar) return;
+    if (!podeOrcar) {
+      toast.error("Escolha o cliente antes de adicionar itens.");
+      return;
+    }
+    let resp: PrecoProdutoResposta;
     try {
-      const resp = await apiFetch<PrecoProdutoResposta>("/orcamentos/preco-produto", {
+      resp = await apiFetch<PrecoProdutoResposta>("/orcamentos/preco-produto", {
         query: { ...quemConsulta, produtoId: produto.produtoId, ...consultaTabela() },
       });
-      setInfoPorLinha((arr) =>
-        arr.map((v, i) =>
-          i === novoIndex
-            ? {
-                vlrTabela: produto.vlrTabela,
-                saldoEstoque: resp.saldoEstoque,
-                regra: resp.regraDesconto,
-                produtoLabel,
-              }
-            : v,
-        ),
-      );
     } catch {
-      // Sem saldo disponível — coluna Estoque fica em branco pra essa linha.
+      toast.error(`Não foi possível consultar o preço de ${produtoLabel}.`);
+      return;
     }
+    if (!temPreco(resp.vlrTabela)) {
+      avisarSemPreco(produtoLabel);
+      return;
+    }
+    const vlrTabela = resp.vlrTabela;
+    const vlrUnitario =
+      produto.ultimoDesconto != null
+        ? Math.round(vlrTabela * (1 - produto.ultimoDesconto / 100) * 100) / 100
+        : vlrTabela;
+    linhas.append({ produtoId: produto.produtoId, quantidade: 1, vlrUnitario });
+    setInfoPorLinha((arr) => [
+      ...arr,
+      {
+        vlrTabela,
+        saldoEstoque: resp.saldoEstoque,
+        regra: resp.regraDesconto,
+        produtoLabel,
+      },
+    ]);
+    toast.success("Item adicionado ao orçamento");
   };
 
   /**
@@ -2392,6 +2427,8 @@ export function OrcamentoFormContent({
                                 <ProdutoCombobox
                                   mostrarSaldo
                                   apenasCategoriaAtiva
+                                  exigirPreco
+                                  tabelaPreco={tabelaPrecoId}
                                   value={produtoId || null}
                                   onChange={(produto) => onSelecionarProduto(index, produto)}
                                 />
@@ -2508,6 +2545,8 @@ export function OrcamentoFormContent({
                                 <ProdutoCombobox
                                   mostrarSaldo
                                   apenasCategoriaAtiva
+                                  exigirPreco
+                                  tabelaPreco={tabelaPrecoId}
                                   value={produtoId || null}
                                   onChange={(produto) => onSelecionarProduto(index, produto)}
                                 />

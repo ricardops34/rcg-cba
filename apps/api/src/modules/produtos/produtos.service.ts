@@ -131,6 +131,18 @@ export class ProdutosService {
           ? { subCategoriaId: query.subCategoriaId }
           : {}),
         ...(query.armazemId ? { armazemId: query.armazemId } : {}),
+        // Seletor do orçamento: só o que tem preço na tabela do orçamento.
+        ...(query.comPrecoNaTabela
+          ? {
+              tabelasPrecoItens: {
+                some: {
+                  tabelaPrecoId: query.comPrecoNaTabela,
+                  deletedAt: null,
+                  preco: { gt: 0 },
+                },
+              },
+            }
+          : {}),
         ...(query.search
           ? {
               OR: [

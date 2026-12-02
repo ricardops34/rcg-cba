@@ -55,7 +55,10 @@ import {
   historicoOrcamento,
   registrarAtividadeOrcamento,
 } from './registrar-atividade-orcamento';
-import { calcularItensOrcamento } from './calcular-itens-orcamento';
+import {
+  calcularItensOrcamento,
+  garantirItensComPreco,
+} from './calcular-itens-orcamento';
 import {
   cabecalhoMudou,
   camposAlterados,
@@ -965,6 +968,7 @@ export class OrcamentosService {
         ),
         tabelaPrecoId,
       );
+      await garantirItensComPreco(tx, empresaId, itensData);
 
       const orcamento = await tx.orcamento.create({
         data: {
@@ -1243,6 +1247,7 @@ export class OrcamentosService {
           ),
           tabelaPrecoId,
         );
+        await garantirItensComPreco(tx, empresaId, itensData);
         itensUpdate = {
           vlrTotal,
           itens: { create: itensData },
