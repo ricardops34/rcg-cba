@@ -58,7 +58,7 @@ export const integracaoCargaSchema = z.object({
   descricao: z.string().nullable(),
   situacao: integracaoCargaSituacaoSchema,
   tamanho: z.number().int().describe("Bytes recebidos"),
-  entidades: z.record(z.number().int()).describe("Linhas por entidade no arquivo"),
+  entidades: z.record(z.string(), z.number().int()).describe("Linhas por entidade no arquivo"),
   totalLinhas: z.number().int(),
   linhasProcessadas: z.number().int(),
   criados: z.number().int(),

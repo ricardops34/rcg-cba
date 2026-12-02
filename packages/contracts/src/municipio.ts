@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -12,7 +12,7 @@ export const municipioCreateSchema = z.object({
 });
 export type MunicipioCreate = z.infer<typeof municipioCreateSchema>;
 
-export const municipioUpdateSchema = municipioCreateSchema.partial();
+export const municipioUpdateSchema = parcial(municipioCreateSchema);
 export type MunicipioUpdate = z.infer<typeof municipioUpdateSchema>;
 
 export const municipioSchema = municipioCreateSchema.extend({

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -12,7 +12,7 @@ export const paisCreateSchema = z.object({
 });
 export type PaisCreate = z.infer<typeof paisCreateSchema>;
 
-export const paisUpdateSchema = paisCreateSchema.partial();
+export const paisUpdateSchema = parcial(paisCreateSchema);
 export type PaisUpdate = z.infer<typeof paisUpdateSchema>;
 
 export const paisSchema = paisCreateSchema.extend({

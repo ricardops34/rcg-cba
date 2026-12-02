@@ -3,6 +3,7 @@ import {
   auditFieldsSchema,
   booleanQueryParam,
   paginationQuerySchema,
+  parcial,
 } from "./common";
 import { regraDescontoVinculoSchema } from "./regra-desconto";
 
@@ -28,7 +29,7 @@ export const produtoCreateSchema = z.object({
 });
 export type ProdutoCreate = z.infer<typeof produtoCreateSchema>;
 
-export const produtoUpdateSchema = produtoCreateSchema.partial();
+export const produtoUpdateSchema = parcial(produtoCreateSchema);
 export type ProdutoUpdate = z.infer<typeof produtoUpdateSchema>;
 
 export const produtoFotoSchema = z.object({

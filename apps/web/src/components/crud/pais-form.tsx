@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   paisCreateSchema,
@@ -29,7 +29,7 @@ export function PaisForm({ pais }: { pais?: Pais }) {
   const schema = pais ? paisUpdateSchema : paisCreateSchema;
   const empty: PaisCreate = { codigoErp: "", nome: "", sigla: "", comexId: "", ativo: true };
   const form = useForm<PaisCreate>({
-    resolver: zodResolver(schema as typeof paisCreateSchema),
+    resolver: resolverZod(schema as typeof paisCreateSchema),
     defaultValues: pais
       ? {
           codigoErp: pais.codigoErp ?? "",

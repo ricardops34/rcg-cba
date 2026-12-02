@@ -54,7 +54,7 @@ export const campoAlteradoSchema = z.object({
 export type CampoAlterado = z.infer<typeof campoAlteradoSchema>;
 
 /** `{ limiteCredito: { de: 1000, para: 5000 }, telefone: { de: null, para: "6733..." } }` */
-export const diffAlteracaoSchema = z.record(campoAlteradoSchema);
+export const diffAlteracaoSchema = z.record(z.string(), campoAlteradoSchema);
 export type DiffAlteracao = z.infer<typeof diffAlteracaoSchema>;
 
 export const clienteAlteracaoSchema = z.object({

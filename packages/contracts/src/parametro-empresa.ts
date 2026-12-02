@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 /**
  * Parâmetros do sistema por empresa (Administração > Parâmetros), no formato
@@ -48,7 +48,7 @@ export const parametroEmpresaCreateSchema = z.object({
 });
 export type ParametroEmpresaCreate = z.infer<typeof parametroEmpresaCreateSchema>;
 
-export const parametroEmpresaUpdateSchema = parametroEmpresaCreateSchema.partial();
+export const parametroEmpresaUpdateSchema = parcial(parametroEmpresaCreateSchema);
 export type ParametroEmpresaUpdate = z.infer<typeof parametroEmpresaUpdateSchema>;
 
 export const parametroEmpresaSchema = z.object({

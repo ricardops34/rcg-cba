@@ -1,7 +1,7 @@
 "use client";
 
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { completeFirstAccessSchema, type CompleteFirstAccessInput, type CurrentUser } from "@plataforma/contracts";
 import { apiFetch, ApiError } from "@/lib/api-client";
@@ -16,7 +16,7 @@ export function FirstAccessForm({ user }: { user: CurrentUser }) {
   const setUser = useAuthStore((s) => s.setUser);
   const enviandoFoto = useIsMutating({ mutationKey: ["perfil", "foto"] }) > 0;
   const form = useForm<CompleteFirstAccessInput>({
-    resolver: zodResolver(completeFirstAccessSchema),
+    resolver: resolverZod(completeFirstAccessSchema),
     defaultValues: { nome: user.nome, telefoneInstitucional: user.telefoneInstitucional ?? "", dataNascimento: user.dataNascimento ?? "" },
   });
   const salvar = useMutation({

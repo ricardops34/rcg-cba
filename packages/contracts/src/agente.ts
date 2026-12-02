@@ -175,7 +175,7 @@ export const agentePendenciaSchema = z.object({
   id: z.string().uuid(),
   ferramenta: z.string(),
   resumo: z.string(),
-  argumentos: z.record(z.unknown()),
+  argumentos: z.record(z.string(), z.unknown()),
 });
 export type AgentePendencia = z.infer<typeof agentePendenciaSchema>;
 

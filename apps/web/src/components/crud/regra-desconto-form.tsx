@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   regraDescontoCreateSchema,
@@ -43,7 +43,9 @@ export function RegraDescontoForm({ regra }: { regra?: RegraDesconto }) {
   );
 
   const form = useForm<RegraDescontoCreate>({
-    resolver: zodResolver(regra ? regraDescontoUpdateSchema : regraDescontoCreateSchema),
+    resolver: resolverZod(
+      (regra ? regraDescontoUpdateSchema : regraDescontoCreateSchema) as typeof regraDescontoCreateSchema,
+    ),
     defaultValues: {
       codigoErp: regra?.codigoErp ?? "",
       descricao: regra?.descricao ?? "",

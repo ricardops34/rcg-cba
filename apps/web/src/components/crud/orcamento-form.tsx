@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -700,7 +700,7 @@ export function OrcamentoFormContent({
     itens: [],
   };
   const form = useForm<OrcamentoCreate>({
-    resolver: zodResolver(schema as typeof orcamentoCreateSchema),
+    resolver: resolverZod(schema as typeof orcamentoCreateSchema),
     defaultValues: orcamento
       ? {
           clienteId: orcamento.clienteId,

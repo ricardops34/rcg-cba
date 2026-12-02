@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -72,7 +72,7 @@ export function UsuarioForm({ usuario }: { usuario?: Usuario }) {
       : usuarioCreateSchema;
 
   const form = useForm<UsuarioCreate>({
-    resolver: zodResolver(schema as typeof usuarioCreateSchema),
+    resolver: resolverZod(schema as typeof usuarioCreateSchema),
     defaultValues: usuario
       ? { nome: usuario.nome, email: usuario.email, senha: "", ativo: usuario.ativo, perfilId: "" }
       : { nome: "", email: "", ativo: true, perfilId: perfis?.data[0]?.id ?? "" },

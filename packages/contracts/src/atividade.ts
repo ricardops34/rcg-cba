@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 export const tipoAtividadeSchema = z.enum(["ligacao", "reuniao", "email", "visita", "tarefa", "retorno_whatsapp"]);
 export type TipoAtividade = z.infer<typeof tipoAtividadeSchema>;
@@ -23,7 +23,7 @@ export const atividadeCreateSchema = z.object({
 });
 export type AtividadeCreate = z.infer<typeof atividadeCreateSchema>;
 
-export const atividadeUpdateSchema = atividadeCreateSchema.partial();
+export const atividadeUpdateSchema = parcial(atividadeCreateSchema);
 export type AtividadeUpdate = z.infer<typeof atividadeUpdateSchema>;
 
 export const atividadeSchema = z.object({

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   feriadoCreateSchema,
@@ -26,7 +26,7 @@ export function FeriadoForm({ feriado }: { feriado?: Feriado }) {
   const { create, update } = useResourceMutations<FeriadoCreate, FeriadoUpdate>("feriados");
 
   const form = useForm<FeriadoCreate>({
-    resolver: zodResolver(feriadoCreateSchema),
+    resolver: resolverZod(feriadoCreateSchema),
     defaultValues: feriado
       ? { data: feriado.data, descricao: feriado.descricao }
       : { data: "", descricao: "" },

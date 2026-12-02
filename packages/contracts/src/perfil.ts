@@ -5,6 +5,7 @@ import {
   booleanQueryParam,
   paginationQuerySchema,
   tamanhoPaginaSchema,
+  parcial,
 } from "./common";
 
 export const perfilCreateSchema = z.object({
@@ -41,7 +42,7 @@ export const perfilCopiarSchema = z.object({
 });
 export type PerfilCopiar = z.infer<typeof perfilCopiarSchema>;
 
-export const perfilUpdateSchema = perfilCreateSchema.partial();
+export const perfilUpdateSchema = parcial(perfilCreateSchema);
 export type PerfilUpdate = z.infer<typeof perfilUpdateSchema>;
 
 // administraPlataforma fica de fora de perfilCreateSchema/perfilUpdateSchema

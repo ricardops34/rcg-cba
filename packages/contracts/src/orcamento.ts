@@ -4,6 +4,7 @@ import {
   auditFieldsSchema,
   booleanQueryParam,
   paginationQuerySchema,
+  parcial,
 } from "./common";
 
 export const statusOrcamentoSchema = z.enum([
@@ -255,7 +256,7 @@ export type OrcamentoAutorizarDesconto = z.infer<
   typeof orcamentoAutorizarDescontoSchema
 >;
 
-export const orcamentoUpdateSchema = orcamentoCreateBase.partial();
+export const orcamentoUpdateSchema = parcial(orcamentoCreateBase);
 export type OrcamentoUpdate = z.infer<typeof orcamentoUpdateSchema>;
 
 // Item — leitura, com o produto embutido (evita um segundo fetch no form/tabela).

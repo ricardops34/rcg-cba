@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   cnaeCreateSchema,
@@ -38,7 +38,7 @@ export function CnaeForm({ cnae }: { cnae?: Cnae }) {
     ativo: true,
   };
   const form = useForm<CnaeCreate>({
-    resolver: zodResolver(schema as typeof cnaeCreateSchema),
+    resolver: resolverZod(schema as typeof cnaeCreateSchema),
     defaultValues: cnae
       ? {
           codigoErp: cnae.codigoErp ?? "",

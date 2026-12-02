@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema } from "./common";
+import { auditFieldsSchema, parcial } from "./common";
 
 export const planoCreateSchema = z.object({
   nome: z.string().trim().min(1, "Informe o nome do plano").max(100),
@@ -18,7 +18,7 @@ export const planoCreateSchema = z.object({
 });
 export type PlanoCreate = z.infer<typeof planoCreateSchema>;
 
-export const planoUpdateSchema = planoCreateSchema.partial();
+export const planoUpdateSchema = parcial(planoCreateSchema);
 export type PlanoUpdate = z.infer<typeof planoUpdateSchema>;
 
 export const planoSchema = planoCreateSchema.extend({

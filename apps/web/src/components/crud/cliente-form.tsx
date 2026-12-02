@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -209,7 +209,7 @@ export function ClienteFormContent({
     ...contatosDoCliente(),
   };
   const form = useForm<ClienteCreate>({
-    resolver: zodResolver(schema as typeof clienteCreateSchema),
+    resolver: resolverZod(schema as typeof clienteCreateSchema),
     defaultValues: cliente
       ? {
           codigoErp: cliente.codigoErp ?? "",

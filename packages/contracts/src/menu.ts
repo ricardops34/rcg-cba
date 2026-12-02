@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema } from "./common";
+import { auditFieldsSchema, parcial } from "./common";
 
 export const moduloCreateSchema = z.object({
   nome: z.string().trim().min(2).max(80).describe("Nome do módulo exibido no menu lateral"),
@@ -17,7 +17,7 @@ export const moduloCreateSchema = z.object({
     .describe("Permite exibir as telas deste módulo em dispositivos com largura menor que 768 px"),
 });
 export type ModuloCreate = z.infer<typeof moduloCreateSchema>;
-export const moduloUpdateSchema = moduloCreateSchema.partial();
+export const moduloUpdateSchema = parcial(moduloCreateSchema);
 export type ModuloUpdate = z.infer<typeof moduloUpdateSchema>;
 export const moduloSchema = moduloCreateSchema.extend({
   id: z.string().uuid().describe("Identificador único do módulo (UUID v4)"),
@@ -49,7 +49,7 @@ export const menuCreateSchema = z.object({
     .describe("Permite acessar esta tela em dispositivos com largura menor que 768 px"),
 });
 export type MenuCreate = z.infer<typeof menuCreateSchema>;
-export const menuUpdateSchema = menuCreateSchema.partial();
+export const menuUpdateSchema = parcial(menuCreateSchema);
 export type MenuUpdate = z.infer<typeof menuUpdateSchema>;
 export const menuSchema = menuCreateSchema.extend({
   id: z.string().uuid().describe("Identificador único do menu (UUID v4)"),
@@ -95,7 +95,7 @@ export const rotinaCreateSchema = z.object({
     .describe("Permite usar esta rotina em dispositivos com largura menor que 768 px"),
 });
 export type RotinaCreate = z.infer<typeof rotinaCreateSchema>;
-export const rotinaUpdateSchema = rotinaCreateSchema.partial();
+export const rotinaUpdateSchema = parcial(rotinaCreateSchema);
 export type RotinaUpdate = z.infer<typeof rotinaUpdateSchema>;
 export const rotinaSchema = rotinaCreateSchema.extend({
   id: z.string().uuid().describe("Identificador único da rotina (UUID v4)"),

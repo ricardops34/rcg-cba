@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 export const estagioOportunidadeSchema = z.enum([
   "prospeccao",
@@ -25,7 +25,7 @@ export const oportunidadeCreateSchema = z.object({
 });
 export type OportunidadeCreate = z.infer<typeof oportunidadeCreateSchema>;
 
-export const oportunidadeUpdateSchema = oportunidadeCreateSchema.partial();
+export const oportunidadeUpdateSchema = parcial(oportunidadeCreateSchema);
 export type OportunidadeUpdate = z.infer<typeof oportunidadeUpdateSchema>;
 
 export const oportunidadeSchema = z.object({

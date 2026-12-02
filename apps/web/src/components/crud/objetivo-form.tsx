@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -61,7 +61,7 @@ export function ObjetivoForm({ objetivo }: { objetivo?: ObjetivoVendedorMes }) {
     categorias: [],
   };
   const form = useForm<ObjetivoVendedorMesCreate>({
-    resolver: zodResolver(schema as typeof objetivoVendedorMesCreateSchema),
+    resolver: resolverZod(schema as typeof objetivoVendedorMesCreateSchema),
     defaultValues: objetivo
       ? {
           vendedorId: objetivo.vendedorId,

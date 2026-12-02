@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 /**
  * Regra de desconto (espelha a SZ0 do ERP): o cabeçalho define os tetos de
@@ -60,7 +60,7 @@ export const regraDescontoCreateSchema = z.object({
 });
 export type RegraDescontoCreate = z.infer<typeof regraDescontoCreateSchema>;
 
-export const regraDescontoUpdateSchema = regraDescontoCreateSchema.partial();
+export const regraDescontoUpdateSchema = parcial(regraDescontoCreateSchema);
 export type RegraDescontoUpdate = z.infer<typeof regraDescontoUpdateSchema>;
 
 export const regraDescontoFaixaSchema = z.object({

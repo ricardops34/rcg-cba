@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 /**
  * Convênio de cobrança da empresa — o que a 2ª via de boleto precisa saber
@@ -81,7 +81,7 @@ export const contaBancariaCreateSchema = z.object({
 });
 export type ContaBancariaCreate = z.infer<typeof contaBancariaCreateSchema>;
 
-export const contaBancariaUpdateSchema = contaBancariaCreateSchema.partial();
+export const contaBancariaUpdateSchema = parcial(contaBancariaCreateSchema);
 export type ContaBancariaUpdate = z.infer<typeof contaBancariaUpdateSchema>;
 
 export const contaBancariaQuerySchema = paginationQuerySchema.extend({

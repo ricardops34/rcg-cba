@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -67,7 +67,7 @@ export const vendedorCreateSchema = z.object({
 });
 export type VendedorCreate = z.infer<typeof vendedorCreateSchema>;
 
-export const vendedorUpdateSchema = vendedorCreateSchema.partial();
+export const vendedorUpdateSchema = parcial(vendedorCreateSchema);
 export type VendedorUpdate = z.infer<typeof vendedorUpdateSchema>;
 
 export const vendedorSchema = vendedorCreateSchema.extend({

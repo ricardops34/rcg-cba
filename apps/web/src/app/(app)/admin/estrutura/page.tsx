@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   DndContext,
@@ -1275,7 +1275,7 @@ function ModuloFormDialog({
   onUpdate: (id: string, input: Partial<ModuloCreate>) => Promise<unknown>;
 }) {
   const form = useForm<ModuloCreate>({
-    resolver: zodResolver(moduloCreateSchema),
+    resolver: resolverZod(moduloCreateSchema),
     defaultValues: {
       nome: editing?.nome ?? "",
       icone: editing?.icone ?? "",
@@ -1366,7 +1366,7 @@ function MenuFormDialog({
   onUpdate: (id: string, input: Partial<MenuCreate>) => Promise<unknown>;
 }) {
   const form = useForm<MenuCreate>({
-    resolver: zodResolver(menuCreateSchema),
+    resolver: resolverZod(menuCreateSchema),
     defaultValues: {
       moduloId,
       menuPaiId: editing?.menuPaiId ?? menuPaiInicial ?? null,
@@ -1538,7 +1538,7 @@ function RotinaFormDialog({
   onUpdate: (id: string, input: Partial<RotinaCreate>) => Promise<unknown>;
 }) {
   const form = useForm<RotinaCreate>({
-    resolver: zodResolver(rotinaCreateSchema),
+    resolver: resolverZod(rotinaCreateSchema),
     defaultValues: {
       menuId,
       nome: editing?.nome ?? "",

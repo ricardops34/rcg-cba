@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm, type FieldErrors } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -115,7 +115,7 @@ export function VendedorForm({ vendedor }: { vendedor?: Vendedor }) {
     desligado: false,
   };
   const form = useForm<VendedorCreate>({
-    resolver: zodResolver(schema as typeof vendedorCreateSchema),
+    resolver: resolverZod(schema as typeof vendedorCreateSchema),
     defaultValues: vendedor
       ? {
           codigoErp: vendedor.codigoErp ?? "",

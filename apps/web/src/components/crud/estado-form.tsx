@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   estadoCreateSchema,
@@ -29,7 +29,7 @@ export function EstadoForm({ estado }: { estado?: Estado }) {
   const schema = estado ? estadoUpdateSchema : estadoCreateSchema;
   const empty: EstadoCreate = { codigoErp: "", sigla: "", descricao: "", codigoIbge: "", ativo: true };
   const form = useForm<EstadoCreate>({
-    resolver: zodResolver(schema as typeof estadoCreateSchema),
+    resolver: resolverZod(schema as typeof estadoCreateSchema),
     defaultValues: estado
       ? {
           codigoErp: estado.codigoErp ?? "",

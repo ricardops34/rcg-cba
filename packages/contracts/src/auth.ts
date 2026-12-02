@@ -92,12 +92,13 @@ export const switchEmpresaInputSchema = z.object({
 });
 export type SwitchEmpresaInput = z.infer<typeof switchEmpresaInputSchema>;
 
-export const changePasswordSchema = z
-  .object({
-    senhaAtual: z.string().min(1, "Informe a senha atual"),
-    novaSenha: z.string().min(1, "Informe a nova senha"),
-    confirmarNovaSenha: z.string().min(1, "Confirme a nova senha"),
-  })
+/** Sem a conferência das duas senhas: base para trocar a regra da nova senha (zod 4 não estende objeto refinado). */
+export const changePasswordBaseSchema = z.object({
+  senhaAtual: z.string().min(1, "Informe a senha atual"),
+  novaSenha: z.string().min(1, "Informe a nova senha"),
+  confirmarNovaSenha: z.string().min(1, "Confirme a nova senha"),
+});
+export const changePasswordSchema = changePasswordBaseSchema
   .refine((v) => v.novaSenha === v.confirmarNovaSenha, {
     message: "As senhas não conferem",
     path: ["confirmarNovaSenha"],

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -15,7 +15,7 @@ export const cnaeCreateSchema = z.object({
 });
 export type CnaeCreate = z.infer<typeof cnaeCreateSchema>;
 
-export const cnaeUpdateSchema = cnaeCreateSchema.partial();
+export const cnaeUpdateSchema = parcial(cnaeCreateSchema);
 export type CnaeUpdate = z.infer<typeof cnaeUpdateSchema>;
 
 export const cnaeSchema = cnaeCreateSchema.extend({

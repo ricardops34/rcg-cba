@@ -3,6 +3,7 @@ import {
   auditFieldsSchema,
   booleanQueryParam,
   paginationQuerySchema,
+  parcial,
 } from "./common";
 import { tipoPessoaSchema } from "./cliente";
 import {
@@ -94,9 +95,7 @@ export type IntegracaoCategoriaCreate = z.infer<
   typeof integracaoCategoriaCreateSchema
 >;
 
-export const integracaoCategoriaUpdateSchema = integracaoCategoriaCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoCategoriaUpdateSchema = parcial(integracaoCategoriaCreateSchema.omit({ chave: true }));
 export type IntegracaoCategoriaUpdate = z.infer<
   typeof integracaoCategoriaUpdateSchema
 >;
@@ -166,7 +165,7 @@ export type IntegracaoCondicaoPagamentoCreate = z.infer<
 >;
 
 export const integracaoCondicaoPagamentoUpdateSchema =
-  integracaoCondicaoPagamentoCreateSchema.omit({ chave: true }).partial();
+  parcial(integracaoCondicaoPagamentoCreateSchema.omit({ chave: true }));
 export type IntegracaoCondicaoPagamentoUpdate = z.infer<
   typeof integracaoCondicaoPagamentoUpdateSchema
 >;
@@ -229,9 +228,7 @@ export type IntegracaoArmazemCreate = z.infer<
   typeof integracaoArmazemCreateSchema
 >;
 
-export const integracaoArmazemUpdateSchema = integracaoArmazemCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoArmazemUpdateSchema = parcial(integracaoArmazemCreateSchema.omit({ chave: true }));
 export type IntegracaoArmazemUpdate = z.infer<
   typeof integracaoArmazemUpdateSchema
 >;
@@ -338,9 +335,7 @@ export type IntegracaoProdutoCreate = z.infer<
   typeof integracaoProdutoCreateSchema
 >;
 
-export const integracaoProdutoUpdateSchema = integracaoProdutoCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoProdutoUpdateSchema = parcial(integracaoProdutoCreateSchema.omit({ chave: true }));
 export type IntegracaoProdutoUpdate = z.infer<
   typeof integracaoProdutoUpdateSchema
 >;
@@ -427,9 +422,7 @@ export type IntegracaoVendedorCreate = z.infer<
   typeof integracaoVendedorCreateSchema
 >;
 
-export const integracaoVendedorUpdateSchema = integracaoVendedorCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoVendedorUpdateSchema = parcial(integracaoVendedorCreateSchema.omit({ chave: true }));
 export type IntegracaoVendedorUpdate = z.infer<
   typeof integracaoVendedorUpdateSchema
 >;
@@ -547,9 +540,7 @@ export type IntegracaoClienteCreate = z.infer<
   typeof integracaoClienteCreateSchema
 >;
 
-export const integracaoClienteUpdateSchema = integracaoClienteCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoClienteUpdateSchema = parcial(integracaoClienteCreateSchema.omit({ chave: true }));
 export type IntegracaoClienteUpdate = z.infer<
   typeof integracaoClienteUpdateSchema
 >;
@@ -707,7 +698,7 @@ export type IntegracaoTabelaPrecoCreate = z.infer<
 >;
 
 export const integracaoTabelaPrecoUpdateSchema =
-  integracaoTabelaPrecoCreateSchema.omit({ chave: true }).partial();
+  parcial(integracaoTabelaPrecoCreateSchema.omit({ chave: true }));
 export type IntegracaoTabelaPrecoUpdate = z.infer<
   typeof integracaoTabelaPrecoUpdateSchema
 >;
@@ -791,9 +782,7 @@ export type IntegracaoEstoqueCreate = z.infer<
   typeof integracaoEstoqueCreateSchema
 >;
 
-export const integracaoEstoqueUpdateSchema = integracaoEstoqueCreateSchema
-  .omit({ chave: true, produtoChave: true, armazemChave: true })
-  .partial();
+export const integracaoEstoqueUpdateSchema = parcial(integracaoEstoqueCreateSchema.omit({ chave: true, produtoChave: true, armazemChave: true }));
 export type IntegracaoEstoqueUpdate = z.infer<
   typeof integracaoEstoqueUpdateSchema
 >;
@@ -881,9 +870,7 @@ export type IntegracaoObjetivoCreate = z.infer<
   typeof integracaoObjetivoCreateSchema
 >;
 
-export const integracaoObjetivoUpdateSchema = integracaoObjetivoCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoObjetivoUpdateSchema = parcial(integracaoObjetivoCreateSchema.omit({ chave: true }));
 export type IntegracaoObjetivoUpdate = z.infer<
   typeof integracaoObjetivoUpdateSchema
 >;
@@ -1047,9 +1034,7 @@ export type IntegracaoNotaSaidaCreate = z.infer<
   typeof integracaoNotaSaidaCreateSchema
 >;
 
-export const integracaoNotaSaidaUpdateSchema = integracaoNotaSaidaCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoNotaSaidaUpdateSchema = parcial(integracaoNotaSaidaCreateSchema.omit({ chave: true }));
 export type IntegracaoNotaSaidaUpdate = z.infer<
   typeof integracaoNotaSaidaUpdateSchema
 >;
@@ -1251,9 +1236,7 @@ export type IntegracaoFornecedorCreate = z.infer<
   typeof integracaoFornecedorCreateSchema
 >;
 
-export const integracaoFornecedorUpdateSchema = integracaoFornecedorCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoFornecedorUpdateSchema = parcial(integracaoFornecedorCreateSchema.omit({ chave: true }));
 export type IntegracaoFornecedorUpdate = z.infer<
   typeof integracaoFornecedorUpdateSchema
 >;
@@ -1437,7 +1420,7 @@ export type IntegracaoNotaEntradaCreate = z.infer<
 >;
 
 export const integracaoNotaEntradaUpdateSchema =
-  integracaoNotaEntradaCreateSchema.omit({ chave: true }).partial();
+  parcial(integracaoNotaEntradaCreateSchema.omit({ chave: true }));
 export type IntegracaoNotaEntradaUpdate = z.infer<
   typeof integracaoNotaEntradaUpdateSchema
 >;
@@ -1847,7 +1830,7 @@ export type IntegracaoTituloReceberCreate = z.infer<
 >;
 
 export const integracaoTituloReceberUpdateSchema =
-  integracaoTituloReceberCreateSchema.omit({ chave: true }).partial();
+  parcial(integracaoTituloReceberCreateSchema.omit({ chave: true }));
 export type IntegracaoTituloReceberUpdate = z.infer<
   typeof integracaoTituloReceberUpdateSchema
 >;
@@ -2001,9 +1984,7 @@ export type IntegracaoOrcamentoCreate = z.infer<
   typeof integracaoOrcamentoCreateSchema
 >;
 
-export const integracaoOrcamentoUpdateSchema = integracaoOrcamentoCreateSchema
-  .omit({ chave: true })
-  .partial();
+export const integracaoOrcamentoUpdateSchema = parcial(integracaoOrcamentoCreateSchema.omit({ chave: true }));
 export type IntegracaoOrcamentoUpdate = z.infer<
   typeof integracaoOrcamentoUpdateSchema
 >;
@@ -2389,7 +2370,7 @@ export type IntegracaoRegraDescontoCreate = z.infer<
 >;
 
 export const integracaoRegraDescontoUpdateSchema =
-  integracaoRegraDescontoCreateSchema.omit({ chave: true }).partial();
+  parcial(integracaoRegraDescontoCreateSchema.omit({ chave: true }));
 export type IntegracaoRegraDescontoUpdate = z.infer<
   typeof integracaoRegraDescontoUpdateSchema
 >;
@@ -2528,11 +2509,10 @@ export type IntegracaoLoteItem<C> = Partial<C> & {
   excluido?: boolean;
 };
 
-export function integracaoLoteItemSchema<T extends z.AnyZodObject>(
+export function integracaoLoteItemSchema<T extends z.ZodObject>(
   create: T,
 ): z.ZodType<IntegracaoLoteItem<z.infer<T>>> {
-  const schema = create
-    .partial()
+  const schema = parcial(create)
     .extend({
       // Sem espaços nas pontas, como as chaves de referência: tabela
       // compartilhada do ERP manda a filial em branco ("  -01"), e a
@@ -2541,15 +2521,18 @@ export function integracaoLoteItemSchema<T extends z.AnyZodObject>(
       chave: z.string().trim().min(1),
       excluido: z.boolean().optional(),
     })
-    .superRefine((valor, ctx) => {
+    .superRefine((valor: { excluido?: boolean }, ctx: z.RefinementCtx) => {
       if (valor.excluido) return;
       const conferido = create.safeParse(valor);
       if (!conferido.success) {
-        for (const issue of conferido.error.issues) ctx.addIssue(issue);
+        // zod 4: addIssue recebe a issue "crua"; a finalizada tem os mesmos
+        // campos (código, caminho relativo à mesma raiz, mensagem).
+        for (const issue of conferido.error.issues)
+          ctx.addIssue(issue as Parameters<typeof ctx.addIssue>[0]);
       }
     });
 
-  // O tipo inferido de um `.partial().extend()` sobre um genérico é
+  // O tipo inferido de um `parcial(...).extend()` sobre um genérico é
   // `{ [x: string]: any }` — o TS não carrega o shape concreto por essa
   // cadeia. A anotação acima devolve a precisão. É um `as` honesto: o tipo
   // declarado descreve o que o schema aceita, com os campos da entidade

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -75,7 +75,7 @@ export function AtividadeForm({
     importante: false,
   };
   const form = useForm<AtividadeCreate>({
-    resolver: zodResolver(schema as typeof atividadeCreateSchema),
+    resolver: resolverZod(schema as typeof atividadeCreateSchema),
     defaultValues: atividade
       ? {
           clienteId: atividade.clienteId,

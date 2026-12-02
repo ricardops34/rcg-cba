@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -12,7 +12,7 @@ export const estadoCreateSchema = z.object({
 });
 export type EstadoCreate = z.infer<typeof estadoCreateSchema>;
 
-export const estadoUpdateSchema = estadoCreateSchema.partial();
+export const estadoUpdateSchema = parcial(estadoCreateSchema);
 export type EstadoUpdate = z.infer<typeof estadoUpdateSchema>;
 
 export const estadoSchema = estadoCreateSchema.extend({

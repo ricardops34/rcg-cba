@@ -17,8 +17,8 @@ const textoOpcional = z.string().trim().min(1).optional();
 const ids = (descricao: string) =>
   z
     .string()
-    .optional()
     .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : undefined))
+    .optional()
     .describe(`${descricao}, ids separados por vírgula; vazio = todos`);
 
 /** Compras e Vendas paginam; a exportação pede páginas grandes até o teto. */
@@ -114,8 +114,8 @@ export const relatorioVendasPorVendedorQuerySchema = z
     produtoIds: ids("Produtos"),
     quebraPorVendedor: z
       .enum(["true", "false"])
+      .transform((v) => v === "true")
       .optional()
-      .transform((v) => (v === undefined ? undefined : v === "true"))
       .describe("Agrupa a grade por vendedor; sem informar, vale o parâmetro da empresa"),
   })
   .refine(

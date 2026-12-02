@@ -3,7 +3,7 @@
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -728,7 +728,7 @@ function NovaChaveDialog({ onClose }: { onClose: () => void }) {
   const [erroIps, setErroIps] = useState<string | null>(null);
 
   const form = useForm<IntegracaoApiKeyCreate>({
-    resolver: zodResolver(integracaoApiKeyCreateSchema),
+    resolver: resolverZod(integracaoApiKeyCreateSchema),
     defaultValues: { nome: "", expiraEm: null },
   });
 

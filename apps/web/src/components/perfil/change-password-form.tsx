@@ -1,10 +1,15 @@
 "use client";
 
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { changePasswordSchema, type ChangePasswordInput, type PoliticaSenha } from "@plataforma/contracts";
+import {
+  changePasswordBaseSchema,
+  changePasswordSchema,
+  type ChangePasswordInput,
+  type PoliticaSenha,
+} from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { buildSenhaSchema, describeRequisitos } from "@/lib/politica-senha";
 import { Button } from "@/components/ui/button";
@@ -20,8 +25,7 @@ export function ChangePasswordForm() {
   });
 
   const schema = politica
-    ? changePasswordSchema
-        .innerType()
+    ? changePasswordBaseSchema
         .extend({ novaSenha: buildSenhaSchema(politica) })
         .refine((v) => v.novaSenha === v.confirmarNovaSenha, {
           message: "As senhas não conferem",
@@ -30,7 +34,7 @@ export function ChangePasswordForm() {
     : changePasswordSchema;
 
   const form = useForm<ChangePasswordInput>({
-    resolver: zodResolver(schema as typeof changePasswordSchema),
+    resolver: resolverZod(schema as typeof changePasswordSchema),
     defaultValues: { senhaAtual: "", novaSenha: "", confirmarNovaSenha: "" },
   });
 

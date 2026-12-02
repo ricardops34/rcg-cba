@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { booleanQueryParam, paginationQuerySchema } from "./common";
+import { booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 /**
  * Tela inicial (Início) — o que o usuário vê ao entrar no sistema.
@@ -44,7 +44,7 @@ export const comunicadoCreateSchema = z.object({
 });
 export type ComunicadoCreate = z.infer<typeof comunicadoCreateSchema>;
 
-export const comunicadoUpdateSchema = comunicadoCreateSchema.partial();
+export const comunicadoUpdateSchema = parcial(comunicadoCreateSchema);
 export type ComunicadoUpdate = z.infer<typeof comunicadoUpdateSchema>;
 
 export const comunicadoQuerySchema = paginationQuerySchema.extend({

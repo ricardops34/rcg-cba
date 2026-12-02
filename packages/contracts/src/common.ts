@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Mensagens padrão de validação em português (zod 4). Vale para a API e o web,
+// que carregam os contratos; mensagem escrita no schema continua valendo.
+z.config(z.locales.ptBR());
+
 export const acaoSchema = z
   .enum([
     "visualizar",
@@ -73,4 +77,49 @@ export function paginatedResponseSchema<T extends z.ZodTypeAny>(item: T) {
     pageSize: z.number().int().describe("Itens por página"),
     totalPages: z.number().int().describe("Total de páginas disponíveis"),
   });
+}
+
+/**
+ * `.partial()` com a semântica do zod 3: campo ausente continua **ausente**.
+ *
+ * No zod 4, `.partial()` sobre um campo com `.default()` aplica o default
+ * mesmo quando o campo não veio — um PATCH parcial ou uma atualização parcial
+ * do ERP zeraria valores, ligaria `ativo` e esvaziaria listas que ninguém
+ * mandou mexer. Aqui o default sai de cada campo (também quando embrulhado
+ * em optional/nullable/transform) antes de virar opcional; a descrição do
+ * campo (usada no Swagger) é mantida.
+ */
+export function parcial<Shape extends z.core.$ZodShape, Config extends z.core.$ZodObjectConfig>(
+  schema: z.ZodObject<Shape, Config>,
+): z.ZodObject<{ -readonly [k in keyof Shape]: z.ZodOptional<Shape[k]> }, Config> {
+  const base = schema.partial();
+  const ajustes: Record<string, z.ZodType> = {};
+  for (const [chave, campo] of Object.entries(schema.shape)) {
+    const sem = semDefault(campo as z.ZodType);
+    if (sem !== campo) ajustes[chave] = sem.optional();
+  }
+  return (Object.keys(ajustes).length ? base.extend(ajustes) : base) as unknown as typeof base;
+}
+
+/** O mesmo schema sem `.default()`/`.prefault()` em nenhuma camada; o mesmo objeto se não havia. */
+export function semDefault(campo: z.ZodType): z.ZodType {
+  const descricao = campo.description;
+  const comDescricao = (s: z.ZodType) => (descricao && s.description !== descricao ? s.describe(descricao) : s);
+  if (campo instanceof z.ZodDefault || campo instanceof z.ZodPrefault) {
+    return comDescricao(semDefault(campo.unwrap() as z.ZodType));
+  }
+  if (campo instanceof z.ZodOptional) {
+    const dentro = semDefault(campo.unwrap() as z.ZodType);
+    return dentro === campo.unwrap() ? campo : comDescricao(dentro.optional());
+  }
+  if (campo instanceof z.ZodNullable) {
+    const dentro = semDefault(campo.unwrap() as z.ZodType);
+    return dentro === campo.unwrap() ? campo : comDescricao(dentro.nullable());
+  }
+  if (campo instanceof z.ZodPipe) {
+    const entrada = campo.in as z.ZodType;
+    const dentro = semDefault(entrada);
+    return dentro === entrada ? campo : comDescricao(dentro.pipe(campo.out as z.ZodType));
+  }
+  return campo;
 }

@@ -329,16 +329,16 @@ export const whatsappConfigUpdateSchema = z.object({
     .string()
     .trim()
     .max(500)
+    .transform((v) => (v === "" ? null : v))
     .nullable()
-    .optional()
-    .transform((v) => (v === "" ? null : v)),
+    .optional(),
   saudacaoAtendimentoAgendado: z
     .string()
     .trim()
     .max(300)
+    .transform((v) => (v === "" ? null : v))
     .nullable()
-    .optional()
-    .transform((v) => (v === "" ? null : v)),
+    .optional(),
   /**
    * Vai ao modelo como contexto da empresa. O teto é generoso porque aqui cabe
    * horário, endereço, formas de pagamento e prazos — mas não é ilimitado: o
@@ -348,9 +348,9 @@ export const whatsappConfigUpdateSchema = z.object({
     .string()
     .trim()
     .max(4000)
+    .transform((v) => (v === "" ? null : v))
     .nullable()
-    .optional()
-    .transform((v) => (v === "" ? null : v)),
+    .optional(),
   atendimentoInatividadeMin: z
     .number()
     .int()
@@ -852,7 +852,7 @@ export type WhatsappEnviar = z.infer<typeof whatsappEnviarSchema>;
 
 const textoBotao = z.string().trim().min(1, "Informe o texto do botão").max(25, "Até 25 caracteres");
 /** Rodapé vazio quebra a renderização em alguns aparelhos: ou tem texto, ou não vai. */
-const rodape = z.string().trim().max(60).optional().transform((v) => v || undefined);
+const rodape = z.string().trim().max(60).transform((v) => v || undefined).optional();
 
 export const whatsappBotaoSchema = z.discriminatedUnion("tipo", [
   z.object({
@@ -881,7 +881,7 @@ export type WhatsappBotao = z.infer<typeof whatsappBotaoSchema>;
 export const whatsappInterativoSchema = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("botoes"),
-    titulo: z.string().trim().max(60).optional().transform((v) => v || undefined),
+    titulo: z.string().trim().max(60).transform((v) => v || undefined).optional(),
     texto: z.string().trim().min(1, "Informe o texto").max(1024),
     rodape,
     botoes: z.array(whatsappBotaoSchema).min(1, "Inclua ao menos um botão").max(10),
@@ -889,7 +889,7 @@ export const whatsappInterativoSchema = z.discriminatedUnion("tipo", [
   z
     .object({
       tipo: z.literal("lista"),
-      titulo: z.string().trim().max(60).optional().transform((v) => v || undefined),
+      titulo: z.string().trim().max(60).transform((v) => v || undefined).optional(),
       texto: z.string().trim().min(1, "Informe o texto").max(1024),
       textoBotao: z.string().trim().min(1).max(20).default("Ver opções"),
       rodape,
@@ -901,7 +901,7 @@ export const whatsappInterativoSchema = z.discriminatedUnion("tipo", [
               .array(
                 z.object({
                   titulo: z.string().trim().min(1, "Informe a opção").max(24, "Até 24 caracteres"),
-                  descricao: z.string().trim().max(72).optional().transform((v) => v || undefined),
+                  descricao: z.string().trim().max(72).transform((v) => v || undefined).optional(),
                   /** Gerado pela API quando ausente — é o que a seleção devolve. */
                   id: z.string().trim().max(128).optional(),
                 }),
@@ -929,7 +929,7 @@ export const whatsappInterativoSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("contato"),
     nome: z.string().trim().min(1, "Informe o nome").max(100),
     telefone: z.string().trim().regex(/^\+?\d{10,15}$/, "Telefone com DDI e DDD, só números"),
-    empresa: z.string().trim().max(100).optional().transform((v) => v || undefined),
+    empresa: z.string().trim().max(100).transform((v) => v || undefined).optional(),
   }),
   z.object({
     tipo: z.literal("link"),

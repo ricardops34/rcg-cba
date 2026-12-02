@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { resetPasswordSchema, type PoliticaSenha, type ResetPasswordInput } from "@plataforma/contracts";
+import {
+  resetPasswordBaseSchema,
+  resetPasswordSchema,
+  type PoliticaSenha,
+  type ResetPasswordInput,
+} from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { buildSenhaSchema, describeRequisitos } from "@/lib/politica-senha";
 import { mensagemDoEnvio, type AcessoEnviado } from "@/lib/acesso-enviado";
@@ -27,8 +32,7 @@ export function UsuarioResetSenhaSection({ usuarioId }: { usuarioId: string }) {
   });
 
   const schema = politica
-    ? resetPasswordSchema
-        .innerType()
+    ? resetPasswordBaseSchema
         .extend({ novaSenha: buildSenhaSchema(politica) })
         .refine((v) => v.novaSenha === v.confirmarNovaSenha, {
           message: "As senhas não conferem",
@@ -37,7 +41,7 @@ export function UsuarioResetSenhaSection({ usuarioId }: { usuarioId: string }) {
     : resetPasswordSchema;
 
   const form = useForm<ResetPasswordInput>({
-    resolver: zodResolver(schema as typeof resetPasswordSchema),
+    resolver: resolverZod(schema as typeof resetPasswordSchema),
     defaultValues: { novaSenha: "", confirmarNovaSenha: "", deveTrocarSenha: true },
   });
 

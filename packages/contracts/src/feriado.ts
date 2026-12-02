@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parcial } from "./common";
 
 /**
  * Feriado da empresa. É por empresa, e não da plataforma, porque os
@@ -47,7 +48,7 @@ export const feriadoCreateSchema = z.object({
 });
 export type FeriadoCreate = z.infer<typeof feriadoCreateSchema>;
 
-export const feriadoUpdateSchema = feriadoCreateSchema.partial();
+export const feriadoUpdateSchema = parcial(feriadoCreateSchema);
 export type FeriadoUpdate = z.infer<typeof feriadoUpdateSchema>;
 
 export const feriadoQuerySchema = z.object({

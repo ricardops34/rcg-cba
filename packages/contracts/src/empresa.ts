@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, paginationQuerySchema, parcial } from "./common";
 
 /**
  * Situação da assinatura de uma empresa no SaaS. Substituiu o booleano `ativo`:
@@ -183,7 +183,7 @@ export type EmpresaBranding = z.infer<typeof empresaBrandingSchema>;
 
 // Trocar de grupo não é edição da empresa: passa pela tela do grupo, que
 // move os usuários junto (GruposEconomicosService.salvar).
-export const empresaUpdateSchema = empresaCreateSchema.omit({ grupoEconomicoId: true }).partial();
+export const empresaUpdateSchema = parcial(empresaCreateSchema.omit({ grupoEconomicoId: true }));
 export type EmpresaUpdate = z.infer<typeof empresaUpdateSchema>;
 
 export const empresaSchema = empresaCreateSchema.extend({

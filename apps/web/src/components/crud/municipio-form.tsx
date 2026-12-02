@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -45,7 +45,7 @@ export function MunicipioForm({ municipio }: { municipio?: Municipio }) {
     ativo: true,
   };
   const form = useForm<MunicipioCreate>({
-    resolver: zodResolver(schema as typeof municipioCreateSchema),
+    resolver: resolverZod(schema as typeof municipioCreateSchema),
     defaultValues: municipio
       ? {
           codigoErp: municipio.codigoErp ?? "",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -73,7 +73,7 @@ export const clienteCreateSchema = z.object({
 });
 export type ClienteCreate = z.infer<typeof clienteCreateSchema>;
 
-export const clienteUpdateSchema = clienteCreateSchema.partial();
+export const clienteUpdateSchema = parcial(clienteCreateSchema);
 export type ClienteUpdate = z.infer<typeof clienteUpdateSchema>;
 
 // Campos de histórico comercial: preenchidos pelo import do legado (e no

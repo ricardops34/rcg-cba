@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 const opt = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
@@ -15,7 +15,7 @@ export const cepCreateSchema = z.object({
 });
 export type CepCreate = z.infer<typeof cepCreateSchema>;
 
-export const cepUpdateSchema = cepCreateSchema.partial();
+export const cepUpdateSchema = parcial(cepCreateSchema);
 export type CepUpdate = z.infer<typeof cepUpdateSchema>;
 
 // `origem` (serviço que resolveu a consulta no legado) é só leitura —

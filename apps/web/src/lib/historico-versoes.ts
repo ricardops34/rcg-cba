@@ -30,6 +30,29 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Administração > Agente de IA: ao trocar o endereço do provedor ou dos embeddings, é preciso informar a chave de novo. A chave guardada só é usada no endereço em que foi cadastrada.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Segurança",
+        texto:
+          "Nova rodada de atualização de segurança dos componentes do sistema, incluindo a biblioteca de validação dos formulários.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Sistema",
+        texto:
+          "Mensagens de validação dos formulários em português também nos casos em que antes apareciam em inglês.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.02-1620",
     notas: [
       {

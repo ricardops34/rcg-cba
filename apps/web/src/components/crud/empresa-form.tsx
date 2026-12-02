@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   empresaCreateSchema,
@@ -64,7 +64,7 @@ export function EmpresaForm({
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<EmpresaCreate>({
-    resolver: zodResolver(empresaCreateSchema),
+    resolver: resolverZod(empresaCreateSchema),
     defaultValues: empresa
       ? {
           razaoSocial: empresa.razaoSocial,

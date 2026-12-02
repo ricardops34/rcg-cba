@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   oportunidadeCreateSchema,
@@ -69,7 +69,7 @@ export function OportunidadeForm({ oportunidade }: { oportunidade?: Oportunidade
     ativo: true,
   };
   const form = useForm<OportunidadeCreate>({
-    resolver: zodResolver(schema as typeof oportunidadeCreateSchema),
+    resolver: resolverZod(schema as typeof oportunidadeCreateSchema),
     defaultValues: oportunidade
       ? {
           clienteId: oportunidade.clienteId,

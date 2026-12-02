@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 export const usuarioCreateSchema = z.object({
   nome: z.string().trim().min(2).max(120).describe("Nome completo do usuário"),
@@ -30,22 +30,21 @@ export const usuarioCreateSchema = z.object({
 });
 export type UsuarioCreate = z.infer<typeof usuarioCreateSchema>;
 
-export const usuarioUpdateSchema = usuarioCreateSchema
-  .omit({ senha: true, perfilId: true })
-  .partial();
+export const usuarioUpdateSchema = parcial(usuarioCreateSchema.omit({ senha: true, perfilId: true }));
 export type UsuarioUpdate = z.infer<typeof usuarioUpdateSchema>;
 
 // Corpo de PATCH /usuarios/:id/senha — reset de senha por admin, sem exigir
 // a senha atual (complementa a troca self-service de POST /auth/change-password).
-export const resetPasswordSchema = z
-  .object({
-    novaSenha: z.string().min(1, "Informe a nova senha"),
-    confirmarNovaSenha: z.string().min(1, "Confirme a nova senha"),
-    deveTrocarSenha: z
-      .boolean()
-      .default(true)
-      .describe("Se true, o usuário é obrigado a trocar a senha no próximo login"),
-  })
+/** Sem a conferência das duas senhas: base para trocar a regra da nova senha (zod 4 não estende objeto refinado). */
+export const resetPasswordBaseSchema = z.object({
+  novaSenha: z.string().min(1, "Informe a nova senha"),
+  confirmarNovaSenha: z.string().min(1, "Confirme a nova senha"),
+  deveTrocarSenha: z
+    .boolean()
+    .default(true)
+    .describe("Se true, o usuário é obrigado a trocar a senha no próximo login"),
+});
+export const resetPasswordSchema = resetPasswordBaseSchema
   .refine((v) => v.novaSenha === v.confirmarNovaSenha, {
     message: "As senhas não conferem",
     path: ["confirmarNovaSenha"],

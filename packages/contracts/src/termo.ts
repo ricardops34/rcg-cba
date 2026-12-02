@@ -34,7 +34,7 @@ export type TermosStatus = z.infer<typeof termosStatusSchema>;
 
 export const termoAceiteInputSchema = z.object({
   aceite: z.literal(true, {
-    invalid_type_error: "É necessário confirmar a concordância com o documento",
+    error: "É necessário confirmar a concordância com o documento",
   }),
   conteudoHash: z.string().regex(/^[a-f0-9]{64}$/),
 });

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -89,7 +89,7 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
   }, [modulos]);
 
   const form = useForm<PerfilCreate>({
-    resolver: zodResolver(perfilCreateSchema),
+    resolver: resolverZod(perfilCreateSchema),
     defaultValues: perfil
       ? {
           nome: perfil.nome,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
+import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 // Linha de meta por categoria — input de create/update (o server substitui o
 // conjunto inteiro de linhas a cada save, sem endpoint por linha).
@@ -22,7 +22,7 @@ export const objetivoVendedorMesCreateSchema = z.object({
 });
 export type ObjetivoVendedorMesCreate = z.infer<typeof objetivoVendedorMesCreateSchema>;
 
-export const objetivoVendedorMesUpdateSchema = objetivoVendedorMesCreateSchema.partial();
+export const objetivoVendedorMesUpdateSchema = parcial(objetivoVendedorMesCreateSchema);
 export type ObjetivoVendedorMesUpdate = z.infer<typeof objetivoVendedorMesUpdateSchema>;
 
 // Linha de meta por categoria — leitura, com a categoria embutida (evita um

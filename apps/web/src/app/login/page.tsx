@@ -4,7 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { resolverZod } from "@/lib/resolver-zod";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -132,7 +132,7 @@ function LoginForm() {
   };
 
   const form = useForm<LoginInput>({
-    resolver: zodResolver(loginSchema),
+    resolver: resolverZod(loginSchema),
     defaultValues: { email: "", senha: "" },
   });
 
