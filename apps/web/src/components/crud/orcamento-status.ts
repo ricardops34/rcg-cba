@@ -34,6 +34,24 @@ export const STATUS_ORCAMENTO_VARIANT: Record<StatusOrcamento, "default" | "outl
   expirado: "outline",
 };
 
+/**
+ * Aprovado que o ERP recusou continua "Aprovado" (o status não muda), mas o
+ * selo fica vermelho, na cor do ícone de erro de integração, para o vendedor
+ * achar na listagem o que precisa corrigir (pedido do usuário, 2026-12-02).
+ */
+export function seloStatusOrcamento(
+  o: { status: StatusOrcamento },
+  situacao: SituacaoIntegracaoOrcamento,
+): { className?: string; title?: string } {
+  if (o.status === "aprovado" && situacao === "erro_integracao") {
+    return {
+      className: "bg-red-600 text-white hover:bg-red-600 dark:bg-red-600",
+      title: "Aprovado, mas recusado pelo ERP — abra o orçamento para ver o motivo",
+    };
+  }
+  return {};
+}
+
 /** Cor usada nos chips da Agenda — mesmo critério de TIPO_COR (atividade-tipo.ts). */
 export const STATUS_ORCAMENTO_COR: Record<StatusOrcamento, string> = {
   rascunho: "bg-slate-400",

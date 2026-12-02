@@ -39,6 +39,7 @@ import {
   STATUS_ORCAMENTO,
   STATUS_ORCAMENTO_LABEL,
   STATUS_ORCAMENTO_VARIANT,
+  seloStatusOrcamento,
 } from "@/components/crud/orcamento-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -431,7 +432,10 @@ export default function OrcamentosPage() {
       sortKey: "status",
       cell: (o) => (
         <div className="flex flex-wrap items-center gap-1">
-          <Badge variant={STATUS_ORCAMENTO_VARIANT[o.status]}>
+          <Badge
+            variant={STATUS_ORCAMENTO_VARIANT[o.status]}
+            {...seloStatusOrcamento(o, situacaoIntegracaoOrcamento(o))}
+          >
             {STATUS_ORCAMENTO_LABEL[o.status]}
           </Badge>
           <DescontoBadge o={o} />
@@ -681,7 +685,10 @@ export default function OrcamentosPage() {
                     <span className="font-mono text-xs text-muted-foreground">
                       Nº {numeroOrcamento(o)}
                     </span>
-                    <Badge variant={STATUS_ORCAMENTO_VARIANT[o.status]}>
+                    <Badge
+                      variant={STATUS_ORCAMENTO_VARIANT[o.status]}
+                      {...seloStatusOrcamento(o, situacaoIntegracaoOrcamento(o))}
+                    >
                       {STATUS_ORCAMENTO_LABEL[o.status]}
                     </Badge>
                     <DescontoBadge o={o} />
