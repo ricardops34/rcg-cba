@@ -9,7 +9,9 @@ a manutenção deles: periodicidade, itens (Leads, Metas, Cobertura...)". Depois
 "habilitar/desabilitar envio para gerente, supervisor e vendedor", "o envio é
 automático" e "enviar para o e-mail do cadastro de vendedor/usuário".
 
-Situação: **em implementação.**
+Situação: **implementado em 03/12** (commits 96f22a86 e o de ajustes da prévia). Migration `20261204100000_resumo_email` aplicada em dev; destinatários e prévia conferidos com dados de dev. **Envio começa desligado** — falta a conferência visual da tela, um teste de envio real e publicar.
+
+Conferido em dev (03/12): 2 vendedores, 1 supervisor, 1 gerente e 1 diretoria, todos com e-mail. Achado: o usuário de um administrador está ligado ao cadastro de vendedor "PECAS E SERVICOS" (vínculo vazio), então recebe como vendedor; marcar esse cadastro como vínculo "sistema" o tira da lista.
 
 ## Decisões do usuário (03/12)
 

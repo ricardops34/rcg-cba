@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   AcompanhamentoResposta,
   ResumoItem,
@@ -16,6 +16,28 @@ import {
 } from './resumo-email-config.service';
 
 const DIA = 86_400_000;
+const TITULO_ITEM: Record<ResumoItem, string> = {
+  metas: 'Metas',
+  cobertura: 'Cobertura de carteira',
+  leads: 'Leads',
+  orcamentos: 'Orçamentos',
+  atendimento: 'Atendimento por WhatsApp',
+  agenda: 'Agenda',
+};
+
+/**
+ * Uma segunda tentativa antes de desistir do item: os cálculos usam
+ * transações com tempo-limite, e o envio roda junto com outras varreduras.
+ */
+async function comRepeticao<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    await new Promise((r) => setTimeout(r, 2_000));
+    return fn();
+  }
+}
+
 /** Mais que isto numa tabela de equipe vira "e mais N" — e-mail não é relatório. */
 const MAX_LINHAS = 60;
 
@@ -154,6 +176,8 @@ interface Vend {
  */
 @Injectable()
 export class ResumoEmailMontagemService {
+  private readonly logger = new Logger(ResumoEmailMontagemService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly objetivos: ObjetivosService,
@@ -215,23 +239,29 @@ export class ResumoEmailMontagemService {
     const partes: string[] = [];
     for (const item of envio.itens) {
       try {
-        const html = await this.item(
-          item,
-          empresaId,
-          user,
-          equipe,
-          vendedores,
-          periodo,
-          coberturaDias,
-          agora,
+        const html = await comRepeticao(() =>
+          this.item(
+            item,
+            empresaId,
+            user,
+            equipe,
+            vendedores,
+            periodo,
+            coberturaDias,
+            agora,
+          ),
         );
         if (html) partes.push(html);
       } catch (e) {
-        // Um indicador que falha não derruba o resto do resumo.
+        // Um indicador que falha não derruba o resto do resumo. O detalhe
+        // técnico vai para o log, não para o e-mail do vendedor.
+        this.logger.warn(
+          `Resumo de ${dest.nome}, item ${item}: ${(e as Error).message}`,
+        );
         partes.push(
           secao(
-            item,
-            `<p style="font-size:13px;color:${COR.alerta}">Não foi possível calcular: ${esc((e as Error).message)}</p>`,
+            TITULO_ITEM[item],
+            `<p style="font-size:13px;color:${COR.alerta}">Não foi possível calcular este item agora.</p>`,
           ),
         );
       }
@@ -441,14 +471,17 @@ export class ResumoEmailMontagemService {
           'Em aberto',
           'Conversão',
         ],
-        r.linhas.map((l) => [
-          l.vendedor,
-          num(l.total),
-          num(l.aprovado),
-          m(l.valorAprovado),
-          num(l.abertos),
-          pctTxt(l.pctConversao),
-        ]),
+        // Só quem fez orçamento: linha de zeros não diz nada ao gestor.
+        r.linhas
+          .filter((l) => Number(l.total) > 0)
+          .map((l) => [
+            l.vendedor,
+            num(l.total),
+            num(l.aprovado),
+            m(l.valorAprovado),
+            num(l.abertos),
+            pctTxt(l.pctConversao),
+          ]),
         [
           'Equipe',
           num(r.total.total),
@@ -487,13 +520,15 @@ export class ResumoEmailMontagemService {
       'Atendimento por WhatsApp',
       tabela(
         ['Vendedor', 'Conversas', 'Tempo médio', 'Até 15 min', 'Sem resposta'],
-        r.linhas.map((l) => [
-          l.vendedor,
-          num(l.conversas),
-          min(l.mediaMin),
-          pctTxt(l.pctRapidas),
-          num(l.semResposta),
-        ]),
+        r.linhas
+          .filter((l) => Number(l.conversas) > 0)
+          .map((l) => [
+            l.vendedor,
+            num(l.conversas),
+            min(l.mediaMin),
+            pctTxt(l.pctRapidas),
+            num(l.semResposta),
+          ]),
         [
           'Equipe',
           num(r.total.conversas),
