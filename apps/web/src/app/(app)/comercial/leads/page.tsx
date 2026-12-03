@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Building2,
+  Columns3,
   Flame,
+  List,
   Loader2,
   MapPin,
   MessageCircle,
@@ -20,6 +22,8 @@ import type {
   LeadTemperatura,
 } from "@plataforma/contracts";
 import {
+  LEAD_ETAPA_LABEL,
+  LEAD_ETAPAS,
   LEAD_ORIGEM_LABEL,
   LEAD_SITUACAO_LABEL,
   LEAD_TEMPERATURA_LABEL,
@@ -48,6 +52,9 @@ import { cn } from "@/lib/utils";
 import { LeadEnderecoDialog } from "@/components/comercial/lead-endereco-dialog";
 import { LeadAcoes } from "@/components/comercial/lead-acoes";
 import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
+import { LeadFicha } from "@/components/comercial/lead-ficha";
+import { LeadsKanban } from "@/components/comercial/leads-kanban";
+import { EtapaBadge, ProximoPassoLinha } from "@/components/comercial/lead-trabalho";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de duas origens:
@@ -59,8 +66,9 @@ import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
  *   razão social, CNPJ, CNAE e o resto vêm do cadastro da Receita.
  *
  * **Fila, não cadastro.** Não há botão de novo: quem cria é a IA da triagem ou
- * a coleta da prospecção. O trabalho desta tela é uma decisão por lead —
- * entregar a um vendedor, ou descartar.
+ * a coleta da prospecção. Aqui se distribui e se trabalha o lead: a ficha
+ * (clique no nome) tem etapa, próximo passo, contatos e anotações, e o Kanban
+ * mostra os abertos por etapa (docs/planos/2026-12-03-trabalhar-o-lead.md).
  *
  * Quem vê o quê é decidido pela API (`LeadsService.listar`): quem tem equipe
  * abaixo vê a fila inteira, quem não tem vê só o que lhe foi entregue.
@@ -136,6 +144,10 @@ export default function LeadsPage() {
   const [origem, setOrigem] = useState<LeadOrigem | null>(null);
   const [page, setPage] = useState(1);
   const [leadEndereco, setLeadEndereco] = useState<Lead | null>(null);
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const [visao, setVisao] = useState<"lista" | "kanban">("lista");
+  const [etapa, setEtapa] = useState("todas");
+  const [proximoPasso, setProximoPasso] = useState("todos");
   // Filtros (pedido de 21/11/2026): os mesmos do Mapa de Leads.
   const [vendedorFiltro, setVendedorFiltro] = useState("todos");
   const [cnaes, setCnaes] = useState<string[]>([]);
@@ -162,20 +174,26 @@ export default function LeadsPage() {
   const podeDistribuir = podeEditar && !!contextoQuery.data?.distribui;
   const meuVendedorId = contextoQuery.data?.vendedorId ?? null;
 
+  // Filtros comuns à lista e ao Kanban (o Kanban é só de abertos, por etapa).
+  const filtros = {
+    ...(search ? { search } : {}),
+    ...(origem ? { origem } : {}),
+    ...(vendedorFiltro !== "todos" ? { vendedorId: vendedorFiltro } : {}),
+    ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
+    ...(municipios.length ? { municipio: municipios.join(",") } : {}),
+    ...(mei !== "todos" ? { mei } : {}),
+    ...(temperatura !== "todas" ? { temperatura } : {}),
+    ...(assumido !== "todos" ? { assumido } : {}),
+    ...(proximoPasso !== "todos" ? { proximoPasso } : {}),
+  };
   const { data, isLoading, isFetching, refetch } = useResourceList<Lead>(
     "leads",
     {
       page,
       pageSize: 20,
-      ...(search ? { search } : {}),
+      ...filtros,
       ...(situacao ? { situacao } : {}),
-      ...(origem ? { origem } : {}),
-      ...(vendedorFiltro !== "todos" ? { vendedorId: vendedorFiltro } : {}),
-      ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
-      ...(municipios.length ? { municipio: municipios.join(",") } : {}),
-      ...(mei !== "todos" ? { mei } : {}),
-      ...(temperatura !== "todas" ? { temperatura } : {}),
-      ...(assumido !== "todos" ? { assumido } : {}),
+      ...(etapa !== "todas" ? { etapa } : {}),
     },
   );
 
@@ -265,7 +283,25 @@ export default function LeadsPage() {
       />
 
       <QuickFilterGroup>
-        {SITUACOES.map((s) => (
+        <div className="flex rounded-md border p-0.5">
+          <Button
+            size="xs"
+            variant={visao === "lista" ? "default" : "ghost"}
+            onClick={() => setVisao("lista")}
+          >
+            <List className="size-3.5" />
+            Lista
+          </Button>
+          <Button
+            size="xs"
+            variant={visao === "kanban" ? "default" : "ghost"}
+            onClick={() => setVisao("kanban")}
+          >
+            <Columns3 className="size-3.5" />
+            Kanban
+          </Button>
+        </div>
+        {visao === "lista" && SITUACOES.map((s) => (
           <QuickFilterButton
             key={s.rotulo}
             active={situacao === s.valor}
@@ -333,9 +369,30 @@ export default function LeadsPage() {
           { valor: "nao", rotulo: "Ainda não assumido" },
           { valor: "sim", rotulo: "Assumido" },
         ])}
+        {visao === "lista" &&
+          filtroSelect("Etapa", etapa, mudaFiltro(setEtapa), [
+            { valor: "todas", rotulo: "Todas" },
+            ...LEAD_ETAPAS.map((e) => ({ valor: e, rotulo: LEAD_ETAPA_LABEL[e] })),
+          ])}
+        {filtroSelect(
+          "Próximo passo",
+          proximoPasso,
+          mudaFiltro(setProximoPasso),
+          [
+            { valor: "todos", rotulo: "Todos" },
+            { valor: "atrasado", rotulo: "Atrasados" },
+            { valor: "hoje", rotulo: "Para hoje" },
+            { valor: "sem", rotulo: "Sem próximo passo" },
+          ],
+          "w-44",
+        )}
       </div>
 
-      {podeDistribuir && abertosDaPagina.length > 0 && (
+      {visao === "kanban" && (
+        <LeadsKanban filtros={filtros} podeMover={podeEditar} onAbrir={setFichaId} />
+      )}
+
+      {visao === "lista" && podeDistribuir && abertosDaPagina.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
@@ -382,7 +439,7 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {isLoading ? (
+      {visao === "kanban" ? null : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-28 w-full" />
@@ -423,13 +480,17 @@ export default function LeadsPage() {
                           <Icone className="size-3.5" />
                           {LEAD_TEMPERATURA_LABEL[lead.temperatura]}
                         </span>
-                        <span className="font-medium">
+                        <button
+                          type="button"
+                          className="text-left font-medium hover:underline"
+                          onClick={() => setFichaId(lead.id)}
+                        >
                           {lead.empresaInformada ||
                             lead.nomeFantasia ||
                             lead.razaoSocial ||
                             lead.nome ||
                             "Sem nome"}
-                        </span>
+                        </button>
                         {lead.empresaInformada && lead.nome && (
                           <span className="text-sm text-muted-foreground">
                             {lead.nome}
@@ -493,6 +554,18 @@ export default function LeadsPage() {
                     )}
                   </div>
 
+                  {(lead.situacao === "novo" || lead.situacao === "em_atendimento") && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <EtapaBadge etapa={lead.etapa} />
+                      <ProximoPassoLinha lead={lead} />
+                      {lead.tentativas > 0 && (
+                        <span>
+                          {lead.tentativas} tentativa{lead.tentativas > 1 ? "s" : ""}
+                          {lead.ultimoContatoEm && `, última ${quando(lead.ultimoContatoEm)}`}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {lead.interesse && <p className="text-sm">{lead.interesse}</p>}
                   {/* Dados da empresa, quando vieram da Receita. */}
                   {(lead.cnaePrincipal || lead.porte || lead.dataAbertura) && (
@@ -598,7 +671,7 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {totalPages > 1 && (
+      {visao === "lista" && totalPages > 1 && (
         <div className="flex items-center justify-end gap-2">
           <Button
             variant="outline"
@@ -624,6 +697,11 @@ export default function LeadsPage() {
       <LeadEnderecoDialog
         lead={leadEndereco}
         onOpenChange={(aberto) => !aberto && setLeadEndereco(null)}
+      />
+      <LeadFicha
+        leadId={fichaId}
+        onOpenChange={(aberto) => !aberto && setFichaId(null)}
+        meuVendedorId={meuVendedorId}
       />
     </div>
   );

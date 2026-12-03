@@ -30,6 +30,41 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Ficha do lead: clique no nome (ou em \"Ficha\") para abrir, ao lado da tela, a etapa, o próximo passo, a anotação fixada, um campo para anotar e a linha do tempo com filtros. Substitui o antigo \"Histórico\".",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Registrar contato: escolha por onde (ligação, WhatsApp, e-mail ou visita) e no que deu (falou com o responsável, não atendeu, caixa postal, número errado, pediu retorno…). Cada tentativa fica no histórico do lead, com quem fez e quando.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Etapas do lead (Novo, Tentando contato, Em conversa, Qualificado) e visão Kanban para arrastar o lead entre elas. A etapa também avança sozinha conforme os contatos, e o histórico mostra quanto tempo o lead ficou em cada uma.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Próximo passo do lead (opcional), com atalhos de data. Aparece no cartão e fica em vermelho quando atrasa. Novos filtros: etapa e próximo passo (atrasados, para hoje, sem próximo passo).",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Leads",
+        texto:
+          "A supervisão pode trabalhar o lead antes de entregá-lo a um vendedor: registrar contato, anotar, marcar o próximo passo e mudar a etapa.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.02-1738",
     notas: [
       {

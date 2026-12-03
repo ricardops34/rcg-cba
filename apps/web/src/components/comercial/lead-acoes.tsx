@@ -8,8 +8,9 @@ import {
   CalendarPlus,
   FileText,
   Hand,
-  History,
   Loader2,
+  NotebookText,
+  PhoneCall,
   MessageCircle,
   RotateCcw,
   Ban,
@@ -31,8 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { LeadHistoricoDialog } from "./lead-historico-dialog";
 import { LeadEnderecoDialog } from "./lead-endereco-dialog";
+import { LeadFicha } from "./lead-ficha";
+import { RegistrarContatoDialog } from "./lead-trabalho";
 
 /** O mínimo do lead que as ações precisam (serve à lista e ao mapa). */
 export interface LeadParaAcoes {
@@ -41,7 +43,7 @@ export interface LeadParaAcoes {
   telefone: string | null;
   vendedorId: string | null;
   assumidoEm: string | null;
-  /** Fechado (convertido/descartado) só mostra o histórico e, se descartado, "Reabrir". */
+  /** Fechado (convertido/descartado) só mostra a ficha e, se descartado, "Reabrir". */
   situacao: LeadSituacao;
 }
 
@@ -55,7 +57,8 @@ const TIPOS: { valor: TipoAtividade; rotulo: string }[] = [
 
 /**
  * Ações de CRM sobre o lead (decisão de 21/11/2026): assumir, atividade,
- * WhatsApp, orçamento e histórico. Cada uma entra no histórico do lead, e a
+ * WhatsApp, orçamento e ficha (03/12/2026: registrar contato; a ficha substitui
+ * o diálogo de histórico). Cada uma entra no histórico do lead, e a
  * primeira depois de ter dono marca o primeiro atendimento — tudo na API.
  *
  * Os botões seguem as permissões, mas quem barra é a API: o vendedor só age
@@ -66,6 +69,7 @@ export function LeadAcoes({
   meuVendedorId,
   compacto = false,
   comDados = false,
+  naFicha = false,
 }: {
   lead: LeadParaAcoes;
   /** Vendedor do usuário (GET /leads/contexto), para "Assumir". */
@@ -74,12 +78,15 @@ export function LeadAcoes({
   compacto?: boolean;
   /** Botão "Dados" (ficha da Receita, CNPJ e endereço): no mapa, que não tem o da lista. */
   comDados?: boolean;
+  /** Dentro da própria ficha: sem "Ficha" e sem "Registrar contato" (a ficha tem o seu). */
+  naFicha?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const pode = useAuthStore((s) => s.hasPermission);
   const [atividadeAberta, setAtividadeAberta] = useState(false);
-  const [historico, setHistorico] = useState(false);
+  const [fichaAberta, setFichaAberta] = useState(false);
+  const [contatoAberto, setContatoAberto] = useState(false);
   const [descartarAberto, setDescartarAberto] = useState(false);
   const [dadosAberto, setDadosAberto] = useState(false);
   const leadCompleto = useQuery({
@@ -138,11 +145,20 @@ export function LeadAcoes({
       />
     </>
   ) : null;
-  const historicoDialog = (
-    <LeadHistoricoDialog
-      lead={historico ? { id: lead.id, titulo: lead.titulo } : null}
-      onOpenChange={(a) => !a && setHistorico(false)}
-    />
+  const ficha = naFicha ? null : (
+    <>
+      <Button variant="ghost" size={tamanho} onClick={() => setFichaAberta(true)}>
+        <NotebookText className="size-4" />
+        Ficha
+      </Button>
+      {fichaAberta && (
+        <LeadFicha
+          leadId={lead.id}
+          onOpenChange={(a) => !a && setFichaAberta(false)}
+          meuVendedorId={meuVendedorId}
+        />
+      )}
+    </>
   );
   if (!aberto) {
     return (
@@ -159,16 +175,18 @@ export function LeadAcoes({
           </Button>
         )}
         {dados}
-        <Button variant="ghost" size={tamanho} onClick={() => setHistorico(true)}>
-          <History className="size-4" />
-          Histórico
-        </Button>
-        {historicoDialog}
+        {ficha}
       </div>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {!naFicha && pode("leads", "editar") && (
+        <Button size={tamanho} onClick={() => setContatoAberto(true)}>
+          <PhoneCall className="size-4" />
+          Registrar contato
+        </Button>
+      )}
       {meu && !lead.assumidoEm && pode("leads", "editar") && (
         <Button size={tamanho} disabled={assumir.isPending} onClick={() => assumir.mutate()}>
           <Hand className="size-4" />
@@ -219,11 +237,15 @@ export function LeadAcoes({
           Não virou cliente
         </Button>
       )}
-      <Button variant="ghost" size={tamanho} onClick={() => setHistorico(true)}>
-        <History className="size-4" />
-        Histórico
-      </Button>
+      {ficha}
 
+      {!naFicha && (
+        <RegistrarContatoDialog
+          lead={lead}
+          aberto={contatoAberto}
+          onOpenChange={setContatoAberto}
+        />
+      )}
       <DescartarLeadDialog
         lead={lead}
         aberto={descartarAberto}
@@ -234,7 +256,6 @@ export function LeadAcoes({
         aberto={atividadeAberta}
         onOpenChange={setAtividadeAberta}
       />
-      {historicoDialog}
     </div>
   );
 }
