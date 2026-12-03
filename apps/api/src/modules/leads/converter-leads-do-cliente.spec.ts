@@ -1,8 +1,17 @@
 import { converterLeadsDoCliente } from './converter-leads-do-cliente';
 
-function txFalso(leads: { id: string; vendedorId: string | null }[]) {
+function txFalso(
+  leads: { id: string; vendedorId: string | null }[],
+  pessoas: Record<string, unknown>[] = [],
+  contatosDoCliente: { email: string | null; principal: boolean }[] = [],
+) {
   const ok = <T>(v: T) => Promise.resolve(v);
   return {
+    leadPessoa: { findMany: jest.fn(() => ok(pessoas)) },
+    clienteContato: {
+      findMany: jest.fn(() => ok(contatosDoCliente)),
+      create: jest.fn(() => ok({})),
+    },
     lead: {
       findMany: jest.fn(() => ok(leads)),
       update: jest.fn(() => ok({})),
@@ -41,6 +50,51 @@ describe('converterLeadsDoCliente', () => {
       [Chamada],
     ];
     expect(evento.data).toMatchObject({ tipo: 'convertido', leadId: 'lead-1' });
+  });
+
+  it('pessoas do lead viram contatos do cliente, sem repetir e-mail nem segundo principal', async () => {
+    const tx = txFalso(
+      [{ id: 'lead-1', vendedorId: 'v1' }],
+      [
+        {
+          nome: 'Maria',
+          cargo: 'Compras',
+          email: 'maria@x.com',
+          telefone: '67999',
+          whatsapp: true,
+          principal: true,
+        },
+        {
+          nome: 'João',
+          cargo: null,
+          email: 'JOAO@x.com',
+          telefone: null,
+          whatsapp: false,
+          principal: false,
+        },
+      ],
+      [{ email: 'joao@x.com', principal: true }],
+    );
+    await converterLeadsDoCliente(tx as never, {
+      empresaId: 'emp',
+      clienteId: 'cli-1',
+      cnpjCpf: null,
+      leadId: 'lead-1',
+      usuarioId: 'u',
+      origem: 'tela',
+    });
+    type Chamada = { data: Record<string, unknown> };
+    const criados = (
+      tx.clienteContato.create.mock.calls as unknown as [Chamada][]
+    ).map(([c]) => c.data);
+    expect(criados).toHaveLength(1);
+    expect(criados[0]).toMatchObject({
+      clienteId: 'cli-1',
+      nome: 'Maria',
+      email: 'maria@x.com',
+      whatsapp: true,
+      principal: false,
+    });
   });
 
   it('CPF ou vazio não procura lead', async () => {

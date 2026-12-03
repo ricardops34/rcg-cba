@@ -108,6 +108,11 @@ export function filtrosLead(q: {
   };
 }
 
+const INCLUI_ETIQUETAS = {
+  select: { etiqueta: { select: { id: true, nome: true, cor: true } } },
+  orderBy: { etiqueta: { nome: 'asc' as const } },
+};
+
 const ABERTOS = { in: ['novo' as const, 'em_atendimento' as const] };
 
 /** Fim do dia de hoje no fuso da operação (filtro "próximo passo hoje"). */
@@ -131,8 +136,11 @@ function filtrosTrabalho(q: {
   situacao?: string;
   etapa?: string;
   proximoPasso?: 'atrasado' | 'hoje' | 'sem';
+  etiquetaId?: string;
 }): Prisma.LeadWhereInput[] {
   const f: Prisma.LeadWhereInput[] = [];
+  if (q.etiquetaId)
+    f.push({ etiquetas: { some: { etiquetaId: q.etiquetaId } } });
   if (q.etapa) {
     f.push({ etapa: q.etapa as Prisma.LeadWhereInput['etapa'] });
     if (!q.situacao) f.push({ situacao: ABERTOS });
@@ -288,6 +296,7 @@ export class LeadsService {
               select: { codigo: true, descricao: true },
               take: 1,
             },
+            etiquetas: INCLUI_ETIQUETAS,
           },
           ...paginationToSkipTake(query),
           // Quente primeiro, e dentro de cada temperatura o mais antigo antes:
@@ -311,8 +320,9 @@ export class LeadsService {
         : [];
       const nomePorId = new Map(vendedores.map((v) => [v.id, v.nome]));
 
-      const data = linhas.map(({ cnaes, ...l }) => ({
+      const data = linhas.map(({ cnaes, etiquetas, ...l }) => ({
         ...l,
+        etiquetas: etiquetas.map((e) => e.etiqueta),
         capitalSocial:
           l.capitalSocial === null ? null : Number(l.capitalSocial),
         cnaePrincipal: cnaes[0] ?? null,
@@ -330,7 +340,7 @@ export class LeadsService {
    * `escopo === null` é "sem restrição de carteira" — Administrador, Diretor, ou
    * quem não tem cadastro de vendedor. Todos esses distribuem.
    */
-  private async distribui(
+  async distribui(
     tx: Parameters<typeof registrarNotificacao>[0],
     empresaId: string,
     user: AuthenticatedUser,
@@ -648,7 +658,7 @@ export class LeadsService {
       });
   }
 
-  private async nomesVendedores(
+  async nomesVendedores(
     tx: TenantTx,
     empresaId: string,
     ids: (string | null)[],
@@ -957,6 +967,7 @@ export class LeadsService {
             select: { codigo: true, descricao: true },
             take: 1,
           },
+          etiquetas: INCLUI_ETIQUETAS,
         },
       });
       if (!lead) throw new NotFoundException('Lead não encontrado');
@@ -966,12 +977,13 @@ export class LeadsService {
         (!lead.vendedorId || !(escopo ?? []).includes(lead.vendedorId))
       )
         throw new NotFoundException('Lead não encontrado');
-      const { cnaes, ...resto } = lead;
+      const { cnaes, etiquetas, ...resto } = lead;
       const nomes = await this.nomesVendedores(tx, empresaId, [
         lead.vendedorId,
       ]);
       return {
         ...resto,
+        etiquetas: etiquetas.map((e) => e.etiqueta),
         capitalSocial:
           resto.capitalSocial === null ? null : Number(resto.capitalSocial),
         cnaePrincipal: cnaes[0] ?? null,
@@ -983,7 +995,7 @@ export class LeadsService {
   }
 
   /** O lead, se o usuário pode vê-lo (mesmo recorte da listagem). */
-  private async leadVisivel(
+  async leadVisivel(
     tx: TenantTx,
     empresaId: string,
     user: AuthenticatedUser,

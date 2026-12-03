@@ -442,7 +442,9 @@ describe('LeadsService — trabalhar o lead (03/12/2026)', () => {
         proximoPassoTipo: 'visita',
       }),
     );
-    expect(lead.primeiroAtendimentoEm).toBeInstanceOf(Date);
+    expect(
+      (lead as Record<string, unknown>).primeiroAtendimentoEm,
+    ).toBeInstanceOf(Date);
     expect(gravados.eventos.map((e) => e.tipo)).toEqual([
       'contato',
       'primeiro_atendimento',

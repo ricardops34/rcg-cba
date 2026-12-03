@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { LeadsController } from './leads.controller';
 import { LeadsService } from './leads.service';
 import { ProspeccaoController } from './prospeccao.controller';
+import { LeadsOrganizacaoController } from './leads-organizacao.controller';
+import { LeadsOrganizacaoService } from './leads-organizacao.service';
 import { ProspeccaoService } from './prospeccao.service';
 import { GeocodificacaoModule } from '../geocodificacao/geocodificacao.module';
 import { ReceitaBaseModule } from '../receita-base/receita-base.module';
@@ -17,7 +19,12 @@ import { ReceitaBaseModule } from '../receita-base/receita-base.module';
   imports: [GeocodificacaoModule, ReceitaBaseModule],
   // A prospecção vem antes: `leads/prospeccao/...` não pode cair numa rota
   // `leads/:id` (hoje só há PATCH :id, mas a ordem evita a surpresa).
-  controllers: [ProspeccaoController, LeadsController],
-  providers: [LeadsService, ProspeccaoService],
+  // Pelo mesmo motivo a organização (etiquetas, visões) vem antes.
+  controllers: [
+    ProspeccaoController,
+    LeadsOrganizacaoController,
+    LeadsController,
+  ],
+  providers: [LeadsService, ProspeccaoService, LeadsOrganizacaoService],
 })
 export class LeadsModule {}

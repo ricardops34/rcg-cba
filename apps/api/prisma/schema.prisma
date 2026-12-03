@@ -205,6 +205,10 @@ model Empresa {
   leadColetas                LeadColeta[]
   leadDistribuicoes          LeadDistribuicao[]
   leadEventos                LeadEvento[]
+  leadEtiquetas              LeadEtiqueta[]
+  leadEtiquetaVinculos       LeadEtiquetaVinculo[]
+  leadPessoas                LeadPessoa[]
+  leadVisoes                 LeadVisao[]
   whatsappRecados            WhatsappRecadoInterno[]
   whatsappRecadoDestinos     WhatsappRecadoDestinatario[]
   notificacoes               Notificacao[]
@@ -5747,6 +5751,10 @@ model Lead {
   tentativas      Int       @default(0)
   ultimoContatoEm DateTime?
 
+  /// Lead duplicado que foi mesclado em outro (Fase 2, 03/12/2026): fica
+  /// descartado e aponta para o que ficou, para o rastro não se perder.
+  mescladoEmId String?
+
   /// O dono é o vendedor; `assumidoPor/Em` é **ele pegando** o lead (ação
   /// "Assumir"), não quem distribuiu — a distribuição fica em
   /// `lead_distribuicoes` e `lead_eventos` (desde 21/11/2026).
@@ -5792,6 +5800,8 @@ model Lead {
   cnaes         LeadCnae[]
   distribuicoes LeadDistribuicao[]
   eventos       LeadEvento[]
+  etiquetas     LeadEtiquetaVinculo[]
+  pessoas       LeadPessoa[]
 
   @@unique([empresaId, conversaId])
   @@index([empresaId, municipioId])
@@ -6337,6 +6347,86 @@ enum LeadEventoTipo {
   contato
   etapa
   proximo_passo
+  /// Fase 2 (03/12/2026): lead cadastrado à mão, etiquetas trocadas, pessoa
+  /// de contato incluída/alterada/retirada, e outro lead mesclado neste.
+  criado
+  etiquetas
+  pessoa
+  mesclado
+}
+
+/// Etiqueta livre dos leads, por empresa (Pipedrive "labels"). Quem distribui
+/// cria e edita; quem trabalha o lead aplica.
+model LeadEtiqueta {
+  id        String   @id @default(uuid())
+  empresaId String
+  nome      String
+  /// Nome da cor na paleta da tela (slate, red, amber, emerald, sky, violet...).
+  cor       String   @default("slate")
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa  Empresa               @relation(fields: [empresaId], references: [id])
+  vinculos LeadEtiquetaVinculo[]
+
+  @@unique([empresaId, nome])
+  @@map("lead_etiquetas")
+}
+
+model LeadEtiquetaVinculo {
+  empresaId  String
+  leadId     String
+  etiquetaId String
+  createdAt  DateTime @default(now())
+
+  empresa  Empresa      @relation(fields: [empresaId], references: [id])
+  lead     Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  etiqueta LeadEtiqueta @relation(fields: [etiquetaId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, etiquetaId])
+  @@index([empresaId, etiquetaId])
+  @@map("lead_etiqueta_vinculos")
+}
+
+/// Pessoas da empresa do lead (dono, comprador...). Ao virar cliente, viram
+/// contatos do cliente (`cliente_contatos`).
+model LeadPessoa {
+  id        String   @id @default(uuid())
+  empresaId String
+  leadId    String
+  nome      String
+  cargo     String?
+  telefone  String?
+  /// O telefone é também WhatsApp.
+  whatsapp  Boolean  @default(false)
+  email     String?
+  principal Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  lead    Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, leadId])
+  @@map("lead_pessoas")
+}
+
+/// Visão salva da tela de Leads: filtros com nome, de cada usuário.
+model LeadVisao {
+  id        String   @id @default(uuid())
+  empresaId String
+  usuarioId String
+  nome      String
+  filtros   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, usuarioId, nome])
+  @@map("lead_visoes")
 }
 
 model LeadEvento {

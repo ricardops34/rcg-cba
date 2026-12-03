@@ -64,6 +64,40 @@ export async function converterLeadsDoCliente(
         ...(porCnpj ? { cnpj } : {}),
       },
     });
+    // Pessoas de contato do lead viram contatos do cliente (Fase 2,
+    // 03/12/2026). E-mail repetido no cliente fica de fora (é único lá).
+    const pessoas = await tx.leadPessoa.findMany({
+      where: { empresaId: e.empresaId, leadId: lead.id },
+    });
+    let contatos = 0;
+    if (pessoas.length) {
+      const jaTem = await tx.clienteContato.findMany({
+        where: { empresaId: e.empresaId, clienteId: e.clienteId },
+        select: { email: true, principal: true },
+      });
+      const emails = new Set(
+        jaTem.map((c) => c.email?.toLowerCase()).filter(Boolean),
+      );
+      const temPrincipal = jaTem.some((c) => c.principal);
+      for (const p of pessoas) {
+        if (p.email && emails.has(p.email.toLowerCase())) continue;
+        if (p.email) emails.add(p.email.toLowerCase());
+        await tx.clienteContato.create({
+          data: {
+            empresaId: e.empresaId,
+            clienteId: e.clienteId,
+            nome: p.nome,
+            cargo: p.cargo,
+            email: p.email,
+            telefone: p.telefone,
+            whatsapp: p.whatsapp,
+            principal: p.principal && !temPrincipal,
+            createdBy: e.usuarioId,
+          },
+        });
+        contatos++;
+      }
+    }
     const orcamentos = await tx.orcamento.updateMany({
       where: {
         empresaId: e.empresaId,
@@ -89,10 +123,17 @@ export async function converterLeadsDoCliente(
         orcamentos.count
           ? `${orcamentos.count} orçamento(s) do lead passaram para o cliente`
           : null,
+        contatos
+          ? `${contatos} pessoa(s) de contato viraram contatos do cliente`
+          : null,
       ]
         .filter(Boolean)
         .join(' — '),
-      detalhe: { clienteId: e.clienteId, orcamentos: orcamentos.count },
+      detalhe: {
+        clienteId: e.clienteId,
+        orcamentos: orcamentos.count,
+        contatos,
+      },
     });
   }
   return leads.length;

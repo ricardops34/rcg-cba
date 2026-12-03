@@ -92,6 +92,30 @@ export const LEAD_CONTATO_RESULTADO_LABEL: Record<LeadContatoResultado, string> 
   pediu_retorno: "Pediu retorno",
 };
 
+/** Etiqueta livre dos leads (Fase 2, 03/12/2026). */
+export const LEAD_ETIQUETA_CORES = ["slate", "red", "amber", "emerald", "sky", "violet", "pink"] as const;
+export type LeadEtiquetaCor = (typeof LEAD_ETIQUETA_CORES)[number];
+export interface LeadEtiquetaResumo {
+  id: string;
+  nome: string;
+  cor: string;
+}
+export interface LeadEtiqueta extends LeadEtiquetaResumo {
+  ativo: boolean;
+  /** Leads com a etiqueta. */
+  total: number;
+}
+export const leadEtiquetaSalvarSchema = z.object({
+  nome: z.string().trim().min(1, "Dê um nome à etiqueta").max(40),
+  cor: z.enum(LEAD_ETIQUETA_CORES).default("slate"),
+  ativo: z.boolean().optional(),
+});
+export type LeadEtiquetaSalvar = z.infer<typeof leadEtiquetaSalvarSchema>;
+export const leadEtiquetasDefinirSchema = z.object({
+  etiquetaIds: z.array(z.string().uuid()).max(20),
+});
+export type LeadEtiquetasDefinir = z.infer<typeof leadEtiquetasDefinirSchema>;
+
 export const leadSchema = z.object({
   id: z.string().uuid(),
   /**
@@ -140,6 +164,9 @@ export const leadSchema = z.object({
   /** Tentativas de contato registradas e a última. */
   tentativas: z.number().int(),
   ultimoContatoEm: z.string().datetime().nullable(),
+  etiquetas: z.array(z.object({ id: z.string(), nome: z.string(), cor: z.string() })),
+  /** Duplicado mesclado em outro lead: o que ficou. */
+  mescladoEmId: z.string().uuid().nullable(),
   vendedorId: z.string().uuid().nullable(),
   vendedorNome: z.string().nullable(),
   /** Quando o vendedor dono **pegou** o lead ("Assumir"); nulo até lá. */
@@ -184,6 +211,10 @@ export const leadEventoTipoSchema = z.enum([
   "contato",
   "etapa",
   "proximo_passo",
+  "criado",
+  "etiquetas",
+  "pessoa",
+  "mesclado",
 ]);
 export type LeadEventoTipo = z.infer<typeof leadEventoTipoSchema>;
 export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
@@ -204,6 +235,10 @@ export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
   contato: "Contato",
   etapa: "Etapa",
   proximo_passo: "Próximo passo",
+  criado: "Cadastrado",
+  etiquetas: "Etiquetas",
+  pessoa: "Pessoa de contato",
+  mesclado: "Mesclado",
 };
 export interface LeadEvento {
   id: string;
@@ -240,6 +275,7 @@ export const leadQuerySchema = paginationQuerySchema.extend({
   etapa: leadEtapaSchema.optional(),
   /** Próximo passo vencido, para hoje, ou lead aberto sem próximo passo. */
   proximoPasso: z.enum(["atrasado", "hoje", "sem"]).optional(),
+  etiquetaId: z.string().uuid().optional(),
   temperatura: leadTemperaturaSchema.optional(),
   origem: leadOrigemSchema.optional(),
   ...leadFiltrosComuns,
@@ -356,6 +392,8 @@ export const LEAD_EXAMPLE: Lead = {
   proximoPassoDescricao: null,
   tentativas: 0,
   ultimoContatoEm: null,
+  etiquetas: [],
+  mescladoEmId: null,
   vendedorId: null,
   vendedorNome: null,
   assumidoEm: null,
@@ -473,3 +511,93 @@ export interface LeadFiltrosOpcoes {
   cnaes: { codigo: string; descricao: string | null; total: number }[];
   municipios: { municipio: string; uf: string | null; total: number }[];
 }
+
+/** Pessoa de contato da empresa do lead; vira contato do cliente na conversão. */
+export interface LeadPessoa {
+  id: string;
+  nome: string;
+  cargo: string | null;
+  telefone: string | null;
+  whatsapp: boolean;
+  email: string | null;
+  principal: boolean;
+}
+export const leadPessoaSalvarSchema = z.object({
+  nome: z.string().trim().min(1, "Informe o nome").max(120),
+  cargo: z.string().trim().max(80).nullable().optional(),
+  telefone: z.string().trim().max(30).nullable().optional(),
+  whatsapp: z.boolean().optional(),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").max(160).nullable().optional()
+    .or(z.literal("").transform(() => null)),
+  principal: z.boolean().optional(),
+});
+export type LeadPessoaSalvar = z.infer<typeof leadPessoaSalvarSchema>;
+
+/** Visão salva da tela de Leads (filtros com nome), de cada usuário. */
+export interface LeadVisao {
+  id: string;
+  nome: string;
+  filtros: Record<string, string | string[]>;
+}
+export const leadVisaoSalvarSchema = z.object({
+  nome: z.string().trim().min(1, "Dê um nome à visão").max(60),
+  filtros: z.record(z.string(), z.union([z.string().max(2000), z.array(z.string().max(200)).max(100)])),
+});
+export type LeadVisaoSalvar = z.infer<typeof leadVisaoSalvarSchema>;
+
+/**
+ * Possíveis duplicados do lead (mesmo telefone ou CNPJ): outros leads e
+ * clientes. O que o usuário não pode ver entra só na contagem.
+ */
+export interface LeadDuplicados {
+  leads: {
+    id: string;
+    titulo: string;
+    situacao: LeadSituacao;
+    vendedorNome: string | null;
+    motivo: "telefone" | "cnpj";
+  }[];
+  clientes: { id: string; nome: string; codigoErp: string | null; motivo: "telefone" | "cnpj" }[];
+  /** Encontrados fora do que o usuário enxerga (outra carteira). */
+  outros: number;
+}
+
+/** Mescla o lead `origemId` neste: o histórico vem junto e o outro é encerrado. */
+export const leadMesclarSchema = z.object({
+  origemId: z.string().uuid(),
+});
+export type LeadMesclar = z.infer<typeof leadMesclarSchema>;
+
+/** Lead cadastrado à mão (origem "manual"). */
+export const leadCriarSchema = z
+  .object({
+    nome: z.string().trim().max(120).optional(),
+    empresaInformada: z.string().trim().max(160).optional(),
+    telefone: z.string().trim().max(30).optional(),
+    email: z.string().trim().toLowerCase().email("E-mail inválido").max(160).optional()
+      .or(z.literal("").transform(() => undefined)),
+    cnpj: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/D/g, ""))
+      .refine((v) => v === "" || v.length === 14, "CNPJ com 14 dígitos")
+      .transform((v) => v || undefined)
+      .optional(),
+    municipio: z.string().trim().max(100).optional(),
+    uf: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{2}$/, "UF com 2 letras")
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+    interesse: z.string().trim().max(500).optional(),
+    temperatura: leadTemperaturaSchema.optional(),
+    /** Só quem distribui escolhe; o vendedor que cadastra fica como dono. */
+    vendedorId: z.string().uuid().nullable().optional(),
+  })
+  .refine((v) => !!(v.nome || v.empresaInformada || v.cnpj), {
+    message: "Informe o nome, a empresa ou o CNPJ",
+    path: ["nome"],
+  });
+export type LeadCriar = z.infer<typeof leadCriarSchema>;
