@@ -1,114 +1,169 @@
-# Trabalhar o lead (ficha, tentativas, próximo passo, etapas, telefone)
+# Trabalhar o lead — ficha, etapas, kanban, automação e relatórios
 
-Pedido do usuário em 2026-12-03. Situação: **plano, aguardando as decisões abaixo**.
-Nada implementado.
+Pedido do usuário em 2026-12-03 ("onde trabalhamos o lead?" → "o que um CRM de mercado
+tem?" → "pesquise as melhores ferramentas e vamos adicionar funções iguais, inclusive
+os relatórios" → "relatórios gerenciais só para supervisores e gerentes").
+
+Situação: **plano aprovado em 03/12; Fase 1 em implementação.**
 
 ## Problema
 
 Em `/comercial/leads` o lead é só um cartão com botões que levam a outros lugares
-(Agenda, Atendimento, Orçamento, Cliente). Não há onde o vendedor **volte** ao lead
-para ver o que já foi feito, anotar e decidir o próximo passo — que é como os CRMs de
-mercado (Salesforce, HubSpot, Pipedrive, RD Station CRM, Agendor) organizam o trabalho.
+(Agenda, Atendimento, Orçamento, Cliente). Não há onde voltar ao lead para ver o que já
+foi feito, anotar e decidir o próximo passo, nem como medir o trabalho da equipe. Pesa
+mais no lead da **Receita**: prospecção ativa, lead frio, muitas vezes sem telefone.
 
-Pesa mais no lead da **Receita**: prospecção ativa, lead frio, muitas vezes sem
-telefone. São várias tentativas até falar com alguém, e hoje nenhuma delas fica
-registrada de forma simples.
+## Pesquisa (03/12)
 
-## O que já existe (03/12)
+| Ferramenta | O que tem de relevante para nós |
+|---|---|
+| **HubSpot** (objeto Lead, Sales Hub) | Etapas padrão **Novo → Tentativa → Conectado → Qualificado/Desqualificado**, que **avançam sozinhas pela atividade** do vendedor; "espaço de prospecção" só com os leads do vendedor e **próxima atividade sugerida**; relatório de funil por etapa |
+| **Pipedrive** (Leads Inbox) | Caixa própria para lead não qualificado, separada do funil de negócios; anotação, atividade e e-mail pelo próprio lead; **anotação fixada** e próximas atividades em destaque ("Focus"); **etiquetas** e filtros salvos; histórico; arquivar; relatório de **conversão por origem** e tempo até converter; Pulse (IA) sugere a próxima ação |
+| **Salesforce / Dynamics** | **Regras de distribuição** (território, segmento, rodízio, dono padrão); **detecção de duplicados** que barra a qualificação |
+| **RD Station CRM** | Vários funis; **tarefas por regra** e **cadências** (sequência de tarefas); automação que move etapa, cria tarefa, troca dono; relatórios de volume por etapa, tarefas e **motivos de perda** |
+| **Agendor** | Calendário de atividades com lembretes, **registro de ligação**, mapa de vendas, KPIs, **resumo semanal/mensal por e-mail**; assistente que sugere próximos passos pelo WhatsApp |
+| **Relatórios** (Pipedrive, HubSpot, Followup Boss, Zenoti) | **Velocidade de resposta** (até o 1º contato, por canal); **conversão por origem**; **tempo médio em cada etapa**; tempo até converter; painel do gestor com **ranking por vendedor** (recebidos, convertidos, taxa, tempo) |
 
-- `leads`: dono (`vendedorId`), `assumidoEm`, `primeiroAtendimentoEm`, temperatura
-  com motivo da IA, situação `novo | em_atendimento | convertido | descartado`,
-  `observacao` (um texto só), telefone opcional, `email`, `telefone2`, dados da Receita.
-- `lead_eventos`: linha do tempo (coletado, distribuído, assumido, atividade,
-  whatsapp, orçamento, convertido, descartado, reaberto…) — mostrada no diálogo
-  "Histórico", só leitura.
-- `atividades.leadId`: atividade ligada ao lead, com `tipo` (ligação, reunião,
-  e-mail, visita, tarefa, retorno WhatsApp) e `dataVencimento`. **Exige
-  `vendedorId`** — por isso o botão "Atividade" só aparece com o lead entregue.
-- Descarte com motivo de lista ("Não virou cliente") e reabertura.
-- Ações em `apps/web/src/components/comercial/lead-acoes.tsx`, usadas na lista e no
-  balão do Mapa de Leads.
+Fontes: pipedrive.com (features/manage-leads-deals, support: leads-inbox, insights
+lead conversion), knowledge.hubspot.com (manage-leads) e community.hubspot.com (Lead
+Management in Prospecting Workspace), rdstation.com (produtos/crm, automação, funil),
+agendor.com.br (soluções), help.followupboss.com, help.zenoti.com, geckoboard.com.
 
-## Proposta
+## O que já temos (03/12)
 
-### 1. Ficha do lead
+- Lead único para WhatsApp, Receita e manual; temperatura com o motivo da IA;
+  situação `novo | em_atendimento | convertido | descartado`.
+- Distribuição pela supervisão (individual, em lote pelo mapa, sugestão por região),
+  "Assumir", `assumidoEm`, `primeiroAtendimentoEm`, aviso no sino ao vendedor.
+- `lead_eventos` (linha do tempo) e `lead_distribuicoes`.
+- Atividade ligada ao lead (exige vendedor), WhatsApp, orçamento e "Virar cliente"
+  a partir do lead; descarte com motivo de lista e reabertura.
+- CNPJ único por empresa, ligação automática ao cliente com o mesmo CNPJ.
+- Mapa de Leads com as mesmas ações; ficha da Receita.
 
-Cortina lateral ao clicar no cartão (lista e Mapa de Leads abrem a mesma):
+## Decisões do usuário (03/12)
 
-- **Cabeçalho**: nome, temperatura, etapa, dono, origem; os botões que já existem.
-- **Dados**: o que hoje está no diálogo "Dados" (Receita, CNPJ, endereço), editável
-  por quem pode.
-- **Linha do tempo**: `lead_eventos` + atividades + anotações, do mais recente para
-  o mais antigo, com filtro por tipo.
-- **Anotar**: campo de texto no topo da linha do tempo. Grava como evento novo
-  (`anotacao`), não no `observacao` — anotação tem autor e data.
-- **Próximo passo** (item 3) em destaque.
+- **A.** O lead pode ser trabalhado **antes de ser atribuído** (supervisão/admin
+  registra contato, anotação, próximo passo e etapa no lead da fila).
+- **B.** Próximo passo é **opcional**, mas tudo gera **evidência** (quem, quando, o
+  quê) e o **tempo entre etapas** fica medido.
+- **C.** Etapas com tela **tipo Kanban**.
+- **D.** **Sem serviços externos** por enquanto (nada de enriquecimento pago).
+- Relatórios **gerenciais, só para supervisores e gerentes**.
 
-O diálogo "Histórico" deixa de existir; o cartão continua com os atalhos.
+## Fase 1 — Trabalho diário (em implementação)
 
-### 2. Registrar tentativa de contato
+### 1.1 Etapas + Kanban
+- Campo `etapa` no lead: `novo → tentando_contato → em_conversa → qualificado`
+  (as padrão do HubSpot). `etapaEm` guarda desde quando está nela.
+- `situacao` continua dizendo aberto/convertido/descartado; a etapa vale enquanto
+  aberto.
+- **Avança sozinha**: primeira tentativa registrada → *tentando contato*; resultado
+  "falou com o responsável", conversa de WhatsApp ou orçamento → *em conversa*.
+  Nunca volta sozinha. *Qualificado* é do vendedor.
+- **Toda troca vira evento `etapa`** com de/para e o tempo que ficou na anterior
+  (decisão B) — é o dado dos relatórios de tempo por etapa.
+- Leads existentes: quem já tem `primeiroAtendimentoEm` começa em *tentando
+  contato*; os demais em *novo*.
+- **Kanban** na própria tela de Leads (alternância Lista | Kanban): uma coluna por
+  etapa, só abertos, arrastar troca a etapa; cartão com temperatura, dono, próximo
+  passo e há quanto tempo está na etapa; mesmos filtros da lista.
 
-Botão **"Registrei contato"** na ficha e no cartão: canal (ligação, WhatsApp,
-e-mail, visita) + resultado em um clique:
+### 1.2 Registrar contato (evidência)
+- Botão **"Registrar contato"**: canal (ligação, WhatsApp, e-mail, visita) +
+  resultado em um clique — falou com o responsável / falou com outra pessoa / não
+  atendeu / caixa postal / número errado / pediu retorno — + observação opcional.
+- Grava evento `contato` (quem, quando, canal, resultado), soma `tentativas`,
+  atualiza `ultimoContatoEm`.
+- Com dono: o primeiro contato marca `primeiroAtendimentoEm` (regra atual).
+- "Número errado" oferece apagar o telefone. "Pediu retorno" abre o próximo passo.
 
-- falou com o responsável / falou com outra pessoa / não atendeu / caixa postal /
-  número errado / pediu retorno.
+### 1.3 Próximo passo
+- No próprio lead (`proximoPassoEm`, `proximoPassoTipo`, `proximoPassoDescricao`) —
+  e não como atividade da Agenda, porque atividade exige vendedor e a decisão A pede
+  trabalhar o lead da fila. Um por lead (como a "próxima atividade" do Pipedrive).
+- Opcional (decisão B). Registrar um contato encerra o passo atual; o mesmo diálogo
+  oferece marcar o seguinte.
+- Cartão mostra "Próximo: ligar — amanhã 10h" (vermelho se vencido; "sem próximo
+  passo" quando vazio). Filtros: **atrasados**, **hoje**, **sem próximo passo**.
+- Cada marcação/limpeza vira evento `proximo_passo`.
 
-Grava atividade **já concluída** ligada ao lead + evento na linha do tempo. "Pediu
-retorno" abre direto o próximo passo. "Número errado" oferece apagar o telefone.
-A primeira tentativa marca `primeiroAtendimentoEm` (já é a regra para atividade).
+### 1.4 Ficha do lead
+- Cortina lateral ao clicar no cartão (lista, Kanban e Mapa de Leads abrem a mesma).
+- Cabeçalho (nome, temperatura, etapa, dono, origem) + ações que já existem.
+- Próximo passo em destaque; **anotação fixada** (Pipedrive).
+- **Anotar**: texto livre que vira evento `anotacao` (autor e data).
+- **Linha do tempo** com filtro (contatos, anotações, etapas, distribuição, tudo).
+- Substitui o diálogo "Histórico".
 
-### 3. Próximo passo
+### Acesso (código, não prompt)
+Mesma regra do `PATCH /leads/:id`: quem distribui mexe em qualquer lead (inclusive
+da fila — decisão A); quem não distribui só nos leads dele. Escrita exige
+`leads.editar`.
 
-- É a **atividade aberta mais próxima** do lead — não um campo novo.
-- O cartão mostra: "Próximo: ligar — amanhã 10h", em vermelho quando vencido, e
-  "sem próximo passo" quando não houver.
-- Filtros na lista: **atrasados**, **sem próximo passo**, **hoje**.
-- Ao registrar uma tentativa ou concluir uma atividade, a tela pergunta "qual o
-  próximo passo?" (pode pular — ver decisão B).
+## Fase 2 — Organização
 
-### 4. Etapas
+- **Etiquetas** livres por empresa (Pipedrive), com cor; filtro por etiqueta.
+- **Visões salvas**: filtros com nome, por usuário ("meus atrasados", "quentes sem
+  contato").
+- **Contatos do lead**: várias pessoas (dono, comprador) com cargo, telefone, e-mail;
+  viram `cliente_contatos` ao virar cliente.
+- **Duplicados**: aviso quando telefone/CNPJ já é de outro lead ou de cliente;
+  **mesclar** dois leads (linha do tempo junta).
+- **Novo lead manual** pela tela (origem `manual`).
 
-Campo novo `etapa` no lead, enquanto ele está aberto:
+## Fase 3 — Automação e alertas
 
-`novo → tentando contato → em conversa → qualificado`
+- **Cadências**: modelo de sequência (ex.: dia 0 WhatsApp, dia 2 ligação, dia 5
+  visita); ao aplicar num lead, cada contato registrado marca o próximo passo seguinte
+  sozinho. Parar ao converter/descartar.
+- **Distribuição automática**: por região de atuação (já existe a sugestão) e
+  **rodízio** entre vendedores escolhidos; dono padrão quando nenhuma regra serve.
+- **Alertas no sino** (com prazos em parâmetro): lead novo na fila há X h; entregue e
+  não assumido há X h; próximo passo vencido; sem contato há X dias.
+- **Resumo semanal** no sino (e por e-mail, se o SMTP estiver configurado) para
+  vendedor e supervisão.
+- **Sugestão de próximo passo pela IA** a partir da conversa (Agendor/Pipedrive) —
+  depois das cadências.
 
-- Avança sozinha quando dá: primeira tentativa → *tentando contato*; resultado
-  "falou com o responsável" ou conversa respondida → *em conversa*. *Qualificado*
-  é decisão do vendedor.
-- `situacao` continua dizendo se o lead está aberto, convertido ou descartado; a
-  etapa só vale enquanto está aberto.
-- Filtro por etapa na lista; quadro de colunas é a decisão C.
+## Fase 4 — Relatórios
 
-### 5. Completar telefone
+**Relatórios gerenciais: só supervisores e gerentes** (decisão de 03/12). Rotina
+própria de permissão (Supervisor, Gerente, Diretor, Administrador), e a API confere
+também que o usuário **distribui** (tem equipe abaixo ou não tem limite de carteira) —
+vendedor sem equipe não acessa, nem com a permissão dada por engano. Recorte pela
+hierarquia (`resolverEscopoVendedores`): o supervisor vê a equipe, o gerente tudo
+abaixo dele.
 
-- Na ficha, telefone/e-mail/contato editáveis (hoje só pelo "Dados").
-- **Contatos do lead**: mais de uma pessoa (dono, comprador), com nome, cargo,
-  telefone e e-mail; ao virar cliente, viram `cliente_contatos`.
-- Serviço externo para achar telefone fica fora por ora (decisão D).
+O vendedor não tem relatório: acompanha o próprio trabalho na lista e no Kanban
+(contadores por etapa, filtros de atrasados e sem próximo passo).
 
-## Fora deste plano
+### Supervisor — "Equipe"
+- Tabela por vendedor: recebidos, assumidos, tempo até assumir, tempo até o 1º
+  contato, tentativas por lead, convertidos, descartados (por motivo), taxa,
+  atrasados.
+- Fila sem dono: quantidade e idade.
+- Leads parados (sem contato há X dias) por vendedor.
 
-Cadência automática, alerta de lead parado no sino, relatórios de conversão por
-origem e motivo de perda. Entram depois que 1–5 estiverem em uso.
+### Gerente — "Funil de leads"
+- **Funil por etapa** com a taxa de passagem entre etapas.
+- **Tempo médio em cada etapa** (dos eventos `etapa`).
+- **Conversão por origem** (WhatsApp × Receita × manual) e por CNAE/município/região.
+- **Motivos de perda**.
+- **Velocidade de resposta × conversão** (faixas: < 1 h, < 1 dia, < 3 dias, mais).
+- Evolução mensal (novos, convertidos, taxa) e ranking de equipes.
+- **Resultado dos convertidos**: orçamentos gerados a partir do lead e faturamento do
+  cliente depois da conversão.
 
-## Decisões pendentes do usuário
+A Fase 1 é pré-requisito: etapas, contatos e eventos com data são os dados que esses
+relatórios leem.
 
-- **A. Lead na fila (sem vendedor)**: supervisão/admin pode registrar tentativa e
-  próximo passo nele? Hoje atividade exige vendedor. Opções: (a) não — só depois de
-  entregar; (b) sim, e a atividade fica em nome de quem registrou.
-- **B. Próximo passo obrigatório?** Ao registrar tentativa: obrigar a marcar, ou
-  só sugerir.
-- **C. Etapas**: só filtro na lista, ou também quadro de colunas arrastável?
-  E os nomes das etapas acima servem?
-- **D. Telefone por serviço externo**: deixar só manual por enquanto?
+## Fora por ora
 
-## Ordem de entrega sugerida
+Enriquecimento pago, telefonia integrada, envio de e-mail pela plataforma, pontuação
+numérica de lead (a temperatura da IA continua).
 
-1. Ficha + anotação (1) — base para o resto.
-2. Tentativa + próximo passo (2 e 3).
-3. Etapas (4).
-4. Contatos do lead (5).
+## Entrega
 
-Cada passo: commit no main ao terminar, nota em `historico-versoes.ts`, conferência
-visual antes de publicar.
+Cada fase (ou bloco grande dela): commit no main, nota em `historico-versoes.ts`,
+conferência visual antes de publicar.
