@@ -4,7 +4,7 @@ Pedido do usuário em 2026-12-03 ("onde trabalhamos o lead?" → "o que um CRM d
 tem?" → "pesquise as melhores ferramentas e vamos adicionar funções iguais, inclusive
 os relatórios" → "relatórios gerenciais só para supervisores e gerentes").
 
-Situação: **Fases 1 e 2 implementadas em 03/12** (Fase 1: 304776c9 API + 4f3b9aae tela; Fase 2: a3b1b40a API + c60e234d tela). Migrations `20261203120000_lead_etapas_contatos` e `20261203190000_lead_etiquetas_pessoas_visoes` aplicadas em dev; API sobe e as rotas respondem. **Falta conferência visual e publicar.** Fases 3 e 4 aguardam.
+Situação: **Fases 1 a 4 implementadas em 03/12.** Commits: Fase 1 304776c9 + 4f3b9aae; Fase 2 a3b1b40a + c60e234d; Fases 3 e 4 af572da1 + 7fc4b935. Migrations `20261203120000`, `20261203190000`, `20261203220000` e `20261203230000` aplicadas em dev; API sobe, a varredura de avisos gravou avisos reais e o relatório foi conferido com os dados de dev. **Falta conferência visual e publicar.** Fica para depois: sugestão de próximo passo pela IA e resumo por e-mail.
 
 ## Problema
 
@@ -115,7 +115,10 @@ Decisões de implementação: etiquetas são criadas/alteradas só por quem dist
   **mesclar** dois leads (linha do tempo junta).
 - **Novo lead manual** pela tela (origem `manual`).
 
-## Fase 3 — Automação e alertas
+## Fase 3 — Automação e alertas (implementada em 03/12)
+
+Como ficou: cadência = sequência de passos (dia, o quê), aplicada pela ficha ou em lote; cada contato registrado marca o passo seguinte (o passo marcado à mão vence, mas a cadência anda), falar com o responsável encerra. Rodízio na distribuição em lote, equilibrando pela carga de leads abertos. Avisos **consolidados por pessoa e período** (um por lead enterraria o sino): passo vencido/hoje (diário; no lead da fila vai a quem marcou), não assumido há `LEAD_AVISO_NAO_ASSUMIDO_HORAS` (diário, vendedor e superior), sem contato há `LEAD_AVISO_PARADO_DIAS` (semanal), resumo de segunda (só sino, sem push). Liga/desliga: `LEAD_AVISOS_LIGADOS`. Resumo por e-mail e sugestão pela IA ficaram de fora.
+
 
 - **Cadências**: modelo de sequência (ex.: dia 0 WhatsApp, dia 2 ligação, dia 5
   visita); ao aplicar num lead, cada contato registrado marca o próximo passo seguinte
@@ -129,7 +132,10 @@ Decisões de implementação: etiquetas são criadas/alteradas só por quem dist
 - **Sugestão de próximo passo pela IA** a partir da conversa (Agendor/Pipedrive) —
   depois das cadências.
 
-## Fase 4 — Relatórios
+## Fase 4 — Relatórios (implementada em 03/12)
+
+Tela CRM > Relatórios de Leads (`/comercial/leads/relatorios`), rotina `leads-relatorios` para Supervisor, Gerente, Diretor e administradores (migration + catálogo + `SUPERVISAO_PERMISSOES`). Forma: números, tabelas e barras de uma cor. "Safra" = leads que entraram no período.
+
 
 **Relatórios gerenciais: só supervisores e gerentes** (decisão de 03/12). Rotina
 própria de permissão (Supervisor, Gerente, Diretor, Administrador), e a API confere
