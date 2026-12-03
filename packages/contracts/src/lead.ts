@@ -167,6 +167,10 @@ export const leadSchema = z.object({
   etiquetas: z.array(z.object({ id: z.string(), nome: z.string(), cor: z.string() })),
   /** Duplicado mesclado em outro lead: o que ficou. */
   mescladoEmId: z.string().uuid().nullable(),
+  /** Cadência aplicada: em que passo está (0 = primeiro) e quando começou. */
+  cadenciaId: z.string().uuid().nullable(),
+  cadenciaPasso: z.number().int().nullable(),
+  cadenciaInicio: z.string().datetime().nullable(),
   vendedorId: z.string().uuid().nullable(),
   vendedorNome: z.string().nullable(),
   /** Quando o vendedor dono **pegou** o lead ("Assumir"); nulo até lá. */
@@ -215,6 +219,7 @@ export const leadEventoTipoSchema = z.enum([
   "etiquetas",
   "pessoa",
   "mesclado",
+  "cadencia",
 ]);
 export type LeadEventoTipo = z.infer<typeof leadEventoTipoSchema>;
 export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
@@ -239,6 +244,7 @@ export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
   etiquetas: "Etiquetas",
   pessoa: "Pessoa de contato",
   mesclado: "Mesclado",
+  cadencia: "Cadência",
 };
 export interface LeadEvento {
   id: string;
@@ -394,6 +400,9 @@ export const LEAD_EXAMPLE: Lead = {
   ultimoContatoEm: null,
   etiquetas: [],
   mescladoEmId: null,
+  cadenciaId: null,
+  cadenciaPasso: null,
+  cadenciaInicio: null,
   vendedorId: null,
   vendedorNome: null,
   assumidoEm: null,
@@ -464,11 +473,21 @@ export interface LeadMapaResultado {
 }
 
 /** Distribuição em lote (área selecionada no mapa). Só a supervisão. */
-export const leadDistribuirSchema = z.object({
-  leadIds: z.array(z.string().uuid()).min(1).max(2000),
-  /** `null` devolve à fila. */
-  vendedorId: z.string().uuid().nullable(),
-});
+export const leadDistribuirSchema = z
+  .object({
+    leadIds: z.array(z.string().uuid()).min(1).max(2000),
+    /** `null` devolve à fila. */
+    vendedorId: z.string().uuid().nullable().optional(),
+    /**
+     * Rodízio (Fase 3, 03/12/2026): reparte entre estes vendedores, quem tem
+     * menos leads abertos recebe primeiro. Substitui `vendedorId`.
+     */
+    rodizio: z.array(z.string().uuid()).min(2).max(50).optional(),
+  })
+  .refine((v) => v.vendedorId !== undefined || !!v.rodizio, {
+    message: "Escolha o vendedor ou os vendedores do rodízio",
+    path: ["vendedorId"],
+  });
 export type LeadDistribuir = z.infer<typeof leadDistribuirSchema>;
 
 /** Ficha da empresa do lead, montada do retorno da Receita (GET /leads/:id/receita). */
@@ -601,3 +620,117 @@ export const leadCriarSchema = z
     path: ["nome"],
   });
 export type LeadCriar = z.infer<typeof leadCriarSchema>;
+
+/**
+ * Cadência (Fase 3, 03/12/2026): passos com o dia (a partir do início) e o
+ * quê. Cada contato registrado marca o passo seguinte; falar com o
+ * responsável encerra.
+ */
+export const leadCadenciaPassoSchema = z.object({
+  dia: z.number().int().min(0).max(365),
+  tipo: tipoAtividadeSchema,
+  descricao: z.string().trim().max(300).nullable().optional(),
+});
+export type LeadCadenciaPasso = z.infer<typeof leadCadenciaPassoSchema>;
+export const leadCadenciaSalvarSchema = z.object({
+  nome: z.string().trim().min(1, "Dê um nome à cadência").max(60),
+  descricao: z.string().trim().max(300).nullable().optional(),
+  ativo: z.boolean().optional(),
+  passos: z
+    .array(leadCadenciaPassoSchema)
+    .min(1, "Inclua ao menos um passo")
+    .max(15)
+    .refine(
+      (ps) => ps.every((p, i) => i === 0 || p.dia >= ps[i - 1].dia),
+      "Os dias dos passos devem estar em ordem",
+    ),
+});
+export type LeadCadenciaSalvar = z.infer<typeof leadCadenciaSalvarSchema>;
+export interface LeadCadencia {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  ativo: boolean;
+  passos: LeadCadenciaPasso[];
+  /** Leads abertos com a cadência em andamento. */
+  emAndamento: number;
+}
+export const leadCadenciaAplicarSchema = z.object({
+  /** `null` retira a cadência do lead. */
+  cadenciaId: z.string().uuid().nullable(),
+});
+export type LeadCadenciaAplicar = z.infer<typeof leadCadenciaAplicarSchema>;
+export const leadCadenciaLoteSchema = z.object({
+  leadIds: z.array(z.string().uuid()).min(1).max(500),
+  cadenciaId: z.string().uuid(),
+});
+export type LeadCadenciaLote = z.infer<typeof leadCadenciaLoteSchema>;
+
+/**
+ * Relatórios gerenciais de leads (Fase 4, 03/12/2026): só supervisores e
+ * gerentes. Período por data local (AAAA-MM-DD); o recorte é a equipe de quem
+ * pede (mais a fila).
+ */
+export const leadRelatorioQuerySchema = z.object({
+  de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD"),
+  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD"),
+  vendedorId: z.string().uuid().optional(),
+  origem: leadOrigemSchema.optional(),
+});
+export type LeadRelatorioQuery = z.infer<typeof leadRelatorioQuerySchema>;
+
+export interface LeadRelatorioVendedor {
+  vendedorId: string;
+  nome: string;
+  /** Entregues a ele no período. */
+  recebidos: number;
+  /** "Assumir" feito no período. */
+  assumidos: number;
+  /** Horas médias da entrega ao "Assumir" (dos entregues no período). */
+  horasAteAssumir: number | null;
+  /** Horas médias da entrega ao primeiro contato (primeiros contatos no período). */
+  horasAtePrimeiroContato: number | null;
+  /** Tentativas de contato registradas no período. */
+  contatos: number;
+  convertidos: number;
+  descartados: number;
+  /** Hoje: abertos, com próximo passo atrasado e sem próximo passo. */
+  abertos: number;
+  atrasados: number;
+  semPasso: number;
+}
+
+export interface LeadRelatorio {
+  periodo: { de: string; ate: string };
+  resumo: {
+    /** Leads que entraram no período (a "safra"). */
+    criados: number;
+    /** Da safra, quantos já viraram cliente / foram descartados. */
+    convertidosDaSafra: number;
+    descartadosDaSafra: number;
+    /** Conversões e descartes que aconteceram no período (qualquer safra). */
+    convertidosNoPeriodo: number;
+    descartadosNoPeriodo: number;
+    contatosNoPeriodo: number;
+  };
+  fila: { total: number; horasMedia: number | null; maisAntigoEm: string | null };
+  porVendedor: LeadRelatorioVendedor[];
+  /** Da safra: quantos chegaram a cada etapa (e a cliente). */
+  funil: { etapa: LeadEtapa | "convertido"; total: number }[];
+  /** Trocas de etapa no período: tempo médio que o lead ficou na etapa de origem. */
+  tempoPorEtapa: { etapa: LeadEtapa; horasMedia: number; trocas: number }[];
+  porOrigem: {
+    origem: LeadOrigem;
+    criados: number;
+    convertidos: number;
+    descartados: number;
+  }[];
+  motivosPerda: { motivo: string; total: number }[];
+  /** Da safra com dono: tempo da entrega ao 1º contato × conversão. */
+  velocidade: { faixa: string; total: number; convertidos: number }[];
+  porMunicipio: { municipio: string; criados: number; convertidos: number }[];
+  /** Últimos 12 meses (não depende do período). */
+  evolucao: { mes: string; criados: number; convertidos: number }[];
+  /** Orçamentos feitos a partir de leads da safra. */
+  orcamentos: { total: number; aprovados: number; valorAprovado: number };
+}

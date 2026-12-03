@@ -7,11 +7,18 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { LeadsOrganizacaoService } from './leads-organizacao.service';
+import { LeadsCadenciasService } from './leads-cadencias.service';
+import { LeadsRelatoriosService } from './leads-relatorios.service';
 import {
+  LeadRelatorioQueryDto,
+  LeadCadenciaAplicarDto,
+  LeadCadenciaLoteDto,
+  LeadCadenciaSalvarDto,
   LeadCriarDto,
   LeadEtiquetaSalvarDto,
   LeadEtiquetasDefinirDto,
@@ -38,7 +45,121 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('leads')
 export class LeadsOrganizacaoController {
-  constructor(private readonly service: LeadsOrganizacaoService) {}
+  constructor(
+    private readonly service: LeadsOrganizacaoService,
+    private readonly cadencias: LeadsCadenciasService,
+    private readonly relatorios: LeadsRelatoriosService,
+  ) {}
+
+  @ApiOperation({
+    summary: 'Relatórios gerenciais de leads',
+    description:
+      'Equipe, funil, tempo por etapa, origem, motivos de perda, velocidade × ' +
+      'conversão, municípios, evolução e orçamentos. Só supervisores e ' +
+      'gerentes: requer leads-relatorios.visualizar **e** que o usuário ' +
+      'distribua (equipe abaixo ou sem limite de carteira).',
+  })
+  @RequirePermission('leads-relatorios', 'visualizar')
+  @Get('relatorios')
+  relatorio(
+    @Query() query: LeadRelatorioQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.relatorios.relatorio(user.empresaAtivaId, user, query);
+  }
+
+  @ApiOperation({
+    summary: 'Cadências de lead',
+    description:
+      'Sequências de passos (dia e o quê) com a quantidade de leads em ' +
+      'andamento. Requer leads.visualizar.',
+  })
+  @RequirePermission('leads', 'visualizar')
+  @Get('cadencias')
+  listarCadencias(@CurrentUser() user: AuthenticatedUser) {
+    return this.cadencias.listar(user.empresaAtivaId);
+  }
+
+  @ApiOperation({
+    summary: 'Nova cadência',
+    description: 'Só quem distribui (supervisão). Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post('cadencias')
+  criarCadencia(
+    @Body() dto: LeadCadenciaSalvarDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cadencias.salvar(user.empresaAtivaId, user, null, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Aplicar cadência em lote',
+    description:
+      'Nos leads abertos selecionados. Só quem distribui. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post('cadencias/lote')
+  aplicarCadenciaLote(
+    @Body() dto: LeadCadenciaLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cadencias.aplicarEmLote(
+      user.empresaAtivaId,
+      user,
+      dto.leadIds,
+      dto.cadenciaId,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Alterar cadência',
+    description: 'Só quem distribui (supervisão). Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Patch('cadencias/:cadenciaId')
+  alterarCadencia(
+    @Param('cadenciaId') cadenciaId: string,
+    @Body() dto: LeadCadenciaSalvarDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cadencias.salvar(user.empresaAtivaId, user, cadenciaId, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Excluir cadência',
+    description:
+      'Os leads em andamento ficam sem cadência. Só quem distribui. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Delete('cadencias/:cadenciaId')
+  excluirCadencia(
+    @Param('cadenciaId') cadenciaId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cadencias.excluir(user.empresaAtivaId, user, cadenciaId);
+  }
+
+  @ApiOperation({
+    summary: 'Cadência do lead',
+    description:
+      'Aplica a cadência (marca o primeiro passo) ou retira (cadenciaId: null). ' +
+      'Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Put(':id/cadencia')
+  aplicarCadencia(
+    @Param('id') id: string,
+    @Body() dto: LeadCadenciaAplicarDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.cadencias.aplicar(
+      user.empresaAtivaId,
+      user,
+      id,
+      dto.cadenciaId,
+    );
+  }
 
   @ApiOperation({
     summary: 'Cadastrar lead à mão',

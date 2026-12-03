@@ -75,6 +75,32 @@ const ACOES: Acao[] = [
  * OrcamentoConfigService). O admin pode criar outros pela tela.
  */
 const PARAMETROS_PADRAO = [
+  // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
+  // Espelha a migration 20261203220000_lead_cadencias_avisos.
+  {
+    parametro: 'LEAD_AVISOS_LIGADOS',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao:
+      'Avisos de leads no sino: próximo passo vencido, lead entregue e não assumido, lead sem contato e o resumo da semana',
+  },
+  {
+    parametro: 'LEAD_AVISO_NAO_ASSUMIDO_HORAS',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '24',
+    descricao:
+      'Horas depois da entrega sem o vendedor assumir o lead para avisar o vendedor e o superior dele',
+  },
+  {
+    parametro: 'LEAD_AVISO_PARADO_DIAS',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '7',
+    descricao:
+      'Dias sem contato registrado para avisar o vendedor de que o lead está parado',
+  },
   {
     parametro: 'ARMAZEM_PADRAO',
     tipo: 'texto' as const,

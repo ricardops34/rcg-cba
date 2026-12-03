@@ -61,6 +61,10 @@ const ICONE: Record<NotificacaoTipo, typeof Bell> = {
   roteiro_iniciado: MessageCircle,
   roteiro_cancelado: CircleX,
   roteiro_atraso: AlarmClockOff,
+  lead_passo_vencido: CalendarClock,
+  lead_nao_assumido: UserPlus,
+  lead_parado: AlarmClockOff,
+  lead_resumo_semanal: ListChecks,
 };
 
 /** O que aparece em vermelho: prazo estourado ou algo que falhou. */
@@ -89,6 +93,10 @@ const URGENTE: Record<NotificacaoTipo, boolean> = {
   roteiro_cancelado: true,
   roteiro_atraso: true,
   titulo_vencido: true,
+  lead_passo_vencido: true,
+  lead_nao_assumido: true,
+  lead_parado: false,
+  lead_resumo_semanal: false,
 };
 
 /**

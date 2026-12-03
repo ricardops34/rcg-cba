@@ -209,6 +209,7 @@ model Empresa {
   leadEtiquetaVinculos       LeadEtiquetaVinculo[]
   leadPessoas                LeadPessoa[]
   leadVisoes                 LeadVisao[]
+  leadCadencias              LeadCadencia[]
   whatsappRecados            WhatsappRecadoInterno[]
   whatsappRecadoDestinos     WhatsappRecadoDestinatario[]
   notificacoes               Notificacao[]
@@ -5645,6 +5646,12 @@ enum NotificacaoTipo {
   roteiro_cancelado
   /// Supervisão/gerência: o horário do atendimento passou sem ele ser feito.
   roteiro_atraso
+  /// Leads (Fase 3, 03/12/2026): próximo passo vencido, lead entregue e não
+  /// assumido, lead sem contato há dias, e o resumo da semana.
+  lead_passo_vencido
+  lead_nao_assumido
+  lead_parado
+  lead_resumo_semanal
 }
 
 /// Em que ponto o lead está. Deliberadamente curto: um funil de lead com sete
@@ -5746,6 +5753,15 @@ model Lead {
   proximoPassoEm        DateTime?
   proximoPassoTipo      TipoAtividade?
   proximoPassoDescricao String?
+  /// Quem marcou o próximo passo — recebe o aviso de vencido quando o lead
+  /// está na fila (sem vendedor para avisar).
+  proximoPassoPor       String?
+
+  /// Cadência aplicada (Fase 3, 03/12/2026): o passo em que está e quando
+  /// começou. Cada contato registrado marca o passo seguinte sozinho.
+  cadenciaId     String?
+  cadenciaPasso  Int?
+  cadenciaInicio DateTime?
 
   /// Tentativas de contato registradas ("Registrar contato") e a última.
   tentativas      Int       @default(0)
@@ -5802,6 +5818,7 @@ model Lead {
   eventos       LeadEvento[]
   etiquetas     LeadEtiquetaVinculo[]
   pessoas       LeadPessoa[]
+  cadencia      LeadCadencia?        @relation(fields: [cadenciaId], references: [id], onDelete: SetNull)
 
   @@unique([empresaId, conversaId])
   @@index([empresaId, municipioId])
@@ -5890,6 +5907,8 @@ model LeadColeta {
 enum LeadDistribuicaoModo {
   regiao
   manual
+  /// Rodízio entre vendedores escolhidos, equilibrando a carga (03/12/2026).
+  rodizio
 }
 
 /// Histórico de "para quem o lead foi enviado": cada envio, devolução ou
@@ -6353,6 +6372,29 @@ enum LeadEventoTipo {
   etiquetas
   pessoa
   mesclado
+  /// Fase 3: cadência aplicada, avançada, concluída ou retirada.
+  cadencia
+}
+
+/// Cadência: sequência de passos (dia, o quê) aplicada a um lead. Cada contato
+/// registrado marca o passo seguinte; falar com o responsável encerra.
+model LeadCadencia {
+  id        String   @id @default(uuid())
+  empresaId String
+  nome      String
+  descricao String?
+  ativo     Boolean  @default(true)
+  /// [{ dia: 0, tipo: "retorno_whatsapp", descricao: "..." }, ...] — dia a
+  /// partir do início da cadência, em ordem.
+  passos    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  leads   Lead[]
+
+  @@unique([empresaId, nome])
+  @@map("lead_cadencias")
 }
 
 /// Etiqueta livre dos leads, por empresa (Pipedrive "labels"). Quem distribui

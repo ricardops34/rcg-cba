@@ -1,5 +1,9 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  leadRelatorioQuerySchema,
+  leadCadenciaAplicarSchema,
+  leadCadenciaLoteSchema,
+  leadCadenciaSalvarSchema,
   leadCriarSchema,
   leadEtiquetaSalvarSchema,
   leadEtiquetasDefinirSchema,
@@ -36,3 +40,13 @@ export class LeadEtiquetasDefinirDto extends createZodDto(
 export class LeadPessoaSalvarDto extends createZodDto(leadPessoaSalvarSchema) {}
 export class LeadVisaoSalvarDto extends createZodDto(leadVisaoSalvarSchema) {}
 export class LeadMesclarDto extends createZodDto(leadMesclarSchema) {}
+export class LeadCadenciaSalvarDto extends createZodDto(
+  leadCadenciaSalvarSchema,
+) {}
+export class LeadCadenciaAplicarDto extends createZodDto(
+  leadCadenciaAplicarSchema,
+) {}
+export class LeadCadenciaLoteDto extends createZodDto(leadCadenciaLoteSchema) {}
+export class LeadRelatorioQueryDto extends createZodDto(
+  leadRelatorioQuerySchema,
+) {}

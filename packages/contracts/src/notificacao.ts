@@ -41,6 +41,11 @@ export const NOTIFICACAO_TIPOS = [
   "desconto_pendente",
   "desconto_liberado",
   "desconto_recusado",
+  /** Leads (Fase 3, 03/12/2026). */
+  "lead_passo_vencido",
+  "lead_nao_assumido",
+  "lead_parado",
+  "lead_resumo_semanal",
 ] as const;
 export const notificacaoTipoSchema = z.enum(NOTIFICACAO_TIPOS);
 export type NotificacaoTipo = z.infer<typeof notificacaoTipoSchema>;
@@ -73,6 +78,26 @@ export const NOTIFICACAO_TIPO_INFO: Record<
     grupo: "whatsapp",
     nome: "Lead novo",
     descricao: "A IA captou um contato novo no número da empresa.",
+  },
+  lead_passo_vencido: {
+    grupo: "vendas",
+    nome: "Próximo passo do lead",
+    descricao: "O próximo passo marcado num lead venceu ou vence hoje.",
+  },
+  lead_nao_assumido: {
+    grupo: "equipe",
+    nome: "Lead não assumido",
+    descricao: "Um lead entregue ao vendedor ainda não foi assumido.",
+  },
+  lead_parado: {
+    grupo: "vendas",
+    nome: "Lead parado",
+    descricao: "Lead aberto sem contato registrado há dias.",
+  },
+  lead_resumo_semanal: {
+    grupo: "vendas",
+    nome: "Resumo da semana dos leads",
+    descricao: "Toda segunda: leads abertos, atrasados e o que mudou na semana.",
   },
   atendimento_agendado: {
     grupo: "agenda",
@@ -178,6 +203,8 @@ export type NotificacaoGrupo = (typeof NOTIFICACAO_GRUPOS)[number]["id"];
  */
 export const NOTIFICACAO_TIPOS_SEM_NAVEGADOR: readonly NotificacaoTipo[] = [
   "whatsapp_mensagem",
+  // Resumo da semana dos leads: leitura de segunda-feira, não urgência (03/12/2026).
+  "lead_resumo_semanal",
 ];
 
 export const updateNotificacoesSilenciadasSchema = z.object({

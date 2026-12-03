@@ -35,6 +35,11 @@ export const TITULO_PUSH: Record<NotificacaoTipo, string | null> = {
   roteiro_iniciado: 'Um atendimento do roteiro começou',
   roteiro_cancelado: 'Atendimentos do roteiro cancelados',
   roteiro_atraso: 'Atendimento do roteiro em atraso',
+  lead_passo_vencido: 'Próximo passo de lead vencido',
+  lead_nao_assumido: 'Lead ainda não assumido',
+  lead_parado: 'Lead sem contato',
+  // Resumo não é urgente: fica no sino, sem push.
+  lead_resumo_semanal: null,
 };
 
 /** O que o service worker recebe (ver `apps/web/public/sw.js`). */

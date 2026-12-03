@@ -15,6 +15,12 @@ import {
   registrarTrocaEtapaLead,
 } from './registrar-evento-lead';
 import { HORARIO_TIMEZONE } from '../../common/horario/horario-trabalho';
+import {
+  cadenciaAposContato,
+  lerPassos,
+  SEM_CADENCIA,
+  type ResultadoCadencia,
+} from './cadencia-lead';
 import { fichaDaReceita } from './ficha-da-receita';
 import {
   ProspeccaoService,
@@ -586,6 +592,7 @@ export class LeadsService {
     antes: Lead,
     depois: Lead,
     motivo?: string,
+    modo: 'manual' | 'rodizio' = 'manual',
   ) {
     const base = { empresaId, leadId: depois.id, usuarioId: user.id };
     if (antes.etapa !== depois.etapa)
@@ -608,7 +615,7 @@ export class LeadsService {
           deVendedorId: antes.vendedorId,
           paraVendedorId: depois.vendedorId,
           distribuidoPor: user.id,
-          modo: 'manual',
+          modo,
         },
       });
       const nomes = await this.nomesVendedores(tx, empresaId, [
@@ -640,6 +647,8 @@ export class LeadsService {
           tipo,
           vendedorId: depois.vendedorId,
           descricao: `${LEAD_EVENTO_LABEL[tipo]} por ${user.nome}${motivo ? `: ${motivo}` : ''}`,
+          // O motivo à parte, para o relatório de motivos de perda.
+          ...(motivo ? { detalhe: { motivo } } : {}),
         });
     }
     const completados = CAMPOS_DADOS_LEAD.filter(
@@ -901,37 +910,75 @@ export class LeadsService {
         const escopo = await resolverEscopoVendedores(tx, empresaId, user);
         if (!(await this.distribui(tx, empresaId, user, escopo)))
           throw new ForbiddenException('Só a supervisão distribui leads.');
-        if (
-          input.vendedorId &&
-          escopo !== null &&
-          !escopo.includes(input.vendedorId)
-        )
-          throw new ForbiddenException('Vendedor fora da sua equipe.');
+        const destinos = input.rodizio ?? [input.vendedorId ?? null];
+        for (const v of destinos)
+          if (v && escopo !== null && !escopo.includes(v))
+            throw new ForbiddenException('Vendedor fora da sua equipe.');
         const leads = await tx.lead.findMany({
           where: {
             empresaId,
             id: { in: input.leadIds },
             situacao: { in: ['novo', 'em_atendimento'] },
           },
+          orderBy: { createdAt: 'asc' },
         });
+
+        // Rodízio (Fase 3, 03/12/2026): cada lead vai para quem está com menos
+        // leads abertos naquele momento — o rodízio equilibra a carga, não só
+        // a vez. Empate: a ordem em que os vendedores foram escolhidos.
+        const carga = new Map<string, number>();
+        if (input.rodizio) {
+          const abertos = await tx.lead.groupBy({
+            by: ['vendedorId'],
+            where: {
+              empresaId,
+              vendedorId: { in: input.rodizio },
+              situacao: { in: ['novo', 'em_atendimento'] },
+              id: { notIn: input.leadIds },
+            },
+            _count: { _all: true },
+          });
+          for (const v of input.rodizio) carga.set(v, 0);
+          for (const a of abertos)
+            if (a.vendedorId) carga.set(a.vendedorId, a._count._all);
+        }
+        const proximo = () => {
+          let melhor = input.rodizio![0];
+          for (const v of input.rodizio!)
+            if (carga.get(v)! < carga.get(melhor)!) melhor = v;
+          carga.set(melhor, carga.get(melhor)! + 1);
+          return melhor;
+        };
+
         let distribuidos = 0;
+        const porVendedor = new Map<string, number>();
         for (const antes of leads) {
-          if (antes.vendedorId === input.vendedorId) continue;
+          const para = input.rodizio ? proximo() : (input.vendedorId ?? null);
+          if (antes.vendedorId === para) continue;
           const depois = await tx.lead.update({
             where: { id: antes.id },
             data: {
-              vendedorId: input.vendedorId,
+              vendedorId: para,
               assumidoPor: null,
               assumidoEm: null,
-              situacao: input.vendedorId ? 'em_atendimento' : 'novo',
+              situacao: para ? 'em_atendimento' : 'novo',
             },
           });
-          await this.registrarMudancas(tx, empresaId, user, antes, depois);
+          await this.registrarMudancas(
+            tx,
+            empresaId,
+            user,
+            antes,
+            depois,
+            undefined,
+            input.rodizio ? 'rodizio' : 'manual',
+          );
           distribuidos++;
+          if (para) porVendedor.set(para, (porVendedor.get(para) ?? 0) + 1);
         }
-        if (input.vendedorId && distribuidos > 0) {
+        for (const [vendedorId, n] of porVendedor) {
           const vendedor = await tx.vendedor.findFirst({
-            where: { id: input.vendedorId, empresaId },
+            where: { id: vendedorId, empresaId },
             select: { usuarioId: true },
           });
           if (vendedor?.usuarioId)
@@ -940,12 +987,11 @@ export class LeadsService {
               usuarioId: vendedor.usuarioId,
               autorUsuarioId: user.id,
               tipo: 'lead_novo',
-              titulo:
-                distribuidos === 1
-                  ? '1 lead para você'
-                  : `${distribuidos} leads para você`,
-              descricao: `Distribuídos por ${user.nome} no Mapa de Leads`,
-              rota: '/comercial/mapa-leads',
+              titulo: n === 1 ? '1 lead para você' : `${n} leads para você`,
+              descricao: input.rodizio
+                ? `Distribuídos em rodízio por ${user.nome}`
+                : `Distribuídos por ${user.nome}`,
+              rota: '/comercial/leads',
               referenciaId: null,
             });
         }
@@ -1118,7 +1164,35 @@ export class LeadsService {
         input.resultado === 'numero_errado' &&
         !!lead.telefone;
       const primeiro = !!lead.vendedorId && !lead.primeiroAtendimentoEm;
-      const novo = input.proximoPasso ?? null;
+      const manual = input.proximoPasso ?? null;
+
+      // Cadência em andamento: o contato avança um passo (Fase 3). O passo
+      // marcado à mão vence o da cadência, mas a cadência anda igual.
+      let cadencia: { nome: string; r: ResultadoCadencia } | null = null;
+      if (
+        lead.cadenciaId &&
+        lead.cadenciaInicio &&
+        lead.cadenciaPasso != null
+      ) {
+        const c = await tx.leadCadencia.findFirst({
+          where: { id: lead.cadenciaId, empresaId },
+          select: { nome: true, passos: true },
+        });
+        if (c)
+          cadencia = {
+            nome: c.nome,
+            r: cadenciaAposContato(
+              lerPassos(c.passos),
+              lead.cadenciaPasso,
+              lead.cadenciaInicio,
+              input.resultado === 'falou_responsavel',
+              agora,
+            ),
+          };
+      }
+      const daCadencia =
+        !manual && cadencia?.r.acao === 'avancou' ? cadencia.r.passo : null;
+      const novo = manual ?? daCadencia;
       await tx.lead.update({
         where: { id },
         data: {
@@ -1127,6 +1201,12 @@ export class LeadsService {
           proximoPassoEm: novo?.em ?? null,
           proximoPassoTipo: novo?.tipo ?? null,
           proximoPassoDescricao: novo?.descricao ?? null,
+          proximoPassoPor: novo ? user.id : null,
+          ...(cadencia
+            ? cadencia.r.acao === 'avancou'
+              ? { cadenciaPasso: cadencia.r.indice }
+              : SEM_CADENCIA
+            : {}),
           ...(apagarTelefone ? { telefone: null } : {}),
           ...(primeiro ? { primeiroAtendimentoEm: agora } : {}),
           ...(lead.situacao === 'novo' && lead.vendedorId
@@ -1171,16 +1251,36 @@ export class LeadsService {
           vendedorId: lead.vendedorId,
           descricao: `Primeiro atendimento: ${rotulo}`,
         });
-      if (novo)
+      if (manual)
         await registrarEventoLead(tx, {
           empresaId,
           leadId: id,
           tipo: 'proximo_passo',
           usuarioId: user.id,
           vendedorId: lead.vendedorId,
-          descricao: `${user.nome} marcou: ${passoTexto(novo)}`,
-          detalhe: { em: novo.em.toISOString(), tipo: novo.tipo },
+          descricao: `${user.nome} marcou: ${passoTexto(manual)}`,
+          detalhe: { em: manual.em.toISOString(), tipo: manual.tipo },
         });
+      if (cadencia) {
+        const r = cadencia.r;
+        await registrarEventoLead(tx, {
+          empresaId,
+          leadId: id,
+          tipo: 'cadencia',
+          usuarioId: user.id,
+          vendedorId: lead.vendedorId,
+          descricao:
+            r.acao === 'avancou'
+              ? `Cadência "${cadencia.nome}": passo ${r.indice + 1} de ${r.total}` +
+                (daCadencia
+                  ? ` — ${passoTexto(r.passo)}`
+                  : ' (próximo passo marcado à mão)')
+              : r.acao === 'concluiu'
+                ? `Cadência "${cadencia.nome}" concluída: os ${r.total} passos foram feitos`
+                : `Cadência "${cadencia.nome}" encerrada: falou com o responsável`,
+          detalhe: { cadenciaId: lead.cadenciaId, acao: r.acao },
+        });
+      }
       await avancarEtapaLead(tx, {
         empresaId,
         leadId: id,
@@ -1211,6 +1311,7 @@ export class LeadsService {
           proximoPassoEm: passo?.em ?? null,
           proximoPassoTipo: passo?.tipo ?? null,
           proximoPassoDescricao: passo?.descricao ?? null,
+          proximoPassoPor: passo ? user.id : null,
         },
       });
       await registrarEventoLead(tx, {

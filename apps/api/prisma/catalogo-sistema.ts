@@ -409,6 +409,18 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'mapa-leads',
     moduloId: MODULO.crm,
   },
+  // Relatórios gerenciais de leads (docs/planos/2026-12-03-trabalhar-o-lead.md,
+  // Fase 4): só supervisores e gerentes (decisão do usuário, 03/12/2026) — a API
+  // confere também que quem pede distribui. Espelha a migration
+  // 20261203230000_leads_relatorios.
+  {
+    id: 'seed-menu-leads-relatorios',
+    nome: 'Relatórios de Leads',
+    rota: '/comercial/leads/relatorios',
+    icone: 'chart-column',
+    codigo: 'leads-relatorios',
+    moduloId: MODULO.crm,
+  },
   // Coletar empresas na base da Receita para virar lead (20/11/2026,
   // docs/planos/2026-11-20-prospeccao-leads-receita.md). Supervisor, Gerente,
   // Diretor e administradores; espelha a migration 20261120230000_prospeccao_leads.
@@ -981,6 +993,9 @@ export const SUPERVISAO_PERMISSOES: Record<string, Acao[]> = {
   // Coletar leads na base da Receita (20/11/2026). Espelha a migration
   // 20261120230000_prospeccao_leads.
   'prospeccao-leads': ['visualizar', 'cadastrar'],
+  // Relatórios gerenciais de leads: supervisão, nunca o vendedor (03/12/2026).
+  // Espelha a migration 20261203230000_leads_relatorios.
+  'leads-relatorios': ['visualizar'],
   // Cadastro de equipamentos de comodato (decisão do usuário, 2026-10-07):
   // Gerente e Supervisor mantêm, o Vendedor não. `importar` é o "popular pelas
   // notas". Espelha a migration 20261007033504_equipamentos_comodato.
