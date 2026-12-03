@@ -4,7 +4,7 @@ Pedido do usuário em 2026-12-03 ("onde trabalhamos o lead?" → "o que um CRM d
 tem?" → "pesquise as melhores ferramentas e vamos adicionar funções iguais, inclusive
 os relatórios" → "relatórios gerenciais só para supervisores e gerentes").
 
-Situação: **Fase 1 implementada em 03/12 (commits 304776c9 API + 4f3b9aae tela). Migration `20261203120000_lead_etapas_contatos` ainda não aplicada em dev (Docker desligado); falta rodar a migration, conferência visual e publicar. Fases 2–4 aguardam.**
+Situação: **Fases 1 e 2 implementadas em 03/12** (Fase 1: 304776c9 API + 4f3b9aae tela; Fase 2: a3b1b40a API + c60e234d tela). Migrations `20261203120000_lead_etapas_contatos` e `20261203190000_lead_etiquetas_pessoas_visoes` aplicadas em dev; API sobe e as rotas respondem. **Falta conferência visual e publicar.** Fases 3 e 4 aguardam.
 
 ## Problema
 
@@ -101,7 +101,10 @@ Mesma regra do `PATCH /leads/:id`: quem distribui mexe em qualquer lead (inclusi
 da fila — decisão A); quem não distribui só nos leads dele. Escrita exige
 `leads.editar`.
 
-## Fase 2 — Organização
+## Fase 2 — Organização (implementada em 03/12)
+
+Decisões de implementação: etiquetas são criadas/alteradas só por quem distribui (a API confere) e aplicadas por quem trabalha o lead; criar lead usa a permissão `leads.editar` (não há `leads.cadastrar` no catálogo); mesclar não apaga — o duplicado fica descartado com `mescladoEmId`; duplicados de outra carteira aparecem só como contagem; pessoas viram `cliente_contatos` na conversão (e-mail repetido fica de fora, sem segundo principal).
+
 
 - **Etiquetas** livres por empresa (Pipedrive), com cor; filtro por etiqueta.
 - **Visões salvas**: filtros com nome, por usuário ("meus atrasados", "quentes sem
