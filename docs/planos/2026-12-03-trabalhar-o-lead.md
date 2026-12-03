@@ -4,7 +4,7 @@ Pedido do usuário em 2026-12-03 ("onde trabalhamos o lead?" → "o que um CRM d
 tem?" → "pesquise as melhores ferramentas e vamos adicionar funções iguais, inclusive
 os relatórios" → "relatórios gerenciais só para supervisores e gerentes").
 
-Situação: **plano aprovado em 03/12; Fase 1 em implementação.**
+Situação: **Fase 1 implementada em 03/12 (commits 304776c9 API + 4f3b9aae tela). Migration `20261203120000_lead_etapas_contatos` ainda não aplicada em dev (Docker desligado); falta rodar a migration, conferência visual e publicar. Fases 2–4 aguardam.**
 
 ## Problema
 
