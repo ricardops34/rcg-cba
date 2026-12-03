@@ -221,6 +221,18 @@ export const MENUS: DefinicaoMenu[] = [
     moduloId: MODULO.administracao,
   },
   {
+    // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md):
+    // periodicidade, públicos e itens do envio automático, com prévia, teste e
+    // histórico. Só administradores, como o E-mail. Espelha a migration
+    // 20261204100000_resumo_email.
+    id: 'seed-menu-resumo-email',
+    nome: 'Resumo por e-mail',
+    rota: '/admin/resumo-email',
+    icone: 'mail-check',
+    codigo: 'resumo-email',
+    moduloId: MODULO.administracao,
+  },
+  {
     // Coordenadas do cliente pela Geocoding API do Google: chave, URL e o lote
     // dos clientes sem coordenadas (docs/planos/geocodificacao-clientes.md).
     id: 'seed-menu-geolocalizacao',

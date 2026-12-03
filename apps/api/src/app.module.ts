@@ -63,6 +63,7 @@ import { RecuperacaoSenhaModule } from './modules/recuperacao-senha/recuperacao-
 import { RelatoriosModule } from './modules/relatorios/relatorios.module';
 import { AcompanhamentoModule } from './modules/acompanhamento/acompanhamento.module';
 import { LeadsModule } from './modules/leads/leads.module';
+import { ResumoEmailModule } from './modules/resumo-email/resumo-email.module';
 import { ReceitaBaseModule } from './modules/receita-base/receita-base.module';
 import { ProdutoCamposModule } from './modules/produto-campos/produto-campos.module';
 import { PortalClienteModule } from './modules/portal-cliente/portal-cliente.module';
@@ -176,6 +177,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     RelatoriosModule,
     AcompanhamentoModule,
     LeadsModule,
+    ResumoEmailModule,
     ReceitaBaseModule,
     ProdutoCamposModule,
   ],

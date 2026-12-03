@@ -1,0 +1,81 @@
+# Resumo comercial por e-mail (vendedor, supervisor, gerente)
+
+Pedido do usuário em 2026-12-03, depois das Fases 1–4 de
+[2026-12-03-trabalhar-o-lead.md](2026-12-03-trabalhar-o-lead.md): "resumo por
+e-mail, incluindo os indicadores de acompanhamento de meta, atendimento de
+carteira. Enviando para os vendedores (a carteira individual) e para gerente e
+supervisor o resumo da equipe. Parâmetros para configurar o envio e uma tela para
+a manutenção deles: periodicidade, itens (Leads, Metas, Cobertura...)". Depois:
+"habilitar/desabilitar envio para gerente, supervisor e vendedor", "o envio é
+automático" e "enviar para o e-mail do cadastro de vendedor/usuário".
+
+Situação: **em implementação.**
+
+## Decisões do usuário (03/12)
+
+- Envio **automático**, nos dias e hora configurados.
+- **Vendedor** recebe a carteira individual; **supervisor e gerente** recebem o
+  resumo da equipe (a hierarquia de Vendedores).
+- Liga/desliga **por público**: vendedor, supervisor, gerente.
+- Periodicidade e itens configuráveis numa tela própria.
+
+## Desenho
+
+### Quem é quem
+- **Vendedor**: cadastro de vendedor com usuário e e-mail, sem ninguém abaixo.
+- **Supervisor / Gerente**: pelo **perfil** do usuário (Supervisor, Gerente). Sem
+  um desses perfis, quem tem equipe abaixo conta como supervisor, e quem tem
+  supervisores abaixo, como gerente (o cadastro só distingue "vendedor" e
+  "superior").
+- **Diretoria** (extra, desligado por padrão): usuários com carteira completa
+  (Diretor, administradores) sem cadastro de vendedor recebem o resumo da empresa.
+- Destino (decisão de 03/12): o **e-mail do cadastro de vendedor**; vazio, o
+  e-mail do usuário vinculado (o de login). A diretoria, sem cadastro de
+  vendedor, recebe no e-mail do usuário. Sem nenhum, não sai (fica no histórico).
+
+### Itens (cada público escolhe os seus)
+| Item | Vendedor (a carteira dele) | Equipe (uma linha por vendedor + total) |
+|---|---|---|
+| **Metas** | meta × realizado do mês (valor e clientes positivados), % e ritmo (% do mês decorrido) | idem, por vendedor |
+| **Cobertura de carteira** | clientes ativos, cobertos (compraram ou foram contatados na janela), sem movimento | idem, por vendedor |
+| **Leads** | abertos, passo atrasado, sem próximo passo, viraram cliente / descartados no período | idem + fila sem vendedor |
+| **Orçamentos** | feitos, aprovados (valor), em aberto, conversão | idem |
+| **Atendimento WhatsApp** | conversas, tempo médio até a 1ª resposta, sem resposta | idem |
+| **Agenda** | atividades atrasadas e da próxima semana | idem |
+
+Os números são os mesmos das telas (painel de metas, acompanhamento da equipe,
+leads): o resumo chama os mesmos serviços.
+
+### Período
+- Diária: o dia anterior (metas: o mês corrente até ontem).
+- Semanal: os 7 dias anteriores (metas: o mês corrente).
+- Mensal: o mês anterior fechado (metas: o mês anterior).
+- Cobertura: janela própria em dias (parâmetro), porque é "quem eu toquei nos
+  últimos N dias".
+
+### Parâmetros (Administração > Resumo por e-mail)
+| Parâmetro | Padrão |
+|---|---|
+| `RESUMO_EMAIL_ATIVO` | **desligado** — ligar é decisão de cada empresa |
+| `RESUMO_VENDEDOR_ATIVO` / `RESUMO_SUPERVISOR_ATIVO` / `RESUMO_GERENTE_ATIVO` | ligados |
+| `RESUMO_DIRETORIA_ATIVO` | desligado |
+| `RESUMO_VENDEDOR_PERIODICIDADE` / `RESUMO_EQUIPE_PERIODICIDADE` | semanal |
+| `RESUMO_VENDEDOR_DIA` / `RESUMO_EQUIPE_DIA` | 1 (segunda; no mensal, dia do mês) |
+| `RESUMO_HORA` | 07:00 |
+| `RESUMO_SO_DIAS_UTEIS` | ligado (diária pula fim de semana e feriado) |
+| `RESUMO_VENDEDOR_ITENS` | metas, cobertura, leads, orcamentos, agenda |
+| `RESUMO_EQUIPE_ITENS` | metas, cobertura, leads, orcamentos, atendimento |
+| `RESUMO_COBERTURA_DIAS` | 30 |
+
+Usa o SMTP da empresa (Administração > E-mail); sem SMTP, nada sai e a tela avisa.
+
+### Tela
+Configuração acima, **Prévia** (escolhe uma pessoa e vê o e-mail dela),
+**Enviar teste para mim** e **Histórico** dos últimos envios (quem, quando,
+período, enviado ou o erro). Rotina `resumo-email`, só administradores (como
+Administração > E-mail).
+
+### Envio
+Varredura a cada 15 min: se é o dia e já passou da hora, envia a quem ainda não
+recebeu aquele período (`resumo_email_envios`, único por pessoa + público +
+período). API reiniciada no meio não duplica.

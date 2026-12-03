@@ -75,6 +75,113 @@ const ACOES: Acao[] = [
  * OrcamentoConfigService). O admin pode criar outros pela tela.
  */
 const PARAMETROS_PADRAO = [
+  // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
+  // Espelha a migration 20261204100000_resumo_email.
+  {
+    parametro: 'RESUMO_EMAIL_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Envia o resumo comercial por e-mail (Administração > Resumo por e-mail)',
+  },
+  {
+    parametro: 'RESUMO_VENDEDOR_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'Resumo por e-mail: envia ao vendedor o resumo da carteira dele',
+  },
+  {
+    parametro: 'RESUMO_SUPERVISOR_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'Resumo por e-mail: envia ao supervisor o resumo da equipe',
+  },
+  {
+    parametro: 'RESUMO_GERENTE_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'Resumo por e-mail: envia ao gerente o resumo da equipe',
+  },
+  {
+    parametro: 'RESUMO_DIRETORIA_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Resumo por e-mail: envia o resumo da empresa a quem tem carteira completa e não é vendedor (diretoria)',
+  },
+  {
+    parametro: 'RESUMO_VENDEDOR_PERIODICIDADE',
+    tipo: 'texto' as const,
+    tamanho: 10,
+    conteudo: 'semanal',
+    descricao: 'Resumo por e-mail do vendedor: diaria, semanal ou mensal',
+  },
+  {
+    parametro: 'RESUMO_VENDEDOR_DIA',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '1',
+    descricao:
+      'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+  },
+  {
+    parametro: 'RESUMO_EQUIPE_PERIODICIDADE',
+    tipo: 'texto' as const,
+    tamanho: 10,
+    conteudo: 'semanal',
+    descricao:
+      'Resumo por e-mail da equipe (supervisor, gerente, diretoria): diaria, semanal ou mensal',
+  },
+  {
+    parametro: 'RESUMO_EQUIPE_DIA',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '1',
+    descricao:
+      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+  },
+  {
+    parametro: 'RESUMO_HORA',
+    tipo: 'texto' as const,
+    tamanho: 5,
+    conteudo: '07:00',
+    descricao: 'Resumo por e-mail: hora do envio (HH:MM)',
+  },
+  {
+    parametro: 'RESUMO_SO_DIAS_UTEIS',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'Resumo por e-mail diário: não envia em fim de semana e feriado',
+  },
+  {
+    parametro: 'RESUMO_VENDEDOR_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'metas,cobertura,leads,orcamentos,agenda',
+    descricao:
+      'Resumo por e-mail do vendedor: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+  },
+  {
+    parametro: 'RESUMO_EQUIPE_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'metas,cobertura,leads,orcamentos,atendimento',
+    descricao:
+      'Resumo por e-mail da equipe: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+  },
+  {
+    parametro: 'RESUMO_COBERTURA_DIAS',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '30',
+    descricao: 'Resumo por e-mail: janela da cobertura de carteira, em dias',
+  },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.
   {

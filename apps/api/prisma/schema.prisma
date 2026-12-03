@@ -210,6 +210,7 @@ model Empresa {
   leadPessoas                LeadPessoa[]
   leadVisoes                 LeadVisao[]
   leadCadencias              LeadCadencia[]
+  resumoEmailEnvios          ResumoEmailEnvio[]
   whatsappRecados            WhatsappRecadoInterno[]
   whatsappRecadoDestinos     WhatsappRecadoDestinatario[]
   notificacoes               Notificacao[]
@@ -6492,4 +6493,33 @@ model LeadEvento {
   @@index([empresaId, leadId, createdAt])
   @@index([empresaId, tipo, createdAt])
   @@map("lead_eventos")
+}
+
+/// Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md):
+/// um envio por pessoa, público e período. A linha é gravada **antes** de
+/// enviar (status "enviando"): o índice único impede que duas instâncias da API
+/// mandem o mesmo resumo, e a API reiniciada no meio não manda de novo.
+model ResumoEmailEnvio {
+  id         String   @id @default(uuid())
+  empresaId  String
+  usuarioId  String
+  vendedorId String?
+  /// vendedor | supervisor | gerente | diretoria
+  publico    String
+  /// "2026-12-03" (diária), "S2026-11-30" (semana), "M2026-11" (mês); no
+  /// teste, "teste:<instante>".
+  periodo    String
+  destino    String?
+  /// enviando | enviado | erro | sem_email | sem_smtp
+  status     String
+  erro       String?
+  teste      Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, publico, usuarioId, periodo])
+  @@index([empresaId, createdAt])
+  @@map("resumo_email_envios")
 }

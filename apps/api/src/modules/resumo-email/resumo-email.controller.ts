@@ -1,0 +1,107 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import {
+  CurrentUser,
+  type AuthenticatedUser,
+} from '../../common/decorators/current-user.decorator';
+import { ResumoEmailConfigService } from './resumo-email-config.service';
+import { ResumoEmailEnvioService } from './resumo-email-envio.service';
+import {
+  ResumoEmailConfigDto,
+  ResumoEmailPreviaQueryDto,
+  ResumoEmailTesteDto,
+} from './resumo-email.dto';
+
+/**
+ * Administração > Resumo por e-mail
+ * (docs/planos/2026-12-03-resumo-por-email.md). Só administradores (rotina
+ * `resumo-email`, como a de E-mail).
+ */
+@ApiTags('resumo-email')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@Controller('resumo-email')
+export class ResumoEmailController {
+  constructor(
+    private readonly config: ResumoEmailConfigService,
+    private readonly envio: ResumoEmailEnvioService,
+  ) {}
+
+  @ApiOperation({
+    summary: 'Configuração, destinatários e próximos envios',
+    description: 'Requer resumo-email.visualizar.',
+  })
+  @RequirePermission('resumo-email', 'visualizar')
+  @Get()
+  estado(@CurrentUser() user: AuthenticatedUser) {
+    return this.envio.estado(user.empresaAtivaId);
+  }
+
+  @ApiOperation({
+    summary: 'Salvar a configuração',
+    description: 'Grava os parâmetros RESUMO_*. Requer resumo-email.editar.',
+  })
+  @RequirePermission('resumo-email', 'editar')
+  @Put()
+  async salvar(
+    @Body() dto: ResumoEmailConfigDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.config.salvar(user.empresaAtivaId, dto, user.id);
+    return this.envio.estado(user.empresaAtivaId);
+  }
+
+  @ApiOperation({
+    summary: 'Prévia do resumo de uma pessoa',
+    description: 'Monta o e-mail sem enviar. Requer resumo-email.visualizar.',
+  })
+  @RequirePermission('resumo-email', 'visualizar')
+  @Get('previa')
+  previa(
+    @Query() q: ResumoEmailPreviaQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.envio.previa(user.empresaAtivaId, q.usuarioId, q.publico);
+  }
+
+  @ApiOperation({
+    summary: 'Enviar teste para mim',
+    description:
+      'Manda o resumo da pessoa escolhida para o e-mail de quem pede. ' +
+      'Requer resumo-email.editar.',
+  })
+  @RequirePermission('resumo-email', 'editar')
+  @Post('teste')
+  teste(
+    @Body() dto: ResumoEmailTesteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.envio.teste(
+      user.empresaAtivaId,
+      user,
+      dto.usuarioId,
+      dto.publico,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Histórico dos últimos envios',
+    description: 'Requer resumo-email.visualizar.',
+  })
+  @RequirePermission('resumo-email', 'visualizar')
+  @Get('envios')
+  historico(@CurrentUser() user: AuthenticatedUser) {
+    return this.envio.historico(user.empresaAtivaId);
+  }
+}

@@ -1,0 +1,208 @@
+import { ResumoEmailConfigService } from './resumo-email-config.service';
+import { periodoDoResumo } from './resumo-email-montagem.service';
+
+const util = (d: string) => {
+  const s = new Date(`${d}T00:00:00Z`).getUTCDay();
+  return s !== 0 && s !== 6 && d !== '2026-12-25';
+};
+
+describe('Resumo por e-mail — quando envia', () => {
+  const svc = new ResumoEmailConfigService({} as never, {} as never);
+  // Quinta-feira, 03/12/2026, 07:30 em Campo Grande (11:30 UTC).
+  const quinta730 = new Date('2026-12-03T11:30:00Z');
+
+  it('antes da hora não envia; depois, envia o período do dia', () => {
+    const cedo = new Date('2026-12-03T10:30:00Z'); // 06:30 local
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'diaria', dia: 1 },
+        '07:00',
+        cedo,
+        util,
+        true,
+      ),
+    ).toBeNull();
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'diaria', dia: 1 },
+        '07:00',
+        quinta730,
+        util,
+        true,
+      ),
+    ).toBe('2026-12-03');
+  });
+
+  it('diária só em dia útil, quando pedido', () => {
+    const natal = new Date('2026-12-25T12:00:00Z');
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'diaria', dia: 1 },
+        '07:00',
+        natal,
+        util,
+        true,
+      ),
+    ).toBeNull();
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'diaria', dia: 1 },
+        '07:00',
+        natal,
+        util,
+        false,
+      ),
+    ).toBe('2026-12-25');
+  });
+
+  it('semanal no dia da semana escolhido (4 = quinta); mensal no dia do mês', () => {
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'semanal', dia: 4 },
+        '07:00',
+        quinta730,
+        util,
+        true,
+      ),
+    ).toBe('S2026-12-03');
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'semanal', dia: 1 },
+        '07:00',
+        quinta730,
+        util,
+        true,
+      ),
+    ).toBeNull();
+    expect(
+      svc.periodoDevido(
+        { periodicidade: 'mensal', dia: 3 },
+        '07:00',
+        quinta730,
+        util,
+        true,
+      ),
+    ).toBe('M2026-12');
+  });
+
+  it('próximo envio semanal de segunda: 07/12 às 7h locais', () => {
+    expect(
+      svc.proximo(
+        { periodicidade: 'semanal', dia: 1 },
+        '07:00',
+        quinta730,
+        util,
+        true,
+      ),
+    ).toBe('2026-12-07T11:00:00.000Z');
+  });
+});
+
+describe('Resumo por e-mail — o que cobre', () => {
+  const quinta = new Date('2026-12-03T11:30:00Z');
+
+  it('diária: ontem; metas do mês até ontem', () => {
+    const p = periodoDoResumo('diaria', quinta);
+    expect(p.rotulo).toBe('02/12/2026');
+    expect(p.de.toISOString()).toBe('2026-12-02T04:00:00.000Z');
+    expect(p.ate.toISOString()).toBe('2026-12-03T04:00:00.000Z');
+    expect([p.metaMes, p.metaAno, p.dias]).toEqual([12, 2026, 1]);
+  });
+
+  it('semanal: os 7 dias anteriores', () => {
+    const p = periodoDoResumo('semanal', quinta);
+    expect(p.rotulo).toBe('26/11 a 02/12/2026');
+    expect(p.dias).toBe(7);
+  });
+
+  it('mensal: o mês anterior fechado', () => {
+    const p = periodoDoResumo('mensal', quinta);
+    expect([p.metaMes, p.metaAno, p.fracaoMes, p.dias]).toEqual([
+      11, 2026, 1, 30,
+    ]);
+    expect(p.rotulo).toBe('novembro de 2026');
+  });
+});
+
+describe('Resumo por e-mail — quem recebe', () => {
+  const ok = <T>(v: T) => Promise.resolve(v);
+  const vend = (
+    id: string,
+    usuarioId: string,
+    superiorId: string | null,
+    email: string | null = null,
+  ) => ({
+    id,
+    nome: id.toUpperCase(),
+    email,
+    superiorId,
+    usuarioId,
+  });
+  const montar = (perfis: Record<string, string>) => {
+    const vendedores = [
+      vend('ger', 'u-ger', null),
+      vend('sup', 'u-sup', 'ger'),
+      vend('ana', 'u-ana', 'sup', 'ana@vendas.com'),
+      vend('bia', 'u-bia', 'sup'),
+    ];
+    const tx = {
+      vendedor: {
+        findMany: jest.fn(({ select }: { select: Record<string, boolean> }) =>
+          ok(
+            select.email
+              ? vendedores
+              : vendedores.map((v) => ({ id: v.id, superiorId: v.superiorId })),
+          ),
+        ),
+      },
+      usuario: {
+        findMany: jest.fn(() =>
+          ok(
+            vendedores.map((v) => ({
+              id: v.usuarioId,
+              nome: v.nome,
+              email: `${v.id}@login.com`,
+              perfil: { nome: perfis[v.id] ?? 'Vendedor' },
+            })),
+          ),
+        ),
+      },
+      usuarioEmpresa: {
+        findMany: jest.fn(() =>
+          ok([
+            {
+              usuario: { id: 'u-dir', nome: 'Diretor', email: 'dir@login.com' },
+            },
+            { usuario: { id: 'u-ger', nome: 'GER', email: 'ger@login.com' } },
+          ]),
+        ),
+      },
+    };
+    return new ResumoEmailConfigService({} as never, {} as never).destinatarios(
+      tx as never,
+      'emp',
+    );
+  };
+
+  it('sem perfis de supervisão: a estrutura decide; e-mail do cadastro de vendedor, senão o do usuário', async () => {
+    const d = await montar({});
+    const por = Object.fromEntries(
+      d.map((x) => [x.usuarioId, [x.publico, x.email]]),
+    );
+    expect(por).toEqual({
+      'u-ger': ['gerente', 'ger@login.com'],
+      'u-sup': ['supervisor', 'sup@login.com'],
+      'u-ana': ['vendedor', 'ana@vendas.com'],
+      'u-bia': ['vendedor', 'bia@login.com'],
+      // Quem já é vendedor não entra de novo como diretoria.
+      'u-dir': ['diretoria', 'dir@login.com'],
+    });
+  });
+
+  it('o perfil vence a estrutura', async () => {
+    const d = await montar({ ger: 'Supervisor', sup: 'Gerente' });
+    const por = Object.fromEntries(d.map((x) => [x.usuarioId, x.publico]));
+    expect(por['u-ger']).toBe('supervisor');
+    expect(por['u-sup']).toBe('gerente');
+  });
+});
