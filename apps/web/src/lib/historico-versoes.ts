@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Resumo comercial por e-mail, enviado automaticamente: o vendedor recebe a carteira dele; supervisor, gerente e diretoria recebem a equipe, uma linha por vendedor. Itens à escolha: metas (meta × realizado e ritmo do mês), cobertura de carteira, leads, orçamentos, atendimento por WhatsApp e agenda.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Administração > Resumo por e-mail: liga e desliga o envio e cada público (vendedor, supervisor, gerente, diretoria), periodicidade (diária, semanal ou mensal), dia e hora, itens de cada e-mail, prévia por pessoa, envio de teste e histórico. Vai para o e-mail do cadastro de vendedor (ou do usuário). Começa desligado.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.03-1448",
     notas: [
       {
@@ -115,18 +132,6 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         modulo: "Leads",
         texto:
           "Relatórios de Leads (CRM), só para supervisores e gerentes: equipe (recebidos, tempo até assumir e até o primeiro contato, conversões, atrasados), funil por etapa, tempo médio em cada etapa, conversão por origem e por município, motivos de perda, velocidade do primeiro contato × conversão, últimos 12 meses e orçamentos gerados a partir dos leads.",
-      },
-      {
-        tipo: "novidade",
-        modulo: "Administração",
-        texto:
-          "Resumo comercial por e-mail, enviado automaticamente: o vendedor recebe a carteira dele; supervisor, gerente e diretoria recebem a equipe, uma linha por vendedor. Itens à escolha: metas (meta × realizado e ritmo do mês), cobertura de carteira, leads, orçamentos, atendimento por WhatsApp e agenda.",
-      },
-      {
-        tipo: "novidade",
-        modulo: "Administração",
-        texto:
-          "Administração > Resumo por e-mail: liga e desliga o envio e cada público (vendedor, supervisor, gerente, diretoria), periodicidade (diária, semanal ou mensal), dia e hora, itens de cada e-mail, prévia por pessoa, envio de teste e histórico. Vai para o e-mail do cadastro de vendedor (ou do usuário). Começa desligado.",
       },
     ],
   },
