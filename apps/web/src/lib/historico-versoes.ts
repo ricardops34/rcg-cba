@@ -62,6 +62,36 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "A supervisão pode trabalhar o lead antes de entregá-lo a um vendedor: registrar contato, anotar, marcar o próximo passo e mudar a etapa.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Novo lead: cadastre um lead à mão. Com CNPJ, os dados vêm da Receita. O vendedor que cadastra fica com o lead; a supervisão escolhe o vendedor ou deixa na fila.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Etiquetas: a supervisão cria etiquetas com cor (Leads > Etiquetas) e quem trabalha o lead as aplica pela ficha. Aparecem no cartão e no Kanban, e há filtro por etiqueta.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Pessoas de contato na ficha do lead (nome, cargo, telefone, WhatsApp, e-mail). Quando o lead vira cliente, elas passam para os contatos do cliente.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Aviso de duplicado na ficha: outro lead ou cliente com o mesmo telefone ou CNPJ. Dois leads da mesma empresa podem ser mesclados; o histórico do duplicado vem junto e ele é encerrado, sem apagar nada.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Visões salvas: monte os filtros da tela de Leads e guarde com um nome (botão Visões) para voltar a eles com um clique.",
+      },
     ],
   },
   {

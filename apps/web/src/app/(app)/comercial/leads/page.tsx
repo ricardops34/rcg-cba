@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  Bookmark,
   Building2,
   Columns3,
+  Plus,
+  Tag,
+  Trash2,
   Flame,
   List,
   Loader2,
@@ -16,6 +21,7 @@ import {
 } from "lucide-react";
 import type {
   Lead,
+  LeadVisao,
   LeadContexto,
   LeadOrigem,
   LeadSituacao,
@@ -55,18 +61,27 @@ import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
 import { LeadFicha } from "@/components/comercial/lead-ficha";
 import { LeadsKanban } from "@/components/comercial/leads-kanban";
 import { EtapaBadge, ProximoPassoLinha } from "@/components/comercial/lead-trabalho";
+import {
+  EtiquetaChip,
+  GerenciarEtiquetasDialog,
+  NovoLeadDialog,
+  useEtiquetas,
+} from "@/components/comercial/lead-organizacao";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
- * Leads: quem ainda não é cliente. Vêm de duas origens:
+ * Leads: quem ainda não é cliente. Vêm de três origens:
  *
  * - **WhatsApp** — quem procurou a empresa pelo número institucional. O que
  *   aparece é **o que a pessoa disse**, nada conferido; o telefone é o único
  *   dado que não depende do que ela conta.
  * - **Receita** — empresas coletadas na base pública (prospecção, 20/11/2026):
  *   razão social, CNPJ, CNAE e o resto vêm do cadastro da Receita.
+ * - **Manual** — cadastrado aqui ("Novo lead", 03/12/2026): o vendedor que
+ *   cadastra fica como dono; a supervisão escolhe o vendedor ou deixa na fila.
  *
- * **Fila, não cadastro.** Não há botão de novo: quem cria é a IA da triagem ou
- * a coleta da prospecção. Aqui se distribui e se trabalha o lead: a ficha
+ * Aqui se distribui e se trabalha o lead: a ficha
  * (clique no nome) tem etapa, próximo passo, contatos e anotações, e o Kanban
  * mostra os abertos por etapa (docs/planos/2026-12-03-trabalhar-o-lead.md).
  *
@@ -144,7 +159,13 @@ export default function LeadsPage() {
   const [origem, setOrigem] = useState<LeadOrigem | null>(null);
   const [page, setPage] = useState(1);
   const [leadEndereco, setLeadEndereco] = useState<Lead | null>(null);
-  const [fichaId, setFichaId] = useState<string | null>(null);
+  // `?lead=` (link do mapa de clientes, avisos) abre a ficha direto.
+  const leadDaUrl = useSearchParams().get("lead");
+  const [fichaId, setFichaId] = useState<string | null>(leadDaUrl);
+  const [etiquetaFiltro, setEtiquetaFiltro] = useState("todas");
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [etiquetasAberto, setEtiquetasAberto] = useState(false);
+  const [nomeVisao, setNomeVisao] = useState("");
   const [visao, setVisao] = useState<"lista" | "kanban">("lista");
   const [etapa, setEtapa] = useState("todas");
   const [proximoPasso, setProximoPasso] = useState("todos");
@@ -185,6 +206,7 @@ export default function LeadsPage() {
     ...(temperatura !== "todas" ? { temperatura } : {}),
     ...(assumido !== "todos" ? { assumido } : {}),
     ...(proximoPasso !== "todos" ? { proximoPasso } : {}),
+    ...(etiquetaFiltro !== "todas" ? { etiquetaId: etiquetaFiltro } : {}),
   };
   const { data, isLoading, isFetching, refetch } = useResourceList<Lead>(
     "leads",
@@ -208,6 +230,69 @@ export default function LeadsPage() {
     enabled: podeDistribuir,
   });
   const vendedores = escopoQuery.data?.data ?? [];
+  const queryClient = useQueryClient();
+  const etiquetas = useEtiquetas().data ?? [];
+
+  // Visões salvas (Fase 2, 03/12/2026): os filtros da tela com um nome.
+  const visoesQuery = useQuery({
+    queryKey: ["leads", "visoes"],
+    queryFn: () => apiFetch<LeadVisao[]>("/leads/visoes"),
+  });
+  const estadoDaTela = (): LeadVisao["filtros"] => ({
+    visao,
+    situacao: situacao ?? "todas",
+    origem: origem ?? "todas",
+    vendedor: vendedorFiltro,
+    cnaes,
+    municipios,
+    mei,
+    temperatura,
+    assumido,
+    etapa,
+    proximoPasso,
+    etiqueta: etiquetaFiltro,
+    search,
+  });
+  const aplicarVisao = (f: LeadVisao["filtros"]) => {
+    const t = (k: string, padrao: string) => (typeof f[k] === "string" ? (f[k] as string) : padrao);
+    const l = (k: string) => (Array.isArray(f[k]) ? (f[k] as string[]) : []);
+    setVisao(t("visao", "lista") === "kanban" ? "kanban" : "lista");
+    const sit = t("situacao", "novo");
+    setSituacao(sit === "todas" ? null : (sit as LeadSituacao));
+    const ori = t("origem", "todas");
+    setOrigem(ori === "todas" ? null : (ori as LeadOrigem));
+    setVendedorFiltro(t("vendedor", "todos"));
+    setCnaes(l("cnaes"));
+    setMunicipios(l("municipios"));
+    setMei(t("mei", "todos"));
+    setTemperatura(t("temperatura", "todas"));
+    setAssumido(t("assumido", "todos"));
+    setEtapa(t("etapa", "todas"));
+    setProximoPasso(t("proximoPasso", "todos"));
+    setEtiquetaFiltro(t("etiqueta", "todas"));
+    setSearch(t("search", ""));
+    setPage(1);
+    setMarcados(new Set());
+  };
+  const salvarVisao = useMutation({
+    mutationFn: () =>
+      apiFetch<LeadVisao[]>("/leads/visoes", {
+        method: "POST",
+        body: { nome: nomeVisao.trim(), filtros: estadoDaTela() },
+      }),
+    onSuccess: (lista) => {
+      toast.success("Visão salva.");
+      setNomeVisao("");
+      queryClient.setQueryData(["leads", "visoes"], lista);
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível salvar."),
+  });
+  const excluirVisao = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<LeadVisao[]>(`/leads/visoes/${id}`, { method: "DELETE" }),
+    onSuccess: (lista) => queryClient.setQueryData(["leads", "visoes"], lista),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível excluir."),
+  });
 
   const { update } = useResourceMutations<never, Record<string, unknown>>(
     "leads",
@@ -216,7 +301,6 @@ export default function LeadsPage() {
   const leads = data?.data ?? [];
   const totalPages = data?.totalPages ?? 1;
 
-  const queryClient = useQueryClient();
   const distribuir = useMutation({
     mutationFn: () =>
       apiFetch<{ distribuidos: number; ignorados: number }>("/leads/distribuir", {
@@ -280,6 +364,76 @@ export default function LeadsPage() {
         }}
         onRefresh={() => refetch()}
         isRefreshing={isFetching}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Bookmark className="size-4" />
+                  Visões
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-72 space-y-2 p-2" align="end">
+                {(visoesQuery.data ?? []).map((v) => (
+                  <div key={v.id} className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="flex-1 justify-start"
+                      onClick={() => aplicarVisao(v.filtros)}
+                    >
+                      {v.nome}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      aria-label={`Excluir a visão ${v.nome}`}
+                      onClick={() => excluirVisao.mutate(v.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                ))}
+                {!visoesQuery.data?.length && (
+                  <p className="px-2 text-xs text-muted-foreground">
+                    Monte os filtros e salve com um nome para voltar a eles depois.
+                  </p>
+                )}
+                <form
+                  className="flex gap-1 border-t pt-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (nomeVisao.trim()) salvarVisao.mutate();
+                  }}
+                >
+                  <Input
+                    value={nomeVisao}
+                    maxLength={60}
+                    onChange={(e) => setNomeVisao(e.target.value)}
+                    placeholder="Salvar filtros atuais como…"
+                    className="h-8"
+                  />
+                  <Button size="sm" type="submit" disabled={!nomeVisao.trim() || salvarVisao.isPending}>
+                    Salvar
+                  </Button>
+                </form>
+              </PopoverContent>
+            </Popover>
+            {podeDistribuir && (
+              <Button variant="outline" size="sm" onClick={() => setEtiquetasAberto(true)}>
+                <Tag className="size-4" />
+                Etiquetas
+              </Button>
+            )}
+            {podeEditar && (
+              <Button size="sm" onClick={() => setNovoAberto(true)}>
+                <Plus className="size-4" />
+                Novo lead
+              </Button>
+            )}
+          </div>
+        }
       />
 
       <QuickFilterGroup>
@@ -374,6 +528,16 @@ export default function LeadsPage() {
             { valor: "todas", rotulo: "Todas" },
             ...LEAD_ETAPAS.map((e) => ({ valor: e, rotulo: LEAD_ETAPA_LABEL[e] })),
           ])}
+        {etiquetas.length > 0 &&
+          filtroSelect(
+            "Etiqueta",
+            etiquetaFiltro,
+            mudaFiltro(setEtiquetaFiltro),
+            [
+              { valor: "todas", rotulo: "Todas" },
+              ...etiquetas.map((e) => ({ valor: e.id, rotulo: e.nome })),
+            ],
+          )}
         {filtroSelect(
           "Próximo passo",
           proximoPasso,
@@ -510,6 +674,9 @@ export default function LeadsPage() {
                         <Badge variant="secondary">
                           {LEAD_ORIGEM_LABEL[lead.origem]}
                         </Badge>
+                        {lead.etiquetas.map((e) => (
+                          <EtiquetaChip key={e.id} etiqueta={e} />
+                        ))}
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                         {lead.cnpj && (
@@ -697,6 +864,13 @@ export default function LeadsPage() {
       <LeadEnderecoDialog
         lead={leadEndereco}
         onOpenChange={(aberto) => !aberto && setLeadEndereco(null)}
+      />
+      <GerenciarEtiquetasDialog aberto={etiquetasAberto} onOpenChange={setEtiquetasAberto} />
+      <NovoLeadDialog
+        aberto={novoAberto}
+        onOpenChange={setNovoAberto}
+        vendedores={podeDistribuir ? vendedores : null}
+        onCriado={setFichaId}
       />
       <LeadFicha
         leadId={fichaId}

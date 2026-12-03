@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { COR_ETAPA, ProximoPassoLinha } from "./lead-trabalho";
 import { haQuanto, tituloLead } from "./lead-ficha";
+import { EtiquetaChip } from "./lead-organizacao";
 
 /** Cartões por coluna; o resto fica na contagem (filtre para achar). */
 const POR_COLUNA = 50;
@@ -119,9 +120,7 @@ function Coluna({
       {isLoading ? (
         <Skeleton className="h-24 w-full" />
       ) : (
-        leads.map((l) => (
-          <Cartao key={l.id} lead={l} podeMover={podeMover} onAbrir={onAbrir} />
-        ))
+        leads.map((l) => <Cartao key={l.id} lead={l} podeMover={podeMover} onAbrir={onAbrir} />)
       )}
       {total > leads.length && (
         <p className="px-1 text-xs text-muted-foreground">
@@ -153,9 +152,7 @@ function Cartao({
       {...attributes}
       {...listeners}
       onClick={() => onAbrir(lead.id)}
-      style={
-        transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined
-      }
+      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       className={cn(
         "space-y-1.5 rounded-md border bg-card p-2.5 text-left text-sm shadow-xs transition-shadow hover:shadow-md",
         isDragging && "z-10 opacity-80 shadow-lg",
@@ -175,6 +172,13 @@ function Cartao({
           {lead.municipio}
           {lead.uf ? ` - ${lead.uf}` : ""}
         </p>
+      )}
+      {lead.etiquetas.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {lead.etiquetas.map((e) => (
+            <EtiquetaChip key={e.id} etiqueta={e} />
+          ))}
+        </div>
       )}
       <ProximoPassoLinha lead={lead} />
     </button>

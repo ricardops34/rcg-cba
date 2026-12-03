@@ -181,7 +181,13 @@ function CamposProximoPasso({
           { r: "Em 3 dias", v: daqui(3) },
           { r: "Próxima semana", v: daqui(7) },
         ].map((a) => (
-          <Button key={a.r} type="button" variant="outline" size="xs" onClick={() => setQuando(a.v)}>
+          <Button
+            key={a.r}
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => setQuando(a.v)}
+          >
             {a.r}
           </Button>
         ))}
