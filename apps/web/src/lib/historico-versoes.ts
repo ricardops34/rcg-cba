@@ -92,6 +92,30 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Visões salvas: monte os filtros da tela de Leads e guarde com um nome (botão Visões) para voltar a eles com um clique.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Cadências: a supervisão monta sequências de passos (ex.: dia 0 WhatsApp, dia 2 ligar, dia 5 visita) e aplica no lead pela ficha ou em vários leads pela seleção da lista. A cada contato registrado o próximo passo é marcado sozinho; falar com o responsável encerra a cadência.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Distribuição em rodízio: na seleção de leads, escolha \"Rodízio entre vendedores\" e marque quem participa. Quem tem menos leads abertos recebe primeiro.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Avisos de leads no sino: próximo passo para hoje ou atrasado, lead entregue e ainda não assumido (avisa também o superior), lead sem contato há dias e, toda segunda-feira, o resumo da semana. Os prazos ficam em Administração > Parâmetros e cada pessoa pode desligar em Meu perfil > Notificações.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Leads",
+        texto:
+          "Relatórios de Leads (CRM), só para supervisores e gerentes: equipe (recebidos, tempo até assumir e até o primeiro contato, conversões, atrasados), funil por etapa, tempo médio em cada etapa, conversão por origem e por município, motivos de perda, velocidade do primeiro contato × conversão, últimos 12 meses e orçamentos gerados a partir dos leads.",
+      },
     ],
   },
   {

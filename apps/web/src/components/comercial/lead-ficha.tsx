@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { LeadAcoes } from "./lead-acoes";
+import { CadenciaDoLead } from "./lead-cadencias";
 import { DuplicadosAviso, EtiquetasDoLead, PessoasDoLead } from "./lead-organizacao";
 import {
   EtapaBadge,
@@ -282,6 +283,8 @@ function FichaCorpo({
               )}
             </div>
           </section>
+
+          <CadenciaDoLead lead={lead} podeEditar={podeEditar} />
 
           <LeadAcoes
             naFicha

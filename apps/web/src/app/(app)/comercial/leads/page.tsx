@@ -8,6 +8,7 @@ import {
   Bookmark,
   Building2,
   Columns3,
+  ListOrdered,
   Plus,
   Tag,
   Trash2,
@@ -68,6 +69,10 @@ import {
   useEtiquetas,
 } from "@/components/comercial/lead-organizacao";
 import { Input } from "@/components/ui/input";
+import {
+  GerenciarCadenciasDialog,
+  useCadencias,
+} from "@/components/comercial/lead-cadencias";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /**
@@ -165,6 +170,10 @@ export default function LeadsPage() {
   const [etiquetaFiltro, setEtiquetaFiltro] = useState("todas");
   const [novoAberto, setNovoAberto] = useState(false);
   const [etiquetasAberto, setEtiquetasAberto] = useState(false);
+  const [cadenciasAberto, setCadenciasAberto] = useState(false);
+  // Rodízio (Fase 3): os vendedores entre os quais repartir a seleção.
+  const [rodizio, setRodizio] = useState<Set<string>>(new Set());
+  const [cadenciaLote, setCadenciaLote] = useState("");
   const [nomeVisao, setNomeVisao] = useState("");
   const [visao, setVisao] = useState<"lista" | "kanban">("lista");
   const [etapa, setEtapa] = useState("todas");
@@ -232,6 +241,7 @@ export default function LeadsPage() {
   const vendedores = escopoQuery.data?.data ?? [];
   const queryClient = useQueryClient();
   const etiquetas = useEtiquetas().data ?? [];
+  const cadencias = (useCadencias().data ?? []).filter((c) => c.ativo);
 
   // Visões salvas (Fase 2, 03/12/2026): os filtros da tela com um nome.
   const visoesQuery = useQuery({
@@ -305,7 +315,10 @@ export default function LeadsPage() {
     mutationFn: () =>
       apiFetch<{ distribuidos: number; ignorados: number }>("/leads/distribuir", {
         method: "POST",
-        body: { leadIds: [...marcados], vendedorId: destino === "fila" ? null : destino },
+        body:
+          destino === "rodizio"
+            ? { leadIds: [...marcados], rodizio: [...rodizio] }
+            : { leadIds: [...marcados], vendedorId: destino === "fila" ? null : destino },
       }),
     onSuccess: (r) => {
       toast.success(
@@ -313,10 +326,28 @@ export default function LeadsPage() {
       );
       setMarcados(new Set());
       setDestino("");
+      setRodizio(new Set());
       void queryClient.invalidateQueries({ queryKey: ["leads"] });
       void queryClient.invalidateQueries({ queryKey: ["mapa-leads"] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Não foi possível distribuir."),
+  });
+  const aplicarCadencia = useMutation({
+    mutationFn: () =>
+      apiFetch<{ aplicados: number; ignorados: number }>("/leads/cadencias/lote", {
+        method: "POST",
+        body: { leadIds: [...marcados], cadenciaId: cadenciaLote },
+      }),
+    onSuccess: (r) => {
+      toast.success(
+        r.aplicados === 1 ? "Cadência aplicada em 1 lead." : `Cadência aplicada em ${r.aplicados} leads.`,
+      );
+      setCadenciaLote("");
+      setMarcados(new Set());
+      void queryClient.invalidateQueries({ queryKey: ["leads"] });
+    },
+    onError: (e) =>
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível aplicar a cadência."),
   });
   const alternarMarcado = (id: string) =>
     setMarcados((m) => {
@@ -420,6 +451,12 @@ export default function LeadsPage() {
                 </form>
               </PopoverContent>
             </Popover>
+            {podeDistribuir && (
+              <Button variant="outline" size="sm" onClick={() => setCadenciasAberto(true)}>
+                <ListOrdered className="size-4" />
+                Cadências
+              </Button>
+            )}
             {podeDistribuir && (
               <Button variant="outline" size="sm" onClick={() => setEtiquetasAberto(true)}>
                 <Tag className="size-4" />
@@ -580,6 +617,7 @@ export default function LeadsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="fila">Devolver à fila</SelectItem>
+                  <SelectItem value="rodizio">Rodízio entre vendedores…</SelectItem>
                   {vendedores.map((v) => (
                     <SelectItem key={v.id} value={v.id}>
                       {v.nomeReduzido || v.nome}
@@ -587,14 +625,76 @@ export default function LeadsPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {destino === "rodizio" && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      {rodizio.size ? `${rodizio.size} vendedores` : "Escolher vendedores"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-64 p-2" align="start">
+                    <p className="px-1 pb-1 text-xs text-muted-foreground">
+                      Quem tem menos leads abertos recebe primeiro.
+                    </p>
+                    <div className="max-h-64 space-y-0.5 overflow-y-auto">
+                      {vendedores.map((v) => (
+                        <label
+                          key={v.id}
+                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted"
+                        >
+                          <Checkbox
+                            checked={rodizio.has(v.id)}
+                            onCheckedChange={(c) =>
+                              setRodizio((r) => {
+                                const n = new Set(r);
+                                if (c === true) n.add(v.id);
+                                else n.delete(v.id);
+                                return n;
+                              })
+                            }
+                          />
+                          {v.nomeReduzido || v.nome}
+                        </label>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
               <Button
                 size="sm"
-                disabled={!destino || distribuir.isPending}
+                disabled={
+                  !destino || (destino === "rodizio" && rodizio.size < 2) || distribuir.isPending
+                }
                 onClick={() => distribuir.mutate()}
               >
                 {distribuir.isPending && <Loader2 className="size-4 animate-spin" />}
                 Distribuir
               </Button>
+              {cadencias.length > 0 && (
+                <>
+                  <Select value={cadenciaLote} onValueChange={setCadenciaLote}>
+                    <SelectTrigger className="h-8 w-52">
+                      <SelectValue placeholder="Aplicar cadência…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {cadencias.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!cadenciaLote || aplicarCadencia.isPending}
+                    onClick={() => aplicarCadencia.mutate()}
+                  >
+                    {aplicarCadencia.isPending && <Loader2 className="size-4 animate-spin" />}
+                    Aplicar
+                  </Button>
+                </>
+              )}
               <Button variant="ghost" size="sm" onClick={() => setMarcados(new Set())}>
                 Limpar seleção
               </Button>
@@ -866,6 +966,7 @@ export default function LeadsPage() {
         onOpenChange={(aberto) => !aberto && setLeadEndereco(null)}
       />
       <GerenciarEtiquetasDialog aberto={etiquetasAberto} onOpenChange={setEtiquetasAberto} />
+      <GerenciarCadenciasDialog aberto={cadenciasAberto} onOpenChange={setCadenciasAberto} />
       <NovoLeadDialog
         aberto={novoAberto}
         onOpenChange={setNovoAberto}
