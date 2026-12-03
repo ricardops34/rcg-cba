@@ -5729,6 +5729,24 @@ model Lead {
 
   situacao LeadSituacao @default(novo)
 
+  /// Etapa do trabalho enquanto o lead está aberto (docs/planos/2026-12-03-
+  /// trabalhar-o-lead.md). Avança sozinha pelo que se registra (contato,
+  /// conversa, orçamento) e à mão no Kanban; toda troca vira evento `etapa` com
+  /// o tempo que ficou na anterior — o dado do relatório de tempo por etapa.
+  etapa   LeadEtapa @default(novo)
+  etapaEm DateTime  @default(now())
+
+  /// Próximo passo combinado (opcional, decisão de 03/12/2026). Fica no lead,
+  /// e não na Agenda, porque atividade exige vendedor e o lead da fila também
+  /// é trabalhado. Registrar um contato encerra o passo atual.
+  proximoPassoEm        DateTime?
+  proximoPassoTipo      TipoAtividade?
+  proximoPassoDescricao String?
+
+  /// Tentativas de contato registradas ("Registrar contato") e a última.
+  tentativas      Int       @default(0)
+  ultimoContatoEm DateTime?
+
   /// O dono é o vendedor; `assumidoPor/Em` é **ele pegando** o lead (ação
   /// "Assumir"), não quem distribuiu — a distribuição fica em
   /// `lead_distribuicoes` e `lead_eventos` (desde 21/11/2026).
@@ -5781,7 +5799,18 @@ model Lead {
   @@index([empresaId, situacao, createdAt])
   @@index([empresaId, origem])
   @@index([empresaId, clienteId])
+  @@index([empresaId, etapa])
+  @@index([empresaId, proximoPassoEm])
   @@map("leads")
+}
+
+/// Etapas do lead aberto — as padrão do HubSpot (Novo, Tentativa, Conectado,
+/// Qualificado). Convertido/descartado continuam em `situacao`.
+enum LeadEtapa {
+  novo
+  tentando_contato
+  em_conversa
+  qualificado
 }
 
 enum LeadOrigem {
@@ -6301,6 +6330,13 @@ enum LeadEventoTipo {
   convertido
   descartado
   reaberto
+  /// Trabalho do lead (03/12/2026): anotação livre, tentativa de contato
+  /// (canal e resultado em `detalhe`), troca de etapa (de/para e tempo na
+  /// anterior em `detalhe`) e próximo passo marcado ou limpo.
+  anotacao
+  contato
+  etapa
+  proximo_passo
 }
 
 model LeadEvento {

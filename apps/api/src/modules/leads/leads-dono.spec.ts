@@ -347,3 +347,143 @@ describe('LeadsService — distribuição em lote', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
+
+describe('LeadsService — trabalhar o lead (03/12/2026)', () => {
+  afterEach(() => jest.clearAllMocks());
+  const trabalho = (over: Record<string, unknown> = {}) =>
+    leadBase({
+      etapa: 'novo',
+      etapaEm: new Date(Date.now() - 3 * 86400000),
+      tentativas: 0,
+      ultimoContatoEm: null,
+      primeiroAtendimentoEm: null,
+      proximoPassoEm: null,
+      proximoPassoTipo: null,
+      ...over,
+    });
+
+  it('supervisão registra contato no lead da fila: tentativa, etapa e evidência, sem "primeiro atendimento"', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue(null);
+    const { service, gravados, lead } = montar(trabalho(), {
+      vendedorDoUsuario: null,
+      subordinados: 0,
+    });
+    jest.spyOn(service, 'obter').mockResolvedValue({} as never);
+    await service.registrarContato(
+      EMPRESA,
+      usuario('u-adm', 'Admin'),
+      'lead-1',
+      { canal: 'ligacao', resultado: 'nao_atendeu' },
+    );
+    expect(lead).toEqual(
+      expect.objectContaining({
+        etapa: 'tentando_contato',
+        primeiroAtendimentoEm: null,
+        situacao: 'novo',
+      }),
+    );
+    expect(gravados.eventos.map((e) => e.tipo)).toEqual(['contato', 'etapa']);
+    expect(String(gravados.eventos[1].descricao)).toContain('(3 dias em Novo)');
+    expect(gravados.eventos[1].detalhe).toMatchObject({
+      de: 'novo',
+      para: 'tentando_contato',
+      automatica: true,
+    });
+  });
+
+  it('vendedor não registra contato em lead de outro', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]);
+    const { service } = montar(trabalho({ vendedorId: ANA }), {
+      vendedorDoUsuario: RUBENS,
+      subordinados: 0,
+    });
+    await expect(
+      service.registrarContato(
+        EMPRESA,
+        usuario('u-rubens', 'Rubens'),
+        'lead-1',
+        {
+          canal: 'ligacao',
+          resultado: 'nao_atendeu',
+        },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('dono fala com o responsável: primeiro atendimento, em conversa, passo antigo encerrado e novo marcado', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]);
+    const { service, gravados, lead } = montar(
+      trabalho({
+        vendedorId: RUBENS,
+        etapa: 'tentando_contato',
+        tentativas: 2,
+        proximoPassoEm: new Date(Date.now() - 3600000),
+        proximoPassoTipo: 'ligacao',
+      }),
+      { vendedorDoUsuario: RUBENS, subordinados: 0 },
+    );
+    jest.spyOn(service, 'obter').mockResolvedValue({} as never);
+    const em = new Date(Date.now() + 86400000);
+    await service.registrarContato(
+      EMPRESA,
+      usuario('u-rubens', 'Rubens'),
+      'lead-1',
+      {
+        canal: 'whatsapp',
+        resultado: 'falou_responsavel',
+        proximoPasso: { em, tipo: 'visita' },
+      },
+    );
+    expect(lead).toEqual(
+      expect.objectContaining({
+        etapa: 'em_conversa',
+        situacao: 'em_atendimento',
+        proximoPassoEm: em,
+        proximoPassoTipo: 'visita',
+      }),
+    );
+    expect(lead.primeiroAtendimentoEm).toBeInstanceOf(Date);
+    expect(gravados.eventos.map((e) => e.tipo)).toEqual([
+      'contato',
+      'primeiro_atendimento',
+      'proximo_passo',
+      'etapa',
+    ]);
+    expect(gravados.eventos[0].detalhe).toMatchObject({
+      tentativa: 3,
+      passoEncerrado: { atrasado: true },
+    });
+  });
+
+  it('etapa à mão no Kanban grava quem trocou e o tempo na anterior; lead encerrado não troca', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue(null);
+    const { service, gravados } = montar(trabalho({ etapa: 'em_conversa' }), {
+      vendedorDoUsuario: null,
+      subordinados: 0,
+    });
+    await service.atualizar(EMPRESA, usuario('u-sup', 'Gabriel'), 'lead-1', {
+      etapa: 'qualificado',
+    });
+    expect(gravados.eventos[0]).toMatchObject({
+      tipo: 'etapa',
+      descricao:
+        'Em conversa → Qualificado (3 dias em Em conversa) — por Gabriel',
+      detalhe: { automatica: false },
+    });
+
+    const fechado = montar(trabalho({ situacao: 'descartado' }), {
+      vendedorDoUsuario: null,
+      subordinados: 0,
+    });
+    await expect(
+      fechado.service.atualizar(
+        EMPRESA,
+        usuario('u-sup', 'Gabriel'),
+        'lead-1',
+        {
+          etapa: 'qualificado',
+        },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+});

@@ -9,7 +9,12 @@ import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
-import { registrarEventoLead } from './registrar-evento-lead';
+import {
+  avancarEtapaLead,
+  registrarEventoLead,
+  registrarTrocaEtapaLead,
+} from './registrar-evento-lead';
+import { HORARIO_TIMEZONE } from '../../common/horario/horario-trabalho';
 import { fichaDaReceita } from './ficha-da-receita';
 import {
   ProspeccaoService,
@@ -24,8 +29,13 @@ import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores'
 import { registrarNotificacao } from '../notificacoes/registrar-notificacao';
 import { GeocodificacaoService } from '../geocodificacao/geocodificacao.service';
 import {
+  LEAD_CONTATO_CANAL_LABEL,
+  LEAD_CONTATO_RESULTADO_LABEL,
   LEAD_EVENTO_LABEL,
+  type LeadAnotacao,
   type LeadAtualizar,
+  type LeadContatoRegistrar,
+  type LeadProximoPasso,
   type LeadContexto,
   type LeadDistribuir,
   type LeadFiltrosOpcoes,
@@ -97,6 +107,70 @@ export function filtrosLead(q: {
       : {}),
   };
 }
+
+const ABERTOS = { in: ['novo' as const, 'em_atendimento' as const] };
+
+/** Fim do dia de hoje no fuso da operação (filtro "próximo passo hoje"). */
+function fimDeHoje(agora = new Date()) {
+  const dia = new Intl.DateTimeFormat('en-CA', {
+    timeZone: HORARIO_TIMEZONE,
+  }).format(agora);
+  const offset =
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: HORARIO_TIMEZONE,
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(agora)
+      .find((p) => p.type === 'timeZoneName')
+      ?.value.replace('GMT', '') || 'Z';
+  return new Date(`${dia}T23:59:59.999${offset}`);
+}
+
+/** Filtros do trabalho do lead: etapa e próximo passo (só abertos). */
+function filtrosTrabalho(q: {
+  situacao?: string;
+  etapa?: string;
+  proximoPasso?: 'atrasado' | 'hoje' | 'sem';
+}): Prisma.LeadWhereInput[] {
+  const f: Prisma.LeadWhereInput[] = [];
+  if (q.etapa) {
+    f.push({ etapa: q.etapa as Prisma.LeadWhereInput['etapa'] });
+    if (!q.situacao) f.push({ situacao: ABERTOS });
+  }
+  if (q.proximoPasso) {
+    const agora = new Date();
+    f.push({ situacao: ABERTOS });
+    f.push(
+      q.proximoPasso === 'atrasado'
+        ? { proximoPassoEm: { lt: agora } }
+        : q.proximoPasso === 'hoje'
+          ? { proximoPassoEm: { gte: agora, lte: fimDeHoje(agora) } }
+          : { proximoPassoEm: null },
+    );
+  }
+  return f;
+}
+
+const TIPO_PASSO_LABEL: Record<string, string> = {
+  ligacao: 'Ligar',
+  reuniao: 'Reunião',
+  email: 'E-mail',
+  visita: 'Visita',
+  tarefa: 'Tarefa',
+  retorno_whatsapp: 'WhatsApp',
+};
+
+const dataHoraBr = (d: Date) =>
+  d.toLocaleString('pt-BR', {
+    timeZone: HORARIO_TIMEZONE,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+const passoTexto = (p: { em: Date; tipo: string; descricao?: string | null }) =>
+  `${TIPO_PASSO_LABEL[p.tipo] ?? p.tipo} em ${dataHoraBr(p.em)}${p.descricao ? ` — ${p.descricao}` : ''}`;
 
 /** Pontos no Mapa de Leads; o resto fica na contagem. */
 const LIMITE_MAPA = 5000;
@@ -199,7 +273,7 @@ export class LeadsService {
             }
           : {}),
         ...(distribui ? {} : { vendedorId: { in: escopo ?? [] } }),
-        AND: [filtrosLead(query)],
+        AND: [filtrosLead(query), ...filtrosTrabalho(query)],
       };
 
       const [linhas, total] = await Promise.all([
@@ -338,6 +412,17 @@ export class LeadsService {
           );
       }
 
+      const trocaEtapa =
+        input.etapa !== undefined && input.etapa !== lead.etapa;
+      if (
+        trocaEtapa &&
+        (input.situacao ?? lead.situacao) !== 'novo' &&
+        (input.situacao ?? lead.situacao) !== 'em_atendimento'
+      )
+        throw new ConflictException(
+          'Lead encerrado não muda de etapa. Reabra o lead antes.',
+        );
+
       // Endereço e coordenadas: só o que veio no PATCH.
       const endereco = Object.fromEntries(
         CAMPOS_ENDERECO_LEAD.filter((c) => input[c] !== undefined).map((c) => [
@@ -374,6 +459,7 @@ export class LeadsService {
             ? { coordenadaAproximada: false }
             : {}),
           ...(input.situacao !== undefined ? { situacao: input.situacao } : {}),
+          ...(trocaEtapa ? { etapa: input.etapa, etapaEm: new Date() } : {}),
           ...(input.observacao !== undefined
             ? { observacao: input.observacao }
             : {}),
@@ -492,6 +578,18 @@ export class LeadsService {
     motivo?: string,
   ) {
     const base = { empresaId, leadId: depois.id, usuarioId: user.id };
+    if (antes.etapa !== depois.etapa)
+      await registrarTrocaEtapaLead(tx, {
+        empresaId,
+        leadId: depois.id,
+        de: antes.etapa,
+        para: depois.etapa,
+        desde: antes.etapaEm,
+        agora: depois.etapaEm,
+        usuarioId: user.id,
+        vendedorId: depois.vendedorId,
+        quem: user.nome,
+      });
     if (antes.vendedorId !== depois.vendedorId) {
       await tx.leadDistribuicao.create({
         data: {
@@ -686,7 +784,7 @@ export class LeadsService {
       const distribui = await this.distribui(tx, empresaId, user, escopo);
       const where: Prisma.LeadWhereInput = {
         empresaId,
-        situacao: query.situacao ?? { in: ['novo', 'em_atendimento'] },
+        situacao: query.situacao ?? ABERTOS,
         ...(query.origem ? { origem: query.origem } : {}),
         ...(query.temperatura ? { temperatura: query.temperatura } : {}),
         AND: [
@@ -715,6 +813,8 @@ export class LeadsService {
             assumidoEm: true,
             primeiroAtendimentoEm: true,
             situacao: true,
+            etapa: true,
+            proximoPassoEm: true,
             temperatura: true,
             origem: true,
             latitude: true,
@@ -755,6 +855,8 @@ export class LeadsService {
           assumidoEm: l.assumidoEm?.toISOString() ?? null,
           primeiroAtendimentoEm: l.primeiroAtendimentoEm?.toISOString() ?? null,
           situacao: l.situacao,
+          etapa: l.etapa,
+          proximoPassoEm: l.proximoPassoEm?.toISOString() ?? null,
           temperatura: l.temperatura,
           origem: l.origem,
           latitude: l.latitude!,
@@ -964,6 +1066,180 @@ export class LeadsService {
       });
     });
     return this.receita(empresaId, user, id);
+  }
+
+  /** O lead aberto, para registrar trabalho nele (contato, próximo passo). */
+  private async leadAbertoParaTrabalho(
+    tx: TenantTx,
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ) {
+    // Acesso é código: o mesmo recorte do PATCH — quem distribui trabalha
+    // qualquer lead, inclusive o da fila (decisão A de 03/12/2026); quem não
+    // distribui, só os seus.
+    const lead = await this.leadVisivel(tx, empresaId, user, id);
+    if (lead.situacao !== 'novo' && lead.situacao !== 'em_atendimento')
+      throw new ConflictException(
+        'Lead encerrado. Reabra o lead para registrar trabalho nele.',
+      );
+    return lead;
+  }
+
+  /**
+   * "Registrar contato": a tentativa vira evidência (quem, quando, canal,
+   * resultado), conta nas tentativas e avança a etapa. Encerra o próximo passo
+   * atual e marca o seguinte, se veio. Com dono, a primeira tentativa é o
+   * primeiro atendimento (mesma regra de atividade/WhatsApp/orçamento).
+   */
+  async registrarContato(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+    input: LeadContatoRegistrar,
+  ) {
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await this.leadAbertoParaTrabalho(tx, empresaId, user, id);
+      const agora = new Date();
+      const apagarTelefone =
+        !!input.apagarTelefone &&
+        input.resultado === 'numero_errado' &&
+        !!lead.telefone;
+      const primeiro = !!lead.vendedorId && !lead.primeiroAtendimentoEm;
+      const novo = input.proximoPasso ?? null;
+      await tx.lead.update({
+        where: { id },
+        data: {
+          tentativas: { increment: 1 },
+          ultimoContatoEm: agora,
+          proximoPassoEm: novo?.em ?? null,
+          proximoPassoTipo: novo?.tipo ?? null,
+          proximoPassoDescricao: novo?.descricao ?? null,
+          ...(apagarTelefone ? { telefone: null } : {}),
+          ...(primeiro ? { primeiroAtendimentoEm: agora } : {}),
+          ...(lead.situacao === 'novo' && lead.vendedorId
+            ? { situacao: 'em_atendimento' as const }
+            : {}),
+        },
+      });
+      const rotulo = `${LEAD_CONTATO_CANAL_LABEL[input.canal]}: ${LEAD_CONTATO_RESULTADO_LABEL[input.resultado]}`;
+      await registrarEventoLead(tx, {
+        empresaId,
+        leadId: id,
+        tipo: 'contato',
+        usuarioId: user.id,
+        vendedorId: lead.vendedorId,
+        descricao:
+          `${user.nome} — ${rotulo}` +
+          (input.observacao ? `. ${input.observacao}` : '') +
+          (apagarTelefone ? ` (telefone ${lead.telefone} apagado)` : ''),
+        detalhe: {
+          canal: input.canal,
+          resultado: input.resultado,
+          tentativa: lead.tentativas + 1,
+          ...(input.observacao ? { observacao: input.observacao } : {}),
+          ...(apagarTelefone ? { telefoneApagado: lead.telefone } : {}),
+          ...(lead.proximoPassoEm
+            ? {
+                passoEncerrado: {
+                  em: lead.proximoPassoEm.toISOString(),
+                  tipo: lead.proximoPassoTipo,
+                  atrasado: lead.proximoPassoEm < agora,
+                },
+              }
+            : {}),
+        },
+      });
+      if (primeiro)
+        await registrarEventoLead(tx, {
+          empresaId,
+          leadId: id,
+          tipo: 'primeiro_atendimento',
+          usuarioId: user.id,
+          vendedorId: lead.vendedorId,
+          descricao: `Primeiro atendimento: ${rotulo}`,
+        });
+      if (novo)
+        await registrarEventoLead(tx, {
+          empresaId,
+          leadId: id,
+          tipo: 'proximo_passo',
+          usuarioId: user.id,
+          vendedorId: lead.vendedorId,
+          descricao: `${user.nome} marcou: ${passoTexto(novo)}`,
+          detalhe: { em: novo.em.toISOString(), tipo: novo.tipo },
+        });
+      await avancarEtapaLead(tx, {
+        empresaId,
+        leadId: id,
+        para:
+          input.resultado === 'falou_responsavel'
+            ? 'em_conversa'
+            : 'tentando_contato',
+        usuarioId: user.id,
+        motivo: rotulo,
+      });
+    });
+    return this.obter(empresaId, user, id);
+  }
+
+  /** Marca, troca ou limpa (`null`) o próximo passo. Opcional (decisão B). */
+  async definirProximoPasso(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+    passo: LeadProximoPasso | null,
+  ) {
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await this.leadAbertoParaTrabalho(tx, empresaId, user, id);
+      if (!passo && !lead.proximoPassoEm) return;
+      await tx.lead.update({
+        where: { id },
+        data: {
+          proximoPassoEm: passo?.em ?? null,
+          proximoPassoTipo: passo?.tipo ?? null,
+          proximoPassoDescricao: passo?.descricao ?? null,
+        },
+      });
+      await registrarEventoLead(tx, {
+        empresaId,
+        leadId: id,
+        tipo: 'proximo_passo',
+        usuarioId: user.id,
+        vendedorId: lead.vendedorId,
+        descricao: passo
+          ? `${user.nome} marcou: ${passoTexto(passo)}`
+          : `${user.nome} tirou o próximo passo`,
+        detalhe: passo
+          ? { em: passo.em.toISOString(), tipo: passo.tipo }
+          : { limpo: true },
+      });
+    });
+    return this.obter(empresaId, user, id);
+  }
+
+  /**
+   * Anotação livre na linha do tempo. Vale também no lead encerrado — é
+   * registro, não trabalho.
+   */
+  async anotar(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+    input: LeadAnotacao,
+  ) {
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      const lead = await this.leadVisivel(tx, empresaId, user, id);
+      await registrarEventoLead(tx, {
+        empresaId,
+        leadId: id,
+        tipo: 'anotacao',
+        usuarioId: user.id,
+        vendedorId: lead.vendedorId,
+        descricao: input.texto,
+      });
+    });
+    return { ok: true };
   }
 
   /** Linha do tempo do lead. Mesmo recorte da listagem. */

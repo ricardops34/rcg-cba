@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { paginationQuerySchema } from "./common";
+import { dataCoagida, paginationQuerySchema } from "./common";
+import { tipoAtividadeSchema } from "./atividade";
 
 /**
  * Lead: alguém que procurou a empresa e ainda não é cliente.
@@ -48,6 +49,49 @@ export const LEAD_TEMPERATURA_LABEL: Record<LeadTemperatura, string> = {
   frio: "Frio",
 };
 
+/**
+ * Etapa do trabalho enquanto o lead está aberto (docs/planos/2026-12-03-
+ * trabalhar-o-lead.md). As padrão do HubSpot. Convertido e descartado
+ * continuam em `situacao`.
+ */
+export const leadEtapaSchema = z.enum(["novo", "tentando_contato", "em_conversa", "qualificado"]);
+export type LeadEtapa = z.infer<typeof leadEtapaSchema>;
+/** Na ordem do Kanban. */
+export const LEAD_ETAPAS = leadEtapaSchema.options;
+export const LEAD_ETAPA_LABEL: Record<LeadEtapa, string> = {
+  novo: "Novo",
+  tentando_contato: "Tentando contato",
+  em_conversa: "Em conversa",
+  qualificado: "Qualificado",
+};
+
+/** "Registrar contato": por onde e no que deu. */
+export const leadContatoCanalSchema = z.enum(["ligacao", "whatsapp", "email", "visita"]);
+export type LeadContatoCanal = z.infer<typeof leadContatoCanalSchema>;
+export const LEAD_CONTATO_CANAL_LABEL: Record<LeadContatoCanal, string> = {
+  ligacao: "Ligação",
+  whatsapp: "WhatsApp",
+  email: "E-mail",
+  visita: "Visita",
+};
+export const leadContatoResultadoSchema = z.enum([
+  "falou_responsavel",
+  "falou_outra_pessoa",
+  "nao_atendeu",
+  "caixa_postal",
+  "numero_errado",
+  "pediu_retorno",
+]);
+export type LeadContatoResultado = z.infer<typeof leadContatoResultadoSchema>;
+export const LEAD_CONTATO_RESULTADO_LABEL: Record<LeadContatoResultado, string> = {
+  falou_responsavel: "Falou com o responsável",
+  falou_outra_pessoa: "Falou com outra pessoa",
+  nao_atendeu: "Não atendeu",
+  caixa_postal: "Caixa postal",
+  numero_errado: "Número errado",
+  pediu_retorno: "Pediu retorno",
+};
+
 export const leadSchema = z.object({
   id: z.string().uuid(),
   /**
@@ -86,6 +130,16 @@ export const leadSchema = z.object({
   /** Por que a IA classificou assim — para quem recebe poder discordar. */
   motivoClassificacao: z.string().nullable(),
   situacao: leadSituacaoSchema,
+  etapa: leadEtapaSchema,
+  /** Desde quando está na etapa. */
+  etapaEm: z.string().datetime(),
+  /** Próximo passo (opcional): quando, o quê e uma linha de descrição. */
+  proximoPassoEm: z.string().datetime().nullable(),
+  proximoPassoTipo: tipoAtividadeSchema.nullable(),
+  proximoPassoDescricao: z.string().nullable(),
+  /** Tentativas de contato registradas e a última. */
+  tentativas: z.number().int(),
+  ultimoContatoEm: z.string().datetime().nullable(),
   vendedorId: z.string().uuid().nullable(),
   vendedorNome: z.string().nullable(),
   /** Quando o vendedor dono **pegou** o lead ("Assumir"); nulo até lá. */
@@ -126,6 +180,10 @@ export const leadEventoTipoSchema = z.enum([
   "convertido",
   "descartado",
   "reaberto",
+  "anotacao",
+  "contato",
+  "etapa",
+  "proximo_passo",
 ]);
 export type LeadEventoTipo = z.infer<typeof leadEventoTipoSchema>;
 export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
@@ -142,6 +200,10 @@ export const LEAD_EVENTO_LABEL: Record<LeadEventoTipo, string> = {
   convertido: "Convertido",
   descartado: "Descartado",
   reaberto: "Reaberto",
+  anotacao: "Anotação",
+  contato: "Contato",
+  etapa: "Etapa",
+  proximo_passo: "Próximo passo",
 };
 export interface LeadEvento {
   id: string;
@@ -174,6 +236,10 @@ const leadFiltrosComuns = {
 
 export const leadQuerySchema = paginationQuerySchema.extend({
   situacao: leadSituacaoSchema.optional(),
+  /** Uma etapa: sem `situacao`, só os abertos (novo e em atendimento). */
+  etapa: leadEtapaSchema.optional(),
+  /** Próximo passo vencido, para hoje, ou lead aberto sem próximo passo. */
+  proximoPasso: z.enum(["atrasado", "hoje", "sem"]).optional(),
   temperatura: leadTemperaturaSchema.optional(),
   origem: leadOrigemSchema.optional(),
   ...leadFiltrosComuns,
@@ -182,6 +248,8 @@ export type LeadQuery = z.infer<typeof leadQuerySchema>;
 
 export const leadAtualizarSchema = z.object({
   situacao: leadSituacaoSchema.optional(),
+  /** Troca à mão (Kanban). Vira evento com o tempo na etapa anterior. */
+  etapa: leadEtapaSchema.optional(),
   /**
    * Vendedor a quem entregar. `null` devolve o lead à fila da supervisão —
    * é como se corrige um direcionamento errado sem perder o registro.
@@ -224,6 +292,38 @@ export const leadAtualizarSchema = z.object({
 });
 export type LeadAtualizar = z.infer<typeof leadAtualizarSchema>;
 
+/** Próximo passo do lead. `null` (PUT com corpo vazio de passo) limpa. */
+export const leadProximoPassoSchema = z.object({
+  em: dataCoagida(),
+  tipo: tipoAtividadeSchema,
+  descricao: z.string().trim().max(300).nullable().optional(),
+});
+export type LeadProximoPasso = z.infer<typeof leadProximoPassoSchema>;
+export const leadProximoPassoDefinirSchema = z.object({
+  proximoPasso: leadProximoPassoSchema.nullable(),
+});
+export type LeadProximoPassoDefinir = z.infer<typeof leadProximoPassoDefinirSchema>;
+
+/**
+ * "Registrar contato": a tentativa vira evidência (quem, quando, canal,
+ * resultado). Encerra o próximo passo atual; `proximoPasso` marca o seguinte.
+ */
+export const leadContatoRegistrarSchema = z.object({
+  canal: leadContatoCanalSchema,
+  resultado: leadContatoResultadoSchema,
+  observacao: z.string().trim().max(1000).optional(),
+  /** Com resultado "número errado": tira o telefone do lead. */
+  apagarTelefone: z.boolean().optional(),
+  proximoPasso: leadProximoPassoSchema.nullable().optional(),
+});
+export type LeadContatoRegistrar = z.infer<typeof leadContatoRegistrarSchema>;
+
+/** Anotação livre na linha do tempo do lead. */
+export const leadAnotacaoSchema = z.object({
+  texto: z.string().trim().min(1, "Escreva a anotação").max(2000),
+});
+export type LeadAnotacao = z.infer<typeof leadAnotacaoSchema>;
+
 export const LEAD_EXAMPLE: Lead = {
   id: "5d2a1f7c-9b3e-4a81-8c02-1e4f5a6b7c8d",
   nome: "Marcos",
@@ -249,6 +349,13 @@ export const LEAD_EXAMPLE: Lead = {
   temperatura: "quente",
   motivoClassificacao: "Disse que quer fechar esta semana e citou volume.",
   situacao: "novo",
+  etapa: "novo",
+  etapaEm: "2026-09-05T13:20:00.000Z",
+  proximoPassoEm: null,
+  proximoPassoTipo: null,
+  proximoPassoDescricao: null,
+  tentativas: 0,
+  ultimoContatoEm: null,
   vendedorId: null,
   vendedorNome: null,
   assumidoEm: null,
@@ -294,6 +401,8 @@ export interface LeadMapa {
   assumidoEm: string | null;
   primeiroAtendimentoEm: string | null;
   situacao: LeadSituacao;
+  etapa: LeadEtapa;
+  proximoPassoEm: string | null;
   temperatura: LeadTemperatura;
   origem: LeadOrigem;
   latitude: number;

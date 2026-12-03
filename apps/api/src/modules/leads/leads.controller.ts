@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -17,6 +18,9 @@ import {
 import { LEAD_EXAMPLE } from '@plataforma/contracts';
 import { LeadsService } from './leads.service';
 import {
+  LeadAnotacaoDto,
+  LeadContatoRegistrarDto,
+  LeadProximoPassoDefinirDto,
   LeadAtualizarDto,
   LeadDistribuirDto,
   LeadMapaQueryDto,
@@ -182,6 +186,59 @@ export class LeadsController {
   @Get(':id')
   obter(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.obter(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Registrar contato com o lead',
+    description:
+      'Tentativa de contato (canal e resultado): vira evidência no histórico, ' +
+      'conta nas tentativas, avança a etapa e encerra o próximo passo atual ' +
+      '(marca o seguinte, se vier). Quem distribui registra em qualquer lead, ' +
+      'inclusive da fila; o vendedor, nos dele. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post(':id/contatos')
+  registrarContato(
+    @Param('id') id: string,
+    @Body() dto: LeadContatoRegistrarDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.registrarContato(user.empresaAtivaId, user, id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Próximo passo do lead',
+    description:
+      'Marca, troca ou limpa (proximoPasso: null) o próximo passo. Opcional; ' +
+      'fica no histórico. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Put(':id/proximo-passo')
+  definirProximoPasso(
+    @Param('id') id: string,
+    @Body() dto: LeadProximoPassoDefinirDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.definirProximoPasso(
+      user.empresaAtivaId,
+      user,
+      id,
+      dto.proximoPasso,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Anotar no lead',
+    description: 'Texto livre na linha do tempo. Requer leads.editar.',
+  })
+  @RequirePermission('leads', 'editar')
+  @Post(':id/anotacoes')
+  anotar(
+    @Param('id') id: string,
+    @Body() dto: LeadAnotacaoDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.anotar(user.empresaAtivaId, user, id, dto);
   }
 
   @RequirePermission('leads', 'editar')
