@@ -61,6 +61,12 @@ function montarPrisma(dados = DADOS) {
 }
 
 describe('BackupGerador', () => {
+  // Cada caso gera um backup de verdade (todas as tabelas, planilhas e zip no
+  // disco): ~0,5 s sozinho, mas acima dos 5 s padrão do Jest com a suíte
+  // inteira rodando em paralelo — o primeiro caso, ainda a frio, estourava às
+  // vezes (reproduzido em 03/12/2026 com 6 execuções simultâneas).
+  jest.setTimeout(30_000);
+
   let raiz = '';
   beforeEach(async () => {
     raiz = await mkdtemp(join(tmpdir(), 'backup-'));
