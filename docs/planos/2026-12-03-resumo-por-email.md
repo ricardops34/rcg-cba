@@ -104,5 +104,11 @@ período). API reiniciada no meio não duplica.
   contato de cliente. Há teste garantindo que o detalhe do comodato (que tem
   nomes) não chega ao HTML. Os nomes de **vendedores** aparecem nas tabelas
   enviadas ao supervisor/gerente deles.
-- **Pendente:** uma tela no sistema com a lista dos clientes de cada item
-  (chance de compra, risco), para o e-mail apontar.
+- **Comercial > Oportunidades da Carteira** (commit a713be9c): a lista dos
+  clientes de chance de compra, risco de perda e comodato sem venda, com os
+  mesmos critérios do e-mail; recorte pela carteira (vendedor: a dele;
+  supervisão: a equipe). Cada seção do e-mail tem "Ver a lista no sistema",
+  que abre a aba certa. Rotina `oportunidades-carteira` (migration
+  `20261204160000`): Vendedor, Supervisor, Gerente, Diretor e administradores.
+  Conferido: testes, migration e SQL na base de dev; a chamada ponta a ponta da
+  tela não foi feita (usuários de teste sem aceite dos Termos de Uso).
