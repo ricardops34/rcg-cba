@@ -95,7 +95,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     const cfg = await this.config.ler(empresaId);
     if (!cfg.ativo) return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
-    if (!this.mail.configurado(smtp)) return;
+    if (!(await this.podeEnviar(empresaId, smtp))) return;
 
     const { destinatarios, util } = await this.prisma.withTenant(
       empresaId,
@@ -197,6 +197,21 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Há como enviar: o envio de e-mails da empresa ligado (EMAIL_ATIVO, a chave
+   * geral de Administração > E-mail) **e** SMTP configurado. Desligada a chave
+   * geral, o resumo também não sai.
+   */
+  private async podeEnviar(
+    empresaId: string,
+    smtp: Awaited<ReturnType<typeof smtpDaEmpresa>>,
+  ) {
+    return (
+      (await this.parametros.obterBoolean(empresaId, 'EMAIL_ATIVO', false)) &&
+      this.mail.configurado(smtp)
+    );
+  }
+
   // ------------------------------------------------------------- tela
 
   async estado(empresaId: string): Promise<ResumoEmailEstado> {
@@ -213,7 +228,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     const diaUtil = (d: string) => util.util(d);
     return {
       config,
-      smtpConfigurado: this.mail.configurado(smtp),
+      smtpConfigurado: await this.podeEnviar(empresaId, smtp),
       destinatarios: destinatarios.map((d) => ({
         publico: d.publico,
         usuarioId: d.usuarioId,
@@ -282,9 +297,9 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   ) {
     const cfg = await this.config.ler(empresaId);
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
-    if (!this.mail.configurado(smtp))
+    if (!(await this.podeEnviar(empresaId, smtp)))
       throw new BadRequestException(
-        'Configure o SMTP em Administração > E-mail antes do teste.',
+        'Ligue o envio de e-mails e configure o SMTP em Administração > E-mail antes do teste.',
       );
     const dest = await this.destinatario(empresaId, usuarioId, publico);
     const eu = await this.prisma.usuario.findFirst({

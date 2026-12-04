@@ -252,7 +252,8 @@ export default function ResumoEmailPage() {
       {!e.smtpConfigurado && (
         <Card className="border-amber-500/40 bg-amber-500/5">
           <CardContent className="p-4 text-sm">
-            Não há SMTP configurado: nada será enviado. Configure em{" "}
+            O envio de e-mails da empresa está desligado ou sem SMTP: nada será enviado. Ligue e
+            configure em{" "}
             <Link className="font-medium underline" href="/admin/email">
               Administração &gt; E-mail
             </Link>
