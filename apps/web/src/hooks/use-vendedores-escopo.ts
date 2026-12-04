@@ -43,6 +43,14 @@ export function useVendedoresEscopo(params?: {
       apiFetch<VendedoresEscopoResponse>("/clientes/vendedores-escopo", {
         query: { apenasComCliente: apenasComCliente || undefined, uf, municipio },
       }),
+    // A API ordena pelo nome completo, mas os filtros mostram o nome
+    // reduzido: ordenar pelo que aparece, senão a lista parece embaralhada.
+    select: (r) => ({
+      ...r,
+      data: [...r.data].sort((a, b) =>
+        (a.nomeReduzido || a.nome).localeCompare(b.nomeReduzido || b.nome, "pt-BR"),
+      ),
+    }),
   });
 }
 

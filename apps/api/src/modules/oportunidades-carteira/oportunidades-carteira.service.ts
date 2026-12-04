@@ -81,10 +81,11 @@ export class OportunidadesCarteiraService {
         clientes: (r.detalhe ?? [])
           .filter(
             (d) =>
-              !q.vendedorId ||
+              !q.vendedorIds?.length ||
               r.linhas.some(
                 (l) =>
-                  l.vendedorId === q.vendedorId && l.vendedor === d.vendedor,
+                  q.vendedorIds!.includes(String(l.vendedorId)) &&
+                  l.vendedor === d.vendedor,
               ),
           )
           .map((d) => ({
@@ -116,14 +117,15 @@ export class OportunidadesCarteiraService {
       empresaId,
       async (tx) => {
         const escopo = await resolverEscopoVendedores(tx, empresaId, user);
-        if (q.vendedorId && escopo !== null && !escopo.includes(q.vendedorId))
+        const pedidos = q.vendedorIds ?? [];
+        if (escopo !== null && pedidos.some((id) => !escopo.includes(id)))
           throw new ForbiddenException('Vendedor fora da sua carteira.');
         const vendedores = await tx.vendedor.findMany({
           where: {
             empresaId,
             deletedAt: null,
-            ...(q.vendedorId
-              ? { id: q.vendedorId }
+            ...(pedidos.length
+              ? { id: { in: pedidos } }
               : escopo !== null
                 ? { id: { in: escopo } }
                 : {}),

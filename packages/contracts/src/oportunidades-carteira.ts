@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 
 /**
  * Oportunidades da carteira (pedido do usuário, 03/12/2026): a lista dos
@@ -15,7 +16,8 @@ export const OPORTUNIDADE_TIPO_LABEL: Record<OportunidadeTipo, string> = {
 
 export const oportunidadesCarteiraQuerySchema = z.object({
   tipo: z.enum(OPORTUNIDADE_TIPOS),
-  vendedorId: z.string().uuid().optional(),
+  /** Vazio = toda a carteira de quem pede. */
+  vendedorIds: vendedorIdsSchema,
 });
 export type OportunidadesCarteiraQuery = z.infer<typeof oportunidadesCarteiraQuerySchema>;
 

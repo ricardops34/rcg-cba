@@ -60,7 +60,7 @@ describe('OportunidadesCarteiraService', () => {
   it('vendedor não vê a carteira de outro', async () => {
     (resolverEscopoVendedores as jest.Mock).mockResolvedValue(['v1']);
     await expect(
-      montar().listar('emp', user, { tipo: 'chance', vendedorId: 'v9' }),
+      montar().listar('emp', user, { tipo: 'chance', vendedorIds: ['v9'] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 

@@ -14,15 +14,12 @@ import {
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
+import { moeda } from "@/lib/formato";
+import { dataCivilBr } from "@/lib/data";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -41,16 +38,7 @@ import {
  * equipe; quem decide é a API). Mesmos critérios do e-mail.
  */
 
-interface VendedorEscopo {
-  id: string;
-  nome: string;
-  nomeReduzido: string | null;
-}
-
-const moeda = (v: number | null) =>
-  v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const data = (v: string | null) =>
-  v ? new Date(`${v}T12:00:00`).toLocaleDateString("pt-BR") : "—";
+const data = (v: string | null) => dataCivilBr(v);
 const num = (v: number | null) => (v == null ? "—" : v.toLocaleString("pt-BR"));
 
 const VALOR_LABEL: Record<OportunidadeTipo, string> = {
@@ -66,18 +54,16 @@ export default function OportunidadesCarteiraPage() {
       ? (inicial as OportunidadeTipo)
       : "chance",
   );
-  const [vendedorId, setVendedorId] = useState("todos");
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
 
-  const escopo = useQuery({
-    queryKey: ["escopo", "vendedores"],
-    queryFn: () => apiFetch<{ data: VendedorEscopo[]; restrito: boolean }>("/escopo/vendedores"),
-  });
-  const vendedores = escopo.data?.data ?? [];
+  // Mesmo filtro de vendedor das outras telas (docs/padrao-telas.md): busca,
+  // vários de uma vez e a quantidade de clientes de cada um.
+  const vendedores = useVendedoresEscopo().data?.data ?? [];
   const lista = useQuery({
-    queryKey: ["oportunidades-carteira", tipo, vendedorId],
+    queryKey: ["oportunidades-carteira", tipo, vendedorIds],
     queryFn: () =>
       apiFetch<OportunidadesCarteira>("/oportunidades-carteira", {
-        query: { tipo, ...(vendedorId !== "todos" ? { vendedorId } : {}) },
+        query: { tipo, vendedorIds: vendedorIds.length ? vendedorIds.join(",") : undefined },
       }),
     retry: false,
   });
@@ -97,21 +83,13 @@ export default function OportunidadesCarteiraPage() {
           </TabsList>
         </Tabs>
         {vendedores.length > 1 && (
-          <div className="space-y-1">
+          <div className="w-64 space-y-1">
             <p className="text-xs text-muted-foreground">Vendedor</p>
-            <Select value={vendedorId} onValueChange={setVendedorId}>
-              <SelectTrigger className="h-8 w-56">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Toda a carteira</SelectItem>
-                {vendedores.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.nomeReduzido || v.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <VendedoresMultiSelect
+              value={vendedorIds}
+              onChange={setVendedorIds}
+              placeholder="Toda a carteira"
+            />
           </div>
         )}
       </div>

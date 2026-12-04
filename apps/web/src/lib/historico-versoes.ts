@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Comercial",
         texto:
+          "Oportunidades da Carteira: o filtro de Vendedor ficou igual ao das outras telas, com busca, vários vendedores de uma vez e a quantidade de clientes de cada um. Em todos os filtros de vendedor, a lista agora segue a ordem alfabética do nome mostrado.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
           "Listagem de orçamentos e Oportunidades da Carteira mostram o cliente como na Posição de Cliente: colunas Código e Razão Social. O orçamento mantém o endereço embaixo do nome, e a aba Comodato sem venda ganhou o município.",
       },
     ],
