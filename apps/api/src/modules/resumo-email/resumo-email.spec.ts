@@ -364,6 +364,7 @@ describe('Resumo por e-mail — sinais da carteira', () => {
   const hoje = new Date('2026-12-03T12:00:00Z');
   const dias = (n: number) => new Date(hoje.getTime() - n * 86_400_000);
   const h = (over: Partial<HistoricoCliente>): HistoricoCliente => ({
+    clienteId: 'c1',
     vendedorId: 'v1',
     compras: 6,
     meses: 6,

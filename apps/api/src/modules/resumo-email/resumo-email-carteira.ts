@@ -53,6 +53,11 @@ export async function vendasPorMes(
 
 /** O histórico de compra de um cliente nos últimos 12 meses (sem identificá-lo). */
 export interface HistoricoCliente {
+  /**
+   * Só para a tela de Oportunidades da Carteira, que tem controle de acesso.
+   * O resumo por e-mail nunca usa (LGPD).
+   */
+  clienteId: string;
   vendedorId: string;
   /** Dias distintos com compra. */
   compras: number;
@@ -81,6 +86,7 @@ export async function historicoDaCarteira(
   const desde = new Date(Date.now() - janelaDias * DIA);
   const linhas = await tx.$queryRaw<
     {
+      clienteId: string;
       vendedorId: string;
       compras: number;
       meses: number;
@@ -106,7 +112,7 @@ export async function historicoDaCarteira(
          AND ${venda}
        GROUP BY 1
     )
-    SELECT c."vendedorId", co.compras, co.meses, co.valor, co.primeira, co.ultima,
+    SELECT c."id" AS "clienteId", c."vendedorId", co.compras, co.meses, co.valor, co.primeira, co.ultima,
            (COALESCE(c."ultimaVisita" >= ${desde}::date, false)
             OR COALESCE(c."ultimoAtendimento" >= ${desde}::date, false)
             OR EXISTS (SELECT 1 FROM "atividades" a

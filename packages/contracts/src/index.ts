@@ -121,6 +121,7 @@ export * from "./erro-log";
 export * from "./demo";
 export * from "./lead";
 export * from "./resumo-email";
+export * from "./oportunidades-carteira";
 export * from "./prospeccao";
 export * from "./receita-base";
 export * from "./produto-campo";

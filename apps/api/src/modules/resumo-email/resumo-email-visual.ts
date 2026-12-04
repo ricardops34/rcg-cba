@@ -172,6 +172,8 @@ export function secao(
   cor: string,
   corpo: string,
   nota?: string,
+  /** Link para a lista no sistema (o e-mail não leva nomes — LGPD). */
+  link?: { texto: string; href: string } | null,
 ) {
   return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:18px;border:1px solid ${COR.borda};border-radius:10px">
     <tr><td style="padding:14px 16px 4px">
@@ -183,6 +185,7 @@ export function secao(
     <tr><td style="padding:6px 16px 14px">
       ${corpo}
       ${nota ? `<div style="font-size:11px;color:${COR.suave};margin-top:8px;line-height:1.5">${esc(nota)}</div>` : ''}
+      ${link ? `<div style="margin-top:10px"><a href="${esc(link.href)}" target="_blank" rel="noopener noreferrer" style="font-size:13px;font-weight:700;color:${cor};text-decoration:none">${esc(link.texto)} &rarr;</a></div>` : ''}
     </td></tr>
   </table>`;
 }

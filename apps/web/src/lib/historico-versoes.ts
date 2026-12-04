@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Comercial",
+        texto:
+          "Oportunidades da Carteira: a lista dos clientes com chance de compra (compram com regularidade, passaram do intervalo habitual e não foram atendidos), em risco de perda e com comodato sem venda, com última compra, intervalo entre compras e valores. O vendedor vê a carteira dele; a supervisão, a equipe. O resumo por e-mail leva direto à aba certa.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Administração",
         texto:
           "Resumo por e-mail com quatro itens novos: evolução de vendas (gráfico dos últimos 6 meses e projeção do mês), clientes não atendidos com chance de compra pelo histórico, clientes em risco de perda e comodato sem venda. Também mostra quantos clientes foram atendidos no período. Por proteção de dados (LGPD), o e-mail traz só quantidades e valores, nunca nomes ou contatos de clientes; a lista fica no sistema.",

@@ -333,6 +333,17 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'posicao-cliente',
     moduloId: MODULO.comercial,
   },
+  // A lista dos clientes que o resumo por e-mail só conta (LGPD): chance de
+  // compra, risco de perda e comodato sem venda (03/12/2026). Recorte pela
+  // carteira. Espelha a migration 20261204160000_oportunidades_carteira.
+  {
+    id: 'seed-menu-oportunidades-carteira',
+    nome: 'Oportunidades da Carteira',
+    rota: '/comercial/oportunidades-carteira',
+    icone: 'target',
+    codigo: 'oportunidades-carteira',
+    moduloId: MODULO.comercial,
+  },
   // Mapa da carteira e dos leads, com calor e Top N (20/11/2026,
   // docs/planos/2026-11-20-mapas-clientes-rotas.md). Escopo de carteira no servidor.
   // Evolução de venda por categoria, cliente e CNAE, com produto e cliente no
@@ -907,6 +918,8 @@ export type Acao = (typeof ACOES)[number];
 export const VENDEDOR_PERMISSOES: Record<string, Acao[]> = {
   clientes: ['visualizar', 'cadastrar', 'editar'],
   'posicao-cliente': ['visualizar'],
+  // Lista de chance de compra, risco e comodato da própria carteira (03/12/2026).
+  'oportunidades-carteira': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'notas-saida': ['visualizar'],
   produtos: ['visualizar'],

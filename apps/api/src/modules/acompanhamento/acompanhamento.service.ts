@@ -855,6 +855,8 @@ export class AcompanhamentoService {
         .sort((a, b) => Number(!!b.semCompra) - Number(!!a.semCompra))
         .slice(0, 100)
         .map((c) => ({
+          // Para a tela de Oportunidades da Carteira abrir o cliente.
+          clienteId: String(c.id),
           cliente: String(c.nomeFantasia || c.razaoSocial),
           vendedor: nomeDe.get(String(c.vendedorId)) ?? '',
           ultimaCompra: c.ultimaCompra

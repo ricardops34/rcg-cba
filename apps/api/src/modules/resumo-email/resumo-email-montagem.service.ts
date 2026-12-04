@@ -69,7 +69,7 @@ const TITULO_ITEM: Record<ResumoItem, string> = {
 
 /** Itens com cliente por trás: o e-mail leva só a contagem (LGPD, 03/12/2026). */
 const NOTA_LGPD =
-  'Por proteção de dados (LGPD), o e-mail traz só a quantidade: a lista de clientes fica no sistema.';
+  'Por proteção de dados (LGPD), o e-mail traz só a quantidade: a lista de clientes fica no sistema, em Comercial > Oportunidades da Carteira.';
 
 const MESES = [
   'jan',
@@ -226,6 +226,18 @@ interface Contexto {
   agora: Date;
   /** Histórico da carteira, lido uma vez e usado por chance de compra e risco. */
   historico?: Promise<HistoricoCliente[]>;
+  /** Endereço do sistema, para o link da lista (nulo sem WEB_URL/CORS_ORIGIN). */
+  base: string | null;
+}
+
+/** "Ver a lista no sistema": a aba certa de Comercial > Oportunidades da Carteira. */
+function linkLista(c: Contexto, aba: 'chance' | 'risco' | 'comodato') {
+  return c.base
+    ? {
+        texto: 'Ver a lista no sistema',
+        href: `${c.base}/comercial/oportunidades-carteira?aba=${aba}`,
+      }
+    : null;
 }
 
 /** Célula com a situação (cor + texto) ao lado do número. */
@@ -300,6 +312,7 @@ export class ResumoEmailMontagemService {
     });
 
     const ctx: Contexto = {
+      base: urlDoSistema(),
       empresaId,
       user,
       equipe,
@@ -1289,6 +1302,7 @@ export class ResumoEmailMontagemService {
             { rotulo: 'Potencial (uma compra de cada)', valor: moeda(tot.v) },
           ]),
           nota,
+          linkLista(c, 'chance'),
         ),
       };
     const linhas = c.vendedores
@@ -1314,6 +1328,7 @@ export class ResumoEmailMontagemService {
           moeda(tot.v),
         ]),
         nota,
+        linkLista(c, 'chance'),
       ),
     };
   }
@@ -1348,6 +1363,7 @@ export class ResumoEmailMontagemService {
             },
           ]),
           nota,
+          linkLista(c, 'risco'),
         ),
       };
     const linhas = c.vendedores
@@ -1373,6 +1389,7 @@ export class ResumoEmailMontagemService {
           moeda(tot.v),
         ]),
         nota,
+        linkLista(c, 'risco'),
       ),
     };
   }
@@ -1412,6 +1429,7 @@ export class ResumoEmailMontagemService {
             },
           ]),
           nota,
+          linkLista(c, 'comodato'),
         ),
       };
     const linhas = r.linhas
@@ -1442,6 +1460,7 @@ export class ResumoEmailMontagemService {
           ],
         ),
         nota,
+        linkLista(c, 'comodato'),
       ),
     };
   }
