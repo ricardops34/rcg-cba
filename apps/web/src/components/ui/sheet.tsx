@@ -6,6 +6,7 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { SemPortalJanela } from "@/components/ui/portal-janela"
 import { useAgenteUiStore } from "@/stores/agente-ui-store"
 import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store"
 
@@ -131,7 +132,7 @@ function SheetContent({
         }}
         {...props}
       >
-        {children}
+        <SemPortalJanela>{children}</SemPortalJanela>
         {showCloseButton && (
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
             <Button

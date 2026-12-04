@@ -4,6 +4,7 @@ import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { usePortalJanela } from "@/components/ui/portal-janela"
 
 function Popover({
   ...props
@@ -31,7 +32,12 @@ function PopoverContent({
   // continua sendo descendente do Dialog no DOM e o conflito some. A
   // posição continua calculada via floating-ui (position: fixed), então
   // não depende de onde o nó fica no DOM.
-  return (
+  //
+  // Dentro da janela flutuante (fora de diálogo e cortina), sem portal ele
+  // abria longe do campo; lá vai para o contêiner da janela — ver
+  // components/ui/portal-janela.tsx.
+  const destino = usePortalJanela()
+  const conteudo = (
     <PopoverPrimitive.Content
       data-slot="popover-content"
       align={align}
@@ -42,6 +48,11 @@ function PopoverContent({
       )}
       {...props}
     />
+  )
+  return destino ? (
+    <PopoverPrimitive.Portal container={destino}>{conteudo}</PopoverPrimitive.Portal>
+  ) : (
+    conteudo
   )
 }
 

@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Orçamentos",
+        texto:
+          "Na janela do orçamento, a lista de clientes e de produtos abre logo abaixo do campo, e não mais no canto da tela.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "Na busca de produto, quando o termo é encontrado só no código do fabricante, no código de barras ou na marca, a linha mostra onde ele foi encontrado (ex.: \"Cód. fabricante: PRD00366\"). Esses itens aparecem depois dos que têm o termo no código ou na descrição.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1347",
     notas: [
       {

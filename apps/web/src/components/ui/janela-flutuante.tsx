@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { Grip, Maximize2, Minimize2, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PortalJanelaProvider } from "@/components/ui/portal-janela";
 
 interface Geometria {
   x: number;
@@ -255,6 +256,10 @@ export function JanelaFlutuante({
   );
   useEffect(() => {
     if (!conteiner) return;
+    // A marca vale para o contêiner inteiro: os popovers da janela são
+    // renderizados nele, fora da moldura (ver portal-janela.tsx), e clicar
+    // neles também não pode fechar a cortina aberta atrás.
+    conteiner.setAttribute("data-janela-flutuante", "");
     document.body.appendChild(conteiner);
     const ehCortina = (no: Node) =>
       no instanceof HTMLElement &&
@@ -426,7 +431,7 @@ export function JanelaFlutuante({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
-        {children}
+        <PortalJanelaProvider destino={conteiner}>{children}</PortalJanelaProvider>
       </div>
 
       {/* Alça de redimensionamento. `touch-none` para o gesto não virar

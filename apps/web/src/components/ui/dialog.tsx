@@ -6,6 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { SemPortalJanela } from "@/components/ui/portal-janela"
 
 function Dialog({
   ...props
@@ -66,7 +67,7 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        <SemPortalJanela>{children}</SemPortalJanela>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
