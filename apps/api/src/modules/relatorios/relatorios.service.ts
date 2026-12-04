@@ -769,8 +769,15 @@ export class RelatoriosService {
         ],
       },
       clientes: {
+        // O nome fantasia vai no detalhe (04/12/2026): a busca já o considerava,
+        // mas a linha só mostrava a razão social — quem procurava pela
+        // fantasia não reconhecia o cliente achado.
         sql: Prisma.sql`SELECT t."id", t."codigoErp" AS "codigo", t."razaoSocial" AS "nome",
-                 NULLIF(CONCAT_WS(' · ', t."cnpjCpf",
+                 NULLIF(CONCAT_WS(' · ',
+                   CASE WHEN NULLIF(TRIM(t."nomeFantasia"), '') IS NOT NULL
+                         AND UPPER(TRIM(t."nomeFantasia")) <> UPPER(TRIM(t."razaoSocial"))
+                        THEN t."nomeFantasia" END,
+                   t."cnpjCpf",
                    NULLIF(CONCAT_WS('/', t."municipio", t."uf"), ''),
                    CASE WHEN NOT t."ativo" THEN 'inativo' END), '') AS "detalhe",
                  t."ativo"

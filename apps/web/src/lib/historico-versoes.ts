@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "melhoria",
+        modulo: "Relatórios",
+        texto:
+          "Filtro de cliente dos relatórios: cada cliente mostra também o nome fantasia, ao lado do CNPJ e da cidade. A busca já encontrava pelo nome fantasia, mas a lista só exibia a razão social.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Orçamentos",
         texto:
           "Aba Sugestão do orçamento: quando o cliente ainda não tem sugestão calculada, o botão \"Calcular agora\" calcula na hora (como na Posição de Cliente), e a aba diz o motivo quando não há o que sugerir — por exemplo, cliente sem CNAE.",
