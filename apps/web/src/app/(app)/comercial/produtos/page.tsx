@@ -258,7 +258,8 @@ function MiniaturaProduto({
   tamanho?: string;
 }) {
   const foto = produto.fotos.find((f) => f.principal) ?? produto.fotos[0];
-  const url = foto ? assetUrl(foto.url) : null;
+  // A miniatura (160 px, ~10 kB) quando existe; senão a foto inteira.
+  const url = foto ? assetUrl(foto.miniaturaUrl ?? foto.url) : null;
   return (
     <div
       className={`${tamanho} flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white`}

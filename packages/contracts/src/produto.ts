@@ -35,6 +35,8 @@ export type ProdutoUpdate = z.infer<typeof produtoUpdateSchema>;
 export const produtoFotoSchema = z.object({
   id: z.string().uuid(),
   url: z.string(),
+  /** Cópia pequena (160 px) para listagens e PDF; nula até ser gerada — use `url`. */
+  miniaturaUrl: z.string().nullable().optional(),
   nomeArquivo: z.string(),
   principal: z.boolean(),
   ordem: z.number().int(),

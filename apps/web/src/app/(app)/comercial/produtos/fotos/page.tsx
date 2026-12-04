@@ -8,7 +8,7 @@ import type {
   ProdutoFotoCriterio,
   ProdutoFotoImportacaoItem,
 } from "@plataforma/contracts";
-import { ArrowLeft, Images, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Images, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, apiFetch, apiUpload, assetUrl } from "@/lib/api-client";
 import { padronizarFotosProduto } from "@/lib/padronizar-foto";
@@ -26,6 +26,7 @@ import { ProdutoCombobox } from "@/components/crud/produto-combobox";
 type FotoPendente = {
   id: string;
   url: string;
+  miniaturaUrl?: string | null;
   nomeArquivo: string;
 };
 
@@ -214,7 +215,7 @@ export default function ProdutoFotosPage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={assetUrl(foto.url) ?? ""}
+                    src={assetUrl(foto.miniaturaUrl ?? foto.url) ?? ""}
                     alt={foto.nomeArquivo}
                     className="size-20 rounded-md border object-contain"
                   />
@@ -257,7 +258,99 @@ export default function ProdutoFotosPage() {
           )}
         </CardContent>
       </Card>
+
+      <RecriarMiniaturas />
     </div>
+  );
+}
+
+type ResultadoLoteMiniaturas = {
+  total: number;
+  processadas: number;
+  geradas: number;
+  falhas: number;
+  proximoCursor: string | null;
+};
+
+/**
+ * Recria as miniaturas (160 px) de todas as fotos da empresa. A API gera a
+ * miniatura sozinha a cada foto recebida; isto serve às fotos de antes dela e
+ * para refazer todas se o tamanho mudar. Vai em lotes — a API faz até 100
+ * por chamada e devolve o cursor do próximo —, com o progresso na tela.
+ */
+function RecriarMiniaturas() {
+  const queryClient = useQueryClient();
+  const [progresso, setProgresso] = useState<{
+    feitas: number;
+    total: number;
+    falhas: number;
+  } | null>(null);
+  const [rodando, setRodando] = useState(false);
+
+  const recriar = async () => {
+    if (
+      !window.confirm(
+        "Recriar as miniaturas de todas as fotos de produto? Pode levar alguns minutos com muitas fotos; não feche esta tela até terminar.",
+      )
+    )
+      return;
+    setRodando(true);
+    let cursor: string | null = null;
+    let feitas = 0;
+    let falhas = 0;
+    try {
+      do {
+        const r: ResultadoLoteMiniaturas = await apiFetch<ResultadoLoteMiniaturas>(
+          "/produto-fotos/miniaturas/recriar",
+          { method: "POST", query: cursor ? { cursor } : undefined },
+        );
+        feitas += r.processadas;
+        falhas += r.falhas;
+        setProgresso({ feitas, total: r.total, falhas });
+        cursor = r.proximoCursor;
+      } while (cursor);
+      void queryClient.invalidateQueries({ queryKey: ["produtos"] });
+      void queryClient.invalidateQueries({ queryKey: ["produto-fotos"] });
+      if (falhas)
+        toast.warning(
+          `${feitas - falhas} miniatura(s) recriada(s); ${falhas} foto(s) sem arquivo no servidor ficaram sem miniatura.`,
+        );
+      else toast.success(`${feitas} miniatura(s) recriada(s)`);
+    } catch (erro) {
+      toast.error(
+        erro instanceof ApiError ? erro.message : "Falha ao recriar as miniaturas",
+      );
+    } finally {
+      setRodando(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Miniaturas</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          A listagem de produtos e o PDF do orçamento usam uma cópia pequena de
+          cada foto, criada automaticamente quando a foto é enviada. Use este
+          botão para criar as miniaturas das fotos enviadas antes disso, ou
+          para refazer todas.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" disabled={rodando} onClick={() => void recriar()}>
+            <RefreshCw className={rodando ? "size-4 animate-spin" : "size-4"} />
+            {rodando ? "Recriando..." : "Recriar miniaturas"}
+          </Button>
+          {progresso && (
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {progresso.feitas} de {progresso.total} foto(s)
+              {progresso.falhas ? ` · ${progresso.falhas} sem arquivo` : ""}
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

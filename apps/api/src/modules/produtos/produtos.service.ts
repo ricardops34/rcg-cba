@@ -15,7 +15,7 @@ import type {
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { basename, join } from 'node:path';
-import { existsSync, mkdirSync, unlink } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import {
@@ -23,6 +23,10 @@ import {
   extensaoPorMime,
   produtoFotoPublicPath,
 } from '../../common/uploads/uploads.config';
+import {
+  apagarArquivosDaFoto,
+  gerarMiniaturaProduto,
+} from './produto-miniatura';
 
 const SORT_FIELDS = new Set([
   'descricao',
@@ -453,12 +457,18 @@ export class ProdutosService {
     filename: string,
     originalname: string,
   ) {
+    // Antes da transação: o arquivo já está em disco, e redimensionar não
+    // precisa segurar a conexão do banco.
+    const miniaturaUrl = await gerarMiniaturaProduto(filename);
     return this.prisma.withTenant(empresaId, async (tx) => {
       const produto = await tx.produto.findFirst({
         where: { id, empresaId, deletedAt: null },
       });
       if (!produto) {
-        unlink(join(PRODUTOS_DIR, filename), () => undefined);
+        void apagarArquivosDaFoto(
+          produtoFotoPublicPath(filename),
+          miniaturaUrl,
+        );
         throw new NotFoundException('Produto não encontrado');
       }
       const ultima = await tx.produtoFoto.findFirst({
@@ -470,6 +480,7 @@ export class ProdutosService {
           empresaId,
           produtoId: id,
           url: produtoFotoPublicPath(filename),
+          miniaturaUrl,
           nomeArquivo: basename(originalname.replaceAll('\\', '/')).slice(
             0,
             255,
@@ -570,10 +581,9 @@ export class ProdutosService {
         data: { updatedBy: user.id },
         include: PRODUTO_INCLUDE,
       });
-      return { produto, url: foto.url };
+      return { produto, url: foto.url, miniaturaUrl: foto.miniaturaUrl };
     });
-    const arquivo = join(PRODUTOS_DIR, basename(removida.url));
-    if (existsSync(arquivo)) unlink(arquivo, () => undefined);
+    await apagarArquivosDaFoto(removida.url, removida.miniaturaUrl);
     return removida.produto;
   }
 }

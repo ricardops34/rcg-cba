@@ -1300,6 +1300,8 @@ model ProdutoFoto {
   empresaId   String
   produtoId   String?
   url         String
+  /// Cópia pequena (quadrado de 160 px) para listagens; nula até ser gerada.
+  miniaturaUrl String?
   nomeArquivo String
   principal   Boolean @default(false)
   ordem       Int     @default(0)

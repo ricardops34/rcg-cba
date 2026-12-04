@@ -161,7 +161,8 @@ const PRODUTO_SELECT = {
     descricao: true,
     unidade: true,
     fotos: {
-      select: { url: true, principal: true },
+      // miniaturaUrl: o PDF desenha a foto em 12 mm — a miniatura basta.
+      select: { url: true, miniaturaUrl: true, principal: true },
       orderBy: { principal: 'desc' as const },
     },
   },

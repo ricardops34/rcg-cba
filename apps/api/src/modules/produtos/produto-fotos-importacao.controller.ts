@@ -59,6 +59,21 @@ export class ProdutoFotosImportacaoController {
     );
   }
 
+  @ApiOperation({
+    summary:
+      'Recriar as miniaturas das fotos (um lote por chamada; repita com o cursor devolvido)',
+  })
+  @RequirePermission('produtos', 'importar')
+  @Post('miniaturas/recriar')
+  recriarMiniaturas(
+    @Query('cursor') cursor: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    if (cursor !== undefined && !/^[0-9a-f-]{36}$/i.test(cursor))
+      throw new BadRequestException('Cursor inválido');
+    return this.service.recriarMiniaturas(user.empresaAtivaId, cursor);
+  }
+
   @RequirePermission('produtos', 'importar')
   @Get('pendentes')
   listarPendentes(@CurrentUser() user: AuthenticatedUser) {

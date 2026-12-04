@@ -44,6 +44,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Produtos: a listagem mostra a miniatura da foto principal no início de cada linha. No celular, cada produto vira um cartão com a foto à esquerda.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Produtos",
+        texto:
+          "Cada foto de produto ganha uma cópia pequena, criada automaticamente no envio. A listagem de produtos e o PDF do orçamento ficam bem mais leves. Em Importar fotos, o botão \"Recriar miniaturas\" cria as cópias das fotos enviadas antes.",
+      },
     ],
   },
   {

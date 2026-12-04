@@ -139,7 +139,11 @@ export interface OrcamentoPdfDados {
       codigoErp: string;
       descricao: string;
       unidade: string | null;
-      fotos: { url: string; principal: boolean }[];
+      fotos: {
+        url: string;
+        miniaturaUrl?: string | null;
+        principal: boolean;
+      }[];
     };
     quantidade: number | null;
     vlrUnitario: number | null;
@@ -177,7 +181,11 @@ export async function montarOrcamentoPdf(
       const fotoPrincipal = item.produto.fotos.find((foto) => foto.principal);
       if (!dados.exibirFotosProdutos || !fotoPrincipal) return null;
       try {
-        const arquivo = basename(fotoPrincipal.url);
+        // A miniatura (160 px) basta para os 12 mm da coluna e deixa o PDF
+        // leve; sem ela, a foto inteira.
+        const arquivo = basename(
+          fotoPrincipal.miniaturaUrl ?? fotoPrincipal.url,
+        );
         const ext = arquivo.slice(arquivo.lastIndexOf('.')).toLowerCase();
         const formato =
           ext === '.png'

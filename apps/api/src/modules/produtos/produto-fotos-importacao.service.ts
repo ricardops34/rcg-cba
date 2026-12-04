@@ -1,5 +1,4 @@
-import { existsSync, unlink } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   ProdutoFotoCriterio,
@@ -7,10 +6,14 @@ import type {
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { produtoFotoPublicPath } from '../../common/uploads/uploads.config';
 import {
-  PRODUTOS_DIR,
-  produtoFotoPublicPath,
-} from '../../common/uploads/uploads.config';
+  apagarArquivosDaFoto,
+  gerarMiniaturaProduto,
+} from './produto-miniatura';
+
+/** Fotos por chamada da recriação: cabe folgado no tempo de uma requisição. */
+const LOTE_MINIATURAS = 100;
 
 function nomeSeguro(original: string) {
   return basename(original.replaceAll('\\', '/')).slice(0, 255);
@@ -28,12 +31,18 @@ export function codigosDoNome(original: string) {
 export class ProdutoFotosImportacaoService {
   constructor(private readonly prisma: PrismaService) {}
 
-  importar(
+  async importar(
     empresaId: string,
     user: AuthenticatedUser,
     criterio: ProdutoFotoCriterio,
     files: Express.Multer.File[],
   ) {
+    // Miniaturas antes da transação, uma por vez (memória): redimensionar não
+    // precisa segurar a conexão do banco.
+    const miniaturas = new Map<string, string | null>();
+    for (const file of files) {
+      miniaturas.set(file.filename, await gerarMiniaturaProduto(file.filename));
+    }
     return this.prisma.withTenant(empresaId, async (tx) => {
       const resultado: ProdutoFotoImportacaoItem[] = [];
       for (const file of files) {
@@ -76,6 +85,7 @@ export class ProdutoFotosImportacaoService {
             empresaId,
             produtoId: produto?.id ?? null,
             url: produtoFotoPublicPath(file.filename),
+            miniaturaUrl: miniaturas.get(file.filename) ?? null,
             nomeArquivo: nomeSeguro(file.originalname),
             principal: !!produto && !ultima,
             ordem: produto ? (ultima?.ordem ?? -1) + 1 : 0,
@@ -141,6 +151,54 @@ export class ProdutoFotosImportacaoService {
     });
   }
 
+  /**
+   * Recria as miniaturas das fotos da empresa, em lotes por ordem de id.
+   *
+   * Uma chamada faz até `LOTE_MINIATURAS` fotos e devolve o cursor da
+   * próxima; a tela chama de novo até o cursor voltar nulo, mostrando o
+   * progresso. Recria todas, inclusive as que já têm: é o caminho para
+   * refazer depois de mudar tamanho ou qualidade. Foto cujo arquivo sumiu do
+   * disco conta como falha e fica sem miniatura (a tela usa a foto inteira).
+   */
+  async recriarMiniaturas(empresaId: string, cursor?: string) {
+    const { fotos, total } = await this.prisma.withTenant(
+      empresaId,
+      async (tx) => ({
+        fotos: await tx.produtoFoto.findMany({
+          where: { empresaId, ...(cursor ? { id: { gt: cursor } } : {}) },
+          orderBy: { id: 'asc' },
+          take: LOTE_MINIATURAS,
+          select: { id: true, url: true },
+        }),
+        total: await tx.produtoFoto.count({ where: { empresaId } }),
+      }),
+    );
+    const resultados: { id: string; miniaturaUrl: string | null }[] = [];
+    for (const foto of fotos) {
+      resultados.push({
+        id: foto.id,
+        miniaturaUrl: await gerarMiniaturaProduto(foto.url),
+      });
+    }
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      for (const r of resultados) {
+        await tx.produtoFoto.update({
+          where: { id: r.id },
+          data: { miniaturaUrl: r.miniaturaUrl },
+        });
+      }
+    });
+    const geradas = resultados.filter((r) => r.miniaturaUrl).length;
+    return {
+      total,
+      processadas: resultados.length,
+      geradas,
+      falhas: resultados.length - geradas,
+      proximoCursor:
+        fotos.length === LOTE_MINIATURAS ? fotos[fotos.length - 1].id : null,
+    };
+  }
+
   async removerPendente(empresaId: string, fotoId: string) {
     const foto = await this.prisma.withTenant(empresaId, async (tx) => {
       const encontrada = await tx.produtoFoto.findFirst({
@@ -151,8 +209,7 @@ export class ProdutoFotosImportacaoService {
       await tx.produtoFoto.delete({ where: { id: fotoId } });
       return encontrada;
     });
-    const arquivo = join(PRODUTOS_DIR, basename(foto.url));
-    if (existsSync(arquivo)) unlink(arquivo, () => undefined);
+    await apagarArquivosDaFoto(foto.url, foto.miniaturaUrl);
     return { success: true };
   }
 }
