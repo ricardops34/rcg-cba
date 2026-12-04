@@ -45,12 +45,20 @@ export default function ProdutoFotosPage() {
 
   const importar = useMutation({
     mutationFn: async (arquivos: File[]) => {
-      const form = new FormData();
-      arquivos.forEach((arquivo) => form.append("files", arquivo));
-      return apiUpload<ProdutoFotoImportacaoItem[]>(
-        `/produto-fotos/importar?criterio=${criterio}`,
-        form,
-      );
+      // Em lotes: a API aceita até 100 arquivos por envio e o proxy do Next
+      // corta o corpo em 100 MB. Lotes pequenos ficam bem abaixo dos dois.
+      const itens: ProdutoFotoImportacaoItem[] = [];
+      for (const lote of dividirEmLotes(arquivos)) {
+        const form = new FormData();
+        lote.forEach((arquivo) => form.append("files", arquivo));
+        itens.push(
+          ...(await apiUpload<ProdutoFotoImportacaoItem[]>(
+            `/produto-fotos/importar?criterio=${criterio}`,
+            form,
+          )),
+        );
+      }
+      return itens;
     },
     onSuccess: (itens) => {
       setResultado(itens);
@@ -248,4 +256,27 @@ export default function ProdutoFotosPage() {
       </Card>
     </div>
   );
+}
+
+const LOTE_MAX_ARQUIVOS = 20;
+const LOTE_MAX_BYTES = 40 * 1024 * 1024;
+
+function dividirEmLotes(arquivos: File[]): File[][] {
+  const lotes: File[][] = [];
+  let atual: File[] = [];
+  let bytes = 0;
+  for (const arquivo of arquivos) {
+    if (
+      atual.length > 0 &&
+      (atual.length >= LOTE_MAX_ARQUIVOS || bytes + arquivo.size > LOTE_MAX_BYTES)
+    ) {
+      lotes.push(atual);
+      atual = [];
+      bytes = 0;
+    }
+    atual.push(arquivo);
+    bytes += arquivo.size;
+  }
+  if (atual.length > 0) lotes.push(atual);
+  return lotes;
 }

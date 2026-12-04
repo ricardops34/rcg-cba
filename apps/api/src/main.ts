@@ -130,8 +130,16 @@ async function bootstrap() {
   // compactado da carga só é aceito na rota da carga. Confere o
   // Content-Length declarado; envio sem ele (chunked) segue barrado pelo teto
   // do parser.
+  //
+  // Multipart (upload de arquivo) fica fora deste teto: nenhum dos parsers
+  // abaixo o lê, e quem o lê é o multer, só nas rotas com interceptor de
+  // upload, cada uma com teto próprio por arquivo e por quantidade de arquivos
+  // (common/uploads/uploads.config.ts). Com o teto de 2 MB aqui, a importação
+  // de fotos e fichas em lote, a mídia do WhatsApp e os anexos do agente eram
+  // recusados com 413 antes de chegar ao multer.
   const CORPO_GRANDE = ['/api/v1/whatsapp/interno', '/api/v1/integracao/'];
   const TIPOS_DA_CARGA = /^application\/(x-)?gzip|^application\/x-ndjson/i;
+  const MULTIPART = /^multipart\/form-data/i;
   app.use((req: any, res: any, next: () => void) => {
     const caminho: string = req.path ?? '';
     const tipo: string = req.headers?.['content-type'] ?? '';
@@ -139,7 +147,7 @@ async function bootstrap() {
       return res.status(415).json({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Tipo de conteúdo não aceito nesta rota' });
     }
     const tamanho = Number(req.headers?.['content-length'] ?? 0);
-    if (tamanho > 2 * 1024 * 1024 && !CORPO_GRANDE.some((p) => caminho.startsWith(p))) {
+    if (tamanho > 2 * 1024 * 1024 && !MULTIPART.test(tipo) && !CORPO_GRANDE.some((p) => caminho.startsWith(p))) {
       return res.status(413).json({ code: 'PAYLOAD_TOO_LARGE', message: 'Corpo da requisição grande demais' });
     }
     next();

@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Produtos",
+        texto:
+          "Importar fotos de produtos voltou a aceitar envio acima de 2 MB, que era recusado com \"Corpo da requisição grande demais\". Muitas fotos de uma vez seguem em lotes. O mesmo valia para fichas técnicas em lote, mídia do WhatsApp e anexos do assistente.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.03-2239",
     notas: [
       {
