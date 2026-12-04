@@ -58,6 +58,13 @@ const PRESERVADOS = [
   // dado de negócio: uma demonstração recomeça com os mesmos módulos ligados
   'EmpresaModulo',
   'EmpresaMenu',
+  // Leads (03/12/2026): cadências e etiquetas são configuração da empresa (a
+  // demonstração recomeça com elas); visão salva é preferência do usuário; o
+  // histórico do resumo por e-mail é registro de envio, como os outros logs.
+  'LeadCadencia',
+  'LeadEtiqueta',
+  'LeadVisao',
+  'ResumoEmailEnvio',
   'EmpresaRotina',
   // contrato comercial da empresa e a trilha de acesso do suporte: o primeiro
   // é o que ela assinou, os outros dois são auditoria — nada disso é dado de
@@ -155,6 +162,8 @@ const ORDEM_DE_EXCLUSAO = [
   'LeadCnae',
   'LeadDistribuicao',
   'LeadEvento',
+  'LeadEtiquetaVinculo',
+  'LeadPessoa',
   'Lead',
   'LeadColeta',
   'SugestaoCompraGerada',

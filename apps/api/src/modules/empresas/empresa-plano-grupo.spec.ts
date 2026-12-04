@@ -24,6 +24,10 @@ describe('empresa criada pelo administrador do grupo', () => {
         create: jest.fn().mockResolvedValue({ id: 'nova' }),
       },
       usuarioEmpresa: { create: jest.fn() },
+      // Conteúdo inicial de leads (cadências, etiquetas e a marca).
+      leadCadencia: { createMany: jest.fn() },
+      leadEtiqueta: { createMany: jest.fn() },
+      parametroEmpresa: { upsert: jest.fn() },
     };
     const prisma = {
       usuario: {
@@ -66,6 +70,17 @@ describe('empresa criada pelo administrador do grupo', () => {
         empresaId: 'nova',
       }),
     });
+    // A empresa nova já nasce com as cadências e etiquetas de lead prontas.
+    expect(tx.leadCadencia.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.leadEtiqueta.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.parametroEmpresa.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          empresaId: 'nova',
+          parametro: 'LEAD_CONTEUDO_INICIAL',
+        }) as unknown,
+      }),
+    );
   });
   it('não grava empresa nem vínculo quando a cota está cheia', async () => {
     const { tx, service, user, input } = setup(2);
