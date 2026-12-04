@@ -31,6 +31,7 @@ componente compartilhado juntos — nunca só uma tela.
 | Tamanho da página lembrado | `useTamanhoPagina` | `hooks/use-tamanho-pagina.ts` |
 | Filtros da listagem | `FiltersPopover` (botão **Filtros**) | `components/crud/filters-popover.tsx` |
 | Filtro rápido de seleção única | `QuickFilterGroup` / `StatusQuickFilter` | `components/crud/` |
+| Filtro de vendedor | `VendedoresMultiSelect` (busca, vários, nº de clientes) | `components/crud/vendedores-multi-select.tsx` |
 | Filtros na URL (voltar mantém o filtro) | `useFiltrosUrl` | `hooks/use-filtros-url.ts` |
 | Situação ativo/inativo | `StatusDot` | `components/crud/status-dot.tsx` |
 | Selo de status com cor | `Badge` | `components/ui/badge.tsx` |
@@ -89,6 +90,8 @@ e **Novo feriado** no mesmo `CrudHeader`.
 - Rótulo de campo em cima do campo, curto, sem dois-pontos.
 - Busca de cliente pesquisa razão social, nome fantasia e código; a de produto,
   código e descrição.
+- Filtro de **Vendedor** é sempre o `VendedoresMultiSelect`; vazio = toda a
+  carteira. Nunca um `Select` simples com a lista de nomes.
 - Filtros que devem sobreviver ao "voltar" ficam na URL (`useFiltrosUrl`).
 
 ## Colunas e dados
