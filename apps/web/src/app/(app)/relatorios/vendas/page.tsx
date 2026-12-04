@@ -34,6 +34,7 @@ const COLUNAS: ColunaRelatorio<RelatorioVendasLinha>[] = [
   { campo: "vendedor", titulo: "Vendedor", valor: (l) => l.vendedor },
   { campo: "clienteCodigo", titulo: "Cód. Cliente", valor: (l) => l.clienteCodigo },
   { campo: "clienteNome", titulo: "Nome Cliente", valor: (l) => l.clienteNome },
+  { campo: "clienteFantasia", titulo: "Nome Fantasia", valor: (l) => l.clienteFantasia },
   { campo: "municipio", titulo: "Município", valor: (l) => l.municipio },
   { campo: "emissao", titulo: "Emissão", valor: (l) => l.emissao, formato: "data" },
   { campo: "notaFiscal", titulo: "Nota Fiscal", valor: (l) => l.notaFiscal },

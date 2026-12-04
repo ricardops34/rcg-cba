@@ -41,6 +41,7 @@ const COLUNAS: ColunaRelatorio<RelatorioComprasLinha>[] = [
   { campo: "vlrIcmsSt", titulo: "Vlr. ICMS ST", valor: (l) => l.vlrIcmsSt, formato: "moeda" },
   { campo: "codigoForCli", titulo: "Cód. Fornecedor", valor: (l) => l.codigoForCli },
   { campo: "razaoSocial", titulo: "Razão Social", valor: (l) => l.razaoSocial },
+  { campo: "nomeFantasia", titulo: "Nome Fantasia", valor: (l) => l.nomeFantasia },
   { campo: "dtDigitacao", titulo: "Dt. Digitação", valor: (l) => l.dtDigitacao, formato: "data" },
 ];
 

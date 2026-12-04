@@ -65,6 +65,7 @@ export interface RelatorioComprasLinha {
   vlrIcmsSt: number;
   codigoForCli: string | null;
   razaoSocial: string | null;
+  nomeFantasia: string | null;
   dtDigitacao: string | null;
 }
 
@@ -87,6 +88,7 @@ export interface RelatorioVendasLinha {
   vendedor: string | null;
   clienteCodigo: string | null;
   clienteNome: string | null;
+  clienteFantasia: string | null;
   municipio: string | null;
   emissao: string | null;
   notaFiscal: string;
@@ -141,6 +143,7 @@ export interface RelatorioVendasPorVendedorLinha {
   clienteId: string;
   clienteCodigo: string | null;
   clienteNome: string | null;
+  clienteFantasia: string | null;
   /** Um item por mês do período, na mesma ordem de `resultado.meses`. */
   meses: RelatorioVendasPorVendedorMes[];
   totalQuantidade: number;

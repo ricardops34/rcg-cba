@@ -67,6 +67,8 @@ interface LinhaPivot {
   clienteId: string | null;
   clienteCodigo: string | null;
   clienteNome: string | null;
+  /** Só nas linhas de dado; cabeçalho, subtotal e total não têm. */
+  clienteFantasia?: string | null;
   porMes: Map<string, { quantidade: number; valor: number }>;
   totalQuantidade: number;
   totalValor: number;
@@ -172,6 +174,7 @@ function pivotar(data: RelatorioVendasPorVendedorResultado): LinhaPivot[] {
     clienteId: l.clienteId,
     clienteCodigo: l.clienteCodigo,
     clienteNome: l.clienteNome,
+    clienteFantasia: l.clienteFantasia,
     porMes: new Map(l.meses.map((m) => [m.mes, { quantidade: m.quantidade, valor: m.valor }])),
     totalQuantidade: l.totalQuantidade,
     totalValor: l.totalValor,
@@ -282,6 +285,7 @@ export function VendasPorVendedorGrid() {
     base.push(
       { campo: "clienteCodigo", titulo: "Cód. Cliente", valor: (l) => l.clienteCodigo },
       { campo: "clienteNome", titulo: "Cliente", valor: (l) => l.clienteNome },
+      { campo: "clienteFantasia", titulo: "Nome Fantasia", valor: (l) => l.clienteFantasia ?? null },
     );
     for (const mes of data?.meses ?? []) {
       base.push({

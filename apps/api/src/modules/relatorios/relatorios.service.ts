@@ -121,6 +121,7 @@ export const ORDEM_COMPRAS: Record<
   vlrIcmsSt: (s) => ({ vlrIcmsSt: s }),
   codigoForCli: (s) => ({ fornecedor: { codigoErp: s } }),
   razaoSocial: (s) => ({ fornecedor: { razaoSocial: s } }),
+  nomeFantasia: (s) => ({ fornecedor: { nomeFantasia: s } }),
   dtDigitacao: (s) => ({ notaEntrada: { dtEntrada: s } }),
 };
 
@@ -131,6 +132,7 @@ const ORDEM_VENDAS: Record<
   vendedor: (s) => ({ notaSaida: { vendedor: { nome: s } } }),
   clienteCodigo: (s) => ({ notaSaida: { cliente: { codigoErp: s } } }),
   clienteNome: (s) => ({ notaSaida: { cliente: { razaoSocial: s } } }),
+  clienteFantasia: (s) => ({ notaSaida: { cliente: { nomeFantasia: s } } }),
   municipio: (s) => ({ notaSaida: { cliente: { municipio: s } } }),
   emissao: (s) => ({ notaSaida: { dtEmissao: s } }),
   notaFiscal: (s) => ({ notaSaida: { numero: s } }),
@@ -273,8 +275,12 @@ export class RelatoriosService {
           produto: {
             select: { codigoErp: true, descricao: true, unidade: true },
           },
-          fornecedor: { select: { codigoErp: true, razaoSocial: true } },
-          cliente: { select: { codigoErp: true, razaoSocial: true } },
+          fornecedor: {
+            select: { codigoErp: true, razaoSocial: true, nomeFantasia: true },
+          },
+          cliente: {
+            select: { codigoErp: true, razaoSocial: true, nomeFantasia: true },
+          },
         },
       });
       const linhas = itens.map((i): RelatorioComprasLinha => {
@@ -296,6 +302,7 @@ export class RelatoriosService {
           vlrIcmsSt: i.vlrIcmsSt,
           codigoForCli: quem?.codigoErp ?? null,
           razaoSocial: quem?.razaoSocial ?? null,
+          nomeFantasia: quem?.nomeFantasia ?? null,
           dtDigitacao: dataIso(
             i.notaEntrada.dtEntrada ?? i.notaEntrada.dtEmissao,
           ),
@@ -395,7 +402,12 @@ export class RelatoriosService {
               dtEmissao: true,
               vendedor: { select: { nome: true, nomeReduzido: true } },
               cliente: {
-                select: { codigoErp: true, razaoSocial: true, municipio: true },
+                select: {
+                  codigoErp: true,
+                  razaoSocial: true,
+                  nomeFantasia: true,
+                  municipio: true,
+                },
               },
             },
           },
@@ -409,6 +421,7 @@ export class RelatoriosService {
           null,
         clienteCodigo: i.notaSaida.cliente?.codigoErp ?? null,
         clienteNome: i.notaSaida.cliente?.razaoSocial ?? null,
+        clienteFantasia: i.notaSaida.cliente?.nomeFantasia ?? null,
         municipio: i.notaSaida.cliente?.municipio ?? null,
         emissao: dataIso(i.notaSaida.dtEmissao),
         notaFiscal: i.notaSaida.numero,
@@ -496,6 +509,7 @@ export class RelatoriosService {
           clienteId: string;
           clienteCodigo: string | null;
           clienteNome: string | null;
+          clienteFantasia: string | null;
           mes: string;
           quantidade: number;
           valor: number;
@@ -506,6 +520,7 @@ export class RelatoriosService {
                n."clienteId" AS "clienteId",
                c."codigoErp" AS "clienteCodigo",
                c."razaoSocial" AS "clienteNome",
+               c."nomeFantasia" AS "clienteFantasia",
                to_char(n."dtEmissao", 'YYYY-MM') AS "mes",
                SUM(i."quantidade")::float8 AS "quantidade",
                SUM(i."vlrTotal")::float8 AS "valor"
@@ -521,7 +536,7 @@ export class RelatoriosService {
         -- já tem uma coluna própria "mes" (do ERP), e o bare "mes" fica
         -- ambíguo entre ela e o alias da expressão.
         GROUP BY n."vendedorId", v."nomeReduzido", v."nome", n."clienteId",
-                 c."codigoErp", c."razaoSocial", to_char(n."dtEmissao", 'YYYY-MM')
+                 c."codigoErp", c."razaoSocial", c."nomeFantasia", to_char(n."dtEmissao", 'YYYY-MM')
         ORDER BY "vendedor" NULLS LAST, "clienteNome", to_char(n."dtEmissao", 'YYYY-MM')`;
       // Controle da tela tem prioridade; sem ele, vale o parâmetro da empresa.
       const quebraPorVendedor =
@@ -546,6 +561,7 @@ export class RelatoriosService {
           clienteId: b.clienteId,
           clienteCodigo: b.clienteCodigo,
           clienteNome: b.clienteNome,
+          clienteFantasia: b.clienteFantasia,
           meses: meses.map((m): RelatorioVendasPorVendedorMes => ({ mes: m, quantidade: 0, valor: 0 })),
           totalQuantidade: 0,
           totalValor: 0,
@@ -753,8 +769,13 @@ export class RelatoriosService {
         ],
       },
       fornecedores: {
+        // Nome fantasia no detalhe, como no de clientes (04/12/2026).
         sql: Prisma.sql`SELECT t."id", t."codigoErp" AS "codigo", t."razaoSocial" AS "nome",
-                 NULLIF(CONCAT_WS(' · ', t."cnpjCpf",
+                 NULLIF(CONCAT_WS(' · ',
+                   CASE WHEN NULLIF(TRIM(t."nomeFantasia"), '') IS NOT NULL
+                         AND UPPER(TRIM(t."nomeFantasia")) <> UPPER(TRIM(t."razaoSocial"))
+                        THEN t."nomeFantasia" END,
+                   t."cnpjCpf",
                    NULLIF(CONCAT_WS('/', t."municipio", t."uf"), ''),
                    CASE WHEN NOT t."ativo" THEN 'inativo' END), '') AS "detalhe",
                  t."ativo"
