@@ -7,6 +7,7 @@ import {
   periodoDoResumo,
   ResumoEmailMontagemService,
 } from './resumo-email-montagem.service';
+import { RESUMO_ITENS } from '@plataforma/contracts';
 
 const util = (d: string) => {
   const s = new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -214,152 +215,6 @@ describe('Resumo por e-mail — quem recebe', () => {
   });
 });
 
-describe('Resumo por e-mail — visual', () => {
-  it('monta saudação, destaques, barras e as colunas semana/mês', async () => {
-    const ok = <T>(v: T) => Promise.resolve(v);
-    const linha = (extra: Record<string, unknown>) => ({
-      vendedorId: 'v1',
-      vendedor: 'RUBENS',
-      ...extra,
-    });
-    const tx = {
-      vendedor: {
-        findMany: () =>
-          ok([{ id: 'v1', nome: 'RUBENS DE MORAES', nomeReduzido: 'RUBENS' }]),
-        findFirst: () => ok({ id: 'v1' }),
-      },
-      lead: {
-        groupBy: () => ok([{ vendedorId: 'v1', _count: { _all: 2 } }]),
-        count: () => ok(0),
-      },
-      leadEvento: { groupBy: () => ok([]) },
-      leadDistribuicao: {
-        groupBy: () => ok([{ paraVendedorId: 'v1', _count: { _all: 3 } }]),
-      },
-      atividade: {
-        groupBy: () => ok([{ vendedorId: 'v1', _count: { _all: 4 } }]),
-      },
-      $queryRaw: () => ok([{ id: 'v1' }]),
-    };
-    const prisma = {
-      withTenant: (_: string, fn: (t: unknown) => unknown) => fn(tx),
-      empresa: {
-        findFirst: () =>
-          ok({
-            nomeFantasia: 'RCG',
-            razaoSocial: 'RCG LTDA',
-            cnpj: '1',
-            alias: null,
-            logoUrl: null,
-          }),
-      },
-    };
-    const objetivos = {
-      dashboard: () =>
-        ok({
-          objetivoValor: 63525,
-          realizadoValor: 6560.32,
-          percRealizado: 10.33,
-          objetivoClientes: 40,
-          clientesPositivados: 11,
-          percBase: 8.8,
-          baseTotal: 125,
-        }),
-    };
-    const resp = (extra: Record<string, unknown>) => ({
-      periodoDias: 7,
-      linhas: [linha(extra)],
-      total: extra,
-    });
-    const acompanhamento = {
-      carteira: () =>
-        ok(
-          resp({
-            clientes: 125,
-            cobertos: 61,
-            pctCobertura: 48.8,
-            comprou: 47,
-            semMovimento: 64,
-          }),
-        ),
-      orcamentos: () =>
-        ok(
-          resp({
-            total: 19,
-            aprovado: 13,
-            valorAprovado: 12044.08,
-            abertos: 6,
-            valorAberto: 7428.9,
-            pctConversao: 68,
-          }),
-        ),
-      atendimento: () =>
-        ok(
-          resp({ conversas: 10, mediaMin: 12, pctRapidas: 80, semResposta: 1 }),
-        ),
-    };
-    const parametros = { obterTexto: () => ok('#0b5394') };
-    const svc = new ResumoEmailMontagemService(
-      prisma as never,
-      objetivos as never,
-      acompanhamento as never,
-      parametros as never,
-    );
-    const r = await svc.montar(
-      'emp',
-      {
-        publico: 'vendedor',
-        usuarioId: 'u1',
-        nome: 'JOAO GABRIEL NISHIDA',
-        email: 'j@x.com',
-        vendedorId: 'v1',
-      },
-      {
-        periodicidade: 'semanal',
-        itens: [
-          'metas',
-          'cobertura',
-          'leads',
-          'orcamentos',
-          'atendimento',
-          'agenda',
-        ],
-      },
-      30,
-      new Date('2026-12-03T11:30:00Z'),
-    );
-    writeFileSync(join(tmpdir(), 'resumo-previa.html'), r.html);
-    const eq = await svc.montar(
-      'emp',
-      {
-        publico: 'supervisor',
-        usuarioId: 'u2',
-        nome: 'GABRIEL',
-        email: 'g@x.com',
-        vendedorId: 'v9',
-      },
-      {
-        periodicidade: 'semanal',
-        itens: ['metas', 'cobertura', 'leads', 'orcamentos'],
-      },
-      30,
-      new Date('2026-12-03T11:30:00Z'),
-    );
-    writeFileSync(join(tmpdir(), 'resumo-equipe.html'), eq.html);
-    expect(eq.assunto).toBe('Resumo comercial da equipe — 26/11 a 02/12/2026');
-    expect(eq.html).toContain('Aprovado mês');
-    expect(r.assunto).toBe('Seu resumo comercial — 26/11 a 02/12/2026');
-    expect(r.html).toContain('Olá, Joao!');
-    expect(r.html).toContain('Resumo semanal');
-    expect(r.html).toContain('#0b5394');
-    expect(r.html).toContain('Meta atingida');
-    expect(r.html).toContain('Aprovado no mês');
-    expect(r.html).toMatch(/>Semana<[\s\S]*>Mês</);
-    expect(r.html).toContain('Atenção');
-    expect(r.html).not.toContain('Não foi possível calcular');
-  });
-});
-
 describe('Resumo por e-mail — sinais da carteira', () => {
   const hoje = new Date('2026-12-03T12:00:00Z');
   const dias = (n: number) => new Date(hoje.getTime() - n * 86_400_000);
@@ -406,27 +261,30 @@ describe('Resumo por e-mail — sinais da carteira', () => {
   });
 });
 
-describe('Resumo por e-mail — itens novos e LGPD', () => {
-  it('evolução, chance de compra, risco e comodato sem nenhum nome de cliente', async () => {
-    const ok = <T>(v: T) => Promise.resolve(v);
-    const hoje = new Date('2026-12-03T11:30:00Z');
-    const dias = (n: number) => new Date(hoje.getTime() - n * 86_400_000);
+describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal', () => {
+  const ok = <T>(v: T) => Promise.resolve(v);
+  const hoje = new Date('2026-12-03T11:30:00Z');
+  const dias = (q: number) => new Date(hoje.getTime() - q * 86_400_000);
+
+  function servico() {
     const tx = {
       vendedor: {
-        findMany: () =>
-          ok([{ id: 'v1', nome: 'RUBENS DE MORAES', nomeReduzido: 'RUBENS' }]),
+        findMany: () => ok([{ id: 'v1' }]),
         findFirst: () => ok({ id: 'v1' }),
       },
       parametroEmpresa: { findFirst: () => ok(null) },
-      $queryRaw: (sql: { strings?: string[] }) => {
-        // Chamada como template (`tx.$queryRaw`...``): o 1º argumento é o array de textos.
-        const texto = (
-          Array.isArray(sql) ? (sql as string[]) : (sql.strings ?? [])
-        ).join(' ');
+      lead: { count: () => ok(2) },
+      atividade: { count: () => ok(4) },
+      $queryRaw: (sql: { strings?: string[] } | string[]) => {
+        // Chamada como template: o 1º argumento é o array de textos.
+        const texto = (Array.isArray(sql) ? sql : (sql.strings ?? [])).join(
+          ' ',
+        );
         if (texto.includes('WITH RECURSIVE')) return ok([{ id: 'v1' }]);
         if (texto.includes('WITH compras'))
           return ok([
             {
+              clienteId: 'c1',
               vendedorId: 'v1',
               compras: 6,
               meses: 6,
@@ -436,6 +294,7 @@ describe('Resumo por e-mail — itens novos e LGPD', () => {
               contatado: false,
             },
             {
+              clienteId: 'c2',
               vendedorId: 'v1',
               compras: 6,
               meses: 6,
@@ -448,7 +307,6 @@ describe('Resumo por e-mail — itens novos e LGPD', () => {
         return ok([
           { vendedorId: 'v1', ano: 2026, mes: 11, valor: 50000 },
           { vendedorId: 'v1', ano: 2026, mes: 12, valor: 6560 },
-          { vendedorId: 'v1', ano: 2025, mes: 12, valor: 60000 },
         ]);
       },
     };
@@ -465,73 +323,121 @@ describe('Resumo por e-mail — itens novos e LGPD', () => {
           }),
       },
     };
+    const objetivos = {
+      dashboard: () =>
+        ok({
+          objetivoValor: 63525,
+          realizadoValor: 6560.32,
+          percRealizado: 10.33,
+          objetivoClientes: 40,
+          clientesPositivados: 11,
+          percBase: 8.8,
+          baseTotal: 125,
+        }),
+    };
+    const resp = (extra: Record<string, unknown>) => ({
+      periodoDias: 30,
+      linhas: [{ vendedorId: 'v1', vendedor: 'RUBENS', ...extra }],
+      total: extra,
+    });
     const acompanhamento = {
-      carteira: () => ok({ periodoDias: 30, linhas: [], total: {} }),
+      carteira: () =>
+        ok(
+          resp({
+            clientes: 125,
+            cobertos: 61,
+            contatados: 20,
+            pctCobertura: 48.8,
+            comprou: 47,
+            semMovimento: 64,
+          }),
+        ),
+      orcamentos: () =>
+        ok(
+          resp({
+            total: 19,
+            aprovado: 13,
+            valorAprovado: 12044.08,
+            pctConversao: 68,
+          }),
+        ),
+      atendimento: () =>
+        ok(resp({ conversas: 10, mediaMin: 12, semResposta: 1 })),
       comodato: () =>
         ok({
-          periodoDias: 30,
-          linhas: [
-            {
-              vendedorId: 'v1',
-              vendedor: 'RUBENS',
-              comComodato: 5,
-              semCompra: 2,
-              semAplicaveis: 1,
-            },
-          ],
-          total: { comComodato: 5, semCompra: 2, semAplicaveis: 1 },
+          ...resp({ comComodato: 5, semCompra: 2, semAplicaveis: 1 }),
           detalhe: [{ cliente: 'MARIA DA SILVA', vendedor: 'RUBENS' }],
         }),
     };
-    const svc = new ResumoEmailMontagemService(
+    return new ResumoEmailMontagemService(
       prisma as never,
-      {} as never,
+      objetivos as never,
       acompanhamento as never,
-      { obterTexto: () => ok(null) } as never,
+      { obterTexto: () => ok('#0b5394') } as never,
     );
-    const r = await svc.montar(
+  }
+  const todos = [...RESUMO_ITENS];
+
+  it('vendedor: um cartão por item, o gráfico de vendas e onde está o detalhe', async () => {
+    const r = await servico().montar(
       'emp',
       {
         publico: 'vendedor',
         usuarioId: 'u1',
-        nome: 'RUBENS',
-        email: 'r@x.com',
+        nome: 'JOAO GABRIEL NISHIDA',
+        email: 'j@x.com',
         vendedorId: 'v1',
       },
-      {
-        periodicidade: 'semanal',
-        itens: ['evolucao', 'oportunidades', 'risco', 'comodato'],
-      },
+      { periodicidade: 'semanal', itens: todos },
       30,
       hoje,
     );
-    writeFileSync(join(tmpdir(), 'resumo-novos.html'), r.html);
-    // Dia 3: cedo para projetar (6,5% do mês) — mostra a venda até ontem.
-    expect(r.html).toContain('Venda do mês até ontem');
-    expect(r.html).toContain('ainda cedo para projetar');
-    expect(r.html).not.toContain('Projeção do mês');
-    // Dia 20: com projeção.
-    const r20 = await svc.montar(
+    writeFileSync(join(tmpdir(), 'resumo-previa.html'), r.html);
+    expect(r.assunto).toBe('Seu resumo comercial — 26/11 a 02/12/2026');
+    expect(r.html).toContain('Olá, Joao!');
+    expect(r.html).toContain('Resumo semanal');
+    expect(r.html).toContain('#0b5394');
+    for (const rotulo of [
+      'Meta do mês',
+      'Vendas até ontem',
+      'Cobertura da carteira',
+      'Chance de compra',
+      'Risco de perda',
+      'Comodato sem venda',
+      'Leads com passo atrasado',
+      'Orçamentos aprovados',
+      'Tempo de resposta',
+      'Atividades atrasadas',
+    ])
+      expect(r.html).toContain(rotulo);
+    expect(r.html).toContain('Vendas — últimos 6 meses');
+    expect(r.html).toContain('Detalhes em');
+    expect(r.html).toContain('Comercial &gt; Dashboard');
+    // Dia 3: cedo para projetar.
+    expect(r.html).toContain('cedo para projetar');
+    expect(r.html).not.toContain('Não foi possível calcular');
+  });
+
+  it('não leva link nenhum nem dado pessoal de cliente', async () => {
+    const r = await servico().montar(
       'emp',
       {
-        publico: 'vendedor',
-        usuarioId: 'u1',
-        nome: 'RUBENS',
-        email: 'r@x.com',
-        vendedorId: 'v1',
+        publico: 'supervisor',
+        usuarioId: 'u2',
+        nome: 'GABRIEL',
+        email: 'g@x.com',
+        vendedorId: 'v9',
       },
-      { periodicidade: 'semanal', itens: ['evolucao'] },
+      { periodicidade: 'semanal', itens: todos },
       30,
       new Date('2026-12-20T11:30:00Z'),
     );
-    expect(r20.html).toContain('Projeção do mês');
-    expect(r.html).toContain('Chance de compra');
-    expect(r.html).toContain('1 cliente');
-    expect(r.html).toContain('Risco de perda');
-    expect(r.html).toContain('Comodato sem venda');
-    expect(r.html).toContain('LGPD');
-    // O detalhe do comodato tem nome de cliente: não pode chegar ao e-mail.
+    writeFileSync(join(tmpdir(), 'resumo-equipe.html'), r.html);
+    expect(r.assunto).toBe('Resumo comercial da equipe — 13/12 a 19/12/2026');
+    // Sem link nenhum, nem o do rodapé padrão.
+    expect(r.html).not.toMatch(/<a\s|href=/i);
     expect(r.html).not.toContain('MARIA DA SILVA');
-    expect(r.html).not.toContain('Não foi possível calcular');
+    expect(r.html).toContain('Projeção do mês');
+    expect(r.html).toContain('Gerencial &gt; Dashboard Gerencial');
   });
 });

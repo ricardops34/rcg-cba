@@ -36,19 +36,19 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Comercial",
         texto:
-          "Oportunidades da Carteira: a lista dos clientes com chance de compra (compram com regularidade, passaram do intervalo habitual e não foram atendidos), em risco de perda e com comodato sem venda, com última compra, intervalo entre compras e valores. O vendedor vê a carteira dele; a supervisão, a equipe. O resumo por e-mail leva direto à aba certa.",
-      },
-      {
-        tipo: "novidade",
-        modulo: "Administração",
-        texto:
-          "Resumo por e-mail com quatro itens novos: evolução de vendas (gráfico dos últimos 6 meses e projeção do mês), clientes não atendidos com chance de compra pelo histórico, clientes em risco de perda e comodato sem venda. Também mostra quantos clientes foram atendidos no período. Por proteção de dados (LGPD), o e-mail traz só quantidades e valores, nunca nomes ou contatos de clientes; a lista fica no sistema.",
+          "Oportunidades da Carteira: a lista dos clientes com chance de compra (compram com regularidade, passaram do intervalo habitual e não foram atendidos), em risco de perda e com comodato sem venda, com última compra, intervalo entre compras e valores. O vendedor vê a carteira dele; a supervisão, a equipe.",
       },
       {
         tipo: "melhoria",
         modulo: "Administração",
         texto:
-          "Resumo comercial por e-mail com visual novo: logo e cor da empresa, saudação, quatro números em destaque (meta atingida, cobertura, leads atrasados e aprovado no mês) com a situação de cada um, barras de progresso e tabelas da equipe com a situação de cada vendedor. Leads, orçamentos e atendimento mostram a semana e o acumulado do mês lado a lado.",
+          "Resumo comercial por e-mail em formato de resumo: logo e cor da empresa e um quadro por item com o número principal, a situação (em cor e texto) e uma linha de estatística, mais um gráfico das vendas dos últimos 6 meses. Cada quadro diz onde ver o detalhe no sistema. O e-mail não leva links nem dados de clientes (LGPD).",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Itens novos no resumo por e-mail: vendas do mês com projeção, clientes com chance de compra pelo histórico, clientes em risco de perda e comodato sem venda; a cobertura passa a mostrar também quantos clientes foram atendidos.",
       },
       {
         tipo: "melhoria",

@@ -112,3 +112,19 @@ período). API reiniciada no meio não duplica.
   `20261204160000`): Vendedor, Supervisor, Gerente, Diretor e administradores.
   Conferido: testes, migration e SQL na base de dev; a chamada ponta a ponta da
   tela não foi feita (usuários de teste sem aceite dos Termos de Uso).
+
+## Formato final: resumo e estatísticas (03/12, noite)
+
+Decisões do usuário, em sequência: "enviar conteúdo gigante não atende — a ideia
+são resumos, os dados detalhados somente na plataforma"; "no e-mail não vamos
+enviar links"; "resumo e estatísticas — cards, gráficos".
+
+- O e-mail é **uma grade de cartões** (um por item: número principal, situação
+  em cor e texto, uma linha de estatística, barrinha em meta e cobertura) e
+  **um gráfico compacto** de vendas dos últimos 6 meses. Saíram as tabelas por
+  vendedor e as listas.
+- **Nenhum link**: cada cartão diz em texto onde está o detalhe ("Detalhes em
+  Comercial > Dashboard"); vendedor → telas dele, equipe → telas gerenciais.
+  Até o link do rodapé padrão da plataforma é tirado no resumo (os outros
+  e-mails não mudam). Teste garante zero `<a`/`href` e nenhum nome de cliente.
+- Projeção do mês só a partir de 20% do mês.
