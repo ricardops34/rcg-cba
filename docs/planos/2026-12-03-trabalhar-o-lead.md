@@ -176,3 +176,22 @@ numérica de lead (a temperatura da IA continua).
 
 Cada fase (ou bloco grande dela): commit no main, nota em `historico-versoes.ts`,
 conferência visual antes de publicar.
+
+## Conteúdo pronto (pedido de 03/12, commit 4376f783)
+
+"Algumas cadências, etiquetas e visões iniciais para ajudar o uso e o entendimento."
+
+- **Cadências** (por empresa): Prospecção (lead frio) — 5 passos em 20 dias;
+  Lead quente (pediu contato) — 4 passos em 7 dias; Reativação (lead parado) —
+  3 passos em 10 dias.
+- **Etiquetas** (por empresa): Indicação, Grande potencial, Compra de
+  concorrente, Pediu amostra, Rede / várias lojas, Retomar mais tarde.
+- Fonte única: `src/modules/leads/conteudo-inicial-leads.ts`. Entra pela
+  migration `20261204120000_leads_conteudo_inicial` (empresas existentes), pela
+  criação de empresa e, ao subir a API, nas empresas sem a marca
+  `LEAD_CONTEUDO_INICIAL` (as do seed — o seed não pode importar de `src/`).
+  Com a marca, a empresa que excluiu não recebe de novo.
+- **Visões prontas** (na tela, iguais para todos): Para fazer hoje, Atrasados,
+  Sem próximo passo, Funil no Kanban, Quentes em atendimento, Prospecção
+  (Receita) no Kanban; para a supervisão, Fila sem vendedor e Entregues e não
+  assumidos.
