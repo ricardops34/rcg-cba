@@ -1,5 +1,11 @@
 import { ResumoEmailConfigService } from './resumo-email-config.service';
-import { periodoDoResumo } from './resumo-email-montagem.service';
+import { writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import {
+  periodoDoResumo,
+  ResumoEmailMontagemService,
+} from './resumo-email-montagem.service';
 
 const util = (d: string) => {
   const s = new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -204,5 +210,151 @@ describe('Resumo por e-mail — quem recebe', () => {
     const por = Object.fromEntries(d.map((x) => [x.usuarioId, x.publico]));
     expect(por['u-ger']).toBe('supervisor');
     expect(por['u-sup']).toBe('gerente');
+  });
+});
+
+describe('Resumo por e-mail — visual', () => {
+  it('monta saudação, destaques, barras e as colunas semana/mês', async () => {
+    const ok = <T>(v: T) => Promise.resolve(v);
+    const linha = (extra: Record<string, unknown>) => ({
+      vendedorId: 'v1',
+      vendedor: 'RUBENS',
+      ...extra,
+    });
+    const tx = {
+      vendedor: {
+        findMany: () =>
+          ok([{ id: 'v1', nome: 'RUBENS DE MORAES', nomeReduzido: 'RUBENS' }]),
+        findFirst: () => ok({ id: 'v1' }),
+      },
+      lead: {
+        groupBy: () => ok([{ vendedorId: 'v1', _count: { _all: 2 } }]),
+        count: () => ok(0),
+      },
+      leadEvento: { groupBy: () => ok([]) },
+      leadDistribuicao: {
+        groupBy: () => ok([{ paraVendedorId: 'v1', _count: { _all: 3 } }]),
+      },
+      atividade: {
+        groupBy: () => ok([{ vendedorId: 'v1', _count: { _all: 4 } }]),
+      },
+      $queryRaw: () => ok([{ id: 'v1' }]),
+    };
+    const prisma = {
+      withTenant: (_: string, fn: (t: unknown) => unknown) => fn(tx),
+      empresa: {
+        findFirst: () =>
+          ok({
+            nomeFantasia: 'RCG',
+            razaoSocial: 'RCG LTDA',
+            cnpj: '1',
+            alias: null,
+            logoUrl: null,
+          }),
+      },
+    };
+    const objetivos = {
+      dashboard: () =>
+        ok({
+          objetivoValor: 63525,
+          realizadoValor: 6560.32,
+          percRealizado: 10.33,
+          objetivoClientes: 40,
+          clientesPositivados: 11,
+          percBase: 8.8,
+          baseTotal: 125,
+        }),
+    };
+    const resp = (extra: Record<string, unknown>) => ({
+      periodoDias: 7,
+      linhas: [linha(extra)],
+      total: extra,
+    });
+    const acompanhamento = {
+      carteira: () =>
+        ok(
+          resp({
+            clientes: 125,
+            cobertos: 61,
+            pctCobertura: 48.8,
+            comprou: 47,
+            semMovimento: 64,
+          }),
+        ),
+      orcamentos: () =>
+        ok(
+          resp({
+            total: 19,
+            aprovado: 13,
+            valorAprovado: 12044.08,
+            abertos: 6,
+            valorAberto: 7428.9,
+            pctConversao: 68,
+          }),
+        ),
+      atendimento: () =>
+        ok(
+          resp({ conversas: 10, mediaMin: 12, pctRapidas: 80, semResposta: 1 }),
+        ),
+    };
+    const parametros = { obterTexto: () => ok('#0b5394') };
+    const svc = new ResumoEmailMontagemService(
+      prisma as never,
+      objetivos as never,
+      acompanhamento as never,
+      parametros as never,
+    );
+    const r = await svc.montar(
+      'emp',
+      {
+        publico: 'vendedor',
+        usuarioId: 'u1',
+        nome: 'JOAO GABRIEL NISHIDA',
+        email: 'j@x.com',
+        vendedorId: 'v1',
+      },
+      {
+        periodicidade: 'semanal',
+        itens: [
+          'metas',
+          'cobertura',
+          'leads',
+          'orcamentos',
+          'atendimento',
+          'agenda',
+        ],
+      },
+      30,
+      new Date('2026-12-03T11:30:00Z'),
+    );
+    writeFileSync(join(tmpdir(), 'resumo-previa.html'), r.html);
+    const eq = await svc.montar(
+      'emp',
+      {
+        publico: 'supervisor',
+        usuarioId: 'u2',
+        nome: 'GABRIEL',
+        email: 'g@x.com',
+        vendedorId: 'v9',
+      },
+      {
+        periodicidade: 'semanal',
+        itens: ['metas', 'cobertura', 'leads', 'orcamentos'],
+      },
+      30,
+      new Date('2026-12-03T11:30:00Z'),
+    );
+    writeFileSync(join(tmpdir(), 'resumo-equipe.html'), eq.html);
+    expect(eq.assunto).toBe('Resumo comercial da equipe — 26/11 a 02/12/2026');
+    expect(eq.html).toContain('Aprovado mês');
+    expect(r.assunto).toBe('Seu resumo comercial — 26/11 a 02/12/2026');
+    expect(r.html).toContain('Olá, Joao!');
+    expect(r.html).toContain('Resumo semanal');
+    expect(r.html).toContain('#0b5394');
+    expect(r.html).toContain('Meta atingida');
+    expect(r.html).toContain('Aprovado no mês');
+    expect(r.html).toMatch(/>Semana<[\s\S]*>Mês</);
+    expect(r.html).toContain('Atenção');
+    expect(r.html).not.toContain('Não foi possível calcular');
   });
 });

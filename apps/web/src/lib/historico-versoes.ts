@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "Resumo comercial por e-mail com visual novo: logo e cor da empresa, saudação, quatro números em destaque (meta atingida, cobertura, leads atrasados e aprovado no mês) com a situação de cada um, barras de progresso e tabelas da equipe com a situação de cada vendedor. Leads, orçamentos e atendimento mostram a semana e o acumulado do mês lado a lado.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Leads",
         texto:
           "Conteúdo pronto para começar: três cadências (Prospecção de lead frio, Lead quente e Reativação de lead parado) e seis etiquetas (Indicação, Grande potencial, Compra de concorrente, Pediu amostra, Rede / várias lojas, Retomar mais tarde). São da empresa: dá para alterar, inativar ou excluir.",

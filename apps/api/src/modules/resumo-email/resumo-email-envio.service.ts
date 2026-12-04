@@ -174,7 +174,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       );
     try {
       const envio = envioDo(cfg, dest.publico);
-      const { assunto, html } = await this.montagem.montar(
+      const { assunto, html, anexos } = await this.montagem.montar(
         empresaId,
         dest,
         envio,
@@ -186,6 +186,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         teste ? `[Teste] ${assunto}` : assunto,
         html,
         smtp,
+        anexos,
       );
       await marcar(saiu ? 'enviado' : 'sem_smtp');
       return { status: saiu ? ('enviado' as const) : ('sem_smtp' as const) };
@@ -279,13 +280,21 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   ): Promise<ResumoEmailPrevia> {
     const cfg = await this.config.ler(empresaId);
     const dest = await this.destinatario(empresaId, usuarioId, publico);
-    const { assunto, html } = await this.montagem.montar(
+    const { assunto, html, anexos } = await this.montagem.montar(
       empresaId,
       dest,
       envioDo(cfg, publico),
       cfg.coberturaDias,
     );
-    return { assunto, html, destino: dest.email };
+    // Na tela, a imagem embutida do e-mail (cid:) não abre: vira data URI.
+    let previa = html;
+    for (const a of anexos)
+      if (a.cid)
+        previa = previa.replaceAll(
+          `cid:${a.cid}`,
+          `data:${a.mime};base64,${a.conteudo.toString('base64')}`,
+        );
+    return { assunto, html: previa, destino: dest.email };
   }
 
   /** O resumo de uma pessoa, enviado ao e-mail de quem pediu (o administrador). */
