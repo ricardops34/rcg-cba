@@ -49,6 +49,15 @@ orçamento sem perder o que já digitou.
 - O painel de orçamento dentro do atendimento de WhatsApp
   (`comercial/atendimento`) continua como estava: é parte daquela tela.
 
+## Carrinho sempre na barra (decisão do usuário, 2026-12-04)
+
+Para quem tem `orcamentos.cadastrar`, o carrinho fica sempre na topbar.
+
+- Sem orçamento aberto, o clique começa um orçamento novo, de qualquer tela.
+- Com um aberto, o clique minimiza a janela ou a traz de volta.
+- Sem a permissão, o carrinho só aparece com um orçamento aberto (por
+  exemplo, aberto pelo link de um aviso).
+
 ## Falta
 
 - Conferência visual (desktop e celular).

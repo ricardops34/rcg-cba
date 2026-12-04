@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "O carrinho fica sempre no topo da tela para quem pode criar orçamento: clicar nele começa um orçamento novo de qualquer tela. Com um orçamento aberto, ele minimiza e reabre a janela, como antes.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1549",
     notas: [
       {

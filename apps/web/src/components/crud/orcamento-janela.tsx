@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store";
+import { useAuthStore } from "@/stores/auth-store";
 
 const LISTA = "/crm/orcamentos";
 /** /crm/orcamentos/novo e /crm/orcamentos/<id> — as rotas que só abrem a janela. */
@@ -152,9 +153,13 @@ export function OrcamentoJanela() {
 }
 
 /**
- * O carrinho na topbar, ao lado do assistente e do WhatsApp: só aparece com um
- * orçamento aberto. Clicar recolhe a janela quando ela está à vista e a traz
- * de volta quando está minimizada.
+ * O carrinho na topbar, ao lado do assistente e do WhatsApp.
+ *
+ * Fica sempre na barra para quem pode cadastrar orçamento (pedido de
+ * 2026-12-04): sem orçamento aberto, o clique começa um novo, de qualquer
+ * tela. Com um aberto, recolhe a janela quando ela está à vista e a traz de
+ * volta quando está minimizada. Sem a permissão, só aparece com um orçamento
+ * aberto (aberto pelo link de um aviso, por exemplo).
  */
 export function OrcamentoCarrinhoTopbar() {
   const aberto = useOrcamentoJanelaStore((s) => s.alvo !== null);
@@ -162,20 +167,30 @@ export function OrcamentoCarrinhoTopbar() {
   const itens = useOrcamentoJanelaStore((s) => s.itens);
   const alterado = useOrcamentoJanelaStore((s) => s.alterado);
   const setMinimizada = useOrcamentoJanelaStore((s) => s.setMinimizada);
-  if (!aberto) return null;
+  const abrir = useOrcamentoJanelaStore((s) => s.abrir);
+  const podeCriar = useAuthStore((s) => s.hasPermission)("orcamentos", "cadastrar");
+  if (!aberto && !podeCriar) return null;
 
-  const rotulo = minimizada ? "Voltar ao orçamento" : "Minimizar orçamento";
-  const detalhe = `${itens} ${itens === 1 ? "item" : "itens"}${alterado ? " · não salvo" : ""}`;
+  const rotulo = !aberto
+    ? "Novo orçamento"
+    : minimizada
+      ? "Voltar ao orçamento"
+      : "Minimizar orçamento";
+  const detalhe = aberto
+    ? `${itens} ${itens === 1 ? "item" : "itens"}${alterado ? " · não salvo" : ""}`
+    : null;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
-          className={`relative ${minimizada ? "" : "bg-muted"}`}
-          aria-pressed={!minimizada}
-          aria-label={`${rotulo} (${detalhe})`}
-          onClick={() => setMinimizada(!minimizada)}
+          className={`relative ${aberto && !minimizada ? "bg-muted" : ""}`}
+          aria-pressed={aberto ? !minimizada : undefined}
+          aria-label={detalhe ? `${rotulo} (${detalhe})` : rotulo}
+          onClick={() =>
+            aberto ? setMinimizada(!minimizada) : abrir({ modo: "novo" })
+          }
         >
           <ShoppingCart className="size-4.5" />
           {itens > 0 ? (
@@ -192,7 +207,7 @@ export function OrcamentoCarrinhoTopbar() {
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        {rotulo} — {detalhe}
+        {detalhe ? `${rotulo} — ${detalhe}` : rotulo}
       </TooltipContent>
     </Tooltip>
   );
