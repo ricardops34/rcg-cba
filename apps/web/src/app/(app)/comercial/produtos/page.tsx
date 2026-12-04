@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { Categoria, Produto } from "@plataforma/contracts";
 import { useResourceList } from "@/hooks/use-resource";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, assetUrl } from "@/lib/api-client";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ProdutoSheet } from "@/components/comercial/produto-detalhe";
-import { FileText, Images } from "lucide-react";
+import { FileText, ImageIcon, Images } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
 
 type ProdutoRow = Produto & {
@@ -79,6 +79,11 @@ export default function ProdutosPage() {
   };
 
   const columns: ColumnDef<ProdutoRow>[] = [
+    {
+      header: "Foto",
+      className: "w-14",
+      cell: (p) => <MiniaturaProduto produto={p} />,
+    },
     {
       header: "Código",
       sortKey: "codigoErp",
@@ -201,6 +206,24 @@ export default function ProdutosPage() {
           setPage(1);
         }}
         onRowClick={(p) => setProdutoId(p.id)}
+        // No celular, cartão com a foto à esquerda — a tabela não cabe.
+        mobileCard={(p) => (
+          <div className="flex items-start gap-3">
+            <MiniaturaProduto produto={p} tamanho="size-16" />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="text-sm font-medium break-words">
+                <span className="font-mono text-xs text-muted-foreground">{p.codigoErp}</span>{" "}
+                {p.descricao}
+              </p>
+              {p.marca && <p className="text-xs text-muted-foreground">{p.marca}</p>}
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{p.categoria?.descricao ?? "Sem categoria"}</span>
+                <span>· Und.: {p.unidade || "—"}</span>
+                <StatusDot active={p.ativo} />
+              </p>
+            </div>
+          </div>
+        )}
         emptyMessage="Nenhum produto cadastrado."
         sortBy={sortBy}
         sortOrder={sortOrder}
@@ -217,6 +240,41 @@ export default function ProdutosPage() {
           if (!aberto) setProdutoId(null);
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * A foto principal do produto, pequena, no início da linha (pedido de
+ * 2026-12-04). As fotos são padronizadas no envio (quadrado de 1200 px, fundo
+ * branco — lib/padronizar-foto.ts), então o quadro quadrado não corta nem
+ * deforma. Sem foto, um ícone no lugar para a coluna não ficar torta.
+ */
+function MiniaturaProduto({
+  produto,
+  tamanho = "size-10",
+}: {
+  produto: Produto;
+  tamanho?: string;
+}) {
+  const foto = produto.fotos.find((f) => f.principal) ?? produto.fotos[0];
+  const url = foto ? assetUrl(foto.url) : null;
+  return (
+    <div
+      className={`${tamanho} flex shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white`}
+    >
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-contain"
+        />
+      ) : (
+        <ImageIcon className="size-4 text-muted-foreground/50" aria-hidden />
+      )}
     </div>
   );
 }

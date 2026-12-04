@@ -38,6 +38,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "A busca ao escolher um produto procura só no código e na descrição. Código de barras, marca e códigos do fabricante continuam na busca das telas de Produtos.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
+          "Produtos: a listagem mostra a miniatura da foto principal no início de cada linha. No celular, cada produto vira um cartão com a foto à esquerda.",
+      },
     ],
   },
   {
