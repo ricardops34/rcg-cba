@@ -8,6 +8,7 @@ import { AppSidebar, MobileSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { PlataformaAccessGate } from "@/components/auth/plataforma-access-gate";
 import { AgenteFab } from "@/components/agente/agente-fab";
+import { OrcamentoJanela } from "@/components/crud/orcamento-janela";
 import { ResponsiveRouteGuard } from "@/components/layout/responsive-route-guard";
 import { FaixaInstitucional } from "@/components/layout/faixa-institucional";
 import { AvisoAvaliacao } from "@/components/layout/aviso-avaliacao";
@@ -110,6 +111,8 @@ export default function AppShellLayout({
           {/* Montado uma vez no shell: fica disponível em toda tela do app e não
           existe no login. */}
           <AgenteFab />
+          {/* O orçamento em andamento: sobrevive à navegação e minimiza no carrinho. */}
+          <OrcamentoJanela />
         </div>
       </TourProvider>
     </PlataformaAccessGate>

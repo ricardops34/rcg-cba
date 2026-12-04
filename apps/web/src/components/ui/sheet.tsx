@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useAgenteUiStore } from "@/stores/agente-ui-store"
+import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store"
 
 /**
  * Com a janela flutuante aberta (Bia / atendimento de WhatsApp), a cortina
@@ -20,7 +21,11 @@ function Sheet({
   open,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  const janelaAberta = useAgenteUiStore((s) => s.aberto)
+  // A janela do orçamento conta mesmo minimizada: o carrinho no canto também
+  // precisa continuar clicável com a cortina aberta.
+  const agenteAberto = useAgenteUiStore((s) => s.aberto)
+  const orcamentoAberto = useOrcamentoJanelaStore((s) => s.alvo !== null)
+  const janelaAberta = agenteAberto || orcamentoAberto
   const naoModal = modal === undefined && janelaAberta
   // O Radix só trava a rolagem de fundo em modo modal — de propósito, para
   // não modal. Sem repor isso à mão, uma cortina mais alta que a tela também

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { resolverZod } from "@/lib/resolver-zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,9 +69,7 @@ import {
 } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
+import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -90,7 +87,6 @@ import {
   useHistoricoDesconto,
 } from "@/components/crud/orcamento-historico-desconto";
 import {
-  ArrowLeft,
   CircleCheck,
   Copy,
   FileDown,
@@ -100,8 +96,6 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-
-const LIST_ROUTE = "/crm/orcamentos";
 
 /**
  * Par date<->input do campo Data de retorno, que é datetime-local (a hora vai
@@ -560,9 +554,9 @@ function compararMix(
 }
 
 /**
- * Corpo do formulário de orçamento (cartão + campos) — usado tanto na página
- * cheia (`OrcamentoForm`) quanto na cortina lateral (`OrcamentoSheet`, aberta
- * sobre a cortina dos orçamentos do cliente, na Posição de Cliente).
+ * Corpo do formulário de orçamento (cartão + campos) — usado na janela
+ * flutuante (`OrcamentoJanela`, em components/crud/orcamento-janela.tsx) e no
+ * painel do atendimento de WhatsApp.
  */
 const TEXTO_ADVERTENCIAS = "Pontos de atenção do orçamento: situação do cliente (títulos vencidos, cadastro bloqueado), desconto no limite da regra e situação de estoque (sem saldo, saldo menor que a quantidade pedida ou saldo prestes a zerar). Salvar continua liberado em todos os casos. O desconto igual ou acima do máximo trava a proposta em PDF e a efetivação até haver autorização; o total abaixo do valor mínimo da condição de pagamento trava PDF, envio ao cliente e efetivação até ser corrigido.";
 
@@ -628,6 +622,7 @@ export function OrcamentoFormContent({
   iniciarCopia = false,
   abaInicial,
   onClose,
+  onEstado,
 }: {
   orcamento?: Orcamento;
   /** Pré-seleciona o cliente ao criar (ex.: "Incluir Orçamento" na Posição de Cliente). */
@@ -644,6 +639,12 @@ export function OrcamentoFormContent({
   abaInicial?: string | null;
   /** Chamado ao cancelar ou depois de salvar com sucesso. */
   onClose: () => void;
+  /**
+   * Avisa quantos itens o orçamento tem e se há alteração não salva — é o que
+   * a janela flutuante mostra no carrinho e o que decide perguntar antes de
+   * fechar, trocar de orçamento ou sair do sistema. Precisa ser estável.
+   */
+  onEstado?: (estado: { itens: number; alterado: boolean }) => void;
 }) {
   const { create, update } = useResourceMutations<OrcamentoCreate, OrcamentoUpdate>("orcamentos");
   const queryClient = useQueryClient();
@@ -732,6 +733,24 @@ export function OrcamentoFormContent({
   });
 
   const linhas = useFieldArray({ control: form.control, name: "itens" });
+  // Alteração não salva, para a janela: o que a pessoa digitou ou escolheu
+  // (evento "change"; preenchimento automático não conta) e item incluído ou
+  // removido. Salvar zera os dois.
+  const [alteradoPeloUsuario, setAlteradoPeloUsuario] = useState(false);
+  const [itensAoSalvar, setItensAoSalvar] = useState(linhas.fields.length);
+  useEffect(() => {
+    if (!onEstado) return;
+    const assinatura = form.watch((_valores, info) => {
+      if (info.type === "change") setAlteradoPeloUsuario(true);
+    });
+    return () => assinatura.unsubscribe();
+  }, [form, onEstado]);
+  useEffect(() => {
+    onEstado?.({
+      itens: linhas.fields.length,
+      alterado: alteradoPeloUsuario || linhas.fields.length !== itensAoSalvar,
+    });
+  }, [onEstado, linhas.fields.length, alteradoPeloUsuario, itensAoSalvar]);
   const clienteId = form.watch("clienteId");
   // Orçamento para quem ainda não é cliente: os dados do interessado são
   // digitados aqui mesmo, sem cadastro. Não vai para o ERP nem é efetivado.
@@ -1719,6 +1738,8 @@ export function OrcamentoFormContent({
         : ((await create.mutateAsync(values)) as Orcamento);
       setSalvoNaSessao(salvo);
       setCopiando(false);
+      setAlteradoPeloUsuario(false);
+      setItensAoSalvar(values.itens.length);
       // A data de retorno gera/atualiza uma Atividade de acompanhamento no
       // backend — sem invalidar, a aba Histórico e a Agenda ficariam com o
       // cache anterior.
@@ -3429,55 +3450,19 @@ export function OrcamentoFormContent({
   );
 }
 
-/** Página cheia de cadastro/edição de orçamento. */
-export function OrcamentoForm({ orcamento }: { orcamento?: Orcamento }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const clienteIdPadrao = searchParams.get("clienteId");
-  const leadIdPadrao = searchParams.get("lead");
-  const iniciarCopia = !!orcamento && searchParams.get("copiar") === "1";
-  // Aprovado e vencido não se editam: o título não promete o que a tela recusa.
-  const somenteLeitura =
-    orcamento?.status === "aprovado" || orcamento?.status === "expirado";
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => router.push(LIST_ROUTE)}>
-          <ArrowLeft className="size-4" />
-        </Button>
-        <h1 className="text-xl font-semibold tracking-tight">
-          {!orcamento
-            ? "Novo orçamento"
-            : iniciarCopia
-              ? `Novo orçamento — cópia do Nº ${numeroOrcamento(orcamento)}`
-              : somenteLeitura
-                ? `Orçamento Nº ${numeroOrcamento(orcamento)}`
-                : `Editar orçamento Nº ${numeroOrcamento(orcamento)}`}
-        </h1>
-      </div>
-
-      <OrcamentoFormContent
-        orcamento={orcamento}
-        clienteIdPadrao={clienteIdPadrao}
-        leadIdPadrao={leadIdPadrao}
-        iniciarCopia={iniciarCopia}
-        abaInicial={searchParams.get("aba")}
-        onClose={() => router.push(LIST_ROUTE)}
-      />
-    </div>
-  );
-}
-
 /** O que a cortina de orçamento abre: um novo para o cliente, ou um existente. */
 export type OrcamentoSheetAlvo =
   | { modo: "novo"; clienteId: string }
   | { modo: "editar" | "copiar"; id: string };
 
 /**
- * Formulário de orçamento em cortina lateral — aberto sobre a cortina dos
- * orçamentos do cliente (Posição de Cliente), pra não perder
- * busca/filtro/paginação de quem está consultando a lista.
+ * Abre o orçamento na janela flutuante (`OrcamentoJanela`) a partir das
+ * cortinas da Posição de Cliente.
+ *
+ * Era uma cortina lateral própria; desde 2026-12-04 o orçamento abre sempre na
+ * janela, que se minimiza no carrinho e sobrevive à navegação. A cortina de
+ * quem chamou volta a ficar livre na hora — a lista dos orçamentos do cliente
+ * segue aberta atrás, com busca e filtro.
  */
 export function OrcamentoSheet({
   alvo,
@@ -3486,58 +3471,11 @@ export function OrcamentoSheet({
   alvo: OrcamentoSheetAlvo | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
-  const id = alvo && alvo.modo !== "novo" ? alvo.id : null;
-
-  const orcamentoQuery = useQuery({
-    queryKey: ["orcamentos", id],
-    queryFn: () => apiFetch<Orcamento>(`/orcamentos/${id}`),
-    enabled: !!id,
-  });
-  const orcamento = id ? orcamentoQuery.data : undefined;
-  // Mesmo título da página cheia (OrcamentoForm).
-  const somenteLeitura =
-    orcamento?.status === "aprovado" || orcamento?.status === "expirado";
-  const titulo =
-    !alvo || alvo.modo === "novo"
-      ? "Novo orçamento"
-      : !orcamento
-        ? "Orçamento"
-        : alvo.modo === "copiar"
-          ? `Novo orçamento — cópia do Nº ${numeroOrcamento(orcamento)}`
-          : somenteLeitura
-            ? `Orçamento Nº ${numeroOrcamento(orcamento)}`
-            : `Editar orçamento Nº ${numeroOrcamento(orcamento)}`;
-
-  const handleClose = () => {
+  const abrir = useOrcamentoJanelaStore((s) => s.abrir);
+  useEffect(() => {
+    if (!alvo) return;
+    abrir(alvo.modo === "novo" ? { modo: "novo", clienteId: alvo.clienteId } : alvo);
     onOpenChange(false);
-    void queryClient.invalidateQueries({ queryKey: ["orcamentos"] });
-  };
-
-  return (
-    <Sheet open={!!alvo} onOpenChange={onOpenChange}>
-      <ResizableSheetContent defaultWidth={860}>
-        <SheetHeader>
-          <SheetTitle>{titulo}</SheetTitle>
-        </SheetHeader>
-        <div className="px-4 pb-4">
-          {alvo?.modo === "novo" && (
-            <OrcamentoFormContent key={alvo.clienteId} clienteIdPadrao={alvo.clienteId} onClose={handleClose} />
-          )}
-          {id && orcamentoQuery.isLoading && <Skeleton className="h-96 w-full rounded-xl" />}
-          {id && orcamentoQuery.isError && (
-            <p className="text-sm text-muted-foreground">Orçamento não encontrado.</p>
-          )}
-          {alvo && alvo.modo !== "novo" && orcamento && (
-            <OrcamentoFormContent
-              key={`${alvo.modo}-${orcamento.id}`}
-              orcamento={orcamento}
-              iniciarCopia={alvo.modo === "copiar"}
-              onClose={handleClose}
-            />
-          )}
-        </div>
-      </ResizableSheetContent>
-    </Sheet>
-  );
+  }, [alvo, abrir, onOpenChange]);
+  return null;
 }

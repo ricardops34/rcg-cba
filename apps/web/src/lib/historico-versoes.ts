@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "O orçamento agora abre numa janela que pode ser minimizada no ícone de carrinho, no topo da tela e no canto. Dá para consultar outras telas (estoque, posição do cliente, títulos) no meio do orçamento e voltar com tudo do jeito que estava. O carrinho mostra quantos itens o orçamento tem e um ponto laranja quando há alteração não salva; fechar ou sair do sistema com alteração pendente pede confirmação.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1330",
     notas: [
       {

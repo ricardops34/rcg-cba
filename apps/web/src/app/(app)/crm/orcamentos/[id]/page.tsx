@@ -1,32 +1,26 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import type { Orcamento } from "@plataforma/contracts";
-import { apiFetch } from "@/lib/api-client";
-import { OrcamentoForm } from "@/components/crud/orcamento-form";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useEffect } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store";
+import OrcamentosPage from "../page";
 
+/**
+ * Endereço de um orçamento (sino, agenda, links do assistente): abre o
+ * orçamento na janela flutuante, com a listagem por baixo. `?copiar=1` abre a
+ * cópia; `?aba=` escolhe a aba inicial (o aviso de desconto abre em
+ * "integracao").
+ */
 export default function EditarOrcamentoPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const copiar = searchParams.get("copiar") === "1";
+  const aba = searchParams.get("aba");
+  const abrir = useOrcamentoJanelaStore((s) => s.abrir);
 
-  const { data: orcamento, isLoading, isError } = useQuery({
-    queryKey: ["orcamentos", id],
-    queryFn: () => apiFetch<Orcamento>(`/orcamentos/${id}`),
-  });
+  useEffect(() => {
+    abrir(copiar ? { modo: "copiar", id } : { modo: "editar", id, aba });
+  }, [abrir, id, copiar, aba]);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-96 w-full rounded-xl" />
-      </div>
-    );
-  }
-
-  if (isError || !orcamento) {
-    return <p className="text-sm text-muted-foreground">Orçamento não encontrado.</p>;
-  }
-
-  return <OrcamentoForm orcamento={orcamento} />;
+  return <OrcamentosPage />;
 }

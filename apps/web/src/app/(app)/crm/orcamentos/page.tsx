@@ -2,7 +2,6 @@
 
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Orcamento, SituacaoDesconto, StatusOrcamento } from "@plataforma/contracts";
@@ -16,6 +15,7 @@ import {
   situacaoIntegracaoOrcamento,
 } from "@plataforma/contracts";
 import { useAuthStore } from "@/stores/auth-store";
+import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -145,7 +145,6 @@ function integracaoIndicador(o: Orcamento) {
 }
 
 export default function OrcamentosPage() {
-  const router = useRouter();
   // Filtros que podem vir do link do assistente — ver `useFiltrosUrl`.
   const urlFiltros = useFiltrosUrl();
   const [search, setSearch] = useState(() => urlFiltros.texto("search") ?? "");
@@ -224,12 +223,13 @@ export default function OrcamentosPage() {
   >("orcamentos");
 
   const queryClient = useQueryClient();
-  const abrirEdicao = (o: Orcamento) => router.push(`/crm/orcamentos/${o.id}`);
+  // O orçamento abre na janela flutuante (minimiza no carrinho), sobre a lista.
+  const abrirNaJanela = useOrcamentoJanelaStore((s) => s.abrir);
+  const abrirEdicao = (o: Orcamento) => abrirNaJanela({ modo: "editar", id: o.id });
   // Abre o formulário já em modo cópia: novo orçamento em rascunho, com o
   // cliente e os itens deste. É o caminho para aprovado, vencido e o
   // histórico do ERP, que não se editam.
-  const abrirCopia = (o: Orcamento) =>
-    router.push(`/crm/orcamentos/${o.id}?copiar=1`);
+  const abrirCopia = (o: Orcamento) => abrirNaJanela({ modo: "copiar", id: o.id });
 
   // Aprovar (efetivar) e recusar mudam só o status. É o mesmo PATCH da tela de
   // edição, então valem as mesmas regras do servidor: a trava de desconto
@@ -492,7 +492,7 @@ export default function OrcamentosPage() {
           }}
           onRefresh={() => refetch()}
           isRefreshing={isFetching}
-          onCreate={() => router.push("/crm/orcamentos/novo")}
+          onCreate={() => abrirNaJanela({ modo: "novo" })}
           createLabel="Novo orçamento"
           actions={
             <FiltersPopover active={filtrosAtivos} onClear={limparFiltros}>

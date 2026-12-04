@@ -122,6 +122,10 @@ export function JanelaFlutuante({
   onPronta,
   iconeMinimizada,
   seloMinimizada,
+  classeSelo = "bg-[#00A884]",
+  afastamentoIcone = 0,
+  recolhida: recolhidaControlada,
+  onRecolhidaChange,
   children,
 }: {
   aberto: boolean;
@@ -142,6 +146,19 @@ export function JanelaFlutuante({
   iconeMinimizada?: ReactNode;
   /** Número no botão minimizado (ex.: conversas não lidas); 0 esconde. */
   seloMinimizada?: number;
+  /** Cor do selo do botão minimizado — o verde é o do WhatsApp. */
+  classeSelo?: string;
+  /**
+   * Quanto o botão minimizado fica afastado do canto direito, em px: duas
+   * janelas minimizadas no mesmo canto ficariam uma em cima da outra.
+   */
+  afastamentoIcone?: number;
+  /**
+   * Minimizada controlada de fora — quando um ícone da topbar também recolhe e
+   * reabre a janela. Sem ela, o estado é só da moldura.
+   */
+  recolhida?: boolean;
+  onRecolhidaChange?: (recolhida: boolean) => void;
   children: ReactNode;
 }) {
   const padrao = useMemo<Padrao>(
@@ -156,7 +173,12 @@ export function JanelaFlutuante({
    * e o texto digitado não se perdem.
    * Fechar (X) é outra coisa: some de vez e volta pelo ícone da topbar.
    */
-  const [recolhida, setRecolhida] = useState(false);
+  const [recolhidaInterna, setRecolhidaInterna] = useState(false);
+  const recolhida = recolhidaControlada ?? recolhidaInterna;
+  const setRecolhida = (valor: boolean) => {
+    if (recolhidaControlada === undefined) setRecolhidaInterna(valor);
+    onRecolhidaChange?.(valor);
+  };
   /**
    * Onde o ícone minimizado está, quando o vendedor o arrastou; nulo é o
    * canto inferior direito. Arrastar move; clicar sem arrastar reabre.
@@ -325,16 +347,18 @@ export function JanelaFlutuante({
       onClick={() => {
         if (!arrastouIcone.current) setRecolhida(false);
       }}
-      style={posicaoIcone ? { left: posicaoIcone.x, top: posicaoIcone.y } : undefined}
+      style={
+        posicaoIcone
+          ? { left: posicaoIcone.x, top: posicaoIcone.y }
+          : { right: 16 + afastamentoIcone, bottom: 16 }
+      }
       title={`Reabrir ${rotulo.toLowerCase()} (arraste para mover)`}
       aria-label={`Reabrir ${rotulo.toLowerCase()}`}
-      className={`fixed z-50 flex size-12 touch-none cursor-grab items-center justify-center rounded-full border bg-background shadow-2xl transition-transform hover:scale-105 ${
-        posicaoIcone ? "" : "right-4 bottom-4"
-      }`}
+      className="fixed z-50 flex size-12 touch-none cursor-grab items-center justify-center rounded-full border bg-background shadow-2xl transition-transform hover:scale-105"
     >
       {iconeMinimizada ?? icone}
       {seloMinimizada ? (
-        <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#00A884] px-1 text-[11px] font-semibold text-white">
+        <span className={`absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold text-white ${classeSelo}`}>
           {seloMinimizada > 99 ? "99+" : seloMinimizada}
         </span>
       ) : null}
