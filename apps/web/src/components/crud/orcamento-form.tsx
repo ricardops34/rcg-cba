@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, type FieldErrors } from "react-hook-form";
 import { resolverZod } from "@/lib/resolver-zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   autorizacaoDescontoSituacao,
@@ -91,7 +91,9 @@ import {
   Copy,
   FileDown,
   Info,
+  Loader2,
   Plus,
+  RefreshCw,
   RotateCcw,
   Trash2,
   TriangleAlert,
@@ -1345,6 +1347,32 @@ export function OrcamentoFormContent({
     enabled: !!clienteId && podeVerSugestao,
   });
   const sugestoes = sugestaoQuery.data?.itens ?? [];
+  // "Calcular agora" quando a aba está vazia (04/12/2026): a sugestão vem do
+  // lote, e cliente que ficou fora dele (CNAE novo, lote não rodado) deixava
+  // a aba vazia sem saída para o vendedor. Mesma regra e mesmo endpoint da
+  // aba da Posição de Cliente: quem acessa a Posição (ou tem
+  // sugestao-compra.cadastrar) calcula para um cliente da própria carteira.
+  const podeCalcularSugestao =
+    hasPermission("sugestao-compra", "cadastrar") ||
+    hasPermission("posicao-cliente", "visualizar");
+  const calcularSugestao = useMutation({
+    mutationFn: () =>
+      apiFetch<{ sugestoesGravadas: number; aviso?: string | null }>(
+        `/sugestao-compra/cliente/${clienteId}/gerar`,
+        { method: "POST", body: {} },
+      ),
+    onSuccess: (r) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["sugestao-compra", "calculada", clienteId],
+      });
+      if (r.aviso) toast.info(r.aviso);
+      else if (r.sugestoesGravadas === 0)
+        toast.info("O cálculo não encontrou produto para sugerir a este cliente.");
+      else toast.success(`${r.sugestoesGravadas} sugestão(ões) calculada(s)`);
+    },
+    onError: (e) =>
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível calcular a sugestão"),
+  });
   const termoSugestao = sugestaoBusca.trim().toLowerCase();
   const sugestoesVisiveis = sugestoes
     .filter(
@@ -3024,10 +3052,29 @@ export function OrcamentoFormContent({
                       </p>
                     )}
                     {clienteId && sugestaoQuery.isSuccess && sugestoes.length === 0 && (
-                      <p className="text-sm text-muted-foreground">
-                        Nenhuma sugestão calculada para este cliente. Ela é gerada em Consultas
-                        &gt; Sugestão de compra.
-                      </p>
+                      <div className="space-y-2">
+                        {/* O motivo de verdade (sem CNAE, CPF, ainda não calculada) vem da API. */}
+                        <p className="text-sm text-muted-foreground">
+                          {sugestaoQuery.data?.aviso ??
+                            "Nenhuma sugestão calculada para este cliente ainda."}
+                        </p>
+                        {podeCalcularSugestao && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => calcularSugestao.mutate()}
+                            disabled={calcularSugestao.isPending}
+                          >
+                            {calcularSugestao.isPending ? (
+                              <Loader2 className="size-4 animate-spin" />
+                            ) : (
+                              <RefreshCw className="size-4" />
+                            )}
+                            Calcular agora
+                          </Button>
+                        )}
+                      </div>
                     )}
                     {sugestoes.length > 0 && (
                       <Input

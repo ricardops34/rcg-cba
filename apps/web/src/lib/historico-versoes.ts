@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Orçamentos",
         texto:
+          "Aba Sugestão do orçamento: quando o cliente ainda não tem sugestão calculada, o botão \"Calcular agora\" calcula na hora (como na Posição de Cliente), e a aba diz o motivo quando não há o que sugerir — por exemplo, cliente sem CNAE.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
           "O carrinho fica sempre no topo da tela para quem pode criar orçamento: clicar nele começa um orçamento novo de qualquer tela. Com um orçamento aberto, ele minimiza e reabre a janela, como antes.",
       },
     ],

@@ -19,6 +19,11 @@ vendedor.
 - [ ] Depois de publicar: **recalcular o lote** (Sugestão de compra →
       Calcular), senão nada muda para quem já estava sem sugestão.
 - [ ] D2 e D3: decidir com o resultado do diagnóstico.
+- [x] **2026-12-04:** o usuário relatou a aba Sugestão do orçamento vazia ("Sugestão
+      (0)"). A aba só lê o que o lote gravou. Ela ganhou o "Calcular agora", igual
+      ao da Posição de Cliente (mesmo endpoint e mesma permissão), e passou a mostrar
+      o motivo que a API devolve. O recálculo do lote na produção continua
+      pendente.
 
 ## Por que um cliente com CNAE fica sem sugestão (pelo código)
 
