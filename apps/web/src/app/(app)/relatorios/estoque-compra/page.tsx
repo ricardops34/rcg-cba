@@ -294,7 +294,6 @@ export default function RelatorioEstoqueCompraPage() {
                 : "Carregando..."}
               {isFetching && !isLoading && <Loader2 className="ml-2 inline size-3 animate-spin" />}
             </p>
-            <SeletorColunas colunas={colunas} ocultas={ocultas} alternar={alternar} mostrarTodas={mostrarTodas} />
             {podeExportar && (
               <>
                 <Button variant="outline" className="gap-1.5" disabled={!data?.linhas.length} onClick={() => void exportar("pdf")}>
@@ -321,6 +320,9 @@ export default function RelatorioEstoqueCompraPage() {
               setOrdem({ coluna: coluna as keyof RelatorioEstoqueCompraLinha, sentido })
             }
             emptyMessage="Nenhum produto para o período e os filtros."
+            seletorColunas={
+              <SeletorColunas colunas={colunas} ocultas={ocultas} alternar={alternar} mostrarTodas={mostrarTodas} />
+            }
           />
         </div>
       )}

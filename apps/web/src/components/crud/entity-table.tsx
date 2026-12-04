@@ -118,6 +118,11 @@ interface EntityTableProps<T> {
    */
   storageKey?: string;
   /**
+   * Seletor de colunas de fora, no mesmo canto da engrenagem — os relatórios
+   * usam o deles, cuja escolha vale também para o PDF e o Excel.
+   */
+  seletorColunas?: React.ReactNode;
+  /**
    * Seleção para ação em lote: com as duas props, a tabela ganha uma coluna
    * de checkbox (o do cabeçalho marca/desmarca a página). As chaves são as de
    * `rowKey` e sobrevivem à troca de página — quem chama decide quando limpar.
@@ -156,6 +161,7 @@ export function EntityTable<T>({
   sortOrder = "asc",
   onSortChange,
   storageKey,
+  seletorColunas,
   selectedKeys,
   onSelectedKeysChange,
   rowSelectionBlocked,
@@ -205,13 +211,14 @@ export function EntityTable<T>({
 
   return (
     <div data-tour="crud-lista" className="overflow-hidden rounded-xl border border-border/70 bg-card">
-      {seletorAtivo && (
+      {(seletorAtivo || seletorColunas) && (
         <div
           className={cn(
             "flex items-center justify-end border-b border-border/60 px-2 py-1",
             usaCartoes && "max-md:hidden",
           )}
         >
+          {seletorColunas ?? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Escolher colunas visíveis">
@@ -236,6 +243,7 @@ export function EntityTable<T>({
               })}
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
       )}
       {usaCartoes && (

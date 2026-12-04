@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Relatórios",
+        texto:
+          "A escolha de colunas dos relatórios agora fica na engrenagem do canto da tabela, como nas listagens. Vendas por vendedor também ganhou a escolha de colunas. As colunas escolhidas valem para a tela, o PDF e o Excel.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1646",
     notas: [
       {

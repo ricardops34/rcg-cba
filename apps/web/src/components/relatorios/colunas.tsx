@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Columns3 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,14 +67,23 @@ export function SeletorColunas<T>({
 }) {
   return (
     <DropdownMenu>
+      {/* Mesmo botão das listagens (engrenagem no canto da tabela) —
+          pedido de 2026-12-04; um ponto indica coluna escondida. */}
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-1.5">
-          <Columns3 className="size-4" />
-          Colunas
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="relative"
+          aria-label={
+            ocultas.length > 0
+              ? `Escolher colunas (${colunas.length - ocultas.length} de ${colunas.length} visíveis)`
+              : "Escolher colunas"
+          }
+          title="Colunas na tela, no PDF e no Excel"
+        >
+          <Settings2 className="size-4" />
           {ocultas.length > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {colunas.length - ocultas.length}/{colunas.length}
-            </span>
+            <span className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-primary" aria-hidden />
           )}
         </Button>
       </DropdownMenuTrigger>

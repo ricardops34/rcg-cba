@@ -159,7 +159,6 @@ export function RelatorioPaginado<T>({
                 </span>
               ))}
         </div>
-        <SeletorColunas colunas={colunas} ocultas={ocultas} alternar={alternar} mostrarTodas={mostrarTodas} />
         {podeExportar && (
           <>
             <Button
@@ -210,6 +209,9 @@ export function RelatorioPaginado<T>({
           setPage(1);
         }}
         emptyMessage="Nada encontrado para o período e os filtros."
+        seletorColunas={
+          <SeletorColunas colunas={colunas} ocultas={ocultas} alternar={alternar} mostrarTodas={mostrarTodas} />
+        }
       />
     </div>
   );

@@ -30,6 +30,7 @@ import {
   rotuloOpcao,
   type FiltroAtivo,
 } from "@/components/relatorios/filtros-selecao";
+import { SeletorColunas, useColunasEscolhidas } from "@/components/relatorios/colunas";
 import {
   ehNumerica,
   exportarRelatorioExcel,
@@ -310,6 +311,9 @@ export function VendasPorVendedorGrid() {
     );
     return base;
   }, [data?.meses]);
+  // Seletor de colunas, como nos outros relatórios (04/12/2026): a escolha
+  // vale para a tela, o PDF e o Excel. Os meses entram pela chave "AAAA-MM".
+  const { visiveis, ocultas, alternar, mostrarTodas } = useColunasEscolhidas("vendas-por-vendedor", colunas);
 
   const filtrosTexto = consulta
     ? descreverFiltros({ inicio: String(consulta.inicio), fim: String(consulta.fim), rotulo: "Emissão" }, filtrosGerados)
@@ -322,7 +326,7 @@ export function VendasPorVendedorGrid() {
       logoUrl: empresaAtiva?.logoUrl,
       usuarioNome,
       filtros: filtrosTexto,
-      colunas,
+      colunas: visiveis,
       // Com os subtotais por vendedor e o total geral — o arquivo sai igual à tela.
       linhas: comTotais,
       // Excel: subtotal e total em negrito, e uma linha vazia depois de cada subtotal.
@@ -419,11 +423,14 @@ export function VendasPorVendedorGrid() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+            <div className="flex items-center justify-end border-b border-border/60 px-2 py-1">
+              <SeletorColunas colunas={colunas} ocultas={ocultas} alternar={alternar} mostrarTodas={mostrarTodas} />
+            </div>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    {colunas.map((c) => (
+                    {visiveis.map((c) => (
                       <TableHead key={c.campo} className={ehNumerica(c.formato) ? "text-right whitespace-nowrap" : undefined}>
                         <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{c.titulo}</span>
                       </TableHead>
@@ -434,7 +441,7 @@ export function VendasPorVendedorGrid() {
                   {isLoading &&
                     Array.from({ length: 6 }).map((_, i) => (
                       <TableRow key={i}>
-                        {colunas.map((c) => (
+                        {visiveis.map((c) => (
                           <TableCell key={c.campo} className={ehNumerica(c.formato) ? "text-right whitespace-nowrap" : undefined}>
                             <Skeleton className="h-4 w-full max-w-36" />
                           </TableCell>
@@ -444,7 +451,7 @@ export function VendasPorVendedorGrid() {
 
                   {!isLoading && comTotais.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={colunas.length} className="h-40 text-center text-muted-foreground">
+                      <TableCell colSpan={visiveis.length} className="h-40 text-center text-muted-foreground">
                         <div className="flex flex-col items-center gap-2">
                           {error ? (
                             <>
@@ -473,7 +480,7 @@ export function VendasPorVendedorGrid() {
                           l.tipo === "total" && "bg-muted font-semibold border-t-2",
                         )}
                       >
-                        {colunas.map((c) => (
+                        {visiveis.map((c) => (
                           <TableCell key={c.campo} className={ehNumerica(c.formato) ? "text-right whitespace-nowrap" : undefined}>
                             {formatar(c.valor(l), c.formato)}
                           </TableCell>
