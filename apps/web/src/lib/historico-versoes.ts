@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Leads",
+        texto:
+          "Conteúdo pronto para começar: três cadências (Prospecção de lead frio, Lead quente e Reativação de lead parado) e seis etiquetas (Indicação, Grande potencial, Compra de concorrente, Pediu amostra, Rede / várias lojas, Retomar mais tarde). São da empresa: dá para alterar, inativar ou excluir.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Leads",
+        texto:
+          "Visões prontas no botão Visões: Para fazer hoje, Atrasados, Sem próximo passo, Funil no Kanban, Quentes em atendimento e Prospecção no Kanban; para a supervisão, também Fila sem vendedor e Entregues e não assumidos.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.03-1602",
     notas: [
       {

@@ -7,6 +7,7 @@ import { LeadsOrganizacaoService } from './leads-organizacao.service';
 import { LeadsCadenciasService } from './leads-cadencias.service';
 import { LeadsAvisosService } from './leads-avisos.service';
 import { LeadsRelatoriosService } from './leads-relatorios.service';
+import { LeadsConteudoInicialService } from './leads-conteudo-inicial.service';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { ProspeccaoService } from './prospeccao.service';
 import { GeocodificacaoModule } from '../geocodificacao/geocodificacao.module';
@@ -37,6 +38,7 @@ import { ReceitaBaseModule } from '../receita-base/receita-base.module';
     LeadsCadenciasService,
     LeadsAvisosService,
     LeadsRelatoriosService,
+    LeadsConteudoInicialService,
   ],
 })
 export class LeadsModule {}

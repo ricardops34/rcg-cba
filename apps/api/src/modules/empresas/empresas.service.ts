@@ -1,6 +1,7 @@
 import { sanitizarTermos } from '../../common/html/sanitizar-termos';
 import { existsSync, unlink } from 'node:fs';
 import { garantirVagaDeEmpresa } from '../../common/empresa/limite-empresas';
+import { criarConteudoInicialLeads } from '../leads/conteudo-inicial-leads';
 import { validarDocumentoEmpresa } from '../../common/empresa/documento-empresa';
 import { basename, join } from 'node:path';
 import {
@@ -182,7 +183,7 @@ export class EmpresasService {
       });
       if (!existe) throw new NotFoundException('Grupo econômico não encontrado');
     }
-    return this.prisma.empresa.create({
+    const empresa = await this.prisma.empresa.create({
       data: {
         ...(this.limpar(dados) as object),
         grupoEconomico: grupoEconomicoId
@@ -192,6 +193,9 @@ export class EmpresasService {
         updatedBy: userId,
       } as never,
     });
+    // Cadências e etiquetas de lead prontas (03/12/2026).
+    await this.prisma.withTenant(empresa.id, (tx) => criarConteudoInicialLeads(tx, empresa.id));
+    return empresa;
   }
 
   async createDoAtor(input: EmpresaCreate, user: AtorEmpresa) {
@@ -218,6 +222,8 @@ export class EmpresasService {
       await tx.$executeRaw`SELECT set_config('app.current_empresa_id', ${empresa.id}, true)`;
       // Só o acesso: o perfil é do usuário (quem cria já administra o grupo).
       await tx.usuarioEmpresa.create({ data: { empresaId: empresa.id, usuarioId: user.id, createdBy: user.id, updatedBy: user.id } });
+      // Cadências e etiquetas de lead prontas (03/12/2026).
+      await criarConteudoInicialLeads(tx, empresa.id);
       return empresa;
     });
   }

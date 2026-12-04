@@ -112,6 +112,62 @@ const COR_TEMPERATURA: Record<LeadTemperatura, string> = {
   frio: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
 };
 
+/**
+ * Visões prontas (pedido do usuário, 03/12/2026: "visões iniciais para ajudar
+ * o uso e o entendimento"): iguais para todos, mostram como os filtros se
+ * combinam. Filtro omitido volta ao padrão ao aplicar. `supervisao`: só para
+ * quem distribui (a fila e o "não assumido" são o trabalho dela).
+ */
+const VISOES_PRONTAS: {
+  nome: string;
+  descricao: string;
+  supervisao?: boolean;
+  filtros: LeadVisao["filtros"];
+}[] = [
+  {
+    nome: "Para fazer hoje",
+    descricao: "Próximo passo marcado para hoje",
+    filtros: { situacao: "todas", proximoPasso: "hoje" },
+  },
+  {
+    nome: "Atrasados",
+    descricao: "O próximo passo já venceu",
+    filtros: { situacao: "todas", proximoPasso: "atrasado" },
+  },
+  {
+    nome: "Sem próximo passo",
+    descricao: "Leads abertos sem nada marcado — o que esfria primeiro",
+    filtros: { situacao: "todas", proximoPasso: "sem" },
+  },
+  {
+    nome: "Funil no Kanban",
+    descricao: "Abertos por etapa, para arrastar entre as colunas",
+    filtros: { visao: "kanban" },
+  },
+  {
+    nome: "Quentes em atendimento",
+    descricao: "Prontos para comprar e já com vendedor",
+    filtros: { situacao: "em_atendimento", temperatura: "quente" },
+  },
+  {
+    nome: "Prospecção (Receita) no Kanban",
+    descricao: "Empresas coletadas na Receita, por etapa",
+    filtros: { visao: "kanban", origem: "receita" },
+  },
+  {
+    nome: "Fila sem vendedor",
+    descricao: "Novos esperando ser entregues",
+    supervisao: true,
+    filtros: { situacao: "novo", vendedor: "fila" },
+  },
+  {
+    nome: "Entregues e não assumidos",
+    descricao: "O vendedor recebeu e ainda não clicou em Assumir",
+    supervisao: true,
+    filtros: { situacao: "em_atendimento", assumido: "nao" },
+  },
+];
+
 const SITUACOES: { valor: LeadSituacao | null; rotulo: string }[] = [
   // "Novos" é o padrão da tela: a fila do que ainda não foi decidido é o
   // trabalho; o resto é consulta.
@@ -404,7 +460,22 @@ export default function LeadsPage() {
                   Visões
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-72 space-y-2 p-2" align="end">
+              <PopoverContent className="w-80 space-y-2 p-2" align="end">
+                <p className="px-2 pt-1 text-xs font-medium text-muted-foreground">Prontas</p>
+                {VISOES_PRONTAS.filter((v) => !v.supervisao || podeDistribuir).map((v) => (
+                  <button
+                    key={v.nome}
+                    type="button"
+                    className="w-full rounded-md px-2 py-1.5 text-left hover:bg-muted"
+                    onClick={() => aplicarVisao(v.filtros)}
+                  >
+                    <span className="block text-sm">{v.nome}</span>
+                    <span className="block text-xs text-muted-foreground">{v.descricao}</span>
+                  </button>
+                ))}
+                <p className="border-t px-2 pt-2 text-xs font-medium text-muted-foreground">
+                  Minhas
+                </p>
                 {(visoesQuery.data ?? []).map((v) => (
                   <div key={v.id} className="flex items-center gap-1">
                     <Button
