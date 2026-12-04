@@ -54,6 +54,26 @@ export class OportunidadesCarteiraService {
     if (q.tipo === 'comodato') {
       const r = await this.acompanhamento.comodato(empresaId, user);
       const hoje = Date.now();
+      // Código, razão social e município do cadastro: o detalhe do comodato
+      // só traz o nome — e a lista segue o padrão da Posição de Cliente
+      // (Código + Razão Social, 04/12/2026).
+      const ids = (r.detalhe ?? []).map((d) => String(d.clienteId));
+      const cadastro = new Map(
+        (
+          await this.prisma.withTenant(empresaId, (tx) =>
+            tx.cliente.findMany({
+              where: { empresaId, id: { in: ids } },
+              select: {
+                id: true,
+                razaoSocial: true,
+                codigoErp: true,
+                municipio: true,
+                uf: true,
+              },
+            }),
+          )
+        ).map((c) => [c.id, c]),
+      );
       return {
         tipo: 'comodato',
         janelaDias: r.periodoDias,
@@ -69,10 +89,12 @@ export class OportunidadesCarteiraService {
           )
           .map((d) => ({
             clienteId: String(d.clienteId),
-            nome: String(d.cliente),
-            codigoErp: null,
-            municipio: null,
-            uf: null,
+            nome:
+              cadastro.get(String(d.clienteId))?.razaoSocial ??
+              String(d.cliente),
+            codigoErp: cadastro.get(String(d.clienteId))?.codigoErp ?? null,
+            municipio: cadastro.get(String(d.clienteId))?.municipio ?? null,
+            uf: cadastro.get(String(d.clienteId))?.uf ?? null,
             vendedorNome: d.vendedor ? String(d.vendedor) : null,
             ultimaCompra: d.ultimaCompra ? String(d.ultimaCompra) : null,
             diasSemComprar: d.ultimaCompra
@@ -137,7 +159,8 @@ export class OportunidadesCarteiraService {
           const c = porId.get(h.clienteId);
           return {
             clienteId: h.clienteId,
-            nome: c?.nomeFantasia || c?.razaoSocial || 'Cliente',
+            // Razão social, como na Posição de Cliente (04/12/2026).
+            nome: c?.razaoSocial || c?.nomeFantasia || 'Cliente',
             codigoErp: c?.codigoErp ?? null,
             municipio: c?.municipio ?? null,
             uf: c?.uf ?? null,

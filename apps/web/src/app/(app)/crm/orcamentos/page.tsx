@@ -398,14 +398,23 @@ export default function OrcamentosPage() {
       cell: (o) => <span className="font-mono text-xs">{numeroOrcamento(o)}</span>,
     },
     {
-      header: "Cliente",
+      // Código + Razão Social, no padrão da Posição de Cliente (04/12/2026);
+      // o endereço embaixo é o dado próprio desta tela (clientes de mesmo nome).
+      header: "Código",
       cell: (o) => (
-        <div className="text-xs">
-          <span>
-            {o.cliente ? o.cliente.nomeFantasia || o.cliente.razaoSocial : `${o.prospectNome ?? ""} (não cliente)`}
+        <span className="font-mono text-xs">{o.cliente?.codigoErp || "—"}</span>
+      ),
+    },
+    {
+      header: "Razão Social",
+      className: "whitespace-normal",
+      cell: (o) => (
+        <div>
+          <span className="block max-w-72 font-medium">
+            {o.cliente ? o.cliente.razaoSocial : `${o.prospectNome ?? ""} (não cliente)`}
           </span>
           {enderecoCliente(o) ? (
-            <span className="block text-muted-foreground">{enderecoCliente(o)}</span>
+            <span className="block text-xs text-muted-foreground">{enderecoCliente(o)}</span>
           ) : null}
         </div>
       ),

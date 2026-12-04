@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
+          "Listagem de orçamentos e Oportunidades da Carteira mostram o cliente como na Posição de Cliente: colunas Código e Razão Social. O orçamento mantém o endereço embaixo do nome, e a aba Comodato sem venda ganhou o município.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1703",
     notas: [
       {

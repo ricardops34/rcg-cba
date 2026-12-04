@@ -21,6 +21,7 @@ export type OportunidadesCarteiraQuery = z.infer<typeof oportunidadesCarteiraQue
 
 export interface OportunidadeCliente {
   clienteId: string;
+  /** Razão social do cadastro (padrão da Posição de Cliente). */
   nome: string;
   codigoErp: string | null;
   municipio: string | null;

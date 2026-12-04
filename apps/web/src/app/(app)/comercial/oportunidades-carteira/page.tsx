@@ -151,7 +151,9 @@ export default function OportunidadesCarteiraPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Cliente</TableHead>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Razão Social</TableHead>
+                  <TableHead>Município</TableHead>
                   <TableHead>Vendedor</TableHead>
                   <TableHead>Última compra</TableHead>
                   <TableHead className="text-right">Dias sem comprar</TableHead>
@@ -161,13 +163,17 @@ export default function OportunidadesCarteiraPage() {
               <TableBody>
                 {r.clientes.map((c) => (
                   <TableRow key={c.clienteId}>
-                    <TableCell>
+                    <TableCell className="font-mono text-xs">{c.codigoErp || "—"}</TableCell>
+                    <TableCell className="whitespace-normal">
                       <Link
-                        className="font-medium hover:underline"
+                        className="block max-w-72 font-medium hover:underline"
                         href={`/cadastros/clientes/${c.clienteId}`}
                       >
                         {c.nome}
                       </Link>
+                    </TableCell>
+                    <TableCell>
+                      {c.municipio ? `${c.municipio}${c.uf ? ` - ${c.uf}` : ""}` : "—"}
                     </TableCell>
                     <TableCell>{c.vendedorNome ?? "—"}</TableCell>
                     <TableCell>{data(c.ultimaCompra)}</TableCell>
@@ -188,7 +194,8 @@ export default function OportunidadesCarteiraPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Cliente</TableHead>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Razão Social</TableHead>
                   <TableHead>Município</TableHead>
                   <TableHead>Vendedor</TableHead>
                   <TableHead>Última compra</TableHead>
@@ -202,16 +209,14 @@ export default function OportunidadesCarteiraPage() {
               <TableBody>
                 {r.clientes.map((c) => (
                   <TableRow key={c.clienteId}>
-                    <TableCell>
+                    <TableCell className="font-mono text-xs">{c.codigoErp || "—"}</TableCell>
+                    <TableCell className="whitespace-normal">
                       <Link
-                        className="font-medium hover:underline"
+                        className="block max-w-72 font-medium hover:underline"
                         href={`/cadastros/clientes/${c.clienteId}`}
                       >
                         {c.nome}
                       </Link>
-                      {c.codigoErp && (
-                        <span className="ml-1 text-xs text-muted-foreground">{c.codigoErp}</span>
-                      )}
                     </TableCell>
                     <TableCell>
                       {c.municipio ? `${c.municipio}${c.uf ? ` - ${c.uf}` : ""}` : "—"}

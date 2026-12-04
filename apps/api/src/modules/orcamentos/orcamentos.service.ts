@@ -127,6 +127,8 @@ const CLIENTE_SELECT = {
     id: true,
     razaoSocial: true,
     nomeFantasia: true,
+    // Código na listagem, como na Posição de Cliente (04/12/2026).
+    codigoErp: true,
     chave: true,
     endereco: true,
     bairro: true,

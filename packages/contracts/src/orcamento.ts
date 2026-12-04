@@ -356,6 +356,8 @@ export const orcamentoSchema = z.object({
       id: z.string().uuid(),
       razaoSocial: z.string(),
       nomeFantasia: z.string().nullable(),
+      /** Código do cliente (o de origem, mostrado na tela). */
+      codigoErp: z.string().nullable().optional(),
       /** Chave do ERP; nula enquanto o cliente cadastrado na plataforma não chegou lá. */
       chave: z.string().nullable().optional(),
       /** Endereço: na listagem, diferencia clientes de mesmo nome. */
