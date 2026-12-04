@@ -158,35 +158,40 @@ export class ProdutosService {
                     mode: 'insensitive' as const,
                   },
                 },
-                {
-                  marca: {
-                    contains: query.search,
-                    mode: 'insensitive' as const,
-                  },
-                },
-                {
-                  categoria: {
-                    descricao: {
-                      contains: query.search,
-                      mode: 'insensitive' as const,
-                    },
-                  },
-                },
-                {
-                  codigoBarras: {
-                    contains: query.search,
-                    mode: 'insensitive' as const,
-                  },
-                },
-                // Códigos de fora: fornecedor (B1_XFOR) e fabricante (B1_XCOD).
-                ...(['codigoFabricante', 'codigoNoFabricante'] as const).map(
-                  (campo) => ({
-                    [campo]: {
-                      contains: query.search,
-                      mode: 'insensitive' as const,
-                    },
-                  }),
-                ),
+                // Seletor de produto: só código e descrição (buscaCodigoDescricao).
+                ...(query.buscaCodigoDescricao
+                  ? []
+                  : [
+                      {
+                        marca: {
+                          contains: query.search,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        categoria: {
+                          descricao: {
+                            contains: query.search,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      },
+                      {
+                        codigoBarras: {
+                          contains: query.search,
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      // Códigos de fora: fornecedor (B1_XFOR) e fabricante (B1_XCOD).
+                      ...(
+                        ['codigoFabricante', 'codigoNoFabricante'] as const
+                      ).map((campo) => ({
+                        [campo]: {
+                          contains: query.search,
+                          mode: 'insensitive' as const,
+                        },
+                      })),
+                    ]),
               ],
             }
           : {}),

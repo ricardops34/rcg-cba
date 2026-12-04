@@ -60,6 +60,8 @@ export function ProdutoCombobox({
         query: {
           pageSize: 50,
           search: search || undefined,
+          // Só código e descrição: é o que a linha mostra (04/12/2026).
+          buscaCodigoDescricao: true,
           ativo: true,
           ...(mostrarSaldo ? { comSaldo: true } : {}),
           ...(apenasCategoriaAtiva ? { categoriaAtiva: true } : {}),
@@ -91,7 +93,7 @@ export function ProdutoCombobox({
   const opcoes: Array<Produto & { saldoEstoque?: number }> =
     !search && !exigirPreco && value && selecionadoQuery.data && !opcoesBusca.some((p) => p.id === value)
       ? [selecionadoQuery.data, ...opcoesBusca]
-      : ordenarPelaBusca(opcoesBusca, search);
+      : opcoesBusca;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -137,12 +139,6 @@ export function ProdutoCombobox({
                 />
                 <span className="min-w-0 break-words whitespace-normal">
                   {p.codigoErp} — {p.descricao}
-                  {(() => {
-                    const motivo = motivoDaBusca(p, search);
-                    return motivo ? (
-                      <span className="block text-xs text-muted-foreground">{motivo}</span>
-                    ) : null;
-                  })()}
                   {mostrarSaldo && p.saldoEstoque != null && (
                     <span
                       className={cn(
@@ -163,36 +159,3 @@ export function ProdutoCombobox({
   );
 }
 
-/**
- * A busca do servidor também acha o produto pelo código de barras, marca e
- * pelos códigos do fornecedor e do fabricante (B1_XFOR, B1_XCOD). A lista só
- * mostra código e descrição, então um "366" que só existe no código do
- * fabricante parecia resultado errado (relato de 2026-12-04). Quando o termo
- * não está no código nem na descrição, a linha diz onde ele foi encontrado.
- */
-function motivoDaBusca(p: Produto, search: string): string | null {
-  const termo = search.trim().toLowerCase();
-  if (!termo) return null;
-  const tem = (v: string | null | undefined) => !!v && v.toLowerCase().includes(termo);
-  if (tem(p.codigoErp) || tem(p.descricao)) return null;
-  const campos: Array<[string, string | null | undefined]> = [
-    ["Cód. fabricante", p.codigoFabricante],
-    ["Cód. no fabricante", p.codigoNoFabricante],
-    ["Cód. de barras", p.codigoBarras],
-    ["Marca", p.marca],
-  ];
-  const achado = campos.find(([, v]) => tem(v));
-  return achado ? `${achado[0]}: ${achado[1]}` : null;
-}
-
-/**
- * Primeiro o que tem o termo no código ou na descrição, depois o que só foi
- * achado em outro campo. Dentro de cada grupo, fica a ordem do servidor.
- */
-function ordenarPelaBusca<T extends Produto>(lista: T[], search: string): T[] {
-  const termo = search.trim().toLowerCase();
-  if (!termo) return lista;
-  const direto = (p: T) =>
-    p.codigoErp.toLowerCase().includes(termo) || p.descricao.toLowerCase().includes(termo);
-  return [...lista.filter(direto), ...lista.filter((p) => !direto(p))];
-}

@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "A busca ao escolher um produto procura só no código e na descrição. Código de barras, marca e códigos do fabricante continuam na busca das telas de Produtos.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1456",
     notas: [
       {

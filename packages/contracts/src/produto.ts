@@ -146,6 +146,13 @@ export const produtoQuerySchema = paginationQuerySchema.extend({
    * entra em orçamento (decisão do usuário, 01/12/2026).
    */
   comPrecoNaTabela: z.string().uuid().optional(),
+  /**
+   * A busca (`search`) olha só código e descrição — sem marca, categoria,
+   * código de barras e códigos do fornecedor/fabricante. É a do seletor de
+   * produto: achar "366" no código do fabricante parecia resultado errado
+   * (decisão do usuário, 04/12/2026). As listagens seguem com a busca larga.
+   */
+  buscaCodigoDescricao: booleanQueryParam,
 });
 export type ProdutoQuery = z.infer<typeof produtoQuerySchema>;
 
