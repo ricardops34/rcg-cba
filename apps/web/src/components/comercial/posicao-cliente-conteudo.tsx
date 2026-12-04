@@ -50,7 +50,8 @@ import {
   usePaginaLocal,
 } from "@/components/comercial/posicao-cliente-ano";
 import { useAtendimentoJanelaStore } from "@/stores/atendimento-janela-store";
-import { ArrowLeft, Loader2, Mail, MessageCircle, MessageSquareText, Search, Wrench } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, Mail, MessageCircle, MessageSquareText, Search, Wrench } from "lucide-react";
+import { ClienteSheet } from "@/components/crud/cliente-form";
 
 const LIST_ROUTE = "/comercial/posicao-cliente";
 
@@ -562,6 +563,10 @@ export function PosicaoClienteConteudo({
   aoAbrirConversa?: (conversaId: string) => void;
 }) {
   const id = clienteId;
+  // O cadastro só para leitura, em cortina por cima da posição (04/12/2026):
+  // de telas como Oportunidades da Carteira se chega à posição, nunca direto
+  // à edição do cliente.
+  const [verCadastro, setVerCadastro] = useState(false);
   const router = useRouter();
   // Liberação de desconto: só quem aprova orçamento vê a aba, e o aviso do
   // sino chega com ?aba=liberacoes.
@@ -977,7 +982,20 @@ export function PosicaoClienteConteudo({
         </h1>
         <StatusDot active={cliente.ativo} />
         {!cliente.ativo && <Badge variant="destructive">Inativo</Badge>}
+        <Button
+          variant="outline"
+          className="ml-auto shrink-0"
+          onClick={() => setVerCadastro(true)}
+        >
+          <Eye className="size-4" />
+          <span className="max-sm:sr-only">Visualizar cliente</span>
+        </Button>
       </div>
+      <ClienteSheet
+        id={verCadastro ? id : null}
+        modo="visualizar"
+        onOpenChange={(aberto) => !aberto && setVerCadastro(false)}
+      />
 
 
       <Tabs

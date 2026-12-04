@@ -100,6 +100,10 @@ e **Novo feriado** no mesmo `CrudHeader`.
   text-xs`, formato de `codigoClienteErp`) e coluna **Razão Social** (`font-medium`).
   Nome fantasia, quando a tela precisar, em coluna própria **Nome Fantasia**.
   Cada tela mantém os dados que só ela tem.
+- **Clicar no cliente** (fora de Cadastros > Clientes) abre a **Posição de
+  Cliente em cortina** (`PosicaoClienteSheet`), nunca o cadastro para edição.
+  O cadastro se vê de dentro da posição, pelo botão **Visualizar cliente**
+  (só leitura). Regra do usuário de 04/12/2026.
 - **Produto:** **Código** (`font-mono text-xs`) e **Descrição**.
 - **Datas:** `dd/mm/aaaa` por `dataCivilBr`. Nunca `toLocaleDateString` em data
   civil (vira o dia anterior no fuso de MT).

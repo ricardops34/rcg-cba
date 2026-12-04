@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +13,7 @@ import {
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
 import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { moeda } from "@/lib/formato";
@@ -55,6 +55,9 @@ export default function OportunidadesCarteiraPage() {
       : "chance",
   );
   const [vendedorIds, setVendedorIds] = useState<string[]>([]);
+  // O cliente abre a posição em cortina, nunca o cadastro para edição
+  // (pedido de 04/12/2026); o cadastro se vê de dentro da posição.
+  const [posicaoId, setPosicaoId] = useState<string | null>(null);
 
   // Mesmo filtro de vendedor das outras telas (docs/padrao-telas.md): busca,
   // vários de uma vez e a quantidade de clientes de cada um.
@@ -140,15 +143,15 @@ export default function OportunidadesCarteiraPage() {
               </TableHeader>
               <TableBody>
                 {r.clientes.map((c) => (
-                  <TableRow key={c.clienteId}>
+                  <TableRow
+                    key={c.clienteId}
+                    className="cursor-pointer"
+                    title="Abrir a posição do cliente"
+                    onClick={() => setPosicaoId(c.clienteId)}
+                  >
                     <TableCell className="font-mono text-xs">{c.codigoErp || "—"}</TableCell>
                     <TableCell className="whitespace-normal">
-                      <Link
-                        className="block max-w-72 font-medium hover:underline"
-                        href={`/cadastros/clientes/${c.clienteId}`}
-                      >
-                        {c.nome}
-                      </Link>
+                      <span className="block max-w-72 font-medium">{c.nome}</span>
                     </TableCell>
                     <TableCell>
                       {c.municipio ? `${c.municipio}${c.uf ? ` - ${c.uf}` : ""}` : "—"}
@@ -186,15 +189,15 @@ export default function OportunidadesCarteiraPage() {
               </TableHeader>
               <TableBody>
                 {r.clientes.map((c) => (
-                  <TableRow key={c.clienteId}>
+                  <TableRow
+                    key={c.clienteId}
+                    className="cursor-pointer"
+                    title="Abrir a posição do cliente"
+                    onClick={() => setPosicaoId(c.clienteId)}
+                  >
                     <TableCell className="font-mono text-xs">{c.codigoErp || "—"}</TableCell>
                     <TableCell className="whitespace-normal">
-                      <Link
-                        className="block max-w-72 font-medium hover:underline"
-                        href={`/cadastros/clientes/${c.clienteId}`}
-                      >
-                        {c.nome}
-                      </Link>
+                      <span className="block max-w-72 font-medium">{c.nome}</span>
                     </TableCell>
                     <TableCell>
                       {c.municipio ? `${c.municipio}${c.uf ? ` - ${c.uf}` : ""}` : "—"}
@@ -221,6 +224,7 @@ export default function OportunidadesCarteiraPage() {
       </Card>
 
       {r?.criterio && <p className="text-xs text-muted-foreground">{r.criterio}</p>}
+      <PosicaoClienteSheet clienteId={posicaoId} onOpenChange={(aberto) => !aberto && setPosicaoId(null)} />
     </div>
   );
 }

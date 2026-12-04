@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Comercial",
         texto:
+          "Clicar no cliente em Oportunidades da Carteira, ou no aviso de duplicado do lead, abre a Posição de Cliente em cortina, e não mais o cadastro para edição. A Posição de Cliente ganhou o botão Visualizar cliente, que mostra o cadastro só para leitura.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
           "Oportunidades da Carteira: o filtro de Vendedor ficou igual ao das outras telas, com busca, vários vendedores de uma vez e a quantidade de clientes de cada um. Em todos os filtros de vendedor, a lista agora segue a ordem alfabética do nome mostrado.",
       },
       {

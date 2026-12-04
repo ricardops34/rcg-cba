@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
 
 /**
  * Organização dos leads (Fase 2 de docs/planos/2026-12-03-trabalhar-o-lead.md):
@@ -527,6 +528,9 @@ export function DuplicadosAviso({
   onAbrirLead: (id: string) => void;
 }) {
   const invalidar = useInvalidarLeads();
+  // O cliente já existente abre a posição em cortina, não o cadastro para
+  // edição (regra de 04/12/2026, docs/padrao-telas.md).
+  const [posicaoId, setPosicaoId] = useState<string | null>(null);
   const dup = useQuery({
     queryKey: ["leads", leadId, "duplicados"],
     queryFn: () => apiFetch<LeadDuplicados>(`/leads/${leadId}/duplicados`),
@@ -552,9 +556,13 @@ export function DuplicadosAviso({
       {d.clientes.map((c) => (
         <p key={c.id} className="text-sm">
           Já é cliente:{" "}
-          <a className="font-medium underline" href={`/cadastros/clientes/${c.id}`}>
+          <button
+            type="button"
+            className="font-medium underline"
+            onClick={() => setPosicaoId(c.id)}
+          >
             {c.nome}
-          </a>
+          </button>
           {c.codigoErp && <span className="text-muted-foreground"> · {c.codigoErp}</span>}
           <span className="text-muted-foreground">
             {" "}
@@ -604,6 +612,7 @@ export function DuplicadosAviso({
           carteira. Fale com a supervisão.
         </p>
       )}
+      <PosicaoClienteSheet clienteId={posicaoId} onOpenChange={(aberto) => !aberto && setPosicaoId(null)} />
     </section>
   );
 }
