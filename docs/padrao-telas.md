@@ -1,0 +1,173 @@
+# Padrão das telas
+
+Pedido do usuário (2026-12-04): o sistema precisa ter um padrão em telas,
+listagens, fontes, legendas, filtros e botões, "para não ter telas soltas que
+parecem de sistemas diferentes".
+
+**Toda tela nova segue este documento.** Tela antiga que for alterada passa a
+segui-lo na parte mexida. Se o padrão precisar mudar, mude este documento e o
+componente compartilhado juntos — nunca só uma tela.
+
+## Decisões do usuário (2026-12-04)
+
+1. **O título fica só na barra do topo.** A barra já mostra título e subtítulo
+   de toda rota, vindos do cadastro de menu. A página não repete o título
+   (`<h1>`) — começa direto pela barra de busca e ações, ou pelo conteúdo.
+2. **Confirmação é o diálogo do sistema.** Nada de `window.confirm`: use
+   `confirmar()` (abaixo).
+3. **A padronização das telas existentes começa pelas listagens**, depois
+   formulários, depois relatórios e consultas. Cada etapa publicada antes da
+   próxima. O andamento fica em
+   [planos/2026-12-04-padrao-visual-telas.md](planos/2026-12-04-padrao-visual-telas.md).
+
+## Componentes de referência
+
+| Para | Use | Onde |
+|---|---|---|
+| Barra da listagem (busca, filtros, Atualizar, Novo) | `CrudHeader` | `components/crud/crud-header.tsx` |
+| Tabela de listagem | `EntityTable` | `components/crud/entity-table.tsx` |
+| Ordenar pelo cabeçalho | `sortKey` na coluna do `EntityTable` | |
+| Escolher colunas (engrenagem) | `storageKey` no `EntityTable` | |
+| Tamanho da página lembrado | `useTamanhoPagina` | `hooks/use-tamanho-pagina.ts` |
+| Filtros da listagem | `FiltersPopover` (botão **Filtros**) | `components/crud/filters-popover.tsx` |
+| Filtro rápido de seleção única | `QuickFilterGroup` / `StatusQuickFilter` | `components/crud/` |
+| Filtros na URL (voltar mantém o filtro) | `useFiltrosUrl` | `hooks/use-filtros-url.ts` |
+| Situação ativo/inativo | `StatusDot` | `components/crud/status-dot.tsx` |
+| Selo de status com cor | `Badge` | `components/ui/badge.tsx` |
+| Relatório paginado | `RelatorioPaginado` + `PainelFiltros` + `SeletorColunas` | `components/relatorios/` |
+| Confirmar ação | `confirmar()` | `components/ui/confirmar.tsx` |
+| Data | `dataCivilBr` | `lib/data.ts` |
+| Dinheiro, número, % | `moeda`, `numero`, `percentual` | `lib/formato.ts` |
+| Código do cliente | `codigoClienteErp` | `lib/codigo-cliente.ts` |
+| Carregando | `Skeleton` | `components/ui/skeleton.tsx` |
+| Aviso de sucesso ou erro | `toast` (sonner) | |
+
+Não crie uma versão local de nenhum destes. Se faltar algo, acrescente ao
+componente compartilhado.
+
+## Estrutura de uma tela
+
+- **Título:** só na barra do topo (cadastro de menu). Nada de `<h1>` na página.
+- **Listagem:** `CrudHeader` em cima e `EntityTable` embaixo. Sem `Card` em
+  volta da tabela; sem segunda barra de ações.
+- **Formulário:** cortina (`Sheet`) ou janela, com o botão principal à direita
+  no rodapé: **Cancelar** (outline) à esquerda dele, **Salvar** (principal).
+- **Detalhe com várias partes:** abas (`Tabs`), não seções empilhadas sem fim.
+- **Relatório:** `PainelFiltros` em cima, resultado embaixo, exportação e
+  engrenagem de colunas no canto da tabela.
+
+## Barra da listagem
+
+Use `CrudHeader`.
+
+- Busca à esquerda; ações agrupadas à direita.
+- Filtros e ações específicas entram na propriedade `actions`, antes de
+  **Atualizar** e da ação principal **Novo**, fornecidas pelo componente.
+- Ações secundárias usam `Button variant="outline"`, no tamanho padrão.
+  A criação usa o botão principal do próprio `CrudHeader`.
+- Não coloque uma ação da listagem em uma segunda barra independente.
+  A quebra de linha em telas estreitas é controlada pelo componente compartilhado.
+- Filtros rápidos (`QuickFilterGroup`) e navegação de período podem ficar
+  abaixo da barra, à esquerda.
+- Ações de geração que exigem parâmetros abrem um diálogo com campos rotulados,
+  validação pelo contrato compartilhado e botões Cancelar/Confirmar. Durante o
+  processamento, impeça envios duplicados. Use os parâmetros enviados na
+  mensagem de sucesso, sem depender de filtros que possam mudar enquanto a
+  requisição roda.
+
+Referência: `/admin/feriados` mantém **Gerar feriados nacionais**, **Atualizar**
+e **Novo feriado** no mesmo `CrudHeader`.
+
+## Filtros
+
+- **Filtros de lista** ficam no botão **Filtros** (`FiltersPopover`), com o
+  ponto indicando filtro ativo e **Limpar filtros** no fim.
+- **Seleção única frequente** (Todos/Ativos/Inativos, períodos curtos) usa
+  `QuickFilterGroup`, à vista.
+- **Relatórios** usam `PainelFiltros`, com os campos sempre visíveis e o
+  resumo dos filtros aplicados.
+- Rótulo de campo em cima do campo, curto, sem dois-pontos.
+- Busca de cliente pesquisa razão social, nome fantasia e código; a de produto,
+  código e descrição.
+- Filtros que devem sobreviver ao "voltar" ficam na URL (`useFiltrosUrl`).
+
+## Colunas e dados
+
+- **Cliente:** como na Posição de Cliente — coluna **Código** (`font-mono
+  text-xs`, formato de `codigoClienteErp`) e coluna **Razão Social** (`font-medium`).
+  Nome fantasia, quando a tela precisar, em coluna própria **Nome Fantasia**.
+  Cada tela mantém os dados que só ela tem.
+- **Produto:** **Código** (`font-mono text-xs`) e **Descrição**.
+- **Datas:** `dd/mm/aaaa` por `dataCivilBr`. Nunca `toLocaleDateString` em data
+  civil (vira o dia anterior no fuso de MT).
+- **Dinheiro:** `moeda()` — `R$ 1.234,56`, alinhado à direita (`text-right`),
+  com o cabeçalho também à direita.
+- **Quantidades e percentuais:** `numero()` / `percentual()`, à direita.
+- **Vazio:** `—`, nunca célula em branco nem "null".
+- **Situação ativo/inativo:** `StatusDot`. **Status de processo** (orçamento,
+  pedido, lead): `Badge` com a cor fixa daquele status, definida uma vez num
+  arquivo `*-status.ts` (exemplo: `components/crud/orcamento-status.ts`).
+- Cabeçalhos abreviados seguem o que já existe: **Últ. Compra**, **Qtd.**,
+  **Vl. Total**.
+- No celular, a listagem usa `mobileCard` do `EntityTable`, com a mesma
+  ordem de informação: identificação, situação, valores.
+
+## Botões
+
+| Ação | Variante |
+|---|---|
+| Principal da tela ou do formulário (Novo, Salvar, Gerar) | padrão (`default`) |
+| Secundária (Atualizar, Exportar, Filtros, Cancelar) | `outline` |
+| Ação em linha da tabela, ícone de barra | `ghost`, tamanho `icon` / `icon-sm` |
+| Excluir, descartar | `destructive`, sempre com `confirmar()` |
+| Navegar para outro lugar dentro do texto | `link` |
+
+- Um único botão principal por área.
+- Botão com texto leva o ícone à esquerda (`size-4`); botão só com ícone
+  leva `Tooltip` e `aria-label`.
+- Os textos são verbos no infinitivo: **Salvar**, **Excluir**, **Gerar**,
+  **Exportar**. Nada de "OK" ou "Sim".
+- Durante o envio, o botão fica desabilitado; o ícone pode girar
+  (`animate-spin`).
+
+## Confirmações
+
+```tsx
+import { confirmar } from "@/components/ui/confirmar";
+
+if (!(await confirmar({
+  titulo: "Excluir a foto?",
+  descricao: "A foto sai do produto e não pode ser recuperada.",
+  acao: "Excluir",
+  destrutiva: true,
+}))) return;
+```
+
+O título é a pergunta; a descrição, a consequência; o botão, o verbo.
+
+## Textos, fontes e legendas
+
+- Fonte única do tema — não troque família nem use tamanhos fora da escala
+  do Tailwind (`text-xs`, `text-sm`, `text-base`...).
+- Corpo das telas e tabelas: `text-sm`. Legendas, ajudas e totais secundários:
+  `text-xs text-muted-foreground`.
+- Títulos de seção dentro da tela: `text-sm font-semibold`.
+- Códigos e números de documento: `font-mono text-xs`.
+- Cores só pelas variáveis do tema (`primary`, `muted-foreground`, `success`,
+  `destructive`, `warning`); nada de cor fixa (`#...`, `text-blue-600`) fora de
+  gráfico.
+- Legenda de gráfico e de mapa abaixo do conteúdo, em `text-xs`, com a mesma
+  cor usada no desenho.
+- Mensagem de lista vazia diz o porquê e o que fazer ("Nenhum orçamento no
+  período. Mude o período nos Filtros.").
+- Sucesso e erro de ação: `toast`, uma frase, sem ponto de exclamação.
+
+## Ao revisar uma tela
+
+- Título só na barra do topo?
+- `CrudHeader` + `EntityTable`, sem barra ou tabela montada à mão?
+- Filtros no padrão (Filtros / filtro rápido / PainelFiltros)?
+- Cliente, produto, data, dinheiro e vazio nos formatos acima?
+- Botões nas variantes certas, um principal só, textos no infinitivo?
+- Confirmação por `confirmar()`?
+- Celular conferido (`mobileCard`, quebra da barra)?

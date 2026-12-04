@@ -38,6 +38,13 @@ prompt não é barreira — descreve o comportamento desejado a um modelo que a 
 outro lado pode tentar levar a outro. Antes de dar por pronta uma regra escrita no
 prompt, pergunte: *se o modelo ignorasse, o que aconteceria?*
 
+## Telas
+
+**Toda tela nova segue [`docs/padrao-telas.md`](docs/padrao-telas.md)** — título só na
+barra do topo, `CrudHeader` + `EntityTable`, filtros, colunas de cliente/produto,
+datas, moeda, botões e `confirmar()` no lugar de `window.confirm`. Tela antiga
+alterada passa a segui-lo na parte mexida.
+
 ## Cuidados
 
 - `pnpm run lint` em `apps/api` roda com `--fix` e reformata o repositório inteiro.

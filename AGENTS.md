@@ -57,7 +57,7 @@ Ao criar ou alterar rota de integração, atualize a documentação junto —
 documentar é requisito de entrega desta API.
 ## Barras de listagem
 
-Ao criar ou alterar listagens, siga [docs/padroes-listagens.md](docs/padroes-listagens.md).
+Ao criar ou alterar telas e listagens, siga [docs/padrao-telas.md](docs/padrao-telas.md).
 Use `CrudHeader`; coloque filtros e ações específicas em `actions`, junto de
 Atualizar e Novo, sem criar uma segunda barra de botões independente.
 

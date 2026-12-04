@@ -9,6 +9,7 @@ import { AppTopbar } from "@/components/layout/app-topbar";
 import { PlataformaAccessGate } from "@/components/auth/plataforma-access-gate";
 import { AgenteFab } from "@/components/agente/agente-fab";
 import { OrcamentoJanela } from "@/components/crud/orcamento-janela";
+import { ConfirmarHost } from "@/components/ui/confirmar";
 import { ResponsiveRouteGuard } from "@/components/layout/responsive-route-guard";
 import { FaixaInstitucional } from "@/components/layout/faixa-institucional";
 import { AvisoAvaliacao } from "@/components/layout/aviso-avaliacao";
@@ -113,6 +114,8 @@ export default function AppShellLayout({
           <AgenteFab />
           {/* O orçamento em andamento: sobrevive à navegação e minimiza no carrinho. */}
           <OrcamentoJanela />
+          {/* Confirmações das telas (confirmar()), no lugar de window.confirm. */}
+          <ConfirmarHost />
         </div>
       </TourProvider>
     </PlataformaAccessGate>
