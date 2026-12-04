@@ -163,17 +163,17 @@ const PARAMETROS_PADRAO = [
     parametro: 'RESUMO_VENDEDOR_ITENS',
     tipo: 'texto' as const,
     tamanho: 200,
-    conteudo: 'metas,cobertura,leads,orcamentos,agenda',
+    conteudo: 'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,agenda',
     descricao:
-      'Resumo por e-mail do vendedor: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+      'Resumo por e-mail do vendedor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   {
     parametro: 'RESUMO_EQUIPE_ITENS',
     tipo: 'texto' as const,
     tamanho: 200,
-    conteudo: 'metas,cobertura,leads,orcamentos,atendimento',
+    conteudo: 'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
     descricao:
-      'Resumo por e-mail da equipe: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+      'Resumo por e-mail da equipe: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   {
     parametro: 'RESUMO_COBERTURA_DIAS',

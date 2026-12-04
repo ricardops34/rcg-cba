@@ -6,12 +6,32 @@ import { z } from "zod";
  * diretoria (a equipe), com periodicidade e itens configuráveis.
  */
 
-export const RESUMO_ITENS = ["metas", "cobertura", "leads", "orcamentos", "atendimento", "agenda"] as const;
+/**
+ * Itens do resumo, na ordem em que aparecem no e-mail. Só números agregados:
+ * nenhum dado pessoal de cliente vai por e-mail (LGPD, decisão do usuário de
+ * 03/12/2026) — a lista de quem são fica no sistema.
+ */
+export const RESUMO_ITENS = [
+  "metas",
+  "evolucao",
+  "cobertura",
+  "oportunidades",
+  "risco",
+  "comodato",
+  "leads",
+  "orcamentos",
+  "atendimento",
+  "agenda",
+] as const;
 export const resumoItemSchema = z.enum(RESUMO_ITENS);
 export type ResumoItem = z.infer<typeof resumoItemSchema>;
 export const RESUMO_ITEM_LABEL: Record<ResumoItem, string> = {
   metas: "Metas (meta × realizado do mês)",
-  cobertura: "Cobertura de carteira",
+  evolucao: "Evolução de vendas (6 meses e projeção do mês)",
+  cobertura: "Cobertura de carteira e clientes atendidos",
+  oportunidades: "Clientes não atendidos com chance de compra (pelo histórico)",
+  risco: "Clientes em risco de perda",
+  comodato: "Clientes com comodato sem venda",
   leads: "Leads",
   orcamentos: "Orçamentos",
   atendimento: "Atendimento por WhatsApp",

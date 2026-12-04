@@ -1,4 +1,5 @@
 import { ResumoEmailConfigService } from './resumo-email-config.service';
+import { sinalDoCliente, type HistoricoCliente } from './resumo-email-carteira';
 import { writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -355,6 +356,181 @@ describe('Resumo por e-mail — visual', () => {
     expect(r.html).toContain('Aprovado no mês');
     expect(r.html).toMatch(/>Semana<[\s\S]*>Mês</);
     expect(r.html).toContain('Atenção');
+    expect(r.html).not.toContain('Não foi possível calcular');
+  });
+});
+
+describe('Resumo por e-mail — sinais da carteira', () => {
+  const hoje = new Date('2026-12-03T12:00:00Z');
+  const dias = (n: number) => new Date(hoje.getTime() - n * 86_400_000);
+  const h = (over: Partial<HistoricoCliente>): HistoricoCliente => ({
+    vendedorId: 'v1',
+    compras: 6,
+    meses: 6,
+    valor: 6000,
+    primeira: dias(200),
+    ultima: dias(50),
+    contatado: false,
+    ...over,
+  });
+
+  it('chance de compra: regular, passou do ciclo (30 dias), sem atendimento', () => {
+    expect(sinalDoCliente(h({}), hoje)).toMatchObject({
+      oportunidade: true,
+      risco: false,
+      potencial: 1000,
+    });
+  });
+
+  it('atendido na janela não é chance (já está sendo trabalhado)', () => {
+    expect(sinalDoCliente(h({ contatado: true }), hoje).oportunidade).toBe(
+      false,
+    );
+  });
+
+  it('risco de perda: parado há mais que o dobro do ciclo (e 45+ dias)', () => {
+    const s = sinalDoCliente(h({ ultima: dias(70) }), hoje);
+    expect(s).toMatchObject({
+      risco: true,
+      oportunidade: false,
+      valorMensal: 500,
+    });
+  });
+
+  it('cliente de poucas compras não entra em nenhum dos dois', () => {
+    expect(sinalDoCliente(h({ compras: 2, meses: 2 }), hoje)).toMatchObject({
+      risco: false,
+      oportunidade: false,
+    });
+  });
+});
+
+describe('Resumo por e-mail — itens novos e LGPD', () => {
+  it('evolução, chance de compra, risco e comodato sem nenhum nome de cliente', async () => {
+    const ok = <T>(v: T) => Promise.resolve(v);
+    const hoje = new Date('2026-12-03T11:30:00Z');
+    const dias = (n: number) => new Date(hoje.getTime() - n * 86_400_000);
+    const tx = {
+      vendedor: {
+        findMany: () =>
+          ok([{ id: 'v1', nome: 'RUBENS DE MORAES', nomeReduzido: 'RUBENS' }]),
+        findFirst: () => ok({ id: 'v1' }),
+      },
+      parametroEmpresa: { findFirst: () => ok(null) },
+      $queryRaw: (sql: { strings?: string[] }) => {
+        // Chamada como template (`tx.$queryRaw`...``): o 1º argumento é o array de textos.
+        const texto = (
+          Array.isArray(sql) ? (sql as string[]) : (sql.strings ?? [])
+        ).join(' ');
+        if (texto.includes('WITH RECURSIVE')) return ok([{ id: 'v1' }]);
+        if (texto.includes('WITH compras'))
+          return ok([
+            {
+              vendedorId: 'v1',
+              compras: 6,
+              meses: 6,
+              valor: 6000,
+              primeira: dias(200),
+              ultima: dias(50),
+              contatado: false,
+            },
+            {
+              vendedorId: 'v1',
+              compras: 6,
+              meses: 6,
+              valor: 12000,
+              primeira: dias(200),
+              ultima: dias(70),
+              contatado: false,
+            },
+          ]);
+        return ok([
+          { vendedorId: 'v1', ano: 2026, mes: 11, valor: 50000 },
+          { vendedorId: 'v1', ano: 2026, mes: 12, valor: 6560 },
+          { vendedorId: 'v1', ano: 2025, mes: 12, valor: 60000 },
+        ]);
+      },
+    };
+    const prisma = {
+      withTenant: (_: string, fn: (t: unknown) => unknown) => fn(tx),
+      empresa: {
+        findFirst: () =>
+          ok({
+            nomeFantasia: 'RCG',
+            razaoSocial: 'RCG LTDA',
+            cnpj: '1',
+            alias: null,
+            logoUrl: null,
+          }),
+      },
+    };
+    const acompanhamento = {
+      carteira: () => ok({ periodoDias: 30, linhas: [], total: {} }),
+      comodato: () =>
+        ok({
+          periodoDias: 30,
+          linhas: [
+            {
+              vendedorId: 'v1',
+              vendedor: 'RUBENS',
+              comComodato: 5,
+              semCompra: 2,
+              semAplicaveis: 1,
+            },
+          ],
+          total: { comComodato: 5, semCompra: 2, semAplicaveis: 1 },
+          detalhe: [{ cliente: 'MARIA DA SILVA', vendedor: 'RUBENS' }],
+        }),
+    };
+    const svc = new ResumoEmailMontagemService(
+      prisma as never,
+      {} as never,
+      acompanhamento as never,
+      { obterTexto: () => ok(null) } as never,
+    );
+    const r = await svc.montar(
+      'emp',
+      {
+        publico: 'vendedor',
+        usuarioId: 'u1',
+        nome: 'RUBENS',
+        email: 'r@x.com',
+        vendedorId: 'v1',
+      },
+      {
+        periodicidade: 'semanal',
+        itens: ['evolucao', 'oportunidades', 'risco', 'comodato'],
+      },
+      30,
+      hoje,
+    );
+    writeFileSync(join(tmpdir(), 'resumo-novos.html'), r.html);
+    // Dia 3: cedo para projetar (6,5% do mês) — mostra a venda até ontem.
+    expect(r.html).toContain('Venda do mês até ontem');
+    expect(r.html).toContain('ainda cedo para projetar');
+    expect(r.html).not.toContain('Projeção do mês');
+    // Dia 20: com projeção.
+    const r20 = await svc.montar(
+      'emp',
+      {
+        publico: 'vendedor',
+        usuarioId: 'u1',
+        nome: 'RUBENS',
+        email: 'r@x.com',
+        vendedorId: 'v1',
+      },
+      { periodicidade: 'semanal', itens: ['evolucao'] },
+      30,
+      new Date('2026-12-20T11:30:00Z'),
+    );
+    expect(r20.html).toContain('Projeção do mês');
+    expect(r.html).toContain('Chance de compra');
+    expect(r.html).toContain('1 cliente');
+    expect(r.html).toContain('Risco de perda');
+    expect(r.html).toContain('Comodato sem venda');
+    expect(r.html).toContain('LGPD');
+    // O detalhe do comodato tem nome de cliente: não pode chegar ao e-mail.
+    expect(r.html).not.toContain('MARIA DA SILVA');
     expect(r.html).not.toContain('Não foi possível calcular');
   });
 });

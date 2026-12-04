@@ -81,3 +81,28 @@ Administração > E-mail).
 Varredura a cada 15 min: se é o dia e já passou da hora, envia a quem ainda não
 recebeu aquele período (`resumo_email_envios`, único por pessoa + público +
 período). API reiniciada no meio não duplica.
+
+## Visual e itens da carteira (03/12, depois da primeira versão)
+
+- **Visual** (pedido: "mais bonito e atrativo"; "não tem logo, gráficos é texto
+  puro"): layout padrão de e-mail da empresa (logo embutido, cor da Identidade
+  Visual), saudação, 4 números em destaque, barras e gráfico de colunas em
+  HTML de tabela (abre em todo programa de e-mail — por isso não precisou de
+  PDF, que o usuário autorizou se gráfico no corpo não fosse possível).
+  Situação sempre em cor **e** texto ("No ritmo"/"Atenção"/"Abaixo"; para
+  pendências, "Em dia"/"Atenção"/"Crítico").
+- **Semana e mês** (pedido): leads, orçamentos e atendimento mostram o período
+  e o acumulado do mês lado a lado.
+- **Itens novos** (pedido): evolução de vendas (6 meses; projeção do mês só a
+  partir de 20% do mês — antes engana), clientes não atendidos com chance de
+  compra (compram com regularidade, passaram do ciclo e não foram contatados
+  na janela), risco de perda (4+ meses de compra no ano e parados há mais que
+  o dobro do ciclo, mínimo 45 dias), comodato sem venda, e "atendidos" na
+  cobertura. Migration `20261204140000` acrescentou os itens às listas gravadas.
+- **LGPD** (decisão do usuário: "nunca enviar dados protegidos por e-mail"): o
+  e-mail leva só quantidades e valores somados; nenhum nome, documento ou
+  contato de cliente. Há teste garantindo que o detalhe do comodato (que tem
+  nomes) não chega ao HTML. Os nomes de **vendedores** aparecem nas tabelas
+  enviadas ao supervisor/gerente deles.
+- **Pendente:** uma tela no sistema com a lista dos clientes de cada item
+  (chance de compra, risco), para o e-mail apontar.

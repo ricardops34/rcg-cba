@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type {
-  AcompanhamentoResposta,
+import {
+  RESUMO_ITENS,
+  type AcompanhamentoResposta,
   ResumoItem,
   ResumoPeriodicidade,
   ResumoPublico,
@@ -24,9 +25,16 @@ import {
   type Destinatario,
 } from './resumo-email-config.service';
 import {
+  historicoDaCarteira,
+  sinaisPorVendedor,
+  vendasPorMes,
+  type HistoricoCliente,
+} from './resumo-email-carteira';
+import {
   COR,
   COR_SECAO,
   barra,
+  colunas,
   botao,
   chip,
   destaques,
@@ -39,6 +47,7 @@ import {
   tomMeta,
   tomPendencias,
   tomResposta,
+  SELO_PENDENCIA,
   type Celula,
   type Destaque,
   type Tom,
@@ -52,6 +61,35 @@ const TITULO_ITEM: Record<ResumoItem, string> = {
   orcamentos: 'Orçamentos',
   atendimento: 'Atendimento por WhatsApp',
   agenda: 'Agenda',
+  evolucao: 'Evolução de vendas',
+  oportunidades: 'Clientes com chance de compra',
+  risco: 'Clientes em risco de perda',
+  comodato: 'Comodato sem venda',
+};
+
+/** Itens com cliente por trás: o e-mail leva só a contagem (LGPD, 03/12/2026). */
+const NOTA_LGPD =
+  'Por proteção de dados (LGPD), o e-mail traz só a quantidade: a lista de clientes fica no sistema.';
+
+const MESES = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+];
+
+/** Mês anterior/seguinte de (ano, mês 1–12). */
+const somaMes = (ano: number, mes: number, delta: number) => {
+  const i = ano * 12 + (mes - 1) + delta;
+  return { ano: Math.floor(i / 12), mes: (i % 12) + 1 };
 };
 const NOME_PERIODICIDADE: Record<ResumoPeriodicidade, string> = {
   diaria: 'Resumo do dia',
@@ -74,6 +112,13 @@ async function comRepeticao<T>(fn: () => Promise<T>): Promise<T> {
 
 const moeda = (v: number) =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+/** "R$ 63,5 mil", para caber em cima da coluna do gráfico. */
+const moedaCurta = (v: number) =>
+  v >= 1_000_000
+    ? `R$ ${(v / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+    : v >= 1_000
+      ? `R$ ${(v / 1_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+      : `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
 const num = (v: unknown) =>
   v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR');
 const pctTxt = (v: unknown) =>
@@ -179,12 +224,20 @@ interface Contexto {
   periodo: PeriodoResumo;
   coberturaDias: number;
   agora: Date;
+  /** Histórico da carteira, lido uma vez e usado por chance de compra e risco. */
+  historico?: Promise<HistoricoCliente[]>;
 }
 
 /** Célula com a situação (cor + texto) ao lado do número. */
-const comChip = (texto: string, tom: Tom): Celula => ({
-  html: `${esc(texto)}&nbsp;${chip(tom)}`,
+const comChip = (texto: string, tom: Tom, selo?: string): Celula => ({
+  html: `${esc(texto)}&nbsp;${chip(tom, selo)}`,
 });
+
+/** Célula de pendência: zero é "Em dia", não "No ritmo". */
+const comPendencia = (texto: string, qtd: number) => {
+  const tom = tomPendencias(qtd);
+  return comChip(texto, tom, SELO_PENDENCIA[tom]);
+};
 
 /**
  * Monta o resumo de uma pessoa: os mesmos números das telas (painel de metas,
@@ -256,7 +309,9 @@ export class ResumoEmailMontagemService {
       agora,
     };
     const blocos: Bloco[] = [];
-    for (const item of envio.itens) {
+    // A ordem do catálogo, não a do parâmetro: item novo acrescentado no fim
+    // da lista gravada continua no lugar dele no e-mail.
+    for (const item of RESUMO_ITENS.filter((i) => envio.itens.includes(i))) {
       if (!vendedores.length) break;
       try {
         blocos.push(await comRepeticao(() => this.item(item, ctx)));
@@ -341,6 +396,14 @@ export class ResumoEmailMontagemService {
         return this.leads(c);
       case 'agenda':
         return this.agenda(c);
+      case 'evolucao':
+        return this.evolucao(c);
+      case 'oportunidades':
+        return this.oportunidades(c);
+      case 'risco':
+        return this.risco(c);
+      case 'comodato':
+        return this.comodato(c);
     }
   }
 
@@ -472,6 +535,10 @@ export class ResumoEmailMontagemService {
           geral +
             `<div style="margin-top:10px">${lista([
               { rotulo: 'Clientes ativos', valor: num(total.clientes) },
+              {
+                rotulo: 'Atendidos (contato no período)',
+                valor: num(total.contatados),
+              },
               { rotulo: 'Compraram', valor: num(total.comprou) },
               {
                 rotulo: 'Sem compra nem contato',
@@ -904,6 +971,7 @@ export class ResumoEmailMontagemService {
       valor: num(atrasadosTotal),
       detalhe: `${num(soma(dados.ab))} abertos`,
       tom: tomPendencias(atrasadosTotal),
+      selo: SELO_PENDENCIA[tomPendencias(atrasadosTotal)],
     };
     const comMes = !!c.periodo.mes;
     const nota = comMes
@@ -1005,7 +1073,7 @@ export class ResumoEmailMontagemService {
               'Equipe',
               num(soma(dados.receb)),
               num(soma(dados.ab)),
-              comChip(num(atrasadosTotal), tomPendencias(atrasadosTotal)),
+              comPendencia(num(atrasadosTotal), atrasadosTotal),
               num(soma(dados.semPasso)),
               comMes
                 ? `${num(soma(dados.conv))} / ${num(soma(dados.convM))}`
@@ -1013,6 +1081,366 @@ export class ResumoEmailMontagemService {
               num(soma(dados.desc)),
             ],
           ),
+        nota,
+      ),
+    };
+  }
+
+  // ----------------------------------------------------------- evolução
+
+  private async evolucao(c: Contexto): Promise<Bloco> {
+    const ref = { ano: c.periodo.metaAno, mes: c.periodo.metaMes };
+    const ini = somaMes(ref.ano, ref.mes, -12);
+    const ids = c.vendedores.map((v) => v.id);
+    const linhas = await this.prisma.withTenant(c.empresaId, (tx) =>
+      vendasPorMes(
+        tx,
+        c.empresaId,
+        ids,
+        new Date(Date.UTC(ini.ano, ini.mes - 1, 1)),
+      ),
+    );
+    const valor = (ano: number, mes: number, vendedorId?: string) =>
+      linhas
+        .filter(
+          (l) =>
+            l.ano === ano &&
+            l.mes === mes &&
+            (!vendedorId || l.vendedorId === vendedorId),
+        )
+        .reduce((s, l) => s + l.valor, 0);
+    const parcial = c.periodo.fracaoMes < 1;
+    // No começo do mês a projeção engana (R$ 6 mil em 2 dias viram R$ 100
+    // mil): só projeta e compara a partir de 20% do mês.
+    const cedo = parcial && c.periodo.fracaoMes < 0.2;
+    const projeta = parcial && !cedo;
+    const ant = somaMes(ref.ano, ref.mes, -1);
+    const atual = valor(ref.ano, ref.mes);
+    const projecao = projeta ? atual / c.periodo.fracaoMes : atual;
+    const anterior = valor(ant.ano, ant.mes);
+    const anoPassado = valor(ref.ano - 1, ref.mes);
+    const variacao = (a: number, b: number) =>
+      b > 0 ? Math.round(((a - b) / b) * 1000) / 10 : null;
+    const varAnt = cedo ? null : variacao(projecao, anterior);
+    const tomVar = (v: number | null): Tom =>
+      v === null ? 'neutro' : v >= 0 ? 'bom' : v >= -10 ? 'atencao' : 'ruim';
+    const sinal = (v: number | null) =>
+      v === null ? '—' : `${v > 0 ? '+' : ''}${num(v)}%`;
+    const meses = [-5, -4, -3, -2, -1, 0].map((d) =>
+      somaMes(ref.ano, ref.mes, d),
+    );
+    const grafico = colunas(
+      [
+        ...meses.map((m, i) => ({
+          rotulo: `${MESES[m.mes - 1]}${i === 5 && parcial ? '*' : ''}`,
+          valor: valor(m.ano, m.mes),
+          texto: moedaCurta(valor(m.ano, m.mes)),
+          destaque: i === 5,
+        })),
+        ...(projeta
+          ? [
+              {
+                rotulo: 'projeção',
+                valor: projecao,
+                texto: moedaCurta(projecao),
+                tracejada: true,
+              },
+            ]
+          : []),
+      ],
+      COR_SECAO.evolucao,
+    );
+    const destaque: Destaque = {
+      rotulo: projeta
+        ? 'Projeção do mês'
+        : parcial
+          ? 'Venda do mês até ontem'
+          : 'Venda do mês',
+      valor: moeda(projecao),
+      detalhe: cedo
+        ? `${moedaCurta(anterior)} em ${MESES[ant.mes - 1]}`
+        : `${sinal(varAnt)} vs ${MESES[ant.mes - 1]}`,
+      tom: tomVar(varAnt),
+    };
+    const resumo = lista([
+      {
+        rotulo: parcial
+          ? `${MESES[ref.mes - 1]} até ontem`
+          : `Venda de ${MESES[ref.mes - 1]}`,
+        valor: moeda(atual),
+      },
+      ...(projeta
+        ? [
+            {
+              rotulo: 'Projeção para o mês',
+              valor: moeda(projecao),
+              tom: tomVar(varAnt),
+            },
+          ]
+        : []),
+      {
+        rotulo: `${MESES[ant.mes - 1]} (mês anterior)`,
+        valor: cedo ? moeda(anterior) : `${moeda(anterior)} · ${sinal(varAnt)}`,
+      },
+      {
+        rotulo: `${MESES[ref.mes - 1]}/${ref.ano - 1} (ano passado)`,
+        valor: cedo
+          ? moeda(anoPassado)
+          : `${moeda(anoPassado)} · ${sinal(variacao(projecao, anoPassado))}`,
+      },
+    ]);
+    const nota = cedo
+      ? `* Mês em andamento (${num(Math.round(c.periodo.fracaoMes * 1000) / 10)}% do mês): ainda cedo para projetar. A projeção e a comparação entram a partir de 20% do mês. Venda líquida, como nas telas de Metas.`
+      : parcial
+        ? `* Mês em andamento. A projeção segue o ritmo até ontem (${num(Math.round(c.periodo.fracaoMes * 1000) / 10)}% do mês). Venda líquida, como nas telas de Metas.`
+        : 'Venda líquida, como nas telas de Metas.';
+    if (!c.equipe)
+      return {
+        destaque,
+        html: secao(
+          TITULO_ITEM.evolucao,
+          COR_SECAO.evolucao,
+          grafico + `<div style="margin-top:10px">${resumo}</div>`,
+          nota,
+        ),
+      };
+    const porVendedor = c.vendedores
+      .map((v) => {
+        const a = valor(ref.ano, ref.mes, v.id);
+        const p = projeta ? a / c.periodo.fracaoMes : a;
+        const an = valor(ant.ano, ant.mes, v.id);
+        return { v, a, p, an, var: cedo ? null : variacao(p, an) };
+      })
+      .filter((x) => x.a || x.an)
+      .sort((x, y) => y.p - x.p);
+    return {
+      destaque,
+      html: secao(
+        TITULO_ITEM.evolucao,
+        COR_SECAO.evolucao,
+        grafico +
+          `<div style="margin-top:12px">${tabela(
+            [
+              'Vendedor',
+              MESES[ant.mes - 1],
+              parcial ? `${MESES[ref.mes - 1]} até ontem` : MESES[ref.mes - 1],
+              ...(projeta ? ['Projeção'] : []),
+              'Variação',
+            ],
+            porVendedor.map((x) => [
+              x.v.nome,
+              moeda(x.an),
+              moeda(x.a),
+              ...(projeta ? [moeda(x.p)] : []),
+              comChip(sinal(x.var), tomVar(x.var)),
+            ]),
+            [
+              'Equipe',
+              moeda(anterior),
+              moeda(atual),
+              ...(projeta ? [moeda(projecao)] : []),
+              comChip(sinal(varAnt), tomVar(varAnt)),
+            ],
+          )}</div>`,
+        nota,
+      ),
+    };
+  }
+
+  // ---------------------------------------- chance de compra e risco
+
+  private historico(c: Contexto) {
+    c.historico ??= this.prisma.withTenant(
+      c.empresaId,
+      (tx) =>
+        historicoDaCarteira(
+          tx,
+          c.empresaId,
+          c.vendedores.map((v) => v.id),
+          c.coberturaDias,
+        ),
+      { timeout: 60_000 },
+    );
+    return c.historico;
+  }
+
+  private async oportunidades(c: Contexto): Promise<Bloco> {
+    const sinais = sinaisPorVendedor(await this.historico(c), c.agora);
+    const tot = [...sinais.values()].reduce(
+      (s, x) => ({ q: s.q + x.oportunidades, v: s.v + x.potencial }),
+      { q: 0, v: 0 },
+    );
+    const tom: Tom = tot.q ? 'atencao' : 'bom';
+    const destaque: Destaque = {
+      rotulo: 'Chance de compra',
+      valor: `${num(tot.q)} cliente${tot.q === 1 ? '' : 's'}`,
+      detalhe: `potencial ${moeda(tot.v)}`,
+      tom: tot.q ? 'atencao' : 'neutro',
+    };
+    const nota = `Compram com regularidade, já passaram do intervalo habitual entre compras e não foram atendidos nos últimos ${c.coberturaDias} dias. Potencial = o valor médio de uma compra de cada um. ${NOTA_LGPD}`;
+    if (!c.equipe)
+      return {
+        destaque,
+        html: secao(
+          TITULO_ITEM.oportunidades,
+          COR_SECAO.oportunidades,
+          lista([
+            { rotulo: 'Clientes para procurar', valor: num(tot.q), tom },
+            { rotulo: 'Potencial (uma compra de cada)', valor: moeda(tot.v) },
+          ]),
+          nota,
+        ),
+      };
+    const linhas = c.vendedores
+      .map((v) => ({ v, s: sinais.get(v.id) }))
+      .filter((x) => x.s?.oportunidades)
+      .sort((a, b) => (b.s?.potencial ?? 0) - (a.s?.potencial ?? 0))
+      .map(
+        (x) =>
+          [
+            x.v.nome,
+            num(x.s!.oportunidades),
+            moeda(x.s!.potencial),
+          ] as Celula[],
+      );
+    return {
+      destaque,
+      html: secao(
+        TITULO_ITEM.oportunidades,
+        COR_SECAO.oportunidades,
+        tabela(['Vendedor', 'Clientes', 'Potencial'], linhas, [
+          'Equipe',
+          num(tot.q),
+          moeda(tot.v),
+        ]),
+        nota,
+      ),
+    };
+  }
+
+  private async risco(c: Contexto): Promise<Bloco> {
+    const sinais = sinaisPorVendedor(await this.historico(c), c.agora);
+    const tot = [...sinais.values()].reduce(
+      (s, x) => ({ q: s.q + x.risco, v: s.v + x.valorRisco }),
+      { q: 0, v: 0 },
+    );
+    const tom = tomPendencias(tot.q);
+    const destaque: Destaque = {
+      rotulo: 'Risco de perda',
+      valor: `${num(tot.q)} cliente${tot.q === 1 ? '' : 's'}`,
+      detalhe: `${moeda(tot.v)} por mês`,
+      tom,
+      selo: SELO_PENDENCIA[tom],
+    };
+    const nota = `Compravam em 4 ou mais meses do ano e estão sem comprar há mais que o dobro do intervalo habitual (no mínimo 45 dias). Valor = quanto compravam por mês, em média. ${NOTA_LGPD}`;
+    if (!c.equipe)
+      return {
+        destaque,
+        html: secao(
+          TITULO_ITEM.risco,
+          COR_SECAO.risco,
+          lista([
+            { rotulo: 'Clientes em risco', valor: num(tot.q), tom },
+            {
+              rotulo: 'Quanto compravam por mês',
+              valor: moeda(tot.v),
+              tom: tot.q ? tom : 'neutro',
+            },
+          ]),
+          nota,
+        ),
+      };
+    const linhas = c.vendedores
+      .map((v) => ({ v, s: sinais.get(v.id) }))
+      .filter((x) => x.s?.risco)
+      .sort((a, b) => (b.s?.valorRisco ?? 0) - (a.s?.valorRisco ?? 0))
+      .map(
+        (x) =>
+          [
+            x.v.nome,
+            comPendencia(num(x.s!.risco), x.s!.risco),
+            moeda(x.s!.valorRisco),
+          ] as Celula[],
+      );
+    return {
+      destaque,
+      html: secao(
+        TITULO_ITEM.risco,
+        COR_SECAO.risco,
+        tabela(['Vendedor', 'Clientes', 'Por mês'], linhas, [
+          'Equipe',
+          comPendencia(num(tot.q), tot.q),
+          moeda(tot.v),
+        ]),
+        nota,
+      ),
+    };
+  }
+
+  // ----------------------------------------------------------- comodato
+
+  private async comodato(c: Contexto): Promise<Bloco> {
+    const r = await this.acompanhamento.comodato(c.empresaId, c.user);
+    // Só as contagens: o detalhe com o nome dos clientes não vai por e-mail.
+    const t = c.equipe ? r.total : (r.linhas[0] ?? {});
+    const semCompra = n(t.semCompra);
+    const destaque: Destaque = {
+      rotulo: 'Comodato sem venda',
+      valor: `${num(semCompra)} cliente${semCompra === 1 ? '' : 's'}`,
+      detalhe: `de ${num(t.comComodato)} com comodato`,
+      tom: tomPendencias(semCompra),
+      selo: SELO_PENDENCIA[tomPendencias(semCompra)],
+    };
+    const nota = `Clientes com equipamento em comodato. Sem venda = nenhuma compra nos últimos ${r.periodoDias} dias. ${NOTA_LGPD}`;
+    if (!c.equipe)
+      return {
+        destaque,
+        html: secao(
+          TITULO_ITEM.comodato,
+          COR_SECAO.comodato,
+          lista([
+            { rotulo: 'Clientes com comodato', valor: num(t.comComodato) },
+            {
+              rotulo: 'Sem compra no período',
+              valor: num(semCompra),
+              tom: tomPendencias(semCompra),
+            },
+            {
+              rotulo: 'Sem comprar os produtos do equipamento',
+              valor: num(t.semAplicaveis),
+              tom: tomPendencias(n(t.semAplicaveis)),
+            },
+          ]),
+          nota,
+        ),
+      };
+    const linhas = r.linhas
+      .filter((l) => n(l.comComodato) > 0)
+      .sort((a, b) => n(b.semCompra) - n(a.semCompra))
+      .map(
+        (l) =>
+          [
+            l.vendedor,
+            num(l.comComodato),
+            comPendencia(num(l.semCompra), n(l.semCompra)),
+            num(l.semAplicaveis),
+          ] as Celula[],
+      );
+    return {
+      destaque,
+      html: secao(
+        TITULO_ITEM.comodato,
+        COR_SECAO.comodato,
+        tabela(
+          ['Vendedor', 'Com comodato', 'Sem compra', 'Sem os produtos'],
+          linhas,
+          [
+            'Equipe',
+            num(t.comComodato),
+            comPendencia(num(semCompra), semCompra),
+            num(t.semAplicaveis),
+          ],
+        ),
         nota,
       ),
     };
@@ -1061,6 +1489,7 @@ export class ResumoEmailMontagemService {
       valor: num(s(at)),
       detalhe: `${num(s(pr))} nos próximos 7 dias`,
       tom: tomPendencias(s(at)),
+      selo: SELO_PENDENCIA[tomPendencias(s(at))],
     };
     if (!c.equipe)
       return {
@@ -1084,7 +1513,7 @@ export class ResumoEmailMontagemService {
         (v) =>
           [
             v.nome,
-            comChip(num(at.get(v.id) ?? 0), tomPendencias(at.get(v.id) ?? 0)),
+            comPendencia(num(at.get(v.id) ?? 0), at.get(v.id) ?? 0),
             num(pr.get(v.id) ?? 0),
           ] as Celula[],
       );
@@ -1095,7 +1524,7 @@ export class ResumoEmailMontagemService {
         COR_SECAO.agenda,
         tabela(['Vendedor', 'Atrasadas', 'Próximos 7 dias'], linhas, [
           'Equipe',
-          comChip(num(s(at)), tomPendencias(s(at))),
+          comPendencia(num(s(at)), s(at)),
           num(s(pr)),
         ]),
       ),

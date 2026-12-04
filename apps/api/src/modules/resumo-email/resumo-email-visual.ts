@@ -47,7 +47,17 @@ export interface Destaque {
   valor: string;
   detalhe?: string;
   tom: Tom;
+  /** Texto do selo, quando o padrão ("No ritmo") não serve. */
+  selo?: string;
 }
+
+/** Selos de pendência (atrasados, risco, sem resposta): zero é "Em dia". */
+export const SELO_PENDENCIA: Record<Tom, string> = {
+  bom: 'Em dia',
+  atencao: 'Atenção',
+  ruim: 'Crítico',
+  neutro: '',
+};
 
 /** Números em destaque no topo: dois por linha (cabe no celular). */
 export function destaques(itens: Destaque[]) {
@@ -59,7 +69,7 @@ export function destaques(itens: Destaque[]) {
             <tr><td style="padding:12px 14px">
               <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">${esc(d.rotulo)}</div>
               <div style="font-size:26px;font-weight:800;color:${d.tom === 'neutro' ? COR.texto : corDoTom(d.tom)};line-height:1.2;margin-top:4px">${esc(d.valor)}</div>
-              <div style="margin-top:6px;font-size:12px;color:${COR.suave}">${chip(d.tom)} ${d.detalhe ? esc(d.detalhe) : ''}</div>
+              <div style="margin-top:6px;font-size:12px;color:${COR.suave}">${chip(d.tom, d.selo)} ${d.detalhe ? esc(d.detalhe) : ''}</div>
             </td></tr>
           </table>
         </td>`
@@ -180,7 +190,11 @@ export function secao(
 /** Cor de cada seção (identidade, não situação). */
 export const COR_SECAO = {
   metas: '#2563eb',
+  evolucao: '#0891b2',
   cobertura: '#0d9488',
+  oportunidades: '#65a30d',
+  risco: '#dc2626',
+  comodato: '#a16207',
   leads: '#7c3aed',
   orcamentos: '#ea580c',
   atendimento: '#16a34a',
@@ -230,4 +244,48 @@ export function tomResposta(min: number | null): Tom {
   if (min <= 15) return 'bom';
   if (min <= 60) return 'atencao';
   return 'ruim';
+}
+
+/**
+ * Gráfico de colunas (venda por mês), em tabela: cada coluna é uma célula
+ * com a altura proporcional — abre em todo programa de e-mail, sem imagem.
+ * O valor vai escrito em cima de cada coluna (não só a altura).
+ */
+export function colunas(
+  itens: {
+    rotulo: string;
+    valor: number;
+    texto: string;
+    destaque?: boolean;
+    tracejada?: boolean;
+  }[],
+  cor: string,
+  alturaMax = 110,
+) {
+  const max = Math.max(1, ...itens.map((i) => i.valor));
+  const cel = (i: (typeof itens)[number]) => {
+    const h = Math.max(
+      i.valor > 0 ? 3 : 0,
+      Math.round((i.valor / max) * alturaMax),
+    );
+    const fundo = i.tracejada ? '#ffffff' : i.destaque ? cor : `${cor}66`;
+    const borda = i.tracejada
+      ? `border:2px dashed ${cor};border-bottom:0;`
+      : '';
+    return `<td valign="bottom" align="center" style="padding:0 4px">
+      <div style="font-size:10px;font-weight:700;color:${COR.texto};white-space:nowrap;margin-bottom:3px">${esc(i.texto)}</div>
+      <table cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+        <td height="${h}" style="height:${h}px;background:${fundo};${borda}border-radius:4px 4px 0 0;font-size:0;line-height:0">&nbsp;</td>
+      </tr></table>
+    </td>`;
+  };
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:6px">
+    <tr style="height:${alturaMax + 20}px">${itens.map(cel).join('')}</tr>
+    <tr>${itens
+      .map(
+        (i) =>
+          `<td align="center" style="padding:6px 4px 0;border-top:1px solid ${COR.borda};font-size:11px;color:${i.destaque ? COR.texto : COR.suave};font-weight:${i.destaque ? 700 : 400};white-space:nowrap">${esc(i.rotulo)}</td>`,
+      )
+      .join('')}</tr>
+  </table>`;
 }

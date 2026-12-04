@@ -84,7 +84,7 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: 200,
     descricao:
-      'Resumo por e-mail do vendedor: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+      'Resumo por e-mail do vendedor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   [P.eqPeriodicidade]: {
     tipo: 'texto',
@@ -102,7 +102,7 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: 200,
     descricao:
-      'Resumo por e-mail da equipe: itens (metas, cobertura, leads, orcamentos, atendimento, agenda)',
+      'Resumo por e-mail da equipe: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   [P.hora]: {
     tipo: 'texto',
