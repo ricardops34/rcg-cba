@@ -11,6 +11,7 @@ import type {
 import { ArrowLeft, Images, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, apiFetch, apiUpload, assetUrl } from "@/lib/api-client";
+import { padronizarFotosProduto } from "@/lib/padronizar-foto";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -48,7 +49,8 @@ export default function ProdutoFotosPage() {
       // Em lotes: a API aceita até 100 arquivos por envio e o proxy do Next
       // corta o corpo em 100 MB. Lotes pequenos ficam bem abaixo dos dois.
       const itens: ProdutoFotoImportacaoItem[] = [];
-      for (const lote of dividirEmLotes(arquivos)) {
+      const padronizadas = await padronizarFotosProduto(arquivos);
+      for (const lote of dividirEmLotes(padronizadas)) {
         const form = new FormData();
         lote.forEach((arquivo) => form.append("files", arquivo));
         itens.push(
@@ -178,7 +180,8 @@ export default function ProdutoFotosPage() {
           <p className="text-xs text-muted-foreground">
             Use o código como nome, por exemplo 11400443.jpg. Para fotos
             adicionais, use 11400443_2.jpg. Arquivos sem correspondência ficam
-            na fila manual.
+            na fila manual. Toda foto é padronizada no envio: quadrado de
+            1200×1200, JPEG, com fundo branco.
           </p>
           {resultado.length ? (
             <div className="rounded-md border p-3 text-sm">

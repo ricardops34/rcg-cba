@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Produtos",
+        texto:
+          "Fotos de produto agora são padronizadas no envio: todas saem num quadrado de 1200×1200, com a foto inteira centralizada e fundo branco. Foto grande de celular ou câmera fica leve, e as fotos aparecem alinhadas nas telas e no orçamento. Vale para a importação em lote e para o envio pelo cadastro do produto.",
+      },
+      {
         tipo: "correcao",
         modulo: "Produtos",
         texto:

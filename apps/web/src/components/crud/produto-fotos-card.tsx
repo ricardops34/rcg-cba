@@ -6,6 +6,7 @@ import type { Produto } from "@plataforma/contracts";
 import { toast } from "sonner";
 import { ImageIcon, Star, Trash2, Upload } from "lucide-react";
 import { ApiError, apiFetch, apiUpload, assetUrl } from "@/lib/api-client";
+import { padronizarFotoProduto } from "@/lib/padronizar-foto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -42,7 +43,7 @@ export function ProdutoFotosCard({
       for (const arquivo of arquivos) {
         atualizado = await apiUpload<Produto>(
           `/produtos/${produto.id}/foto`,
-          arquivo,
+          await padronizarFotoProduto(arquivo),
         );
       }
       atualizarCache(atualizado);
