@@ -30,7 +30,7 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
-    versao: VERSAO_A_PUBLICAR,
+    versao: "2026.12.04-2112",
     notas: [
       {
         tipo: "novidade",
