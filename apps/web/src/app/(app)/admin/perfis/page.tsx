@@ -46,7 +46,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   ShieldCheck,
-  Shield,
   Lock,
   CheckCircle2,
   Plus,
@@ -55,6 +54,7 @@ import {
   Copy,
   Trash2,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 
@@ -123,7 +123,7 @@ export default function PerfisPage() {
       toast.error("Perfis base do sistema não podem ser excluídos");
       return;
     }
-    if (!confirm(`Excluir o perfil "${perfil.nome}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o perfil "${perfil.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(perfil.id);
       toast.success("Perfil excluído com sucesso");
@@ -233,19 +233,8 @@ export default function PerfisPage() {
       {/* Superior Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <ShieldCheck className="size-5" />
-          </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">
-                Perfis de Acesso (RBAC)
-              </h1>
-              <Badge variant="outline" className="text-xs">
-                Segurança e Permissões
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Configure perfis de acesso, permissões granulares por rotina e
               regras de segurança da empresa.
             </p>
@@ -270,9 +259,6 @@ export default function PerfisPage() {
               <p className="text-2xl font-bold tracking-tight mt-1">
                 {totalPerfis}
               </p>
-            </div>
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Shield className="size-5" />
             </div>
           </CardContent>
         </Card>

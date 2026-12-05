@@ -221,7 +221,6 @@ export default function RecadosPage() {
   return (
     <div data-tour="rotina" className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold">Central de Recados da Equipe</h1>
         <p className="text-sm text-muted-foreground">
           Envie comunicados internos para a equipe via Plataforma (sino/mural)
           e/ou WhatsApp institucional.

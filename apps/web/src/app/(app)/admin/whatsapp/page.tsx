@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cable, CheckCircle2, Eraser, History, MoreHorizontal, RefreshCw, Smartphone, Trash2, TriangleAlert } from "lucide-react";
+import { Cable, CheckCircle2, Eraser, History, MoreHorizontal, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { type WhatsappConfig, type WhatsappSessao } from "@plataforma/contracts";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useListaLocal } from "@/hooks/use-lista-local";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 import { InstitucionalConfig } from "@/components/whatsapp/institucional-config";
@@ -19,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Aba = "evolution-go" | "instancias" | "atendimento" | "institucional";
@@ -475,8 +476,8 @@ function SaudacaoAgendadaConfig({ config }: { config: WhatsappConfig }) {
           />
           <FieldDescription>
             Use <code>{"{saudacao}"}</code> para entrar Bom dia, Boa tarde ou Boa
-            noite conforme a hora. Em branco, o sistema usa "Bom dia, tudo
-            bem?" com pequenas variações, para não sair sempre igual.
+            noite conforme a hora. Em branco, o sistema usa &ldquo;Bom dia, tudo
+            bem?&rdquo; com pequenas variações, para não sair sempre igual.
           </FieldDescription>
         </Field>
       </CardContent>
@@ -703,116 +704,113 @@ function Instancias({ config }: { config: WhatsappConfig }) {
     onError: (error) => toast.error(mensagemErro(error, "Falha ao importar histórico")),
   });
 
+  const lista = useListaLocal(data, {
+    tela: "whatsapp-instancias",
+    ordenacao: {
+      vendedorNome: (x) => x.vendedorNome,
+      empresa: (x) => empresaDaLinha(x),
+      numero: (x) => x.numero,
+      status: (x) => STATUS[x.status].rotulo,
+      ultimaConexao: (x) => x.ultimaConexao,
+    },
+    ordemInicial: { sortBy: "vendedorNome", sortOrder: "asc" },
+  });
+  const colunas: ColumnDef<WhatsappSessao>[] = [
+    { header: "Vendedor", sortKey: "vendedorNome", className: "font-medium", cell: (sessao) => sessao.vendedorNome },
+    {
+      header: "Empresa",
+      sortKey: "empresa",
+      cell: (sessao) =>
+        linhaDeOutraEmpresa(sessao) ? (
+          <Badge variant="destructive" title="Esta linha não pertence à empresa ativa — ações bloqueadas.">
+            <TriangleAlert /> {empresaDaLinha(sessao)}
+          </Badge>
+        ) : (
+          empresaDaLinha(sessao)
+        ),
+    },
+    { header: "Número", sortKey: "numero", className: "font-mono text-xs", cell: (sessao) => sessao.numero ?? "—" },
+    { header: "Gateway", cell: () => "Evolution GO" },
+    {
+      header: "Estado",
+      sortKey: "status",
+      cell: (sessao) => <Badge variant={STATUS[sessao.status].variant}>{STATUS[sessao.status].rotulo}</Badge>,
+    },
+    { header: "Última conexão", sortKey: "ultimaConexao", cell: (sessao) => formatarData(sessao.ultimaConexao) },
+    {
+      id: "acoes",
+      header: "",
+      className: "w-12",
+      cell: (sessao) => {
+        const foraDaEmpresa = linhaDeOutraEmpresa(sessao);
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" aria-label={`Ações de ${sessao.vendedorNome}`} disabled={foraDaEmpresa}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => reconectar.mutate(sessao.id)} disabled={reconectar.isPending}>
+                <RefreshCw /> {sessao.status === "desconectada" ? "Conectar" : "Reconectar"}
+              </DropdownMenuItem>
+              {config.historicoDias > 0 && sessao.status === "conectada" ? (
+                <DropdownMenuItem onSelect={() => importar.mutate(sessao)} disabled={importar.isPending}>
+                  <History /> Importar histórico ({config.historicoDias} dias)
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem variant="destructive" onSelect={() => setRemover(sessao)}>
+                <Trash2 /> Remover conexão
+              </DropdownMenuItem>
+              {sessao.status === "desconectada" ? (
+                <DropdownMenuItem variant="destructive" onSelect={() => setApagar(sessao)}>
+                  <Trash2 /> Excluir instância
+                </DropdownMenuItem>
+              ) : null}
+              {/* Apagar histórico é do administrador da empresa
+                  (`whatsapp-config.excluir`), não de quem só
+                  configura o WhatsApp. */}
+              {podeExcluirHistorico ? (
+                <DropdownMenuItem variant="destructive" onSelect={() => setApagarHistorico({ sessao, comInstancia: false })}>
+                  <Eraser /> Limpar conversas
+                </DropdownMenuItem>
+              ) : null}
+              {podeExcluirHistorico && sessao.status === "desconectada" ? (
+                <DropdownMenuItem variant="destructive" onSelect={() => setApagarHistorico({ sessao, comInstancia: true })}>
+                  <Trash2 /> Excluir instância e histórico
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
   return (
     <>
-      <Card>
-        <CardHeader className="border-b">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Instâncias dos vendedores</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Estado atualizado a cada 10 segundos. A primeira conexão é iniciada pelo vendedor em Conversas.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={atualizar}>
-                <RefreshCw className="size-4" /> Atualizar
-              </Button>
-              <Badge variant="outline">{data.length} {data.length === 1 ? "instância" : "instâncias"}</Badge>
-            </div>
+      <section className="space-y-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold">Instâncias dos vendedores</p>
+            <p className="text-xs text-muted-foreground">
+              Estado atualizado a cada 10 segundos. A primeira conexão é iniciada pelo vendedor em Conversas.
+            </p>
           </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? <p className="p-6 text-sm text-muted-foreground">Carregando instâncias...</p> : null}
-          {!isLoading && data.length === 0 ? (
-            <div className="flex min-h-52 flex-col items-center justify-center p-6 text-center">
-              <Smartphone className="size-8 text-muted-foreground" />
-              <p className="mt-3 font-medium">Nenhuma instância criada</p>
-              <p className="mt-1 text-sm text-muted-foreground">O vendedor deve abrir Comercial → Conversas e iniciar o pareamento.</p>
-            </div>
-          ) : null}
-          {data.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Vendedor</TableHead>
-                  <TableHead>Empresa</TableHead>
-                  <TableHead>Número</TableHead>
-                  <TableHead>Gateway</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Última conexão</TableHead>
-                  <TableHead className="w-12" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.map((sessao) => {
-                  const foraDaEmpresa = linhaDeOutraEmpresa(sessao);
-                  return (
-                  <TableRow key={sessao.id}>
-                    <TableCell className="font-medium">{sessao.vendedorNome}</TableCell>
-                    <TableCell>
-                      {foraDaEmpresa ? (
-                        <Badge variant="destructive" title="Esta linha não pertence à empresa ativa — ações bloqueadas.">
-                          <TriangleAlert /> {empresaDaLinha(sessao)}
-                        </Badge>
-                      ) : (
-                        empresaDaLinha(sessao)
-                      )}
-                    </TableCell>
-                    <TableCell>{sessao.numero ?? "—"}</TableCell>
-                    <TableCell>Evolution GO</TableCell>
-                    <TableCell>
-                      <Badge variant={STATUS[sessao.status].variant}>{STATUS[sessao.status].rotulo}</Badge>
-                    </TableCell>
-                    <TableCell>{formatarData(sessao.ultimaConexao)}</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="icon-sm" variant="ghost" aria-label={`Ações de ${sessao.vendedorNome}`} disabled={foraDaEmpresa}>
-                            <MoreHorizontal />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => reconectar.mutate(sessao.id)} disabled={reconectar.isPending}>
-                            <RefreshCw /> {sessao.status === "desconectada" ? "Conectar" : "Reconectar"}
-                          </DropdownMenuItem>
-                          {config.historicoDias > 0 && sessao.status === "conectada" ? (
-                            <DropdownMenuItem onSelect={() => importar.mutate(sessao)} disabled={importar.isPending}>
-                              <History /> Importar histórico ({config.historicoDias} dias)
-                            </DropdownMenuItem>
-                          ) : null}
-                          <DropdownMenuItem variant="destructive" onSelect={() => setRemover(sessao)}>
-                            <Trash2 /> Remover conexão
-                          </DropdownMenuItem>
-                          {sessao.status === "desconectada" ? (
-                            <DropdownMenuItem variant="destructive" onSelect={() => setApagar(sessao)}>
-                              <Trash2 /> Excluir instância
-                            </DropdownMenuItem>
-                          ) : null}
-                          {/* Apagar histórico é do administrador da empresa
-                              (`whatsapp-config.excluir`), não de quem só
-                              configura o WhatsApp. */}
-                          {podeExcluirHistorico ? (
-                            <DropdownMenuItem variant="destructive" onSelect={() => setApagarHistorico({ sessao, comInstancia: false })}>
-                              <Eraser /> Limpar conversas
-                            </DropdownMenuItem>
-                          ) : null}
-                          {podeExcluirHistorico && sessao.status === "desconectada" ? (
-                            <DropdownMenuItem variant="destructive" onSelect={() => setApagarHistorico({ sessao, comInstancia: true })}>
-                              <Trash2 /> Excluir instância e histórico
-                            </DropdownMenuItem>
-                          ) : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          ) : null}
-        </CardContent>
-      </Card>
+          <Button variant="outline" onClick={atualizar}>
+            <RefreshCw className="size-4" /> Atualizar
+          </Button>
+        </div>
+        <EntityTable
+          columns={colunas}
+          rows={lista.rows}
+          rowKey={(sessao) => sessao.id}
+          isLoading={isLoading}
+          emptyMessage="Nenhuma instância criada. O vendedor deve abrir Comercial → Conversas e iniciar o pareamento."
+          storageKey="whatsapp-instancias"
+          {...lista.tabela}
+        />
+      </section>
 
       <Dialog open={Boolean(remover)} onOpenChange={(open) => { if (!open) setRemover(null); }}>
         <DialogContent>

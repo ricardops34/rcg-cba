@@ -32,6 +32,7 @@ import {
   ClientesReceitaLoteDialog,
   useExecucaoReceita,
 } from "@/components/crud/clientes-receita-lote";
+import { confirmar } from "@/components/ui/confirmar";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 type TipoPessoaFiltro = "todos" | TipoPessoa;
@@ -123,7 +124,7 @@ export default function ClientesPage() {
   const openEdit = (c: ClienteRow) => router.push(`/cadastros/clientes/${c.id}`);
 
   const onDelete = async (c: ClienteRow) => {
-    if (!confirm(`Excluir o cliente "${c.razaoSocial}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o cliente "${c.razaoSocial}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(c.id);
       toast.success("Cliente excluído");

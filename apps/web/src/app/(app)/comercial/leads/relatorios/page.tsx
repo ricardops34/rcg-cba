@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { moeda } from "@/lib/formato";
 
 /**
  * Relatórios gerenciais de leads (Fase 4 de docs/planos/2026-12-03-trabalhar-o-lead.md).
@@ -52,7 +53,6 @@ const pct = (parte: number, todo: number) =>
   todo ? `${Math.round((parte / todo) * 1000) / 10}%` : "—";
 const horas = (h: number | null) =>
   h == null ? "—" : h < 48 ? `${h.toLocaleString("pt-BR")} h` : `${Math.round(h / 24)} dias`;
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const nomeMes = (ym: string) => {
   const [a, m] = ym.split("-").map(Number);
   return new Date(a, m - 1, 15).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });

@@ -35,6 +35,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { confirmar } from "@/components/ui/confirmar";
 
 function paraInputLocal(iso: string | null) {
   if (!iso) return "";
@@ -153,7 +154,7 @@ export default function ComunicadosPage() {
   };
 
   const excluir = async (c: Comunicado) => {
-    if (!confirm(`Excluir o comunicado "${c.titulo}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o comunicado "${c.titulo}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(c.id);
       toast.success("Comunicado excluído");
@@ -253,7 +254,6 @@ export default function ComunicadosPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Comunicados Internos</h1>
           <p className="text-sm text-muted-foreground">
             Crie avisos e informativos exibidos no mural inicial para as equipes da empresa.
           </p>
@@ -415,7 +415,7 @@ export default function ComunicadosPage() {
                     setForm((f) => ({ ...f, inicioEm: e.target.value }))
                   }
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Em branco: publica imediatamente.
                 </p>
               </div>
@@ -429,7 +429,7 @@ export default function ComunicadosPage() {
                     setForm((f) => ({ ...f, fimEm: e.target.value }))
                   }
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Em branco: permanece sem data limite.
                 </p>
               </div>
@@ -440,7 +440,7 @@ export default function ComunicadosPage() {
                 <Users className="h-4 w-4 text-muted-foreground" />
                 Destinatários (Perfis de Acesso)
               </FieldLabel>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Deixe desmarcado para enviar a todos os usuários da empresa.
               </p>
               <div className="grid gap-2 sm:grid-cols-2 pt-1">

@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { moeda } from "@/lib/formato";
 
 type NotaRow = NotaSaida & {
   cliente?: {
@@ -45,10 +46,6 @@ interface VendedorEscopo {
   nomeReduzido: string | null;
 }
 
-const moeda = (v: number | null | undefined) =>
-  v != null
-    ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    : "—";
 // Consulta read-only, com o mesmo escopo hierárquico de Clientes.
 export default function NotasSaidaPage() {
   const router = useRouter();

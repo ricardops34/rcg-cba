@@ -40,6 +40,7 @@ import {
   Shield,
   Unplug,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 
 /**
@@ -195,7 +196,6 @@ function AgenteConfigForm({ config }: { config: AgenteConfig }) {
       {/* Cabeçalho da página no padrão do sistema */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Agente IA</h1>
           <p className="text-sm text-muted-foreground">
             Configurações de identidade, provedor de inteligência artificial e ferramentas do assistente.
           </p>
@@ -1103,7 +1103,7 @@ function FerramentasSection() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold">Ferramentas de Negócio ({ferramentas.length})</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Ligue/desligue individualmente as capacidades de consulta do agente.
           </p>
         </div>
@@ -1113,14 +1113,12 @@ function FerramentasSection() {
             size="sm"
             className="text-xs"
             disabled={!termosAceitos || restaurarTodos.isPending}
-            onClick={() => {
+            onClick={async () => {
               if (
-                !confirm(
-                  `Restaurar os textos de ${reescritas} ferramenta(s) ao padrão do sistema? ` +
+                !(await confirmar({ titulo: `Restaurar os textos de ${reescritas} ferramenta(s) ao padrão do sistema? ` +
                     "A reescrita da empresa é apagada e não há como desfazer — o que foi " +
                     "escrito fica só na trilha de auditoria. Ligado/desligado, perfis e a " +
-                    "versão escolhida não mudam.",
-                )
+                    "versão escolhida não mudam." }))
               ) {
                 return;
               }

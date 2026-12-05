@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Database, Library, Loader2, MapPin, Play, RefreshCw } from "lucide-react";
+import { Library, Loader2, MapPin, Play, RefreshCw } from "lucide-react";
 import {
   PROSPECCAO_FONTE_LABEL,
   RECEITA_CARGA_ETAPA_LABEL,
@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Administração > Base da Receita (docs/planos/2026-11-20-prospeccao-leads-receita.md).
@@ -66,9 +67,6 @@ export default function BaseReceitaPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Database className="size-5" /> Base da Receita
-        </h1>
         <p className="text-sm text-muted-foreground">
           Base própria com o cadastro de empresas da Receita, usada pela prospecção de leads. Só
           entram os estados e situações escolhidos aqui, para caber no disco; a coleta de leads
@@ -223,7 +221,7 @@ function Estado() {
                   · {e.proximaCarga.situacoes.map(rotuloSituacao).join(", ")}
                 </span>
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 União das empresas:{" "}
                 {e.proximaCarga.empresas.map((x) => `${x.nome} (${x.ufs.join(", ")})`).join(" · ")}
               </p>
@@ -242,11 +240,9 @@ function Estado() {
                 />
               </div>
               <Button
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      "Carregar a base agora? Leva horas, apaga a base atual antes de gravar a nova e, durante a carga, a coleta pela base própria fica parada.",
-                    )
+                    (await confirmar({ titulo: "Carregar a base agora? Leva horas, apaga a base atual antes de gravar a nova e, durante a carga, a coleta pela base própria fica parada.", acao: "Carregar" }))
                   )
                     carregar.mutate();
                 }}

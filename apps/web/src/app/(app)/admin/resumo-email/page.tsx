@@ -36,14 +36,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useListaLocal } from "@/hooks/use-lista-local";
 
 /**
  * Administração > Resumo por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
@@ -236,6 +230,63 @@ export default function ResumoEmailPage() {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "O teste não foi enviado."),
   });
+
+  const destinatarios = useListaLocal(estado.data?.destinatarios, {
+    tela: "resumo-email-destinatarios",
+    ordenacao: {
+      nome: (d) => d.nome,
+      publico: (d) => RESUMO_PUBLICO_LABEL[d.publico],
+      email: (d) => d.email,
+    },
+    ordemInicial: { sortBy: "nome", sortOrder: "asc" },
+  });
+  const envios = useListaLocal(historico.data, {
+    tela: "resumo-email-historico",
+    ordenacao: {
+      createdAt: (h) => h.createdAt,
+      usuarioNome: (h) => h.usuarioNome,
+      publico: (h) => RESUMO_PUBLICO_LABEL[h.publico],
+      status: (h) => STATUS[h.status],
+    },
+    ordemInicial: { sortBy: "createdAt", sortOrder: "desc" },
+  });
+  const colunasDestinatarios: ColumnDef<ResumoEmailEstado["destinatarios"][number]>[] = [
+    { header: "Nome", sortKey: "nome", className: "font-medium", cell: (d) => d.nome },
+    {
+      header: "Recebe como",
+      sortKey: "publico",
+      cell: (d) => (
+        <>
+          {RESUMO_PUBLICO_LABEL[d.publico]}
+          {cfg && !cfg.publicos[d.publico] && (
+            <span className="text-xs text-muted-foreground"> (desligado)</span>
+          )}
+        </>
+      ),
+    },
+    {
+      header: "E-mail",
+      sortKey: "email",
+      cell: (d) => d.email ?? <span className="text-destructive">sem e-mail</span>,
+    },
+  ];
+  const colunasHistorico: ColumnDef<ResumoEmailEnvio>[] = [
+    { header: "Quando", sortKey: "createdAt", className: "whitespace-nowrap", cell: (h) => quando(h.createdAt) },
+    { header: "Pessoa", sortKey: "usuarioNome", cell: (h) => h.usuarioNome ?? "—" },
+    { header: "Como", sortKey: "publico", cell: (h) => RESUMO_PUBLICO_LABEL[h.publico] },
+    { header: "Período", className: "text-xs", cell: (h) => (h.teste ? "Teste" : h.periodo) },
+    { header: "Para", className: "text-xs", cell: (h) => h.destino ?? "—" },
+    {
+      header: "Situação",
+      sortKey: "status",
+      cell: (h) => (
+        <>
+          <Badge variant={h.status === "enviado" ? "secondary" : "outline"}>{STATUS[h.status]}</Badge>
+          {h.erro && <p className="text-xs text-destructive">{h.erro}</p>}
+        </>
+      ),
+    },
+  ];
 
   if (estado.isLoading || !cfg)
     return (
@@ -442,7 +493,7 @@ export default function ResumoEmailPage() {
                   <p className="text-sm">
                     <span className="text-muted-foreground">Assunto:</span> {previa.assunto}
                     <span className="text-muted-foreground"> · Para: </span>
-                    {previa.destino ?? <span className="text-red-600">sem e-mail</span>}
+                    {previa.destino ?? <span className="text-destructive">sem e-mail</span>}
                   </p>
                   {/* Prévia isolada da página (sem scripts). */}
                   <iframe
@@ -456,78 +507,30 @@ export default function ResumoEmailPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">Quem recebe</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Nome</TableHead>
-                    <TableHead>Recebe como</TableHead>
-                    <TableHead>E-mail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {e.destinatarios.map((d) => (
-                    <TableRow key={`${d.publico}:${d.usuarioId}`}>
-                      <TableCell>{d.nome}</TableCell>
-                      <TableCell>
-                        {RESUMO_PUBLICO_LABEL[d.publico]}
-                        {!cfg.publicos[d.publico] && (
-                          <span className="text-xs text-muted-foreground"> (desligado)</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {d.email ?? <span className="text-red-600">sem e-mail</span>}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+          <section className="space-y-2">
+            <p className="text-sm font-semibold">Quem recebe</p>
+            <EntityTable
+              columns={colunasDestinatarios}
+              rows={destinatarios.rows}
+              rowKey={(d) => `${d.publico}:${d.usuarioId}`}
+              emptyMessage="Ninguém recebe o resumo com a configuração atual."
+              storageKey="resumo-email-destinatarios"
+              {...destinatarios.tabela}
+            />
+          </section>
         </TabsContent>
 
         <TabsContent value="historico">
-          <Card>
-            <CardContent className="p-4">
-              {!historico.data?.length ? (
-                <p className="text-sm text-muted-foreground">Nenhum envio ainda.</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Quando</TableHead>
-                      <TableHead>Pessoa</TableHead>
-                      <TableHead>Como</TableHead>
-                      <TableHead>Período</TableHead>
-                      <TableHead>Para</TableHead>
-                      <TableHead>Situação</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {historico.data.map((h) => (
-                      <TableRow key={h.id}>
-                        <TableCell className="whitespace-nowrap">{quando(h.createdAt)}</TableCell>
-                        <TableCell>{h.usuarioNome ?? "—"}</TableCell>
-                        <TableCell>{RESUMO_PUBLICO_LABEL[h.publico]}</TableCell>
-                        <TableCell className="text-xs">{h.teste ? "Teste" : h.periodo}</TableCell>
-                        <TableCell className="text-xs">{h.destino ?? "—"}</TableCell>
-                        <TableCell>
-                          <Badge variant={h.status === "enviado" ? "secondary" : "outline"}>
-                            {STATUS[h.status]}
-                          </Badge>
-                          {h.erro && <p className="text-xs text-red-600">{h.erro}</p>}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <EntityTable
+            columns={colunasHistorico}
+            rows={envios.rows}
+            rowKey={(h) => h.id}
+            isLoading={historico.isLoading}
+            error={historico.error}
+            emptyMessage="Nenhum envio ainda."
+            storageKey="resumo-email-historico"
+            {...envios.tabela}
+          />
         </TabsContent>
       </Tabs>
     </div>

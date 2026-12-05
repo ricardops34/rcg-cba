@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { moeda } from "@/lib/formato";
 
 export type NotaEntradaDetalhe = NotaEntrada & {
   fornecedor?: {
@@ -41,8 +42,6 @@ export type NotaEntradaDetalhe = NotaEntrada & {
   >;
 };
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const dataBr = dataCivilBr;
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {

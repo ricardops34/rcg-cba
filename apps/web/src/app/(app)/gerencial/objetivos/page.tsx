@@ -38,6 +38,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Copy, MoreHorizontal, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 const MES_ABREV = [
   "Jan",
@@ -54,8 +56,6 @@ const MES_ABREV = [
   "Dez",
 ];
 
-const moeda = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function ObjetivosPage() {
   const router = useRouter();
@@ -94,9 +94,7 @@ export default function ObjetivosPage() {
 
   const onDelete = async (o: ObjetivoVendedorMes) => {
     if (
-      !confirm(
-        `Excluir o objetivo de "${o.vendedor.nomeReduzido || o.vendedor.nome}" (${MES_ABREV[o.mes - 1]}/${o.ano})?`,
-      )
+      !(await confirmar({ titulo: `Excluir o objetivo de "${o.vendedor.nomeReduzido || o.vendedor.nome}" (${MES_ABREV[o.mes - 1]}/${o.ano})?`, acao: "Excluir", destrutiva: true }))
     )
       return;
     try {

@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CrudHeader } from "@/components/crud/crud-header";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -160,12 +161,14 @@ export default function ClientesAlteracoesPage() {
       };
     });
 
-  const chave = ["clientes-alteracoes", status, busca];
+  const [page, setPage] = useState(1);
+  const [tamanho, setTamanho] = useTamanhoPagina(20, "clientes-alteracoes");
+  const chave = ["clientes-alteracoes", status, busca, page, tamanho];
   const { data, isLoading, isFetching, refetch, error } = useQuery({
     queryKey: chave,
     queryFn: () =>
       apiFetch<Pagina<ClienteAlteracao>>("/clientes-alteracoes", {
-        query: { status, search: busca || undefined, pageSize: 50 },
+        query: { status, search: busca || undefined, page, pageSize: tamanho },
       }),
   });
   const linhas = data?.data ?? [];
@@ -259,16 +262,156 @@ export default function ClientesAlteracoesPage() {
     }
   };
 
+  const colunas: ColumnDef<ClienteAlteracao>[] = [
+    {
+      header: "Cliente",
+      className: "align-top whitespace-normal",
+      cell: (linha) => (
+        <>
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">
+              {linha.clienteRazaoSocial ?? "Cliente"}
+            </span>
+            {linha.clienteCodigoErp && (
+              <span className="font-mono text-xs text-muted-foreground">
+                {linha.clienteCodigoErp}
+              </span>
+            )}
+            <StatusBadge status={linha.status} />
+            <Badge variant="outline">
+              {ORIGEM_ALTERACAO_CLIENTE_LABEL[linha.origem]}
+            </Badge>
+            {/* Fila de envio ao ERP: só o que foi aprovado vai, e
+                fica "aguardando" até o ERP confirmar que gravou na SA1. */}
+            {linha.envioErp && (
+              <Badge
+                variant="outline"
+                className={
+                  linha.envioErp.situacao === "enviado"
+                    ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                    : "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                }
+                title={
+                  linha.envioErp.situacao === "enviado"
+                    ? `Gravado no ERP em ${dataHora(linha.envioErp.enviadoEm)}`
+                    : "Na fila: o ERP grava na SA1 no próximo ciclo do retorno"
+                }
+              >
+                {linha.envioErp.situacao === "enviado"
+                  ? "Enviado ao ERP"
+                  : "Aguardando envio ao ERP"}
+              </Badge>
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      header: "Alterações",
+      className: "min-w-80 align-top whitespace-normal",
+      cell: (linha) => (
+        <>
+        <DiffCampos
+            alteracoes={linha.alteracoes}
+            {...(linha.status === "pendente" && podeAprovar
+              ? {
+                  marcados: marcadosDe(linha),
+                  onAlternar: (campo: string) =>
+                    alternarCampo(linha, campo),
+                }
+              : {})}
+          />
+        </>
+      ),
+    },
+    {
+      header: "Histórico",
+      className: "min-w-48 space-y-2 align-top whitespace-normal",
+      cell: (linha) => (
+        <>
+        <p className="text-xs text-muted-foreground">
+            Solicitado por {linha.solicitadoPorNome ?? "—"} em{" "}
+            {dataHora(linha.solicitadoEm)}
+            {linha.analisadoEm && (
+              <>
+                {" "}
+                · Analisado por {linha.analisadoPorNome ?? "—"} em{" "}
+                {dataHora(linha.analisadoEm)}
+              </>
+            )}
+          </p>
+          {linha.motivoRecusa && (
+            <p className="text-xs text-destructive">
+              Motivo da recusa: {linha.motivoRecusa}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "acoes",
+      header: "Ações",
+      className: "align-top whitespace-normal text-right",
+      cell: (linha) => (
+        <>
+        {linha.status === "pendente" && podeAprovar && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {marcadosDe(linha).length < camposDe(linha).length && (
+                <span className="mr-auto text-xs text-muted-foreground">
+                  {camposDe(linha).length - marcadosDe(linha).length} campo(s)
+                  desmarcado(s) — vão para o histórico como reprovados.
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRecusando(linha)}
+              >
+                <X className="size-4" />
+                Recusar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() =>
+                  aprovar.mutate({
+                    id: linha.id,
+                    campos: marcadosDe(linha),
+                  })
+                }
+                // Sem nada marcado não é aprovação: é recusa, e recusa
+                // exige motivo.
+                disabled={aprovar.isPending || marcadosDe(linha).length === 0}
+              >
+                <Check className="size-4" />
+                {marcadosDe(linha).length < camposDe(linha).length
+                  ? `Aprovar ${marcadosDe(linha).length} campo(s)`
+                  : "Aprovar"}
+              </Button>
+            </div>
+          )}
+        </>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <CrudHeader
         search={busca}
-        onSearchChange={setBusca}
+        onSearchChange={(v) => {
+          setBusca(v);
+          setPage(1);
+        }}
         placeholder="Buscar pela razão social..."
         onRefresh={() => refetch()}
         isRefreshing={isFetching}
       />
-      <Tabs value={status} onValueChange={(v) => setStatus(v as StatusAlteracaoCliente)}>
+      <Tabs value={status} onValueChange={(v) => {
+          setStatus(v as StatusAlteracaoCliente);
+          setPage(1);
+        }}>
         <TabsList>
           <TabsTrigger value="pendente">Pendentes</TabsTrigger>
           <TabsTrigger value="aprovada">Aprovadas</TabsTrigger>
@@ -303,145 +446,23 @@ export default function ClientesAlteracoesPage() {
         </div>
       )}
 
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error instanceof ApiError ? error.message : "Não foi possível carregar as alterações."}
-        </p>
-      ) : isLoading ? (
-        <p className="text-sm text-muted-foreground">Carregando...</p>
-      ) : linhas.length === 0 ? (
-        <p className="py-6 text-sm text-muted-foreground">
-            {status === "pendente"
-              ? "Nenhuma alteração aguardando aprovação."
-              : "Nada aqui."}
-        </p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Alterações</TableHead>
-              <TableHead>Histórico</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-          {linhas.map((linha) => (
-            <TableRow key={linha.id}>
-              <TableCell className="align-top whitespace-normal">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">
-                    {linha.clienteRazaoSocial ?? "Cliente"}
-                  </span>
-                  {linha.clienteCodigoErp && (
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {linha.clienteCodigoErp}
-                    </span>
-                  )}
-                  <StatusBadge status={linha.status} />
-                  <Badge variant="outline">
-                    {ORIGEM_ALTERACAO_CLIENTE_LABEL[linha.origem]}
-                  </Badge>
-                  {/* Fila de envio ao ERP: só o que foi aprovado vai, e
-                      fica "aguardando" até o ERP confirmar que gravou na SA1. */}
-                  {linha.envioErp && (
-                    <Badge
-                      variant="outline"
-                      className={
-                        linha.envioErp.situacao === "enviado"
-                          ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                          : "border-amber-500/40 text-amber-700 dark:text-amber-400"
-                      }
-                      title={
-                        linha.envioErp.situacao === "enviado"
-                          ? `Gravado no ERP em ${dataHora(linha.envioErp.enviadoEm)}`
-                          : "Na fila: o ERP grava na SA1 no próximo ciclo do retorno"
-                      }
-                    >
-                      {linha.envioErp.situacao === "enviado"
-                        ? "Enviado ao ERP"
-                        : "Aguardando envio ao ERP"}
-                    </Badge>
-                  )}
-                </div>
-
-              </TableCell>
-              <TableCell className="min-w-80 align-top whitespace-normal">
-                <DiffCampos
-                  alteracoes={linha.alteracoes}
-                  {...(linha.status === "pendente" && podeAprovar
-                    ? {
-                        marcados: marcadosDe(linha),
-                        onAlternar: (campo: string) =>
-                          alternarCampo(linha, campo),
-                      }
-                    : {})}
-                />
-
-              </TableCell>
-              <TableCell className="min-w-48 space-y-2 align-top whitespace-normal">
-                <p className="text-xs text-muted-foreground">
-                  Solicitado por {linha.solicitadoPorNome ?? "—"} em{" "}
-                  {dataHora(linha.solicitadoEm)}
-                  {linha.analisadoEm && (
-                    <>
-                      {" "}
-                      · Analisado por {linha.analisadoPorNome ?? "—"} em{" "}
-                      {dataHora(linha.analisadoEm)}
-                    </>
-                  )}
-                </p>
-                {linha.motivoRecusa && (
-                  <p className="text-xs text-destructive">
-                    Motivo da recusa: {linha.motivoRecusa}
-                  </p>
-                )}
-
-              </TableCell>
-              <TableCell className="align-top whitespace-normal">
-                {linha.status === "pendente" && podeAprovar && (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {marcadosDe(linha).length < camposDe(linha).length && (
-                      <span className="mr-auto text-xs text-muted-foreground">
-                        {camposDe(linha).length - marcadosDe(linha).length} campo(s)
-                        desmarcado(s) — vão para o histórico como reprovados.
-                      </span>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setRecusando(linha)}
-                    >
-                      <X className="size-4" />
-                      Recusar
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() =>
-                        aprovar.mutate({
-                          id: linha.id,
-                          campos: marcadosDe(linha),
-                        })
-                      }
-                      // Sem nada marcado não é aprovação: é recusa, e recusa
-                      // exige motivo.
-                      disabled={aprovar.isPending || marcadosDe(linha).length === 0}
-                    >
-                      <Check className="size-4" />
-                      {marcadosDe(linha).length < camposDe(linha).length
-                        ? `Aprovar ${marcadosDe(linha).length} campo(s)`
-                        : "Aprovar"}
-                    </Button>
-                  </div>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-          </TableBody>
-        </Table>
-      )}
+      <EntityTable
+        columns={colunas}
+        rows={linhas}
+        rowKey={(linha) => linha.id}
+        isLoading={isLoading}
+        error={error}
+        emptyMessage={status === "pendente" ? "Nenhuma alteração aguardando aprovação." : "Nenhuma alteração aqui."}
+        page={page}
+        pageSize={tamanho}
+        total={data?.total ?? 0}
+        totalPages={Math.max(1, Math.ceil((data?.total ?? 0) / tamanho))}
+        onPageChange={setPage}
+        onPageSizeChange={(n) => {
+          setTamanho(n);
+          setPage(1);
+        }}
+      />
 
       <Dialog open={!!recusando} onOpenChange={(open) => !open && setRecusando(null)}>
         <DialogContent>

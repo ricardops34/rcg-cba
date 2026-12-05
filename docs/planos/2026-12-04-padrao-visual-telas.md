@@ -47,9 +47,44 @@ aparecia em três lugares, todos de campo `@db.Date`:
 
 Os três passaram a `dataCivilBr`.
 
-## Próximas etapas
+## Etapas 2 a 4 (2026-12-04, feitas juntas, um publish só)
 
-1. Listagens: tabelas à mão → `EntityTable`; tirar `<h1>`; filtros e colunas no
-   padrão; `window.confirm` → `confirmar()`.
-2. Formulários.
-3. Relatórios e consultas.
+**Listagens** — passaram a `EntityTable` (ordenação, engrenagem de colunas,
+paginação lembrada; `useListaLocal` nas listas que a API devolve inteiras):
+Oportunidades da Carteira, Prospecção (coletas), Plataforma > Administradores,
+administradores da empresa, Admin > SMS (histórico, com a paginação do
+servidor), Admin > WhatsApp (instâncias), Alterações de clientes (antes só as 50
+primeiras; agora pagina), Resumo por e-mail (quem recebe e histórico) e
+Integração > Cargas (processamento, com a seleção em lote da própria tabela).
+Ficaram como tabela simples, por não serem listagens: a fila de arquivos do
+upload de cargas, o log de erros da carga e o quadro-resumo do Acompanhamento
+(colunas por aba e linha de total) — este ganhou o `Select` do sistema no
+lugar do `<select>` nativo.
+
+**Confirmações** — o levantamento contava 12 `window.confirm`; com o
+`confirm()` solto eram **64 em 48 arquivos**. Todas viraram `confirmar()` por
+um script com o compilador TypeScript (troca a chamada e torna a função
+`async`). Botão vermelho quando a frase começa por Excluir/Remover/Descartar
+etc.; o verbo da frase vira o texto do botão. `ConfirmarHost` foi para o
+layout raiz (páginas públicas incluídas). Conferido que nenhuma troca caiu em
+evento que precisa de `preventDefault` antes do `await`.
+
+**Títulos** — o `<h1>` fixo da rotina saiu de 42 telas (Admin, Plataforma,
+Comercial, Gerencial, Relatórios, Consultas), junto com o selo decorativo e o
+quadrado de ícone ao lado; a frase explicativa ficou, em `text-sm`.
+Mantidos os títulos que mostram o registro aberto (nome do produto, da nota,
+do armazém...), os de formulário ("Novo CEP"), a saudação do início, o período
+da Agenda, a ajuda e as telas de acesso.
+
+**Dinheiro** — 31 arquivos trocaram a `moeda` local por `lib/formato.ts`
+(mesmo resultado na tela). `components/consultas/filtros-consulta.tsx` mantém
+o dela, que formata diferente e é exportado.
+
+Verificação: `tsc` limpo; lint dos arquivos tocados comparado com o de antes
+das mudanças — nenhum erro ou aviso novo (os que restam já existiam).
+
+## Falta
+
+- Conferência visual: listagens migradas (desktop e celular), diálogo de
+  confirmação, telas sem o título.
+- Formulários e filtros, tela a tela, pela lista do fim do guia.

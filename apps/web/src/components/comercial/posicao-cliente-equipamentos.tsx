@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { confirmar } from "@/components/ui/confirmar";
 
 type SortOrder = "asc" | "desc";
 type SituacaoFiltro = "todos" | "comSaldo" | "semConsumo" | "baixados" | "devolvidos";
@@ -173,12 +174,10 @@ export function TabelaEquipamentos({
               size="sm"
               variant="ghost"
               disabled={desfazer.isPending}
-              onClick={() => {
+              onClick={async () => {
                 const b = e.baixas[0];
                 if (
-                  window.confirm(
-                    `Desfazer a baixa de ${qtd(b.quantidade)} feita por ${b.autor ?? "—"} em ${dataHora(b.createdAt)}?`,
-                  )
+                  (await confirmar({ titulo: `Desfazer a baixa de ${qtd(b.quantidade)} feita por ${b.autor ?? "—"} em ${dataHora(b.createdAt)}?`, acao: "Desfazer" }))
                 )
                   desfazer.mutate(b.id);
               }}

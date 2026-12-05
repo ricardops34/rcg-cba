@@ -71,6 +71,7 @@ import {
 } from "lucide-react";
 import { ProcessamentoCargasTab, UploadCargasTab } from "./cargas-tab";
 import { FormatosCarga } from "./formatos-carga";
+import { confirmar } from "@/components/ui/confirmar";
 
 const dataBr = (v: string | null) => {
   if (!v) return "Nunca";
@@ -134,7 +135,7 @@ export default function IntegracaoPage() {
   };
 
   const onDelete = async (chave: IntegracaoApiKey) => {
-    if (!confirm(`Excluir a chave "${chave.nome}"? Isso não pode ser desfeito.`)) return;
+    if (!(await confirmar({ titulo: `Excluir a chave "${chave.nome}"? Isso não pode ser desfeito.`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(chave.id);
       toast.success("Chave excluída");
@@ -269,7 +270,6 @@ export default function IntegracaoPage() {
       {/* Cabeçalho da página */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Integração ERP</h1>
           <p className="text-sm text-muted-foreground">
             Gerencie as chaves de API e monitore/controle a ativação dos endpoints de integração.
           </p>
@@ -636,7 +636,7 @@ function CamposRestricoes({
             </label>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Nenhuma marcada = a chave acessa todas as entidades. Marque só o que esta integração precisa.
         </p>
       </Field>
@@ -650,7 +650,7 @@ function CamposRestricoes({
           onChange={(e) => setIpsTexto(e.target.value)}
         />
         {erroIps && <p className="text-xs text-destructive">{erroIps}</p>}
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Um por linha, IP ou faixa (CIDR). Vazio = a chave vale de qualquer origem. Use o IP de saída do servidor do ERP.
         </p>
       </Field>

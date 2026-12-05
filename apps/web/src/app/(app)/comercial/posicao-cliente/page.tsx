@@ -76,13 +76,12 @@ import {
   Pencil,
   X,
 } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
 const DIAS_OPCOES = [120, 90, 60, 30, 15] as const;
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 
-const moeda = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBr = dataCivilBr;
 
 // Prioridade vencido > vencendo (≤7 dias) > não vencido — o $ mostra só a

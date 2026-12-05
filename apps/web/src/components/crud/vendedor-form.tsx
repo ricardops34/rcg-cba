@@ -29,6 +29,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ArrowLeft, UserPlus } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 const LIST_ROUTE = "/gerencial/vendedores";
 
@@ -62,9 +63,9 @@ export function VendedorForm({ vendedor }: { vendedor?: Vendedor }) {
     },
   });
 
-  const onCriarUsuario = () => {
+  const onCriarUsuario = async () => {
     if (!vendedor) return;
-    if (!confirm(`Criar usuário de acesso para "${vendedor.nome}" e enviar senha provisória para ${vendedor.email}?`)) {
+    if (!(await confirmar({ titulo: `Criar usuário de acesso para "${vendedor.nome}" e enviar senha provisória para ${vendedor.email}?`, acao: "Criar" }))) {
       return;
     }
     criarUsuario.mutate(undefined, {

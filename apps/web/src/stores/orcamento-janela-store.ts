@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { confirmar } from "@/components/ui/confirmar";
 
 /** O que a janela do orçamento mostra: um novo, ou um existente. */
 export type OrcamentoJanelaAlvo =
@@ -26,7 +27,7 @@ interface OrcamentoJanelaState {
   /** Há alteração não salva — decide o aviso ao fechar, trocar ou sair. */
   alterado: boolean;
   /** Abre na janela. Devolve false quando o vendedor preferiu manter o atual. */
-  abrir: (alvo: OrcamentoJanelaAlvo) => boolean;
+  abrir: (alvo: OrcamentoJanelaAlvo) => Promise<boolean>;
   setMinimizada: (minimizada: boolean) => void;
   setEstado: (estado: { itens: number; alterado: boolean }) => void;
   /** Fecha sem perguntar — quem chama já decidiu (salvou ou confirmou). */
@@ -49,7 +50,7 @@ export const useOrcamentoJanelaStore = create<OrcamentoJanelaState>()(
     minimizada: false,
     itens: 0,
     alterado: false,
-    abrir: (alvo) => {
+    abrir: async (alvo) => {
       const atual = get();
       // O mesmo orçamento já aberto: só traz a janela de volta — o link do
       // sino ou da listagem não pode apagar o que está sendo digitado.
@@ -60,9 +61,12 @@ export const useOrcamentoJanelaStore = create<OrcamentoJanelaState>()(
       if (
         atual.alvo &&
         atual.alterado &&
-        !window.confirm(
-          "Há um orçamento aberto com alterações não salvas.\n\nDescartar essas alterações e abrir o outro?",
-        )
+        !(await confirmar({
+          titulo: "Descartar o orçamento aberto?",
+          descricao: "Há um orçamento aberto com alterações não salvas. Descartá-las para abrir o outro?",
+          acao: "Descartar",
+          destrutiva: true,
+        }))
       ) {
         set({ minimizada: false });
         return false;

@@ -22,7 +22,9 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package, Plus, Pencil, Trash2, CheckCircle2, Shield } from "lucide-react";
+import { Plus, Pencil, Trash2, Shield } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 type PlanoExt = Plano & {
   moduloIds?: string[];
@@ -31,7 +33,6 @@ type PlanoExt = Plano & {
   totalEmpresas?: number;
 };
 
-const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function PlanosPage() {
   const queryClient = useQueryClient();
@@ -70,9 +71,6 @@ export default function PlanosPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Package className="size-6 text-primary" /> Pacotes & Planos SaaS
-            </h1>
             <p className="text-sm text-muted-foreground">
               Cadastre e gerencie os pacotes de funcionalidades e os valores de assinatura.
             </p>
@@ -113,12 +111,12 @@ export default function PlanosPage() {
                 <CardContent className="space-y-3">
                   <div className="space-y-1">
                     <div className="text-2xl font-bold text-primary">
-                      {moeda.format(plano.valorMensal)} <span className="text-xs font-normal text-muted-foreground">/mês</span>
+                      {moeda(plano.valorMensal)} <span className="text-xs font-normal text-muted-foreground">/mês</span>
                     </div>
                     <div className="text-xs text-muted-foreground space-y-0.5">
-                      <p>Trimestral: {moeda.format(plano.valorTrimestral || 0)}</p>
-                      <p>Semestral: {moeda.format(plano.valorSemestral || 0)}</p>
-                      <p>Anual: {moeda.format(plano.valorAnual || 0)}</p>
+                      <p>Trimestral: {moeda(plano.valorTrimestral || 0)}</p>
+                      <p>Semestral: {moeda(plano.valorSemestral || 0)}</p>
+                      <p>Anual: {moeda(plano.valorAnual || 0)}</p>
                     </div>
                   </div>
 
@@ -136,8 +134,8 @@ export default function PlanosPage() {
                       variant="ghost"
                       size="sm"
                       className="text-destructive hover:text-destructive"
-                      onClick={() => {
-                        if (confirm(`Remover o plano ${plano.nome}?`)) {
+                      onClick={async () => {
+                        if ((await confirmar({ titulo: `Remover o plano ${plano.nome}?`, acao: "Remover", destrutiva: true }))) {
                           deleteMutation.mutate(plano.id);
                         }
                       }}
@@ -326,7 +324,7 @@ function PlanoFormDialog({
             <h3 className="text-sm font-semibold flex items-center gap-2">
               <Shield className="size-4 text-primary" /> Funcionalidades Incluídas no Pacote
             </h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Marque quais rotinas o plano oferece aos assinantes.
             </p>
 

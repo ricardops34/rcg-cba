@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useOrcamentoJanelaStore } from "@/stores/orcamento-janela-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { confirmar } from "@/components/ui/confirmar";
 
 const LISTA = "/crm/orcamentos";
 /** /crm/orcamentos/novo e /crm/orcamentos/<id> — as rotas que só abrem a janela. */
@@ -80,10 +81,10 @@ export function OrcamentoJanela() {
     // o endereço continuaria apontando para uma janela que não existe mais.
     if (ROTA_DA_JANELA.test(pathname)) router.replace(LISTA);
   };
-  const fecharPeloX = () => {
+  const fecharPeloX = async () => {
     if (
       alterado &&
-      !window.confirm("Fechar o orçamento e descartar as alterações não salvas?")
+      !(await confirmar({ titulo: "Fechar o orçamento e descartar as alterações não salvas?", acao: "Fechar", destrutiva: true }))
     ) {
       return;
     }

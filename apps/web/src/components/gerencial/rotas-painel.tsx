@@ -41,6 +41,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { coordenadaVazia } from "@/components/mapa/mapa-local";
 import type { RotaNoMapa } from "@/components/comercial/mapa-clientes-leaflet";
+import { confirmar } from "@/components/ui/confirmar";
 
 export type ParadaEscolhida = {
   id: string;
@@ -620,8 +621,8 @@ function RotasSalvas({
               size="sm"
               variant="ghost"
               className="mt-1 h-7 text-destructive"
-              onClick={() => {
-                if (confirm(`Excluir a rota "${r.nome}"? As visitas ainda não feitas saem da Agenda.`)) {
+              onClick={async () => {
+                if ((await confirmar({ titulo: `Excluir a rota "${r.nome}"? As visitas ainda não feitas saem da Agenda.`, acao: "Excluir", destrutiva: true }))) {
                   excluir.mutate(r.id);
                 }
               }}

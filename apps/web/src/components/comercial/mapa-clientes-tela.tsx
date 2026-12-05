@@ -21,12 +21,12 @@ const TODOS = "todos";
  * carteira dele — o escopo é do servidor.
  */
 export function MapaClientesTela({
-  titulo,
   descricao,
   mostrarInicial = "clientes",
   comRotas = false,
 }: {
-  titulo: string;
+  /** Não aparece na tela: o título fica na barra do topo (docs/padrao-telas.md). */
+  titulo?: string;
   descricao: string;
   mostrarInicial?: "ambos" | "clientes" | "leads";
   /** Gerencial: painel de rotas de visita ao lado do mapa. */
@@ -94,7 +94,6 @@ export function MapaClientesTela({
   return (
     <div className="flex h-[calc(100svh-6rem)] flex-col gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{titulo}</h1>
         <p className="text-sm text-muted-foreground">{descricao}</p>
       </div>
 

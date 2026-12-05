@@ -13,13 +13,12 @@ import { FiltersPopover } from "@/components/crud/filters-popover";
 import { FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { moeda } from "@/lib/formato";
 
 type NotaRow = NotaEntrada & {
   fornecedor?: { id: string; razaoSocial: string; nomeFantasia: string | null } | null;
 };
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const dataBr = dataCivilBr;
 
 // Consulta read-only das notas de compra. Sem filtro de vendedor, ao contrário

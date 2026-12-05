@@ -29,6 +29,7 @@ componente compartilhado juntos — nunca só uma tela.
 | Ordenar pelo cabeçalho | `sortKey` na coluna do `EntityTable` | |
 | Escolher colunas (engrenagem) | `storageKey` no `EntityTable` | |
 | Tamanho da página lembrado | `useTamanhoPagina` | `hooks/use-tamanho-pagina.ts` |
+| Lista que a API devolve inteira (paginar e ordenar no navegador) | `useListaLocal` | `hooks/use-lista-local.ts` |
 | Filtros da listagem | `FiltersPopover` (botão **Filtros**) | `components/crud/filters-popover.tsx` |
 | Filtro rápido de seleção única | `QuickFilterGroup` / `StatusQuickFilter` | `components/crud/` |
 | Filtro de vendedor | `VendedoresMultiSelect` (busca, vários, nº de clientes) | `components/crud/vendedores-multi-select.tsx` |
@@ -50,7 +51,14 @@ componente compartilhado.
 
 - **Título:** só na barra do topo (cadastro de menu). Nada de `<h1>` na página.
 - **Listagem:** `CrudHeader` em cima e `EntityTable` embaixo. Sem `Card` em
-  volta da tabela; sem segunda barra de ações.
+  volta da tabela; sem segunda barra de ações. Lista que vem inteira da API
+  usa `useListaLocal`, que entrega paginação e ordenação prontas para a tabela.
+- **Seção dentro da tela** (ex.: "Coletas", "Histórico de envios"): rótulo
+  `text-sm font-semibold` acima da `EntityTable`, sem `Card` em volta.
+- **Tabela simples continua valendo** onde não é listagem: itens de um
+  formulário (itens do orçamento), detalhe dentro de cortina ou diálogo (log de
+  erros), fila de trabalho de um passo (arquivos a enviar) e quadro-resumo com
+  linha de total (Acompanhamento, relatórios).
 - **Formulário:** cortina (`Sheet`) ou janela, com o botão principal à direita
   no rodapé: **Cancelar** (outline) à esquerda dele, **Salvar** (principal).
 - **Detalhe com várias partes:** abas (`Tabs`), não seções empilhadas sem fim.
@@ -152,7 +160,10 @@ if (!(await confirmar({
 }))) return;
 ```
 
-O título é a pergunta; a descrição, a consequência; o botão, o verbo.
+O título é a pergunta; a descrição, a consequência; o botão, o verbo. Sem
+`descricao`, o diálogo separa sozinho: o título vai até o primeiro "?" e o
+resto vira a descrição. `ConfirmarHost` fica no layout raiz, então vale também
+nas páginas públicas (link do orçamento, segunda via).
 
 ## Textos, fontes e legendas
 

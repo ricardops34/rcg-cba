@@ -49,6 +49,7 @@ import {
   Unlock,
   UserPlus,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 
@@ -121,7 +122,7 @@ export default function VendedoresPage() {
     router.push(`/gerencial/vendedores/${v.id}`);
 
   const onDelete = async (v: Vendedor) => {
-    if (!confirm(`Excluir o vendedor "${v.nome}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o vendedor "${v.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(v.id);
       toast.success("Vendedor excluído");
@@ -148,11 +149,9 @@ export default function VendedoresPage() {
       ),
   });
 
-  const onCriarUsuario = (v: Vendedor) => {
+  const onCriarUsuario = async (v: Vendedor) => {
     if (
-      !confirm(
-        `Criar usuário de acesso para "${v.nome}" e enviar senha provisória por e-mail?`,
-      )
+      !(await confirmar({ titulo: `Criar usuário de acesso para "${v.nome}" e enviar senha provisória por e-mail?`, acao: "Criar" }))
     )
       return;
     criarUsuario.mutate(v.id);
@@ -170,11 +169,9 @@ export default function VendedoresPage() {
       ),
   });
 
-  const onReenviarSenha = (v: Vendedor) => {
+  const onReenviarSenha = async (v: Vendedor) => {
     if (
-      !confirm(
-        `Enviar uma nova senha provisória para "${v.nome}" (${v.email})?`,
-      )
+      !(await confirmar({ titulo: `Enviar uma nova senha provisória para "${v.nome}" (${v.email})?`, acao: "Enviar" }))
     )
       return;
     reenviarSenha.mutate(v.id);
@@ -196,12 +193,12 @@ export default function VendedoresPage() {
       ),
   });
 
-  const onToggleBloqueio = (v: Vendedor) => {
+  const onToggleBloqueio = async (v: Vendedor) => {
     const bloquear = v.ativo;
     const msg = bloquear
       ? `Bloquear o vendedor "${v.nome}"?${v.usuarioId ? " O usuário de acesso também será bloqueado." : ""}`
       : `Desbloquear o vendedor "${v.nome}"?${v.usuarioId ? " O usuário de acesso também será reativado." : ""}`;
-    if (!confirm(msg)) return;
+    if (!(await confirmar({ titulo: msg }))) return;
     toggleBloqueio.mutate({ id: v.id, bloquear });
   };
 

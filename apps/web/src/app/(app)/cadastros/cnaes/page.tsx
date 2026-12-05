@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 export default function CnaesPage() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export default function CnaesPage() {
   const openEdit = (c: Cnae) => router.push(`/cadastros/cnaes/${c.id}`);
 
   const onDelete = async (c: Cnae) => {
-    if (!confirm(`Excluir o CNAE "${c.descricao}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o CNAE "${c.descricao}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(c.id);
       toast.success("CNAE excluído");

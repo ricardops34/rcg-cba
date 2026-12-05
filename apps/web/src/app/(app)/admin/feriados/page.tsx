@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CalendarPlus, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 const DIA_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
@@ -76,7 +77,7 @@ export default function FeriadosPage() {
   const openEdit = (f: Feriado) => router.push(`/admin/feriados/${f.id}`);
 
   const onDelete = async (f: Feriado) => {
-    if (!confirm(`Excluir o feriado "${f.descricao}" (${formatarDia(f.data).data})?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o feriado "${f.descricao}" (${formatarDia(f.data).data})?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(f.id);
       toast.success("Feriado excluído");

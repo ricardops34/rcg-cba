@@ -245,7 +245,6 @@ export function EvolucaoVendasView() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Evolução de Vendas</h1>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => abrirCortina(true)}>
             <SlidersHorizontal className="size-4" />
@@ -397,7 +396,7 @@ export function EvolucaoVendasView() {
                 <p className="text-sm text-muted-foreground">Nenhuma venda no período.</p>
               )}
               {data.linhas.length > MAX_SERIES && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Os {MAX_SERIES} maiores de {data.linhas.length}; o resto está em Outros.
                 </p>
               )}

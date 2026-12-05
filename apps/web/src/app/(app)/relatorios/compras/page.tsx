@@ -106,8 +106,7 @@ export default function RelatorioComprasPage() {
           <PackagePlus className="size-4" />
         </div>
         <div>
-          <h1 className="text-lg font-bold tracking-tight">Relatório de Compras</h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Itens das notas de compra (NF de entrada tipo normal — sem CT-e, serviço e devolução) no
             período da data de digitação.
           </p>

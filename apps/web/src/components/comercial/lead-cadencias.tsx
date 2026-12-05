@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { TIPOS_PASSO } from "./lead-trabalho";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Cadências de lead (Fase 3 de docs/planos/2026-12-03-trabalhar-o-lead.md): a
@@ -180,11 +181,9 @@ export function GerenciarCadenciasDialog({
                   variant="ghost"
                   className="size-7"
                   aria-label="Excluir"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        `Excluir "${c.nome}"? ${c.emAndamento} lead(s) em andamento ficam sem cadência (o próximo passo marcado continua).`,
-                      )
+                      (await confirmar({ titulo: `Excluir "${c.nome}"? ${c.emAndamento} lead(s) em andamento ficam sem cadência (o próximo passo marcado continua).`, acao: "Excluir", destrutiva: true }))
                     )
                       excluir.mutate(c.id);
                   }}

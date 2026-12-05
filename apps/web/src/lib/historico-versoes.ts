@@ -30,6 +30,29 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Geral",
+        texto:
+          "Telas no mesmo padrão: as listas de Oportunidades da Carteira, Prospecção, SMS, WhatsApp, Alterações de clientes, Resumo por e-mail, Cargas da integração e administradores passaram a ordenar pelo cabeçalho, escolher colunas na engrenagem e paginar como as demais. Alterações de clientes deixou de mostrar só as 50 primeiras.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Geral",
+        texto:
+          "As confirmações (excluir, remover, descartar) agora aparecem numa janela do próprio sistema, com o botão da ação em vermelho quando apaga algo, no lugar da caixa do navegador.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Geral",
+        texto:
+          "O nome da rotina fica só na barra do topo: as telas deixaram de repeti-lo em letras grandes, sobrando mais espaço para o conteúdo.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-2030",
     notas: [
       {

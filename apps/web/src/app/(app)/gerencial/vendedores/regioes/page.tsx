@@ -46,6 +46,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { coordenadaVazia } from "@/components/mapa/mapa-local";
 import type { ModoMapaRegioes } from "@/components/gerencial/regioes-mapa-leaflet";
+import { confirmar } from "@/components/ui/confirmar";
 
 const RegioesMapaLeaflet = dynamic(() => import("@/components/gerencial/regioes-mapa-leaflet"), {
   ssr: false,
@@ -211,7 +212,6 @@ export default function RegioesVendedoresPage() {
           <ArrowLeft className="size-4" />
           Vendedores
         </Button>
-        <h1 className="text-xl font-semibold tracking-tight">Regiões de atuação</h1>
         {modo.tipo === "desenhar" && (
           <div className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">
@@ -340,8 +340,8 @@ export default function RegioesVendedoresPage() {
                               variant="ghost"
                               className="size-7"
                               title="Excluir"
-                              onClick={() => {
-                                if (confirm(`Excluir a região "${r.nome}"?`)) remover.mutate(r.id);
+                              onClick={async () => {
+                                if ((await confirmar({ titulo: `Excluir a região "${r.nome}"?`, acao: "Excluir", destrutiva: true }))) remover.mutate(r.id);
                               }}
                             >
                               <Trash2 className="size-3.5" />
@@ -355,7 +355,7 @@ export default function RegioesVendedoresPage() {
               </TabsContent>
 
               <TabsContent value="invasoes" className="flex min-h-0 flex-1 flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Clientes ativos da carteira de um vendedor que estão dentro da região de outro.
                   {invasoes ? ` ${invasoes.avaliados.toLocaleString("pt-BR")} clientes avaliados.` : ""}
                 </p>
@@ -656,7 +656,7 @@ function DialogMunicipio({
           )}
         </div>
         <CamposRegiao form={form} onChange={setForm} vendedores={vendedores} nomeOpcional />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           A divisa do município vem do IBGE. Cliente sem coordenada entra pelo município do cadastro.
         </p>
         <DialogFooter>

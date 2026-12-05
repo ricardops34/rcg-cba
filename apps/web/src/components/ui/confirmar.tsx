@@ -19,7 +19,7 @@ import {
  *
  *   if (!(await confirmar({ titulo: "Excluir a foto?", acao: "Excluir", destrutiva: true }))) return;
  *
- * `<ConfirmarHost />` é montado uma vez no shell do app.
+ * `<ConfirmarHost />` é montado uma vez no layout raiz (app/layout.tsx).
  */
 export interface OpcoesConfirmar {
   titulo: string;
@@ -62,6 +62,22 @@ export function ConfirmarHost() {
     };
   }, []);
 
+  // Pergunta e explicação numa frase só ("Excluir X? Os dados ficam."): o
+  // título vai até a primeira interrogação e o resto vira a descrição.
+  let titulo = pedido?.titulo ?? "";
+  let descricao = pedido?.descricao;
+  if (!descricao) {
+    const corte = titulo.search(/\?\s/);
+    if (corte >= 0 && titulo.slice(corte + 1).trim()) {
+      descricao = titulo.slice(corte + 1).trim();
+      titulo = titulo.slice(0, corte + 1).trim();
+    } else if (titulo.includes("\n")) {
+      const [primeira, ...resto] = titulo.split(/\n+/);
+      titulo = primeira.trim();
+      descricao = resto.join(" ").trim() || undefined;
+    }
+  }
+
   const responder = (ok: boolean) => {
     pedido?.responder(ok);
     setPedido(null);
@@ -71,10 +87,8 @@ export function ConfirmarHost() {
     <Dialog open={pedido !== null} onOpenChange={(aberto) => !aberto && responder(false)}>
       <DialogContent className="sm:max-w-md" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{pedido?.titulo}</DialogTitle>
-          {pedido?.descricao ? (
-            <DialogDescription>{pedido.descricao}</DialogDescription>
-          ) : null}
+          <DialogTitle>{titulo}</DialogTitle>
+          {descricao ? <DialogDescription>{descricao}</DialogDescription> : null}
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => responder(false)}>

@@ -10,6 +10,7 @@ import { padronizarFotoProduto } from "@/lib/padronizar-foto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Galeria editável compartilhada pelo Cadastro e pelo detalhe Comercial.
@@ -80,7 +81,7 @@ export function ProdutoFotosCard({
   };
 
   const removerFoto = async (fotoId: string) => {
-    if (!confirm("Excluir esta foto do produto?")) return;
+    if (!(await confirmar({ titulo: "Excluir esta foto do produto?", acao: "Excluir", destrutiva: true }))) return;
     try {
       atualizarCache(
         await apiFetch<Produto>(

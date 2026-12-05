@@ -164,7 +164,6 @@ export default function EmailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">E-mail</h1>
         <p className="text-sm text-muted-foreground">
           Servidor de envio (SMTP), modelos de mensagens com live preview e identidade visual da empresa.
         </p>

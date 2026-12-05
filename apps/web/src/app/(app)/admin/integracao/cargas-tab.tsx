@@ -12,12 +12,13 @@ import {
   type IntegracaoCargaLista,
   type IntegracaoCargaSituacao,
 } from "@plataforma/contracts";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { apiFetch, apiUpload, ApiError } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { BarraAnimada } from "@/components/graficos/barra-animada";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Select,
@@ -42,6 +43,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eraser, FileText, FileUp, Loader2, Play, RefreshCw, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Carga por arquivo pela tela, em duas abas: **Upload** sobe os arquivos
@@ -172,12 +174,12 @@ const GRUPOS: { id: IntegracaoCargaGrupo; rotulo: string; classe: string }[] = [
   { id: "canceladas", rotulo: "Canceladas", classe: "bg-amber-500" },
 ];
 
-function useCargas(page: number, grupo: IntegracaoCargaGrupo | undefined) {
+function useCargas(page: number, grupo: IntegracaoCargaGrupo | undefined, pageSize: number) {
   return useQuery({
-    queryKey: [...CHAVE_CARGAS, page, grupo ?? "todas"],
+    queryKey: [...CHAVE_CARGAS, page, grupo ?? "todas", pageSize],
     queryFn: () =>
       apiFetch<IntegracaoCargaLista>("/integracao-cargas", {
-        query: { page, pageSize: POR_PAGINA, grupo },
+        query: { page, pageSize, grupo },
       }),
     // Atualiza sozinha enquanto houver carga na fila ou rodando - na empresa
     // toda (o resumo), nao so na pagina aberta
@@ -392,8 +394,9 @@ export function UploadCargasTab({ onEnviados }: { onEnviados?: () => void }) {
 export function ProcessamentoCargasTab() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
+  const [tamanho, setTamanho] = useTamanhoPagina(POR_PAGINA, "integracao-cargas");
   const [grupo, setGrupo] = useState<IntegracaoCargaGrupo | undefined>(undefined);
-  const cargasQuery = useCargas(page, grupo);
+  const cargasQuery = useCargas(page, grupo, tamanho);
   const lista = cargasQuery.data;
   const cargas = lista?.data ?? [];
   const resumo = lista?.resumo;
@@ -413,15 +416,8 @@ export function ProcessamentoCargasTab() {
     setSelecionadas([]);
   };
 
-  // Na fila ou rodando nao entra na selecao: nao da para excluir nem reprocessar
-  const selecionaveis = cargas.filter((c) => !naFila(c));
+  // Na fila ou rodando nao entra na selecao: a tabela bloqueia (rowSelectionBlocked)
   const escolhidas = cargas.filter((c) => selecionadas.includes(c.id));
-  const todasMarcadas =
-    selecionaveis.length > 0 && selecionaveis.every((c) => selecionadas.includes(c.id));
-  const alternar = (id: string) =>
-    setSelecionadas((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
-  const alternarTodas = () =>
-    setSelecionadas(todasMarcadas ? [] : selecionaveis.map((c) => c.id));
   const atualizar = () => queryClient.invalidateQueries({ queryKey: CHAVE_CARGAS });
 
   const processar = useMutation({
@@ -473,21 +469,21 @@ export function ProcessamentoCargasTab() {
       return `${liberadas} carga(s) na fila. O processamento segue no servidor — pode fechar a janela.`;
     }, "Erro ao mandar processar");
 
-  const mandarReprocessar = (ids?: string[]) => {
+  const mandarReprocessar = async (ids?: string[]) => {
     const texto = ids
       ? "Reprocessar esta carga? Ela volta para a fila e roda o arquivo inteiro de novo (não duplica nada)."
       : `Reprocessar as ${grupos?.["com-erro"] ?? 0} carga(s) com erro? Elas voltam para a fila, na ordem em que foram subidas.`;
-    if (!confirm(texto)) return;
+    if (!(await confirmar({ titulo: texto }))) return;
     return executar(async () => {
       const { reprocessadas } = await reprocessar.mutateAsync(ids);
       return `${reprocessadas} carga(s) de volta na fila.`;
     }, "Erro ao reprocessar");
   };
 
-  const mandarLimpar = (g: "processados" | "com-erro" | "canceladas") => {
+  const mandarLimpar = async (g: "processados" | "com-erro" | "canceladas") => {
     const qtd = grupos?.[g] ?? 0;
     const nome = GRUPOS.find((x) => x.id === g)?.rotulo.toLowerCase();
-    if (!confirm(`Excluir as ${qtd} carga(s) ${nome}? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`))
+    if (!(await confirmar({ titulo: `Excluir as ${qtd} carga(s) ${nome}? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`, acao: "Excluir", destrutiva: true })))
       return;
     return executar(async () => {
       const { excluidas } = await limpar.mutateAsync(g);
@@ -496,7 +492,7 @@ export function ProcessamentoCargasTab() {
   };
 
   const excluirSelecionadas = async () => {
-    if (!confirm(`Excluir as ${escolhidas.length} carga(s) selecionada(s)? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`))
+    if (!(await confirmar({ titulo: `Excluir as ${escolhidas.length} carga(s) selecionada(s)? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`, acao: "Excluir", destrutiva: true })))
       return;
     let ok = 0;
     for (const c of escolhidas) {
@@ -518,6 +514,192 @@ export function ProcessamentoCargasTab() {
   // Limpeza do grupo aberto no filtro (so dos grupos que podem ser limpos)
   const grupoLimpavel =
     grupo === "processados" || grupo === "com-erro" || grupo === "canceladas" ? grupo : undefined;
+
+  const colunas: ColumnDef<IntegracaoCarga>[] = [
+    {
+      header: "Arquivo",
+      sortKey: "descricao",
+      className: "",
+      cell: (c) => {
+        return (
+          <>
+        <p className="font-mono text-xs">{c.descricao ?? "—"}</p>
+          <p className="text-xs text-muted-foreground">
+            {Object.entries(c.entidades)
+              .map(([e, n]) => `${e}: ${numeroBr(n)}`)
+              .join(" · ")}
+          </p>
+          {c.mensagem && <p className="text-xs text-rose-600 dark:text-rose-400">{c.mensagem}</p>}
+          </>
+        );
+      },
+    },
+    {
+      header: "Situação",
+      sortKey: "situacao",
+      className: "w-32",
+      cell: (c) => {
+        const situacao = SITUACAO[c.situacao];
+        return (
+          <>
+        <Badge variant="secondary" className={situacao.classe}>
+            {situacao.rotulo}
+          </Badge>
+          </>
+        );
+      },
+    },
+    {
+      header: "Progresso",
+      className: "w-56",
+      cell: (c) => {
+        const pct = c.totalLinhas > 0 ? Math.min(100, (c.linhasProcessadas / c.totalLinhas) * 100) : 0;
+        return (
+          <>
+        <BarraAnimada perc={pct} />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {numeroBr(c.linhasProcessadas)} de {numeroBr(c.totalLinhas)} ({Math.floor(pct)}%)
+          </p>
+          </>
+        );
+      },
+    },
+    {
+      header: "Criados / Atualizados",
+      className: "w-40 text-right text-right text-xs",
+      cell: (c) => {
+        return (
+          <>
+        {numeroBr(c.criados)} / {numeroBr(c.atualizados)}
+          </>
+        );
+      },
+    },
+    {
+      header: "Erros",
+      sortKey: "erros",
+      className: "w-24 text-right text-right",
+      cell: (c) => {
+        return (
+          <>
+        {c.erros > 0 ? (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-rose-600 dark:text-rose-400"
+              onClick={() => setCargaLog(c)}
+            >
+              {numeroBr(c.erros)}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">0</span>
+          )}
+          </>
+        );
+      },
+    },
+    {
+      header: "Subida em",
+      sortKey: "createdAt",
+      className: "w-40 text-xs text-muted-foreground",
+      cell: (c) => {
+        return (
+          <>
+        {dataHoraBr(c.createdAt)}
+          </>
+        );
+      },
+    },
+    {
+      id: "acoes",
+      header: "",
+      className: "w-32",
+      cell: (c) => {
+        return (
+          <>
+        <div className="flex justify-end gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              title="Log da carga"
+              onClick={() => setCargaLog(c)}
+            >
+              <FileText className="size-4 text-muted-foreground" />
+            </Button>
+            {c.situacao === "aguardando" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                title="Processar só esta"
+                disabled={processar.isPending}
+                onClick={() => mandarProcessar([c.id])}
+              >
+                <Play className="size-4 text-primary" />
+              </Button>
+            )}
+            {terminada(c) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                title="Reprocessar"
+                disabled={reprocessar.isPending}
+                onClick={() => mandarReprocessar([c.id])}
+              >
+                <RotateCcw className="size-4 text-primary" />
+              </Button>
+            )}
+            {naFila(c) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                title="Cancelar"
+                disabled={cancelar.isPending}
+                onClick={async () => {
+                  if (!(await confirmar({ titulo: `Cancelar "${c.descricao ?? c.id}"? O que já foi gravado fica.`, acao: "Cancelar", destrutiva: true }))) return;
+                  void executar(async () => {
+                    await cancelar.mutateAsync(c.id);
+                    return "Cancelamento solicitado";
+                  }, "Erro ao cancelar");
+                }}
+              >
+                <XCircle className="size-4 text-muted-foreground" />
+              </Button>
+            )}
+            {!naFila(c) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                title="Excluir"
+                disabled={excluir.isPending}
+                onClick={async () => {
+                  if (!(await confirmar({ titulo: `Excluir "${c.descricao ?? c.id}"? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`, acao: "Excluir", destrutiva: true })))
+                    return;
+                  void executar(async () => {
+                    await excluir.mutateAsync(c.id);
+                    return "Carga excluída";
+                  }, "Erro ao excluir");
+                }}
+              >
+                <Trash2 className="size-4 text-muted-foreground" />
+              </Button>
+            )}
+          </div>
+          </>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="space-y-3">
@@ -675,201 +857,26 @@ export function ProcessamentoCargasTab() {
         </Card>
       )}
 
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10">
-                <Checkbox
-                  checked={todasMarcadas}
-                  disabled={selecionaveis.length === 0}
-                  onCheckedChange={alternarTodas}
-                  aria-label="Selecionar todas desta página"
-                />
-              </TableHead>
-              <TableHead>Arquivo</TableHead>
-              <TableHead className="w-32">Situação</TableHead>
-              <TableHead className="w-56">Progresso</TableHead>
-              <TableHead className="w-40 text-right">Criados / Atualizados</TableHead>
-              <TableHead className="w-24 text-right">Erros</TableHead>
-              <TableHead className="w-40">Subida em</TableHead>
-              <TableHead className="w-32" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {cargasQuery.isLoading && (
-              <TableRow>
-                <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
-                  Carregando…
-                </TableCell>
-              </TableRow>
-            )}
-            {!cargasQuery.isLoading && cargas.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
-                  {grupo ? "Nenhuma carga neste grupo." : "Nenhuma carga ainda. Suba os arquivos na aba Upload."}
-                </TableCell>
-              </TableRow>
-            )}
-            {cargas.map((c) => {
-              const pct = c.totalLinhas > 0 ? Math.min(100, (c.linhasProcessadas / c.totalLinhas) * 100) : 0;
-              const situacao = SITUACAO[c.situacao];
-              return (
-                <TableRow key={c.id} data-state={selecionadas.includes(c.id) ? "selected" : undefined}>
-                  <TableCell>
-                    <Checkbox
-                      checked={selecionadas.includes(c.id)}
-                      disabled={naFila(c)}
-                      onCheckedChange={() => alternar(c.id)}
-                      aria-label={`Selecionar ${c.descricao ?? c.id}`}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <p className="font-mono text-xs">{c.descricao ?? "—"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {Object.entries(c.entidades)
-                        .map(([e, n]) => `${e}: ${numeroBr(n)}`)
-                        .join(" · ")}
-                    </p>
-                    {c.mensagem && <p className="text-xs text-rose-600 dark:text-rose-400">{c.mensagem}</p>}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary" className={situacao.classe}>
-                      {situacao.rotulo}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <BarraAnimada perc={pct} />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {numeroBr(c.linhasProcessadas)} de {numeroBr(c.totalLinhas)} ({Math.floor(pct)}%)
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-right text-xs">
-                    {numeroBr(c.criados)} / {numeroBr(c.atualizados)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {c.erros > 0 ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="sm"
-                        className="h-auto p-0 text-rose-600 dark:text-rose-400"
-                        onClick={() => setCargaLog(c)}
-                      >
-                        {numeroBr(c.erros)}
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">0</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{dataHoraBr(c.createdAt)}</TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-8"
-                        title="Log da carga"
-                        onClick={() => setCargaLog(c)}
-                      >
-                        <FileText className="size-4 text-muted-foreground" />
-                      </Button>
-                      {c.situacao === "aguardando" && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          title="Processar só esta"
-                          disabled={processar.isPending}
-                          onClick={() => mandarProcessar([c.id])}
-                        >
-                          <Play className="size-4 text-primary" />
-                        </Button>
-                      )}
-                      {terminada(c) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          title="Reprocessar"
-                          disabled={reprocessar.isPending}
-                          onClick={() => mandarReprocessar([c.id])}
-                        >
-                          <RotateCcw className="size-4 text-primary" />
-                        </Button>
-                      )}
-                      {naFila(c) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          title="Cancelar"
-                          disabled={cancelar.isPending}
-                          onClick={() => {
-                            if (!confirm(`Cancelar "${c.descricao ?? c.id}"? O que já foi gravado fica.`)) return;
-                            void executar(async () => {
-                              await cancelar.mutateAsync(c.id);
-                              return "Cancelamento solicitado";
-                            }, "Erro ao cancelar");
-                          }}
-                        >
-                          <XCircle className="size-4 text-muted-foreground" />
-                        </Button>
-                      )}
-                      {!naFila(c) && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-8"
-                          title="Excluir"
-                          disabled={excluir.isPending}
-                          onClick={() => {
-                            if (!confirm(`Excluir "${c.descricao ?? c.id}"? Some o registro e o arquivo guardado; os dados já gravados na plataforma ficam.`))
-                              return;
-                            void executar(async () => {
-                              await excluir.mutateAsync(c.id);
-                              return "Carga excluída";
-                            }, "Erro ao excluir");
-                          }}
-                        >
-                          <Trash2 className="size-4 text-muted-foreground" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      {lista && lista.totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">
-            {numeroBr(lista.total)} carga(s) · página {lista.page} de {lista.totalPages}
-          </span>
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => irPara(page - 1)}>
-              Anterior
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= lista.totalPages}
-              onClick={() => irPara(page + 1)}
-            >
-              Próxima
-            </Button>
-          </div>
-        </div>
-      )}
+      <EntityTable
+        columns={colunas}
+        rows={cargas}
+        rowKey={(c) => c.id}
+        isLoading={cargasQuery.isLoading}
+        error={cargasQuery.error}
+        emptyMessage={grupo ? "Nenhuma carga neste grupo." : "Nenhuma carga ainda. Suba os arquivos na aba Upload."}
+        page={page}
+        pageSize={tamanho}
+        total={lista?.total ?? 0}
+        totalPages={lista?.totalPages ?? 1}
+        onPageChange={irPara}
+        onPageSizeChange={(n) => {
+          setTamanho(n);
+          irPara(1);
+        }}
+        selectedKeys={selecionadas}
+        onSelectedKeysChange={setSelecionadas}
+        rowSelectionBlocked={(c) => (naFila(c) ? "Na fila ou rodando: não dá para excluir nem reprocessar" : null)}
+      />
 
       {cargaLog && <LogDialog carga={cargaLog} onClose={() => setCargaLog(null)} />}
     </div>

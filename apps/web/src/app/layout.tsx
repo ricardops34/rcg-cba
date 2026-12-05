@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import { PwaRegistro } from "@/components/pwa-registro";
+import { ConfirmarHost } from "@/components/ui/confirmar";
 
 export const metadata: Metadata = {
   title: "CRM",
@@ -22,7 +23,11 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          {/* Confirmações (confirmar()), no lugar de window.confirm — também nas páginas públicas. */}
+          <ConfirmarHost />
+        </Providers>
         <PwaRegistro />
       </body>
     </html>

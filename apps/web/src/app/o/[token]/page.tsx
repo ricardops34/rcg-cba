@@ -7,6 +7,8 @@ import { apiFetch, assetUrl } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 type Situacao = "aberto" | "aprovado" | "recusado" | "revogado" | "vencido" | "pendente";
 
@@ -41,7 +43,6 @@ interface Proposta {
   }[];
 }
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -198,8 +199,8 @@ export default function PropostaPublicaPage() {
                 size="lg"
                 className="flex-1"
                 disabled={enviando}
-                onClick={() => {
-                  if (confirm("Aprovar este orçamento? A resposta não poderá ser alterada.")) {
+                onClick={async () => {
+                  if ((await confirmar({ titulo: "Aprovar este orçamento? A resposta não poderá ser alterada.", acao: "Aprovar" }))) {
                     void responder("aprovar");
                   }
                 }}

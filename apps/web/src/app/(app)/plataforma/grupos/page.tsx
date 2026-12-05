@@ -29,7 +29,6 @@ export default function PlataformaGruposPage() {
     <PlataformaGuard>
       <div className="space-y-4">
         <div>
-          <h1 className="text-xl font-semibold">Grupos econômicos</h1>
           <p className="text-sm text-muted-foreground">
             O grupo reúne empresas. Os usuários do grupo podem ter acesso a todas elas com um só login.
           </p>

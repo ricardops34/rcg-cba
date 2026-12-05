@@ -35,6 +35,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface FormState {
   descricao: string;
@@ -216,7 +217,7 @@ export default function ContasBancariasPage() {
   };
 
   const excluir = async (c: ContaBancaria) => {
-    if (!confirm(`Excluir a conta "${c.descricao}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir a conta "${c.descricao}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(c.id);
       toast.success("Conta excluída");
@@ -328,7 +329,6 @@ export default function ContasBancariasPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Contas Bancárias</h1>
           <p className="text-sm text-muted-foreground">
             Configure as contas e convênios bancários utilizados para emissão de boleto e segunda via.
           </p>
@@ -480,7 +480,7 @@ export default function ContasBancariasPage() {
                 placeholder="Ex: Bradesco Principal — Carteira 09"
                 onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Descrição de referência para a seleção do convênio nas operações do sistema.
               </p>
             </div>
@@ -532,7 +532,7 @@ export default function ContasBancariasPage() {
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Cadastre a conta primeiro para realizar o upload da imagem do logo do banco.
                 </p>
               )}
@@ -639,7 +639,7 @@ export default function ContasBancariasPage() {
                 />
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Multa e juros são calculados na atualização do valor da 2ª via após o vencimento.
             </p>
 

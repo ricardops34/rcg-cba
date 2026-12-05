@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Marcadores de organização da conversa: **importante** (bandeira vermelha,
@@ -259,8 +260,8 @@ export function BotaoEtiquetas({
                 aria-label={`Excluir a etiqueta ${e.nome}`}
                 title="Excluir etiqueta (sai de todos os contatos)"
                 disabled={excluir.isPending}
-                onClick={() => {
-                  if (confirm(`Excluir a etiqueta "${e.nome}"? Ela sai de todos os contatos.`)) {
+                onClick={async () => {
+                  if ((await confirmar({ titulo: `Excluir a etiqueta "${e.nome}"? Ela sai de todos os contatos.`, acao: "Excluir", destrutiva: true }))) {
                     excluir.mutate(e.id);
                   }
                 }}

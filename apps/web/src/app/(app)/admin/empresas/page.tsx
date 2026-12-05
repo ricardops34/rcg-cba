@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MessageCircle, MoreHorizontal, Pencil, Trash2, Building2, CheckCircle2, Plus, FileText } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 export default function EmpresasPage() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export default function EmpresasPage() {
   const openEdit = (empresa: Empresa) => router.push(`/admin/empresas/${empresa.id}`);
 
   const onDelete = async (empresa: Empresa) => {
-    if (!confirm(`Excluir a empresa "${empresa.nomeFantasia}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir a empresa "${empresa.nomeFantasia}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(empresa.id);
       toast.success("Empresa excluída com sucesso");
@@ -131,7 +132,6 @@ export default function EmpresasPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Cadastro de Empresa</h1>
           <p className="text-sm text-muted-foreground">
             Gerencie as informações cadastrais, fiscais e visuais da empresa atrelada à sua conta.
           </p>

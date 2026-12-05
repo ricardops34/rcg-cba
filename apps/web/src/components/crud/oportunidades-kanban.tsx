@@ -27,9 +27,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { moeda } from "@/lib/formato";
 
-const moeda = (v: number | null) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const dataBr = (v: string | null) => {
   if (!v) return "—";
   const d = new Date(v);

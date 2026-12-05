@@ -214,11 +214,7 @@ export default function PlataformaEmpresasPage() {
               <Building2 className="size-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight">Empresas da Plataforma</h1>
-                <Badge variant="outline" className="text-xs">SaaS Multi-tenant</Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Gestão de contas de empresas clientes, licenças de teste, limites de usuários e situação cadastral.
               </p>
             </div>

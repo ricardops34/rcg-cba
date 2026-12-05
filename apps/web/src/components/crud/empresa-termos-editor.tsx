@@ -47,6 +47,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface EmpresaTermosEditorProps {
   valor: string | null | undefined;
@@ -104,13 +105,11 @@ export function EmpresaTermosEditor({
     onChange(html);
   };
 
-  const carregarSugestao = () => {
+  const carregarSugestao = async () => {
     if (disabled) return;
     if (
       textoPlano.length > 0 &&
-      !confirm(
-        "Deseja carregar a sugestão padrão de termos? O texto atual será substituído pelo modelo formatado com os dados da empresa.",
-      )
+      !(await confirmar({ titulo: "Deseja carregar a sugestão padrão de termos? O texto atual será substituído pelo modelo formatado com os dados da empresa." }))
     ) {
       return;
     }
@@ -129,11 +128,11 @@ export function EmpresaTermosEditor({
     onChange(sugestaoHtml);
   };
 
-  const limparConteudo = () => {
+  const limparConteudo = async () => {
     if (disabled) return;
     if (
       textoPlano.length > 0 &&
-      !confirm("Deseja realmente limpar os termos de uso da empresa?")
+      !(await confirmar({ titulo: "Deseja realmente limpar os termos de uso da empresa?" }))
     ) {
       return;
     }

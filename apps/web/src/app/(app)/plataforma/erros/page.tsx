@@ -452,15 +452,7 @@ export default function PlataformaErrosPage() {
               <AlertOctagon className="size-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight">
-                  Erros e Exceções do Sistema
-                </h1>
-                <Badge variant="outline" className="text-xs">
-                  Error Tracking
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Captura e agrupamento automático de falhas do servidor, erros de
                 navegação e exceções.
               </p>

@@ -17,10 +17,10 @@ import {
 } from "@plataforma/contracts";
 import { dataCivilBr } from "@/lib/data";
 import { COR_LEAD } from "./mapa-clientes-cores";
+import { moeda } from "@/lib/formato";
 
 export type PinColorido = { pin: PosicaoClienteMapaPin; cor: string; rotuloGrupo: string };
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
  * Pin em SVG (divIcon), sem as imagens padrão do Leaflet — elas dependem de

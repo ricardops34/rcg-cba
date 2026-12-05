@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { moeda } from "@/lib/formato";
 
 type TituloRow = TituloReceber & {
   cliente?: {
@@ -38,10 +39,6 @@ interface VendedorEscopo {
   nomeReduzido: string | null;
 }
 
-const moeda = (v: number | null | undefined) =>
-  v != null
-    ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    : "—";
 const dataBr = dataCivilBr;
 
 // Consulta read-only, com o mesmo escopo hierárquico de Clientes.

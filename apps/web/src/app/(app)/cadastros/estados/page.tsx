@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 export default function EstadosPage() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export default function EstadosPage() {
   const openEdit = (e: Estado) => router.push(`/cadastros/estados/${e.id}`);
 
   const onDelete = async (e: Estado) => {
-    if (!confirm(`Excluir o estado "${e.sigla}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o estado "${e.sigla}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(e.id);
       toast.success("Estado excluído");

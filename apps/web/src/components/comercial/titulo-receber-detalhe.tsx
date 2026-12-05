@@ -9,14 +9,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
+import { moeda } from "@/lib/formato";
 
 export type TituloReceberDetalhe = TituloReceber & {
   cliente?: { id: string; razaoSocial: string; nomeFantasia: string | null } | null;
   vendedor?: { id: string; nome: string; nomeReduzido: string | null } | null;
 };
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const dataBr = dataCivilBr;
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {

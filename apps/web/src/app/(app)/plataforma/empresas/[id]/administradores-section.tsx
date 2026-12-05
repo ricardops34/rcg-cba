@@ -10,14 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useListaLocal } from "@/hooks/use-lista-local";
+import { confirmar } from "@/components/ui/confirmar";
 import { UserMinus, UserPlus, Users } from "lucide-react";
 
 
@@ -35,7 +30,7 @@ export function AdministradoresSection({ empresaId }: { empresaId: string }) {
   const [email, setEmail] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["plataforma", "empresas", empresaId, "administradores"],
     queryFn: () =>
       apiFetch<PlataformaEmpresaAdmin[]>(
@@ -70,9 +65,17 @@ export function AdministradoresSection({ empresaId }: { empresaId: string }) {
   const desvincular = async (admin: PlataformaEmpresaAdmin) => {
     const aviso =
       admin.empresasQueAdministra > 1
-        ? `Remover ${admin.nome} da administração desta empresa? A conta continua administrando as outras ${admin.empresasQueAdministra - 1}.`
-        : `Remover ${admin.nome} da administração desta empresa?`;
-    if (!confirm(aviso)) return;
+        ? `A conta continua administrando as outras ${admin.empresasQueAdministra - 1} empresas.`
+        : "A conta continua existindo; só deixa de administrar esta empresa.";
+    if (
+      !(await confirmar({
+        titulo: `Remover ${admin.nome} da administração desta empresa?`,
+        descricao: aviso,
+        acao: "Remover",
+        destrutiva: true,
+      }))
+    )
+      return;
     setOcupado(true);
     try {
       await apiFetch(
@@ -89,6 +92,66 @@ export function AdministradoresSection({ empresaId }: { empresaId: string }) {
       setOcupado(false);
     }
   };
+
+  const lista = useListaLocal(data, {
+    tela: "plataforma-empresa-admins",
+    ordenacao: {
+      nome: (a) => a.nome,
+      email: (a) => a.email,
+      empresasQueAdministra: (a) => a.empresasQueAdministra,
+    },
+    ordemInicial: { sortBy: "nome", sortOrder: "asc" },
+  });
+  const colunas: ColumnDef<PlataformaEmpresaAdmin>[] = [
+    {
+      header: "Nome",
+      sortKey: "nome",
+      cell: (a) => (
+        <span className="font-medium">
+          {a.nome}
+          {!a.ativo && (
+            <Badge variant="outline" className="ml-2 text-[10px]">
+              inativo
+            </Badge>
+          )}
+        </span>
+      ),
+    },
+    { header: "E-mail", sortKey: "email", className: "font-mono text-xs", cell: (a) => a.email },
+    {
+      header: "Empresas gerenciadas",
+      sortKey: "empresasQueAdministra",
+      cell: (a) =>
+        a.empresasQueAdministra > 1 ? (
+          <Badge variant="secondary" className="text-xs">
+            {a.empresasQueAdministra} empresas
+          </Badge>
+        ) : (
+          <span className="text-xs text-muted-foreground">Somente esta</span>
+        ),
+    },
+    {
+      id: "acoes",
+      header: "",
+      className: "w-28 text-right",
+      cell: (a) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={ocupado || ultimo}
+          title={
+            ultimo
+              ? "É o único administrador desta empresa — vincule outro antes de remover"
+              : undefined
+          }
+          onClick={() => void desvincular(a)}
+          className="hover:text-destructive"
+        >
+          <UserMinus className="size-3.5" /> Remover
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <Card className="shadow-xs border-border/60">
@@ -125,77 +188,15 @@ export function AdministradoresSection({ empresaId }: { empresaId: string }) {
           A conta precisa já existir na plataforma. Ao vincular, ela assume a administração desta empresa mantendo a mesma senha.
         </p>
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>E-mail</TableHead>
-              <TableHead className="w-36">Empresas Gerenciadas</TableHead>
-              <TableHead className="w-28 text-right" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
-                  Carregando administradores...
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading && admins.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
-                  Nenhum administrador vinculado a esta empresa.
-                </TableCell>
-              </TableRow>
-            )}
-            {admins.map((a) => (
-              <TableRow key={a.usuarioId}>
-                <TableCell className="font-medium">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-xs shrink-0">
-                      {a.nome?.charAt(0).toUpperCase() ?? "U"}
-                    </div>
-                    <div>
-                      <span>{a.nome}</span>
-                      {!a.ativo && (
-                        <Badge variant="outline" className="ml-2 text-[10px] border-amber-500/50 text-amber-600">
-                          inativo
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs font-mono">{a.email}</TableCell>
-                <TableCell>
-                  {a.empresasQueAdministra > 1 ? (
-                    <Badge variant="secondary" className="text-xs">
-                      {a.empresasQueAdministra} empresas
-                    </Badge>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Somente esta</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={ocupado || ultimo}
-                    title={
-                      ultimo
-                        ? "É o único administrador desta empresa — vincule outro antes de remover"
-                        : undefined
-                    }
-                    onClick={() => desvincular(a)}
-                    className="gap-1.5 text-xs hover:text-destructive"
-                  >
-                    <UserMinus className="size-3.5" /> Remover
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <EntityTable
+          columns={colunas}
+          rows={lista.rows}
+          rowKey={(a) => a.usuarioId}
+          isLoading={isLoading}
+          error={error}
+          emptyMessage="Nenhum administrador vinculado a esta empresa."
+          {...lista.tabela}
+        />
       </CardContent>
     </Card>
   );

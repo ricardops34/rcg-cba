@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { confirmar } from "@/components/ui/confirmar";
 
 const RECURSO = "equipamentos-comodato";
 const LIST_ROUTE = "/gerencial/equipamentos-comodato";
@@ -115,11 +116,9 @@ export default function EquipamentoComodatoDetalhePage() {
             <Button
               variant="outline"
               disabled={excluir.isPending}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    "Excluir este equipamento do cadastro? Os produtos aplicáveis continuam no produto e voltam se ele for cadastrado de novo.",
-                  )
+                  (await confirmar({ titulo: "Excluir este equipamento do cadastro? Os produtos aplicáveis continuam no produto e voltam se ele for cadastrado de novo.", acao: "Excluir", destrutiva: true }))
                 )
                   excluir.mutate();
               }}

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { List, Loader2, MapPinned, PenLine, Radar, Users, X } from "lucide-react";
+import { List, Loader2, PenLine, Radar, Users, X } from "lucide-react";
 import {
   LEAD_ORIGEM_LABEL,
   LEAD_SITUACAO_LABEL,
@@ -272,9 +272,6 @@ export default function MapaLeadsPage() {
     <div data-tour="rotina" className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <MapPinned className="size-5" /> Mapa de Leads
-          </h1>
           <p className="text-sm text-muted-foreground">
             {mapa.data
               ? `${numero(leads.length)} no mapa${
@@ -422,7 +419,7 @@ export default function MapaLeadsPage() {
                   {distribuir.isPending && <Loader2 className="size-4 animate-spin" />}
                   Distribuir
                 </Button>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Só os leads abertos que estão no mapa com o filtro atual. Cada um entra no
                   histórico, e o vendedor recebe um aviso.
                 </p>
@@ -544,7 +541,7 @@ export default function MapaLeadsPage() {
                 </ul>
               )}
               {listados.length > LIMITE_LISTA && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Mostrando {LIMITE_LISTA} de {numero(listados.length)}: refine a busca ou o filtro.
                 </p>
               )}

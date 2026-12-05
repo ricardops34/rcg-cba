@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Archive, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   BackupsDaEmpresa,
   algumGerando,
@@ -148,12 +148,8 @@ export default function PlataformaBackupsPage() {
     <PlataformaGuard>
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <Archive className="size-5" />
-          </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Backups de empresas</h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Um pacote por empresa com os dados (planilhas e JSON) e os arquivos — para entregar ao
               cliente ou restaurar. Senhas e chaves de acesso não entram.
             </p>

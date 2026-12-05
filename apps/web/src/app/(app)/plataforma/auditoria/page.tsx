@@ -16,8 +16,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  History,
-  FileText,
   Building,
   ShieldAlert,
   List,
@@ -162,19 +160,8 @@ export default function PlataformaAuditoriaPage() {
       <div className="space-y-6">
         {/* Superior Header */}
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <History className="size-5" />
-          </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">
-                Registro de Auditoria
-              </h1>
-              <Badge variant="outline" className="text-xs">
-                Audit Logs
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Histórico detalhado de alterações administrativas realizadas no
               módulo de plataforma do SaaS.
             </p>
@@ -192,9 +179,6 @@ export default function PlataformaAuditoriaPage() {
                 <p className="text-2xl font-bold tracking-tight mt-1">
                   {totalRegistros}
                 </p>
-              </div>
-              <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <FileText className="size-5" />
               </div>
             </CardContent>
           </Card>

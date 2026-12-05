@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   SMS_MOTIVO_ROTULO,
@@ -18,7 +17,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { GraficoColunas } from "@/components/graficos/grafico-colunas";
 import { GraficoParticipacao } from "@/components/graficos/grafico-participacao";
 import { FieldLabel } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
+import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import {
   Select,
   SelectContent,
@@ -26,14 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ChevronLeft, ChevronRight, MessageSquareReply } from "lucide-react";
 
 const MESES = [
@@ -87,6 +80,10 @@ export default function SmsPage() {
   const [motivo, setMotivo] = useState<string>("todos");
   const [situacao, setSituacao] = useState<string>("todas");
   const [page, setPage] = useState(1);
+  // A API devolve no máximo 100 por página.
+  const [tamanhoEscolhido, setTamanho] = useTamanhoPagina(20, "sms-envios");
+  const tamanho = Math.min(100, tamanhoEscolhido);
+  const [posicaoId, setPosicaoId] = useState<string | null>(null);
 
   const filtro = {
     ano,
@@ -99,7 +96,7 @@ export default function SmsPage() {
     queryFn: () => apiFetch<SmsEstatisticas>("/sms/estatisticas", { query: filtro }),
   });
   const envios = useQuery({
-    queryKey: ["sms", "envios", filtro, situacao, page],
+    queryKey: ["sms", "envios", filtro, situacao, page, tamanho],
     queryFn: () =>
       apiFetch<{ data: SmsEnvioLinha[]; total: number; page: number; pageSize: number }>(
         "/sms/envios",
@@ -108,14 +105,70 @@ export default function SmsPage() {
             ...filtro,
             ...(situacao !== "todas" ? { situacao } : {}),
             page,
-            pageSize: 20,
+            pageSize: tamanho,
           },
         },
       ),
   });
 
   const est = estatisticas.data;
-  const totalPaginas = Math.max(1, Math.ceil((envios.data?.total ?? 0) / 20));
+  const totalPaginas = Math.max(1, Math.ceil((envios.data?.total ?? 0) / tamanho));
+  const colunas: ColumnDef<SmsEnvioLinha>[] = [
+    {
+      header: "Data",
+      className: "whitespace-nowrap text-xs tabular-nums align-top",
+      cell: (e) => dataHora(e.createdAt),
+    },
+    {
+      header: "Cliente / celular",
+      className: "text-xs align-top",
+      cell: (e) => (
+        <>
+          {e.clienteId ? (
+            <button
+              type="button"
+              className="font-medium hover:underline"
+              onClick={() => setPosicaoId(e.clienteId)}
+            >
+              {e.clienteNome ?? "Cliente"}
+            </button>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+          <p className="font-mono text-muted-foreground">{e.celular}</p>
+        </>
+      ),
+    },
+    { header: "Motivo", className: "text-xs align-top", cell: (e) => SMS_MOTIVO_ROTULO[e.motivo] },
+    {
+      header: "Mensagem e respostas",
+      className: "max-w-md whitespace-normal text-xs align-top",
+      cell: (e) => (
+        <>
+          <p className="break-words">{e.mensagem}</p>
+          {e.respostas.map((r) => (
+            <p key={r.id} className="mt-1 flex gap-1 break-words rounded bg-muted px-2 py-1">
+              <MessageSquareReply className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                {r.mensagem}
+                <span className="ml-1 text-muted-foreground">· {dataHora(r.recebidaEm)}</span>
+              </span>
+            </p>
+          ))}
+        </>
+      ),
+    },
+    {
+      header: "Situação",
+      className: "text-xs align-top",
+      cell: (e) => (
+        <>
+          <Badge variant={SITUACAO_VARIANTE[e.situacao]}>{SITUACAO_ROTULO[e.situacao]}</Badge>
+          <p className="mt-1 text-muted-foreground">{e.erro ?? e.status}</p>
+        </>
+      ),
+    },
+  ];
   // Cor presa ao motivo pela ordem do contrato (são seis, as seis da paleta):
   // filtrar o período não repinta os motivos.
   const ordemMotivos = Object.keys(SMS_MOTIVO_ROTULO) as SmsMotivo[];
@@ -131,12 +184,9 @@ export default function SmsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">SMS</h1>
-        <p className="text-sm text-muted-foreground">
-          Envios pela iAgente: saldo, retorno de entrega e respostas dos clientes.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Envios pela iAgente: saldo, retorno de entrega e respostas dos clientes.
+      </p>
 
       <SmsConfiguracaoCard />
 
@@ -237,80 +287,28 @@ export default function SmsPage() {
         </Card>
       </div>
 
-      {/* Histórico */}
-      <Card>
-        <CardContent className="space-y-3">
-          <p className="text-sm font-medium">Histórico de envios</p>
-          {envios.isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : !envios.data?.data.length ? (
-            <p className="text-sm text-muted-foreground">Nenhum SMS no período.</p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Cliente / celular</TableHead>
-                    <TableHead>Motivo</TableHead>
-                    <TableHead>Mensagem e respostas</TableHead>
-                    <TableHead>Situação</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {envios.data.data.map((e) => (
-                    <TableRow key={e.id} className="align-top">
-                      <TableCell className="whitespace-nowrap text-xs tabular-nums">
-                        {dataHora(e.createdAt)}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        {e.clienteId ? (
-                          <Link href={`/comercial/posicao-cliente/${e.clienteId}`} className="font-medium hover:underline">
-                            {e.clienteNome ?? "Cliente"}
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                        <p className="font-mono text-muted-foreground">{e.celular}</p>
-                      </TableCell>
-                      <TableCell className="text-xs">{SMS_MOTIVO_ROTULO[e.motivo]}</TableCell>
-                      <TableCell className="max-w-md text-xs">
-                        <p className="break-words">{e.mensagem}</p>
-                        {e.respostas.map((r) => (
-                          <p key={r.id} className="mt-1 flex gap-1 break-words rounded bg-muted px-2 py-1">
-                            <MessageSquareReply className="mt-0.5 size-3.5 shrink-0" />
-                            <span>
-                              {r.mensagem}
-                              <span className="ml-1 text-muted-foreground">· {dataHora(r.recebidaEm)}</span>
-                            </span>
-                          </p>
-                        ))}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <Badge variant={SITUACAO_VARIANTE[e.situacao]}>{SITUACAO_ROTULO[e.situacao]}</Badge>
-                        <p className="mt-1 text-muted-foreground">{e.erro ?? e.status}</p>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          {envios.data && envios.data.total > 20 && (
-            <div className="flex items-center justify-end gap-2 text-xs">
-              <span className="text-muted-foreground">
-                Página {page} de {totalPaginas} · {numero(envios.data.total)} envios
-              </span>
-              <Button variant="outline" size="icon" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                <ChevronLeft className="size-4" />
-              </Button>
-              <Button variant="outline" size="icon" disabled={page >= totalPaginas} onClick={() => setPage((p) => p + 1)}>
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <section className="space-y-2">
+        <p className="text-sm font-semibold">Histórico de envios</p>
+        <EntityTable
+          columns={colunas}
+          rows={envios.data?.data ?? []}
+          rowKey={(e) => e.id}
+          isLoading={envios.isLoading}
+          error={envios.error}
+          emptyMessage="Nenhum SMS no período."
+          storageKey="sms-envios"
+          page={page}
+          pageSize={tamanho}
+          total={envios.data?.total ?? 0}
+          totalPages={totalPaginas}
+          onPageChange={setPage}
+          onPageSizeChange={(n) => {
+            setTamanho(n);
+            setPage(1);
+          }}
+        />
+      </section>
+      <PosicaoClienteSheet clienteId={posicaoId} onOpenChange={(aberto) => !aberto && setPosicaoId(null)} />
     </div>
   );
 }

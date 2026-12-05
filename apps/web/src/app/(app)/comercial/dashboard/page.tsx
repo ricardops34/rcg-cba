@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Banknote, ChevronRight, SlidersHorizontal, ThumbsUp, Undo2, Users } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -35,7 +36,6 @@ const ANO_ATUAL = new Date().getFullYear();
 const ANOS = Array.from({ length: 6 }, (_, i) => ANO_ATUAL - 4 + i);
 const TODOS = "todos";
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 /** Parte do total, com uma casa (ex.: 23,8%). */
 const percentual = (v: number, total: number) =>
   total
@@ -229,7 +229,6 @@ export default function DashboardComercialPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3" data-tour="dashboard-comercial-cabecalho">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Dashboard Comercial</h1>
           <p className="text-sm text-muted-foreground">
             Objetivo vs. realizado no período selecionado
             {data ? ` — ${MESES[filtros.mes - 1]}/${filtros.ano}` : ""}
@@ -407,7 +406,7 @@ export default function DashboardComercialPage() {
               <CardContent className="space-y-3">
                 <div>
                   <p className="text-sm font-semibold">Vendas Categoria</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     Clique na categoria para ver os produtos e os clientes que compõem o valor.
                   </p>
                 </div>

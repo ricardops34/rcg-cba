@@ -86,9 +86,9 @@ import {
   Pencil,
   Plus,
   Trash2,
-  Layers,
   Menu as MenuIcon,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * O menu como a árvore o entrega: com as rotinas e os submenus juntos.
@@ -446,14 +446,7 @@ export default function EstruturaPage() {
       {/* Superior Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <FolderTree className="size-5" />
-          </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">Estrutura de Menu e Rotinas</h1>
-              <Badge variant="outline" className="text-xs">Navegação & RBAC</Badge>
-            </div>
             <p className="text-xs text-muted-foreground">
               {podeCatalogo
                 ? "Módulos agrupam menus e rotinas de permissão do sistema. Arraste (⋮⋮) para reordenar ou para levar um menu de um módulo a outro."
@@ -483,9 +476,6 @@ export default function EstruturaPage() {
             <div>
               <p className="text-xs font-medium text-muted-foreground">Total de Módulos</p>
               <p className="text-2xl font-bold tracking-tight mt-1">{totalModulos}</p>
-            </div>
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Layers className="size-5" />
             </div>
           </CardContent>
         </Card>
@@ -555,7 +545,7 @@ export default function EstruturaPage() {
                     .catch((err) => toast.error(err instanceof ApiError ? err.message : "Erro ao alterar módulo"))
                 }
                 onDeleteModulo={async () => {
-                  if (!confirm(`Excluir o módulo "${modulo.nome}"?`)) return;
+                  if (!(await confirmar({ titulo: `Excluir o módulo "${modulo.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
                   try {
                     await removeModulo.mutateAsync(modulo.id);
                     toast.success("Módulo excluído");
@@ -577,7 +567,7 @@ export default function EstruturaPage() {
                     .catch((err) => toast.error(err instanceof ApiError ? err.message : "Erro ao alterar menu"))
                 }
                 onDeleteMenu={async (menu) => {
-                  if (!confirm(`Excluir o menu "${menu.nome}"?`)) return;
+                  if (!(await confirmar({ titulo: `Excluir o menu "${menu.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
                   try {
                     await removeMenu.mutateAsync(menu.id);
                     toast.success("Menu excluído");
@@ -599,7 +589,7 @@ export default function EstruturaPage() {
                     .catch((err) => toast.error(err instanceof ApiError ? err.message : "Erro ao alterar rotina"))
                 }
                 onDeleteRotina={async (rotina) => {
-                  if (!confirm(`Excluir a rotina "${rotina.nome}"?`)) return;
+                  if (!(await confirmar({ titulo: `Excluir a rotina "${rotina.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
                   try {
                     await removeRotina.mutateAsync(rotina.id);
                     toast.success("Rotina excluída");

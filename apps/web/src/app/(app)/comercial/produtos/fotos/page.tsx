@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ProdutoCombobox } from "@/components/crud/produto-combobox";
+import { confirmar } from "@/components/ui/confirmar";
 
 type FotoPendente = {
   id: string;
@@ -100,7 +101,7 @@ export default function ProdutoFotosPage() {
   };
 
   const remover = async (fotoId: string) => {
-    if (!window.confirm("Remover definitivamente esta foto pendente?")) return;
+    if (!(await confirmar({ titulo: "Remover definitivamente esta foto pendente?", acao: "Remover", destrutiva: true }))) return;
     try {
       await apiFetch(`/produto-fotos/${fotoId}`, { method: "DELETE" });
       void pendentes.refetch();
@@ -123,9 +124,6 @@ export default function ProdutoFotosPage() {
           <ArrowLeft className="size-4" />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            Importar fotos de produtos
-          </h1>
           <p className="text-sm text-muted-foreground">
             Associe pelo nome do arquivo ou revise manualmente.
           </p>
@@ -178,7 +176,7 @@ export default function ProdutoFotosPage() {
               {importar.isPending ? "Importando..." : "Selecionar fotos"}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Use o código como nome, por exemplo 11400443.jpg. Para fotos
             adicionais, use 11400443_2.jpg. Arquivos sem correspondência ficam
             na fila manual. Toda foto é padronizada no envio: quadrado de
@@ -289,9 +287,7 @@ function RecriarMiniaturas() {
 
   const recriar = async () => {
     if (
-      !window.confirm(
-        "Recriar as miniaturas de todas as fotos de produto? Pode levar alguns minutos com muitas fotos; não feche esta tela até terminar.",
-      )
+      !(await confirmar({ titulo: "Recriar as miniaturas de todas as fotos de produto? Pode levar alguns minutos com muitas fotos; não feche esta tela até terminar.", acao: "Recriar" }))
     )
       return;
     setRodando(true);

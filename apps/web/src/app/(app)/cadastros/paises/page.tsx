@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 export default function PaisesPage() {
   const router = useRouter();
@@ -46,7 +47,7 @@ export default function PaisesPage() {
   const openEdit = (p: Pais) => router.push(`/cadastros/paises/${p.id}`);
 
   const onDelete = async (p: Pais) => {
-    if (!confirm(`Excluir o país "${p.nome}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o país "${p.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(p.id);
       toast.success("País excluído");

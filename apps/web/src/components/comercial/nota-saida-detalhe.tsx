@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { moeda } from "@/lib/formato";
 
 export type NotaSaidaDetalhe = NotaSaida & {
   cliente?: { id: string; codigoErp: string | null; razaoSocial: string } | null;
@@ -36,8 +37,6 @@ export type NotaSaidaDetalhe = NotaSaida & {
 
 const percentual = (v: number | null | undefined) =>
   v != null ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—";
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">

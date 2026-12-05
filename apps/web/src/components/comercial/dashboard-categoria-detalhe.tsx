@@ -19,8 +19,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const quantidade = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 /** Desconto médio ponderado (vem pronto da API), com uma casa. */
 const descontoMedio = (v: number | null) =>

@@ -25,8 +25,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CircleCheck, CircleX, Copy, Eye, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 // Aprovado e vencido não se alteram (o servidor recusa com 409): abrem só
 // para visualizar, e o caminho para reaproveitá-los é copiar.
@@ -78,7 +79,7 @@ export function OrcamentosClienteSheet({
 
   const mudarStatus = async (o: Orcamento, status: "aprovado" | "recusado") => {
     const acao = status === "aprovado" ? "Aprovar" : "Reprovar";
-    if (!confirm(`${acao} o orçamento Nº ${numeroOrcamento(o)} — "${o.titulo}"?`)) return;
+    if (!(await confirmar({ titulo: `${acao} o orçamento Nº ${numeroOrcamento(o)} — "${o.titulo}"?`, acao, destrutiva: status === "recusado" }))) return;
     try {
       await update.mutateAsync({ id: o.id, input: { status } });
       // A aprovação/recusa vira evento no histórico do cliente.

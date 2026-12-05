@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { moeda } from "@/lib/formato";
 
 /**
  * Escolha do documento a mandar pela conversa — boleto e DANFE
@@ -30,8 +31,6 @@ import {
  * procurar um botão que sumiu.
  */
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 /** Item selecionável da lista, com o motivo quando indisponível. */
 function Opcao({
   selecionada,

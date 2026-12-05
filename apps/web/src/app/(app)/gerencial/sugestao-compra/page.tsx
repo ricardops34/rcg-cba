@@ -56,6 +56,7 @@ import {
   MoreHorizontal,
   RefreshCw,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 
@@ -304,8 +305,8 @@ export default function SugestaoCompraPage() {
               <DropdownMenuItem
                 variant="destructive"
                 disabled={c.qtdSugestoes === 0 || calculoEmAndamento}
-                onClick={() => {
-                  if (confirm(`Excluir a sugestão calculada de "${c.razaoSocial}"?`)) {
+                onClick={async () => {
+                  if ((await confirmar({ titulo: `Excluir a sugestão calculada de "${c.razaoSocial}"?`, acao: "Excluir", destrutiva: true }))) {
                     excluirDoCliente.mutate(c.id);
                   }
                 }}

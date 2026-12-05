@@ -11,16 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { useListaLocal } from "@/hooks/use-lista-local";
+import { confirmar } from "@/components/ui/confirmar";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  ShieldCheck,
   ShieldPlus,
   ShieldMinus,
   Users,
@@ -38,7 +32,7 @@ export default function PlataformaAdminsPage() {
   const [emailNovo, setEmailNovo] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["plataforma", "admins"],
     queryFn: () => apiFetch<PlataformaAdmin[]>("/plataforma/admins"),
   });
@@ -49,6 +43,16 @@ export default function PlataformaAdminsPage() {
   const ultimo = totalAtivos <= 1;
 
   const alterar = async (usuarioId: string, virar: boolean) => {
+    if (
+      !virar &&
+      !(await confirmar({
+        titulo: "Remover o acesso de administrador?",
+        descricao: "A pessoa deixa de acessar o módulo Plataforma. A conta continua ativa.",
+        acao: "Remover",
+        destrutiva: true,
+      }))
+    )
+      return;
     setOcupado(true);
     try {
       await apiFetch(`/plataforma/admins/${usuarioId}`, {
@@ -87,27 +91,69 @@ export default function PlataformaAdminsPage() {
     }
   };
 
+  const lista = useListaLocal(data, {
+    tela: "plataforma-admins",
+    ordenacao: { nome: (a) => a.nome, email: (a) => a.email, ultimoLogin: (a) => a.ultimoLogin },
+    ordemInicial: { sortBy: "nome", sortOrder: "asc" },
+  });
+  const colunas: ColumnDef<PlataformaAdmin>[] = [
+    {
+      header: "Administrador",
+      sortKey: "nome",
+      cell: (a) => (
+        <span className="font-medium">
+          {a.nome}
+          {a.id === meuId && (
+            <Badge variant="secondary" className="ml-2 text-[10px]">
+              você
+            </Badge>
+          )}
+          {!a.ativo && (
+            <Badge variant="outline" className="ml-2 text-[10px]">
+              inativo
+            </Badge>
+          )}
+        </span>
+      ),
+    },
+    { header: "E-mail", sortKey: "email", className: "font-mono text-xs", cell: (a) => a.email },
+    {
+      header: "Último acesso",
+      sortKey: "ultimoLogin",
+      className: "text-xs text-muted-foreground",
+      cell: (a) => formatarData(a.ultimoLogin),
+    },
+    {
+      id: "acoes",
+      header: "",
+      className: "w-28 text-right",
+      cell: (a) => {
+        const souEu = a.id === meuId;
+        return (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={ocupado || souEu || ultimo}
+            title={
+              souEu
+                ? "Você não pode remover seu próprio acesso"
+                : ultimo
+                  ? "Único administrador ativo da plataforma"
+                  : undefined
+            }
+            onClick={() => void alterar(a.id, false)}
+            className="hover:text-destructive"
+          >
+            <ShieldMinus className="size-3.5" /> Remover
+          </Button>
+        );
+      },
+    },
+  ];
+
   return (
     <PlataformaGuard>
       <div className="space-y-6">
-        {/* Superior Header */}
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <ShieldCheck className="size-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">
-                Administradores da Plataforma
-              </h1>
-              <Badge variant="outline" className="text-xs">Superadmin Global</Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Gerenciamento de acesso ao módulo de administração global do SaaS e supervisão de empresas.
-            </p>
-          </div>
-        </div>
-
         {/* KPI Cards */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Card className="shadow-xs border-border/60">
@@ -188,100 +234,18 @@ export default function PlataformaAdminsPage() {
           </CardContent>
         </Card>
 
-        {/* Lista de Admins Card */}
-        <Card className="shadow-xs border-border/60">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <Users className="size-4 text-primary" /> Administradores Atuais
-              </span>
-              {admins.length > 0 && (
-                <Badge variant="secondary" className="font-normal">
-                  {admins.length} registrado(s)
-                </Badge>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Administrador</TableHead>
-                  <TableHead>E-mail</TableHead>
-                  <TableHead>Último Acesso</TableHead>
-                  <TableHead className="w-36 text-right">Ação</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading && (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
-                      Carregando administradores...
-                    </TableCell>
-                  </TableRow>
-                )}
-                {!isLoading && admins.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
-                      Nenhum administrador da plataforma encontrado.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {admins.map((a) => {
-                  const souEu = a.id === meuId;
-                  return (
-                    <TableRow key={a.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-xs">
-                            {a.nome?.charAt(0).toUpperCase() ?? "U"}
-                          </div>
-                          <div>
-                            <span className="font-medium">{a.nome}</span>
-                            {souEu && (
-                              <Badge variant="secondary" className="ml-2 text-[10px]">
-                                você
-                              </Badge>
-                            )}
-                            {!a.ativo && (
-                              <Badge variant="outline" className="ml-2 text-[10px] border-amber-500/50 text-amber-600">
-                                inativo
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-xs font-mono">
-                        {a.email}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-xs">
-                        {formatarData(a.ultimoLogin)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={ocupado || souEu || ultimo}
-                          title={
-                            souEu
-                              ? "Você não pode remover seu próprio acesso"
-                              : ultimo
-                                ? "Único administrador ativo da plataforma"
-                                : undefined
-                          }
-                          onClick={() => alterar(a.id, false)}
-                          className="gap-1.5 text-xs hover:text-destructive"
-                        >
-                          <ShieldMinus className="size-3.5" /> Remover
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        <section className="space-y-2">
+          <p className="text-sm font-semibold">Administradores atuais</p>
+          <EntityTable
+            columns={colunas}
+            rows={lista.rows}
+            rowKey={(a) => a.id}
+            isLoading={isLoading}
+            error={error}
+            emptyMessage="Nenhum administrador da plataforma encontrado."
+            {...lista.tabela}
+          />
+        </section>
       </div>
     </PlataformaGuard>
   );

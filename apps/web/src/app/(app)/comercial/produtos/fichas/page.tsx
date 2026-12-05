@@ -154,9 +154,6 @@ export default function ProdutoFichasImportacaoPage() {
           <ArrowLeft className="size-4" />
         </Button>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            Fichas técnicas em lote
-          </h1>
           <p className="text-sm text-muted-foreground">
             O produto é identificado pelo <strong>conteúdo</strong> de cada PDF
             — não pelo nome do arquivo.
@@ -197,7 +194,7 @@ export default function ProdutoFichasImportacaoPage() {
             )}
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Até 100 PDFs por vez, 10 MB cada. Cada arquivo é lido uma vez pelo
             assistente, que transcreve o conteúdo e procura o produto no
             catálogo. PDF digitalizado (sem texto) não tem o que transcrever e

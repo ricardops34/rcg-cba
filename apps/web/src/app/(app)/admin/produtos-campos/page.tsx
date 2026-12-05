@@ -9,13 +9,11 @@ import {
   Plus,
   Trash2,
   Package,
-  Layers,
   Bot,
   CheckCircle2,
   Tag,
   HelpCircle,
   Folder,
-  SlidersHorizontal,
 } from "lucide-react";
 import type {
   ProdutoCampo,
@@ -205,9 +203,6 @@ export default function ProdutosCamposPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Campos do Produto
-          </h1>
           <p className="text-sm text-muted-foreground">
             Gerencie os atributos e especificações técnicas complementares cadastrados nos produtos da empresa.
           </p>

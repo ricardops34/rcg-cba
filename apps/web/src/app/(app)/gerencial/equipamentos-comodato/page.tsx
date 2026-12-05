@@ -37,6 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { confirmar } from "@/components/ui/confirmar";
 
 const RECURSO = "equipamentos-comodato";
 
@@ -116,11 +117,9 @@ export default function EquipamentosComodatoPage() {
       toast.error(e instanceof ApiError ? e.message : "Não foi possível excluir"),
   });
 
-  const confirmarExclusaoLote = () => {
+  const confirmarExclusaoLote = async () => {
     if (
-      window.confirm(
-        `Excluir ${selecionados.length} equipamento(s) do cadastro? Os produtos aplicáveis continuam no produto e voltam se o equipamento for cadastrado de novo.`,
-      )
+      (await confirmar({ titulo: `Excluir ${selecionados.length} equipamento(s) do cadastro? Os produtos aplicáveis continuam no produto e voltam se o equipamento for cadastrado de novo.`, acao: "Excluir", destrutiva: true }))
     )
       excluirLote.mutate(selecionados);
   };
@@ -141,11 +140,9 @@ export default function EquipamentosComodatoPage() {
 
   // Mesma confirmação do detalhe: excluir daqui poupa abrir o equipamento só
   // para isso.
-  const confirmarExclusao = (e: EquipamentoComodato) => {
+  const confirmarExclusao = async (e: EquipamentoComodato) => {
     if (
-      window.confirm(
-        `Excluir "${e.produto.descricao}" do cadastro? Os produtos aplicáveis continuam no produto e voltam se ele for cadastrado de novo.`,
-      )
+      (await confirmar({ titulo: `Excluir "${e.produto.descricao}" do cadastro? Os produtos aplicáveis continuam no produto e voltam se ele for cadastrado de novo.`, acao: "Excluir", destrutiva: true }))
     )
       excluir.mutate(e.id);
   };

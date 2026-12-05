@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { confirmar } from "@/components/ui/confirmar";
 
 export default function GruposPage() {
   const user = useAuthStore((s) => s.user);
@@ -109,8 +110,8 @@ export function GrupoForm({ grupo, disponiveis, onSaved, rotaEmpresa, rotaVolta 
     </CardContent></Card>;
   }
 
-  const excluir = (empresa: GrupoEmpresa) => {
-    if (!confirm(`Tirar ${empresa.nomeFantasia} do grupo ${grupo.descricao}? Ela terá um grupo próprio e ficará suspensa até contratar um plano. Os dados e vínculos serão preservados.`)) return;
+  const excluir = async (empresa: GrupoEmpresa) => {
+    if (!(await confirmar({ titulo: `Tirar ${empresa.nomeFantasia} do grupo ${grupo.descricao}? Ela terá um grupo próprio e ficará suspensa até contratar um plano. Os dados e vínculos serão preservados.`, acao: "Tirar" }))) return;
     salvar.mutate({ descricao: grupo.descricao, empresaIds: empresasDoGrupo.filter((id) => id !== empresa.id) });
   };
 

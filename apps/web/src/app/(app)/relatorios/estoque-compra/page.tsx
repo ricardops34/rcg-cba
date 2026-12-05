@@ -195,8 +195,7 @@ export default function RelatorioEstoqueCompraPage() {
           <Boxes className="size-4" />
         </div>
         <div>
-          <h1 className="text-lg font-bold tracking-tight">Estoque e compra</h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Média mensal de saída no período e quanto comprar: média × meses de compra − estoque
             (negativo = sobra). Estoque dos armazéns de revenda; fornecedor da última compra.
           </p>

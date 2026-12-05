@@ -358,7 +358,6 @@ export function ConsultaVendasCategoriaView() {
   return (
     <div data-tour="consulta" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">{TITULO}</h1>
         <div className="flex flex-wrap gap-2">
           <Button data-tour="consulta-parametros" variant="outline" size="sm" onClick={() => abrirCortina(true)}>
             <SlidersHorizontal className="size-4" />
@@ -467,7 +466,7 @@ export function ConsultaVendasCategoriaView() {
                 ? "vendedor titular do cliente"
                 : "vendedor da nota"}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Clique na categoria para abrir as subcategorias, e na subcategoria
               para ver os produtos.
             </p>

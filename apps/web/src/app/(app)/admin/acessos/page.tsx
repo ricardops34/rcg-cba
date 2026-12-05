@@ -40,6 +40,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CircleCheck, Clock, LogIn, LogOut, ShieldAlert, TriangleAlert, Users } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 /** Por que a sessão terminou (sessoes.motivoFim). */
 const MOTIVO_FIM_LABEL: Record<string, string> = {
@@ -283,7 +284,7 @@ export default function AcessosPage() {
   const sessaoAtual = useAuthStore((st) => sessaoDoToken(st.accessToken));
   const [desconectando, setDesconectando] = useState<string | null>(null);
   const desconectar = async (s: Sessao) => {
-    if (!window.confirm(`Desconectar ${s.usuarioNome}? A pessoa sai do sistema e precisa entrar de novo.`)) {
+    if (!(await confirmar({ titulo: `Desconectar ${s.usuarioNome}? A pessoa sai do sistema e precisa entrar de novo.`, acao: "Desconectar", destrutiva: true }))) {
       return;
     }
     setDesconectando(s.id);
@@ -477,9 +478,6 @@ export default function AcessosPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Auditoria de Acessos
-          </h1>
           <p className="text-sm text-muted-foreground">
             Acompanhe o histórico de login, sessões ativas e tentativas de
             acesso dos usuários.

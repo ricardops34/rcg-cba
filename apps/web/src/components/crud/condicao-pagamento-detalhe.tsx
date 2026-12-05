@@ -3,6 +3,7 @@
 import type { CondicaoPagamento } from "@plataforma/contracts";
 import { StatusDot } from "@/components/crud/status-dot";
 import { Card, CardContent } from "@/components/ui/card";
+import { moeda } from "@/lib/formato";
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -13,8 +14,6 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const percentual = (v: number | null | undefined) =>
   v != null ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%` : "—";
 

@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CloudUpload, HardDrive, Loader2, Search, Trash2 } from "lucide-react";
+import { CloudUpload, Loader2, Search, Trash2 } from "lucide-react";
 import { PlataformaGuard } from "../plataforma-guard";
 
 interface ResultadoMidiaOrfa {
@@ -144,7 +144,7 @@ function Situacao() {
                   : `${numero(noDisco)} arquivos ainda no disco (servidos normalmente até a cópia).`}
               </p>
               {copiando === pasta && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Copiados até agora: {numero(progresso.copiados)} ({tamanho(progresso.bytes)})
                 </p>
               )}
@@ -305,12 +305,8 @@ export default function PlataformaArmazenamentoPage() {
     <PlataformaGuard>
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <HardDrive className="size-5" />
-          </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Armazenamento</h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Arquivos guardados pela plataforma: mídia do WhatsApp, fichas, fotos e documentos.
             </p>
           </div>

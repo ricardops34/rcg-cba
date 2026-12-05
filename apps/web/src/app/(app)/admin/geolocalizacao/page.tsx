@@ -64,7 +64,6 @@ export default function GeolocalizacaoPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Geolocalização</h1>
         <p className="text-sm text-muted-foreground">
           Coordenadas dos clientes pelo Google ou pelo OpenStreetMap (Nominatim). Elas entram no
           cadastro e vão ao ERP como qualquer alteração.
@@ -447,7 +446,7 @@ function Teste({ habilitado }: { habilitado: boolean }) {
       <CardContent className="space-y-3">
         <div>
           <p className="font-medium">Testar um endereço</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Usa a configuração salva e não grava nada. Serve para conferir o serviço e a chave.
           </p>
         </div>
@@ -473,7 +472,7 @@ function Teste({ habilitado }: { habilitado: boolean }) {
           </Button>
         </form>
         {!habilitado && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Habilite e salve a configuração para testar.
           </p>
         )}
@@ -501,7 +500,7 @@ function Teste({ habilitado }: { habilitado: boolean }) {
               <p className="text-xs text-muted-foreground">O serviço entendeu: {r.enderecoFormatado}</p>
             )}
             {r.precisao && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Precisão: {GEOCODIFICACAO_PRECISAO_ROTULO[r.precisao] ?? r.precisao}
               </p>
             )}
@@ -557,7 +556,7 @@ function Lote({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
       <CardContent className="space-y-4">
         <div>
           <p className="font-medium">Clientes e leads sem coordenadas</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Clientes ativos com rua, cidade e UF e sem latitude/longitude. A coordenada achada entra
             no cadastro (histórico com origem &quot;Coordenadas (busca automática)&quot;) e vai ao ERP. Depois
             dos clientes, o lote completa o limite com os leads abertos que têm cidade e UF: com rua, a
@@ -626,7 +625,7 @@ function Lote({ cfg }: { cfg: GeocodificacaoConfiguracao }) {
               </span>
             </div>
             <BarraAnimada perc={progresso} cor={lote.erro ? "bg-destructive" : "bg-primary"} />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Encontrados: {numero(lote.encontrados)} · Não encontrados:{" "}
               {numero(lote.naoEncontrados)} · Erros: {numero(lote.erros)}
             </p>

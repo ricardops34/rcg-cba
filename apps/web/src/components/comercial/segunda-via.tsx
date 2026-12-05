@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Botões de 2ª via — DANFE, XML e boleto.
@@ -118,9 +119,9 @@ export function useEnvioPorEmail() {
     body: Record<string, unknown> | undefined,
     pergunta: string,
   ) => {
-    if (!confirm(`${pergunta}
+    if (!(await confirmar({ titulo: `${pergunta}
 
-O e-mail vai para o endereço do cadastro do cliente.`)) return;
+O e-mail vai para o endereço do cadastro do cliente.` }))) return;
     setEnviando(true);
     try {
       const r = await apiFetch<EnvioEmailResultado>(caminho, { method: "POST", body });
@@ -175,9 +176,9 @@ export function useEnvioPorSms() {
     body: Record<string, unknown> | undefined,
     pergunta: string | null,
   ): Promise<boolean> => {
-    if (pergunta && !confirm(`${pergunta}
+    if (pergunta && !(await confirmar({ titulo: `${pergunta}
 
-O SMS vai para o celular do cadastro do cliente.`)) {
+O SMS vai para o celular do cadastro do cliente.` }))) {
       return false;
     }
     setEnviando(true);

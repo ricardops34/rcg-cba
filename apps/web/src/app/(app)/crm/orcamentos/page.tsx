@@ -73,6 +73,8 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 type StatusFiltro = "todos" | StatusOrcamento;
 type SituacaoFiltro = "todas" | "aberto" | "vencido" | "faturado";
@@ -112,8 +114,6 @@ interface Periodo {
 }
 const SEM_PERIODO: Periodo = { de: "", ate: "" };
 
-const moeda = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBr = dataCivilBr;
 
 // Acompanhamento do pedido no ERP (situacaoIntegracaoOrcamento): só faz
@@ -236,7 +236,7 @@ export default function OrcamentosPage() {
   // volta como 409 com a mensagem pronta.
   const mudarStatus = async (o: Orcamento, status: "aprovado" | "recusado") => {
     const acao = status === "aprovado" ? "Aprovar" : "Recusar";
-    if (!confirm(`${acao} o orçamento Nº ${numeroOrcamento(o)}?`)) return;
+    if (!(await confirmar({ titulo: `${acao} o orçamento Nº ${numeroOrcamento(o)}?`, acao, destrutiva: status === "recusado" }))) return;
     try {
       await update.mutateAsync({ id: o.id, input: { status } });
       toast.success(
@@ -277,7 +277,7 @@ export default function OrcamentosPage() {
   };
 
   const onDelete = async (o: Orcamento) => {
-    if (!confirm(`Excluir o orçamento Nº ${numeroOrcamento(o)}?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o orçamento Nº ${numeroOrcamento(o)}?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(o.id);
       toast.success("Orçamento excluído");

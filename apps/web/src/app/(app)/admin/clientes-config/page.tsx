@@ -213,7 +213,6 @@ export default function ClientesConfigPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Campos do Cliente</h1>
           <p className="text-sm text-muted-foreground">
             Configure a permissão de edição dos campos no cadastro de clientes na opção &quot;Alterar Cliente&quot;.
           </p>

@@ -35,7 +35,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Users,
   UserCheck,
   UserX,
   ShieldCheck,
@@ -44,6 +43,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface UsuarioRow extends Usuario {
   perfil: { id: string; nome: string } | null;
@@ -82,7 +82,7 @@ export default function UsuariosPage() {
     router.push(`/admin/usuarios/${usuario.id}`);
 
   const onDelete = async (usuario: UsuarioRow) => {
-    if (!confirm(`Excluir o usuário "${usuario.nome}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o usuário "${usuario.nome}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(usuario.id);
       toast.success("Usuário excluído");
@@ -192,19 +192,8 @@ export default function UsuariosPage() {
       {/* Superior Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary shadow-xs">
-            <Users className="size-5" />
-          </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">
-                Cadastro de Usuários
-              </h1>
-              <Badge variant="outline" className="text-xs">
-                RBAC & Hierarquia
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               Gerencie usuários da empresa, vínculos de perfil de acesso,
               hierarquia comercial e restrições.
             </p>
@@ -229,9 +218,6 @@ export default function UsuariosPage() {
               <p className="text-2xl font-bold tracking-tight mt-1">
                 {totalUsuarios}
               </p>
-            </div>
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Users className="size-5" />
             </div>
           </CardContent>
         </Card>

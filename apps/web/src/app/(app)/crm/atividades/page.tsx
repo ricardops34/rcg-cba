@@ -41,6 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AlertTriangle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type TipoFiltro = "todos" | TipoAtividade;
 
@@ -91,7 +92,7 @@ export default function AtividadesPage() {
   const abrirEdicao = (a: Atividade) => router.push(`/crm/atividades/${a.id}`);
 
   const onDelete = async (a: Atividade) => {
-    if (!confirm(`Excluir a atividade "${a.titulo}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir a atividade "${a.titulo}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(a.id);
       toast.success("Atividade excluída");

@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ClienteCombobox } from "@/components/crud/cliente-combobox";
 import { ArrowLeft } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 const LIST_ROUTE = "/crm/atividades";
 
@@ -127,7 +128,7 @@ export function AtividadeForm({
         const feriado = feriados.find((f) => f.data.slice(0, 10) === dia);
         const semana = new Date(`${dia}T00:00:00Z`).getUTCDay();
         if (feriado || semana === 0 || semana === 6) {
-          if (!confirm(`${feriado ? `Feriado: ${feriado.descricao}` : "Fim de semana"}. Deseja manter o compromisso nesta data?`)) return;
+          if (!(await confirmar({ titulo: `${feriado ? `Feriado: ${feriado.descricao}` : "Fim de semana"}. Deseja manter o compromisso nesta data?` }))) return;
           values = { ...values, manterDiaNaoUtil: true };
         }
       }

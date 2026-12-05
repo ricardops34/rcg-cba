@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type CepRow = Cep & {
   estado?: { id: string; sigla: string } | null;
@@ -63,7 +64,7 @@ export default function CepsPage() {
   const openEdit = (c: CepRow) => router.push(`/cadastros/ceps/${c.id}`);
 
   const onDelete = async (c: CepRow) => {
-    if (!confirm(`Excluir o CEP "${c.cep}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o CEP "${c.cep}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(c.id);
       toast.success("CEP excluído");

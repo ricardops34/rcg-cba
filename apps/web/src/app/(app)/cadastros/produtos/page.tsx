@@ -23,6 +23,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 type ProdutoRow = Produto & {
   categoria?: { id: string; codigoErp: string; descricao: string } | null;
@@ -40,7 +42,6 @@ interface ProdutoOpcoesFiltro {
   }[];
 }
 
-const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
  * Manutenção do cadastro de produtos (módulo Cadastros, rotina
@@ -79,7 +80,7 @@ export default function ProdutosCadastroPage() {
   const openEdit = (p: ProdutoRow) => router.push(`/cadastros/produtos/${p.id}`);
 
   const onDelete = async (p: ProdutoRow) => {
-    if (!confirm(`Excluir o produto "${p.descricao}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o produto "${p.descricao}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(p.id);
       toast.success("Produto excluído");
@@ -131,7 +132,7 @@ export default function ProdutosCadastroPage() {
       className: "text-right",
       cell: (p) => (
         <span className="text-xs tabular-nums">
-          {p.ultimoPreco != null ? moeda.format(p.ultimoPreco) : "—"}
+          {p.ultimoPreco != null ? moeda(p.ultimoPreco) : "—"}
         </span>
       ),
     },

@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2, Sliders, CheckCircle2, LockKeyhole, Plus } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 /** Conteúdo como o usuário lê: senha mascarada, booleano em Sim/Não. */
 function conteudoLegivel(p: ParametroEmpresa) {
@@ -65,7 +66,7 @@ export default function ParametrosPage() {
   };
 
   const onDelete = async (p: ParametroEmpresa) => {
-    if (!confirm(`Excluir o parâmetro "${p.parametro}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o parâmetro "${p.parametro}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(p.id);
       toast.success("Parâmetro excluído com sucesso");
@@ -145,7 +146,6 @@ export default function ParametrosPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Parâmetros do Sistema</h1>
           <p className="text-sm text-muted-foreground">
             Gerencie as variáveis de configuração global e regras operacionais da empresa ativa.
           </p>

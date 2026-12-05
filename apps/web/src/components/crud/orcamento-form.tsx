@@ -98,6 +98,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
 /**
  * Par date<->input do campo Data de retorno, que é datetime-local (a hora vai
@@ -113,8 +114,6 @@ const dateTimeToInput = (v: unknown) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 const inputToDateTime = (v: unknown) => (v === "" || v == null ? null : new Date(v as string));
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const percentual = (v: number | null | undefined) =>
   v != null ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—";
 const numero = (v: number | null | undefined) =>

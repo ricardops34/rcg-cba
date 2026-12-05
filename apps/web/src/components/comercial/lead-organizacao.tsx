@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
+import { confirmar } from "@/components/ui/confirmar";
 
 /**
  * Organização dos leads (Fase 2 de docs/planos/2026-12-03-trabalhar-o-lead.md):
@@ -292,11 +293,9 @@ export function GerenciarEtiquetasDialog({
                   variant="ghost"
                   className="size-7"
                   aria-label="Excluir"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        `Excluir "${e.nome}"? Ela sai de ${e.total} lead${e.total === 1 ? "" : "s"}.`,
-                      )
+                      (await confirmar({ titulo: `Excluir "${e.nome}"? Ela sai de ${e.total} lead${e.total === 1 ? "" : "s"}.`, acao: "Excluir", destrutiva: true }))
                     )
                       excluir.mutate(e.id);
                   }}
@@ -388,8 +387,8 @@ export function PessoasDoLead({ leadId, podeEditar }: { leadId: string; podeEdit
                     variant="ghost"
                     className="size-7"
                     aria-label="Retirar"
-                    onClick={() => {
-                      if (window.confirm(`Retirar ${p.nome} do lead?`)) excluir.mutate(p.id);
+                    onClick={async () => {
+                      if ((await confirmar({ titulo: `Retirar ${p.nome} do lead?`, acao: "Retirar", destrutiva: true }))) excluir.mutate(p.id);
                     }}
                   >
                     <Trash2 className="size-3.5" />
@@ -592,11 +591,9 @@ export function DuplicadosAviso({
               size="xs"
               variant="outline"
               disabled={mesclar.isPending}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    `Mesclar "${l.titulo}" neste lead? O histórico vem para cá e o outro é encerrado como duplicado.`,
-                  )
+                  (await confirmar({ titulo: `Mesclar "${l.titulo}" neste lead? O histórico vem para cá e o outro é encerrado como duplicado.`, acao: "Mesclar" }))
                 )
                   mesclar.mutate(l.id);
               }}

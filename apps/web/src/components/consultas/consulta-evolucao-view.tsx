@@ -232,7 +232,6 @@ export function ConsultaEvolucaoView() {
   return (
     <div data-tour="consulta" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">Evolução Mensal</h1>
         <div className="flex flex-wrap gap-2">
           <Button data-tour="consulta-parametros" variant="outline" size="sm" onClick={() => abrirCortina(true)}>
             <SlidersHorizontal className="size-4" />
@@ -399,7 +398,7 @@ export function ConsultaEvolucaoView() {
                 onChange={(ids) => setRascunho((r) => ({ ...r, vendedorIds: ids }))}
               />
               {rascunho.vendedorIds.length > 0 && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   Cada vendedor selecionado vira uma série no gráfico (da sétima em
                   diante, agrupadas em “Outros”).
                 </p>
@@ -448,7 +447,7 @@ export function ConsultaEvolucaoView() {
                   <SelectItem value="cliente">Vendedor do cadastro do cliente</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Quem leva o crédito: quem emitiu a nota, ou o titular da carteira do
                 cliente. O padrão vem do parâmetro CONSULTA_VENDAS_BASE_VENDEDOR
                 (Administração &gt; Parâmetros). Em “Clientes inativados” a escolha não

@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 const percentual = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
@@ -49,7 +50,7 @@ export default function RegrasDescontoPage() {
   const abrirEdicao = (r: RegraDesconto) => router.push(`/cadastros/regras-desconto/${r.id}`);
 
   const onDelete = async (r: RegraDesconto) => {
-    if (!confirm(`Excluir a regra "${r.descricao}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir a regra "${r.descricao}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(r.id);
       toast.success("Regra excluída");

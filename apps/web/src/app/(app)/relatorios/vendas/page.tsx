@@ -122,8 +122,7 @@ export default function RelatorioVendasPage() {
           <Receipt className="size-4" />
         </div>
         <div>
-          <h1 className="text-lg font-bold tracking-tight">Vendas por vendedor</h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Itens vendidos no período de emissão, pelo mesmo critério das Consultas e do Dashboard
             (sem comodato e devolução).
           </p>

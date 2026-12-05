@@ -47,14 +47,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LayoutGrid, List, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
+import { moeda } from "@/lib/formato";
 
 type EstagioFiltro = "todos" | EstagioOportunidade;
 type Visao = "kanban" | "lista";
 
-const moeda = (v: number | null) =>
-  v != null
-    ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-    : "—";
 const dataBr = (v: string | null) => {
   if (!v) return "—";
   const d = new Date(v);
@@ -109,7 +107,7 @@ export default function OportunidadesPage() {
     router.push(`/crm/oportunidades/${o.id}`);
 
   const onDelete = async (o: Oportunidade) => {
-    if (!confirm(`Excluir a oportunidade "${o.titulo}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir a oportunidade "${o.titulo}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(o.id);
       toast.success("Oportunidade excluída");

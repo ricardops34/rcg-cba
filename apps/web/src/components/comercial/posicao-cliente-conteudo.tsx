@@ -52,6 +52,7 @@ import {
 import { useAtendimentoJanelaStore } from "@/stores/atendimento-janela-store";
 import { ArrowLeft, Eye, Loader2, Mail, MessageCircle, MessageSquareText, Search, Wrench } from "lucide-react";
 import { ClienteSheet } from "@/components/crud/cliente-form";
+import { moeda } from "@/lib/formato";
 
 const LIST_ROUTE = "/comercial/posicao-cliente";
 
@@ -77,8 +78,6 @@ function compareValores(a: string | number | null, b: string | number | null): n
 
 const STATUS_ORDEM: Record<TituloRow["status"], number> = { aberto: 0, vencido: 1, baixado: 2 };
 
-const moeda = (v: number | null | undefined) =>
-  v != null ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
 const percentual = (v: number | null | undefined) =>
   v != null ? `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—";
 const dataBr = dataCivilBr;

@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { PaginacaoProps } from "@/components/crud/paginacao";
+import { moeda } from "@/lib/formato";
 
 /**
  * Ano, agrupamento e paginação das listas da Posição de Cliente. A posição
@@ -53,7 +54,6 @@ export function agruparPorAno<T>(
   });
 }
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
  * Rótulo de cada ano ("2026 · 120 notas · R$ 1.234,00"), contado sobre a lista

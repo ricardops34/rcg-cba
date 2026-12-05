@@ -10,13 +10,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  CreditCard,
   DollarSign,
-  Building2,
   AlertTriangle,
   CheckCircle2,
   Clock,
 } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
 type AssinaturaRow = Assinatura & {
   grupoEconomico?: { id: string; descricao: string; _count: { empresas: number } };
@@ -35,10 +34,6 @@ type AssinaturaRow = Assinatura & {
   };
 };
 
-const moeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-});
 
 export default function AssinaturasPage() {
   const {
@@ -96,7 +91,7 @@ export default function AssinaturasPage() {
       header: "Mensalidade",
       cell: (a) => (
         <span className="font-semibold text-primary">
-          {moeda.format(a.valorMensalidade)}
+          {moeda(a.valorMensalidade)}
         </span>
       ),
     },
@@ -133,10 +128,6 @@ export default function AssinaturasPage() {
     <PlataformaGuard>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <CreditCard className="size-6 text-primary" /> Assinaturas &
-            Cobranças SaaS
-          </h1>
           <p className="text-sm text-muted-foreground">
             Acompanhe o faturamento recorrente (MRR), vigência de planos e
             situação financeira dos grupos econômicos.
@@ -161,7 +152,7 @@ export default function AssinaturasPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-emerald-600">
-                  {moeda.format(resumo?.mrr || 0)}
+                  {moeda(resumo?.mrr || 0)}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   Faturamento recorrente dos grupos ativos

@@ -46,6 +46,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { moeda } from "@/lib/formato";
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -56,7 +57,6 @@ const ANO_ATUAL = new Date().getFullYear();
 const ANOS = Array.from({ length: 6 }, (_, i) => ANO_ATUAL - 4 + i);
 const TODOS = "todos";
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const inteiro = (v: number) => v.toLocaleString("pt-BR");
 const percento = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 /** Data ISO do back → dd/mm/aaaa, sem hora: a granularidade útil aqui é o dia. */
@@ -305,7 +305,6 @@ export default function DashboardGerencialPage() {
     <div data-tour="rotina" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Dashboard Gerencial</h1>
           <p className="text-sm text-muted-foreground">
             Objetivo, realizado e positivação por vendedor
             {data ? ` — ${data.periodo.label}` : ""}
@@ -396,7 +395,7 @@ export default function DashboardGerencialPage() {
                   Mostrar valores
                 </Label>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Desligado, a tabela esconde objetivo, realizado e a contagem de clientes,
                 deixando visível apenas o percentual atingido de cada vendedor.
               </p>
@@ -413,7 +412,7 @@ export default function DashboardGerencialPage() {
                   Mostrar supervisor e gerente
                 </Label>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Agrupa os vendedores por supervisor ou gerente e mostra os totais de cada equipe.
               </p>
             </div>
@@ -860,7 +859,7 @@ export default function DashboardGerencialPage() {
                       </Table>
                     )}
                     {detalhe.data.categorias.some((c) => c.realizado !== 0) && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Clique na categoria para ver os produtos e os clientes que compõem o valor.
                       </p>
                     )}

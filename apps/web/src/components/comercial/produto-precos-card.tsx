@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { moeda } from "@/lib/formato";
 
 type OrigemRegra = "tabela" | "produto" | "categoria" | "padrao";
 
@@ -36,7 +37,6 @@ const ORIGEM_HERDADA: Record<Exclude<OrigemRegra, "tabela">, string> = {
   padrao: "regra padrão",
 };
 
-const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const percentual = (v: number) =>
   `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 

@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { confirmar } from "@/components/ui/confirmar";
 
 type MunicipioRow = Municipio & { estado?: { id: string; sigla: string } | null };
 
@@ -60,7 +61,7 @@ export default function MunicipiosPage() {
   const openEdit = (m: MunicipioRow) => router.push(`/cadastros/municipios/${m.id}`);
 
   const onDelete = async (m: MunicipioRow) => {
-    if (!confirm(`Excluir o município "${m.descricao}"?`)) return;
+    if (!(await confirmar({ titulo: `Excluir o município "${m.descricao}"?`, acao: "Excluir", destrutiva: true }))) return;
     try {
       await remove.mutateAsync(m.id);
       toast.success("Município excluído");

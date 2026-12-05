@@ -151,9 +151,6 @@ export default function MeusAtendimentosPage() {
   return (
     <div data-tour="rotina" className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Meus Atendimentos
-        </h1>
         <p className="text-muted-foreground">
           Tudo o que você fez — conversas, documentos, orçamentos e agenda.
         </p>

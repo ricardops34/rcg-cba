@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface Acesso {
   perfilId: string;
@@ -143,8 +144,8 @@ export function UsuarioEmpresasGrupo({ usuarioId }: { usuarioId: string }) {
             variant="outline"
             size="sm"
             disabled={!mudou || !acesso.perfilId || salvar.isPending}
-            onClick={() => {
-              if (removidas.length && !confirm("Remover o acesso às empresas desmarcadas?")) return;
+            onClick={async () => {
+              if (removidas.length && !(await confirmar({ titulo: "Remover o acesso às empresas desmarcadas?", acao: "Remover", destrutiva: true }))) return;
               salvar.mutate();
             }}
           >

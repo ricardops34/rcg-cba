@@ -11,6 +11,9 @@ import type {
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { dataCivilBr } from "@/lib/data";
+import { moeda } from "@/lib/formato";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -185,7 +188,7 @@ function formatar(valor: unknown, formato: Formato): string {
     case "dec":
       return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     case "moeda":
-      return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      return moeda(n);
     case "min":
       if (n < 60) return `${Math.round(n)} min`;
       if (n < 60 * 48) return `${(n / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
@@ -204,7 +207,7 @@ function formatarDetalhe(valor: unknown, formato?: "data" | "hora" | "sim" | "in
     case "int":
       return Number(valor).toLocaleString("pt-BR");
     case "data":
-      return new Date(String(valor) + (String(valor).length <= 10 ? "T12:00:00" : "")).toLocaleDateString("pt-BR");
+      return dataCivilBr(String(valor));
     case "hora":
       return new Date(String(valor)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
     default:
@@ -235,31 +238,26 @@ export default function AcompanhamentoPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Acompanhamento da equipe</h1>
-          <p className="text-sm text-muted-foreground">
-            Uma linha por vendedor, dentro do alcance da sua hierarquia.
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Uma linha por vendedor, dentro do alcance da sua hierarquia.
+        </p>
         <div className="flex items-center gap-2">
           {!def.janelaFixa && (
-            <label className="flex items-center gap-2 text-sm">
-              Últimos
-              <select
-                className="h-9 rounded-md border bg-background px-2 text-sm"
-                value={dias}
-                onChange={(e) => setDias(Number(e.target.value))}
-              >
+            <Select value={String(dias)} onValueChange={(v) => setDias(Number(v))}>
+              <SelectTrigger className="w-40" aria-label="Período">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {JANELAS.map((j) => (
-                  <option key={j} value={j}>
-                    {j} dias
-                  </option>
+                  <SelectItem key={j} value={String(j)}>
+                    Últimos {j} dias
+                  </SelectItem>
                 ))}
-              </select>
-            </label>
+              </SelectContent>
+            </Select>
           )}
           <Button variant="outline" onClick={() => void refetch()} disabled={isFetching}>
-            <RefreshCw className={cn("mr-2 size-4", isFetching && "animate-spin")} />
+            <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
             Atualizar
           </Button>
         </div>
@@ -339,7 +337,7 @@ export default function AcompanhamentoPage() {
 
           {def.detalhe && data.detalhe && data.detalhe.length > 0 && (
             <div className="space-y-2">
-              <h2 className="text-sm font-semibold">{def.detalhe.titulo}</h2>
+              <p className="text-sm font-semibold">{def.detalhe.titulo}</p>
               <div className="rounded-lg border bg-card">
                 <Table>
                   <TableHeader>
