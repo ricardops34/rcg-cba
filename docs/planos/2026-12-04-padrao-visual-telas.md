@@ -35,7 +35,19 @@ Contagem em `apps/web/src`, 144 páginas:
 | Data por `toLocaleDateString` | 26 arquivos (risco de dia anterior em data civil) |
 | Moeda formatada localmente (`const moeda = ...`) | ~39 arquivos |
 
-## Próximas etapas (aguardam o usuário)
+## Etapa 1 — datas (2026-12-04, feita)
+
+Dos 26 arquivos com `toLocaleDateString`, a maioria formata data e hora ou
+datas gravadas à meia-noite local (previsão da oportunidade, vencimento da
+atividade, expiração da chave de integração) e já estava certa. O dia anterior
+aparecia em três lugares, todos de campo `@db.Date`:
+
+- Cadastros > Tabelas de Preço: vigência na listagem e no detalhe;
+- Consultas > Vendas por CNAE: emissão da nota.
+
+Os três passaram a `dataCivilBr`.
+
+## Próximas etapas
 
 1. Listagens: tabelas à mão → `EntityTable`; tirar `<h1>`; filtros e colunas no
    padrão; `window.confirm` → `confirmar()`.

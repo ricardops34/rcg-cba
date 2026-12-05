@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Cadastros",
+        texto:
+          "A vigência das tabelas de preço e a emissão das notas na consulta de Vendas por CNAE apareciam com um dia a menos. Agora mostram a data certa.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-1739",
     notas: [
       {

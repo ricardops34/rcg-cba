@@ -57,6 +57,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import { dataCivilBr } from "@/lib/data";
 
 /** Detalhe (20/11/2026): quantidade e desconto médio. */
 const quantidadeFmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -667,7 +668,7 @@ export function ConsultaVendasCnaeView() {
                           {l.notaFiscal ?? "—"}
                         </TableCell>
                         <TableCell className="px-2 text-xs">
-                          {new Date(l.emissao).toLocaleDateString("pt-BR")}
+                          {dataCivilBr(l.emissao)}
                         </TableCell>
                         <TableCell className="px-2 text-right text-xs tabular-nums">
                           {l.quantidade.toLocaleString("pt-BR")}

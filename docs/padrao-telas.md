@@ -105,8 +105,10 @@ e **Novo feriado** no mesmo `CrudHeader`.
   O cadastro se vê de dentro da posição, pelo botão **Visualizar cliente**
   (só leitura). Regra do usuário de 04/12/2026.
 - **Produto:** **Código** (`font-mono text-xs`) e **Descrição**.
-- **Datas:** `dd/mm/aaaa` por `dataCivilBr`. Nunca `toLocaleDateString` em data
-  civil (vira o dia anterior no fuso de MT).
+- **Datas:** `dd/mm/aaaa`. Campo `@db.Date` no banco (emissão, vencimento,
+  vigência, última compra) ou gravado à meia-noite UTC: sempre `dataCivilBr` —
+  `toLocaleDateString` mostra o dia anterior no fuso de MT. Data e hora
+  (`createdAt`, envio, acesso): `toLocaleString("pt-BR")`, que usa o fuso local.
 - **Dinheiro:** `moeda()` — `R$ 1.234,56`, alinhado à direita (`text-right`),
   com o cabeçalho também à direita.
 - **Quantidades e percentuais:** `numero()` / `percentual()`, à direita.

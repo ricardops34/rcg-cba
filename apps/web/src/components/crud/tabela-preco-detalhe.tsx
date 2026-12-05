@@ -3,12 +3,11 @@
 import type { TabelaPreco } from "@plataforma/contracts";
 import { StatusDot } from "@/components/crud/status-dot";
 import { Card, CardContent } from "@/components/ui/card";
+import { dataCivilBr } from "@/lib/data";
 
-const dateLabel = (v: string | null) => {
-  if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("pt-BR");
-};
+// Vigência é data pura no banco (@db.Date): sem fuso, senão vira o dia
+// anterior no horário de MT.
+const dateLabel = (v: string | null) => dataCivilBr(v);
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
