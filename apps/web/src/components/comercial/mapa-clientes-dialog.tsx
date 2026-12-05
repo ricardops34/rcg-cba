@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { coordenadaVazia } from "@/components/mapa/mapa-local";
 import { COLORIR_POR, COR_LEAD, colorir, type ColorirPor } from "./mapa-clientes-cores";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import type { PinColorido, RotaNoMapa } from "./mapa-clientes-leaflet";
 
 // Leaflet mexe em `window` ao ser importado: só carrega no navegador.
@@ -118,7 +119,8 @@ export function MapaClientesPainel({
   const [mostrar, setMostrar] = useState<Mostrar>(mostrarInicial);
   const [situacao, setSituacao] = useState<SituacaoFiltro>(situacaoInicial);
   const [tipoPessoa, setTipoPessoa] = useState<TipoPessoaFiltro>("todos");
-  const [vendedor, setVendedor] = useState("todos");
+  // Vazio = todos; "sem" = cliente sem vendedor.
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [temperatura, setTemperatura] = useState("todas");
   const [listaSemCoordenada, setListaSemCoordenada] = useState(false);
 
@@ -162,10 +164,10 @@ export function MapaClientesPainel({
                   ? p.bloqueado
                   : !p.bloqueado && p.ativo === (situacao === "ativo"))) &&
               (tipoPessoa === "todos" || p.tipoPessoa === tipoPessoa) &&
-              (vendedor === "todos" ||
-                (vendedor === "sem" ? !p.vendedorId : p.vendedorId === vendedor)),
+              (vendedorIds.length === 0 ||
+                vendedorIds.includes(p.vendedorId ?? "sem")),
           ),
-    [data, mostrar, situacao, tipoPessoa, vendedor],
+    [data, mostrar, situacao, tipoPessoa, vendedorIds],
   );
 
   const coloracao = useMemo(
@@ -296,17 +298,18 @@ export function MapaClientesPainel({
               largura="w-40"
             />
             {vendedores.length > 1 && (
-              <Filtro
-                rotulo="Vendedor"
-                valor={vendedor}
-                onChange={setVendedor}
-                opcoes={[
-                  { valor: "todos", rotulo: "Todos" },
-                  ...vendedores.map(([id, nome]) => ({ valor: id, rotulo: nome })),
-                  { valor: "sem", rotulo: "Sem vendedor" },
-                ]}
-                largura="w-56"
-              />
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">Vendedor</span>
+                <div className="w-56">
+                  <VendedoresMultiSelect
+                    compacto
+                    value={vendedorIds}
+                    onChange={setVendedorIds}
+                    opcoes={vendedores.map(([id, nome]) => ({ id, nome }))}
+                    extras={[{ id: "sem", rotulo: "Sem vendedor" }]}
+                  />
+                </div>
+              </div>
             )}
             {!calor && (
               <label className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema, parcial } from "./common";
 
 // Linha de meta por categoria — input de create/update (o server substitui o
@@ -62,6 +63,8 @@ export type ObjetivoVendedorMes = z.infer<typeof objetivoVendedorMesSchema>;
 export const objetivoVendedorMesQuerySchema = paginationQuerySchema.extend({
   ano: z.coerce.number().int().optional(),
   mes: z.coerce.number().int().min(1).max(12).optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   ativo: booleanQueryParam,
 });

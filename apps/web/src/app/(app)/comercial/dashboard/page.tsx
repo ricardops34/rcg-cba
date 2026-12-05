@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ObjetivoDashboard, ObjetivoDashboardCategoria } from "@plataforma/contracts";
 import { DashboardCategoriaDetalhe } from "@/components/comercial/dashboard-categoria-detalhe";
 import { apiFetch } from "@/lib/api-client";
-import { useVendedoresEscopo, vendedorFiltroLabel } from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Banknote, ChevronRight, SlidersHorizontal, ThumbsUp, Undo2, Users } from "lucide-react";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { moeda } from "@/lib/formato";
 
 const MESES = [
@@ -77,7 +78,7 @@ function gravarMesAnterior(chave: string | null, valor: boolean) {
 interface Filtros {
   mes: number;
   ano: number;
-  vendedorId: string;
+  vendedorIds: string[];
   municipio: string;
 }
 
@@ -123,7 +124,7 @@ export default function DashboardComercialPage() {
   const filtrosIniciais: Filtros = {
     mes: hoje.getMonth() + 1,
     ano: hoje.getFullYear(),
-    vendedorId: TODOS,
+    vendedorIds: [],
     municipio: TODOS,
   };
 
@@ -145,12 +146,11 @@ export default function DashboardComercialPage() {
   const opcoesVendedor = vendedoresEscopoQuery.data?.data ?? [];
 
   // Opções de município do rascunho (em tempo real enquanto ajusta os selects)
-  const rascunhoVendedorId = rascunho.vendedorId === TODOS ? undefined : rascunho.vendedorId;
   const municipiosQuery = useQuery({
-    queryKey: ["objetivos", "dashboard", "municipios", rascunho.mes, rascunho.ano, rascunhoVendedorId],
+    queryKey: ["objetivos", "dashboard", "municipios", rascunho.mes, rascunho.ano, rascunho.vendedorIds],
     queryFn: () =>
       apiFetch<string[]>("/objetivos/dashboard/municipios", {
-        query: { mes: rascunho.mes, ano: rascunho.ano, ...(rascunhoVendedorId ? { vendedorId: rascunhoVendedorId } : {}) },
+        query: { mes: rascunho.mes, ano: rascunho.ano, ...(rascunho.vendedorIds.length ? { vendedorIds: rascunho.vendedorIds } : {}) },
       }),
   });
   const opcoesMunicipio = municipiosQuery.data ?? [];
@@ -159,17 +159,17 @@ export default function DashboardComercialPage() {
       ? rascunho.municipio
       : TODOS;
 
-  const vendedorIdQuery = filtros.vendedorId === TODOS ? undefined : filtros.vendedorId;
+  const vendedorIdsQuery = filtros.vendedorIds.length ? filtros.vendedorIds : undefined;
   const municipioQuery = filtros.municipio === TODOS ? undefined : filtros.municipio;
 
   const { data, isLoading } = useQuery({
-    queryKey: ["objetivos", "dashboard", filtros.mes, filtros.ano, vendedorIdQuery, municipioQuery],
+    queryKey: ["objetivos", "dashboard", filtros.mes, filtros.ano, vendedorIdsQuery, municipioQuery],
     queryFn: () =>
       apiFetch<ObjetivoDashboard>("/objetivos/dashboard", {
         query: {
           mes: filtros.mes,
           ano: filtros.ano,
-          ...(vendedorIdQuery ? { vendedorId: vendedorIdQuery } : {}),
+          ...(vendedorIdsQuery ? { vendedorIds: vendedorIdsQuery } : {}),
           ...(municipioQuery ? { municipio: municipioQuery } : {}),
         },
       }),
@@ -178,13 +178,13 @@ export default function DashboardComercialPage() {
   const mesAnterior = filtros.mes === 1 ? 12 : filtros.mes - 1;
   const anoAnterior = filtros.mes === 1 ? filtros.ano - 1 : filtros.ano;
   const { data: anterior } = useQuery({
-    queryKey: ["objetivos", "dashboard", mesAnterior, anoAnterior, vendedorIdQuery, municipioQuery],
+    queryKey: ["objetivos", "dashboard", mesAnterior, anoAnterior, vendedorIdsQuery, municipioQuery],
     queryFn: () =>
       apiFetch<ObjetivoDashboard>("/objetivos/dashboard", {
         query: {
           mes: mesAnterior,
           ano: anoAnterior,
-          ...(vendedorIdQuery ? { vendedorId: vendedorIdQuery } : {}),
+          ...(vendedorIdsQuery ? { vendedorIds: vendedorIdsQuery } : {}),
           ...(municipioQuery ? { municipio: municipioQuery } : {}),
         },
       }),
@@ -216,12 +216,14 @@ export default function DashboardComercialPage() {
   };
 
   const nomeVendedorFiltrado =
-    filtros.vendedorId === TODOS
+    filtros.vendedorIds.length === 0
       ? null
-      : (opcoesVendedor.find((v) => v.id === filtros.vendedorId)?.nomeReduzido ?? null);
+      : filtros.vendedorIds.length === 1
+        ? (opcoesVendedor.find((v) => v.id === filtros.vendedorIds[0])?.nomeReduzido ?? null)
+        : `${filtros.vendedorIds.length} vendedores`;
 
   const quantidadeFiltros = [
-    filtros.vendedorId !== TODOS,
+    filtros.vendedorIds.length > 0,
     filtros.municipio !== TODOS,
   ].filter(Boolean).length;
 
@@ -294,22 +296,11 @@ export default function DashboardComercialPage() {
 
             <div className="space-y-1.5">
               <p className="text-xs text-muted-foreground">Vendedor</p>
-              <Select
-                value={rascunho.vendedorId}
-                onValueChange={(v) => setRascunho((r) => ({ ...r, vendedorId: v }))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Todos" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TODOS}>Todos</SelectItem>
-                  {opcoesVendedor.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {vendedorFiltroLabel(v)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <VendedoresMultiSelect
+                value={rascunho.vendedorIds}
+                onChange={(ids) => setRascunho((r) => ({ ...r, vendedorIds: ids }))}
+                opcoes={opcoesVendedor}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -501,7 +492,7 @@ export default function DashboardComercialPage() {
       <DashboardCategoriaDetalhe
         aberto={categoriaAberta !== null}
         categoria={categoriaAberta}
-        filtros={{ mes: filtros.mes, ano: filtros.ano, vendedorId: vendedorIdQuery, municipio: municipioQuery }}
+        filtros={{ mes: filtros.mes, ano: filtros.ano, vendedorIds: vendedorIdsQuery, municipio: municipioQuery }}
         recorte={[
           `${MESES[filtros.mes - 1]}/${filtros.ano}`,
           municipioQuery,

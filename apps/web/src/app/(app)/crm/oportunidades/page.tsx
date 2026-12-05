@@ -7,10 +7,7 @@ import { toast } from "sonner";
 import type { EstagioOportunidade, Oportunidade } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError } from "@/lib/api-client";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -48,6 +45,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LayoutGrid, List, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { moeda } from "@/lib/formato";
 
 type EstagioFiltro = "todos" | EstagioOportunidade;
@@ -77,8 +75,11 @@ export default function OportunidadesPage() {
       ) ?? "todos",
   );
   const [clienteId] = useState(() => urlFiltros.texto("clienteId"));
-  const [vendedorId, setVendedorId] = useState<string | undefined>(() =>
-    urlFiltros.texto("vendedorId"),
+  const [vendedorIds, setVendedorIds] = useState<string[]>(() =>
+    // O link do assistente manda um vendedor; a tela aceita vários.
+    (urlFiltros.texto("vendedorIds") ?? urlFiltros.texto("vendedorId") ?? "")
+      .split(",")
+      .filter(Boolean),
   );
   const [visao, setVisao] = useState<Visao>("kanban");
 
@@ -98,7 +99,7 @@ export default function OportunidadesPage() {
       ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
       ...(estagio !== "todos" ? { estagio } : {}),
       ...(clienteId ? { clienteId } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
     });
 
   const { remove } = useResourceMutations("oportunidades");
@@ -118,10 +119,10 @@ export default function OportunidadesPage() {
     }
   };
 
-  const filtrosAtivos = estagio !== "todos" || !!vendedorId;
+  const filtrosAtivos = estagio !== "todos" || vendedorIds.length > 0;
   const limparFiltros = () => {
     setEstagio("todos");
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setPage(1);
   };
 
@@ -242,25 +243,14 @@ export default function OportunidadesPage() {
             {mostrarFiltroVendedor && (
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) => {
-                    setVendedorId(v === "none" ? undefined : v);
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
                     setPage(1);
                   }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {vendedorFiltroLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  opcoes={opcoesVendedor}
+                />
               </div>
             )}
           </FiltersPopover>
@@ -298,7 +288,7 @@ export default function OportunidadesPage() {
       {visao === "kanban" ? (
         <OportunidadesKanban
           search={search}
-          vendedorId={vendedorId}
+          vendedorIds={vendedorIds}
           ativo={status !== "todos" ? status === "ativos" : undefined}
           onEdit={abrirEdicao}
         />

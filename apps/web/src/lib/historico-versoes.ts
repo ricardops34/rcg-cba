@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Geral",
+        texto:
+          "Filtro de vendedor igual em todas as telas: dá para escolher vários vendedores de uma vez, com busca e a quantidade de clientes de cada um. Vale para Clientes, Posição de Clientes, Notas, Títulos, Agenda, Atividades, Oportunidades, Orçamentos, Objetivos, Sugestão de Compra, os Dashboards, os mapas, Leads e o Histórico do WhatsApp.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Gerencial",
+        texto:
+          "Rotas de visita: o filtro de vendedor passou a respeitar a equipe de quem consulta.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-2112",
     notas: [
       {

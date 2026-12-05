@@ -24,6 +24,7 @@ import {
 import {
   escopoDeLeituraDoDocumento,
   resolverEscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   autorDoEvento,
@@ -97,7 +98,7 @@ export class TitulosReceberService {
         // Título do time ou de cliente da carteira (o que é do cliente segue
         // o acesso ao cliente), mais o status.
         AND: [
-          ...escopoDeLeituraDoDocumento(escopo, query.vendedorId),
+          ...escopoDeLeituraDoDocumento(escopo, vendedoresDoFiltro(query)),
           ...condicoesStatus,
         ],
         ...(query.search

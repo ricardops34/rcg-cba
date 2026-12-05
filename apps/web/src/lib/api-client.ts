@@ -237,8 +237,11 @@ async function refreshAccessToken(): Promise<string | null> {
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
-  query?: Record<string, string | number | boolean | undefined>;
+  query?: Record<string, ValorQuery>;
 }
+
+/** Valor de query: lista vai separada por vírgula (o formato que os contratos leem). */
+export type ValorQuery = string | number | boolean | string[] | undefined;
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, query } = options;
@@ -246,7 +249,10 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   const url = new URL(`${resolveApiUrl()}${path}`);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        if (value.length) url.searchParams.set(key, value.join(","));
+      } else url.searchParams.set(key, String(value));
     }
   }
 

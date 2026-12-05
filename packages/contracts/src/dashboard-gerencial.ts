@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 
 /**
  * Dashboard Gerencial: acompanhamento do mês por vendedor — objetivo, o que
@@ -15,6 +16,8 @@ import { z } from "zod";
 export const dashboardGerencialQuerySchema = z.object({
   mes: z.coerce.number().int().min(1).max(12),
   ano: z.coerce.number().int().min(2000).max(2100),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z
     .string()
     .uuid()

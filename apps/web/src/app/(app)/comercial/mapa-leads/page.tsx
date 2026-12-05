@@ -36,6 +36,7 @@ import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { LeadAcoes } from "@/components/comercial/lead-acoes";
 import { LeadFiltroCnaeMunicipio } from "@/components/comercial/lead-filtros";
 import { ColetaLeadsForm } from "@/components/comercial/coleta-leads-form";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import type { PontoArea } from "@/components/comercial/mapa-leads-leaflet";
 
 const MapaLeadsLeaflet = dynamic(() => import("@/components/comercial/mapa-leads-leaflet"), {
@@ -99,7 +100,8 @@ export default function MapaLeadsPage() {
   const queryClient = useQueryClient();
   const pode = useAuthStore((s) => s.hasPermission);
   const [situacao, setSituacao] = useState<string>(TODOS);
-  const [vendedor, setVendedor] = useState<string>(TODOS);
+  // Vazio = todos; "fila" = sem vendedor.
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [origem, setOrigem] = useState<string>(TODOS);
   const [temperatura, setTemperatura] = useState<string>(TODOS);
   const [mei, setMei] = useState<string>(TODOS);
@@ -132,7 +134,7 @@ export default function MapaLeadsPage() {
   const filtro: LeadMapaQuery = useMemo(
     () => ({
       ...(situacao !== TODOS ? { situacao: situacao as LeadSituacao } : {}),
-      ...(vendedor !== TODOS ? { vendedorId: vendedor } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(origem !== TODOS ? { origem: origem as LeadOrigem } : {}),
       ...(temperatura !== TODOS ? { temperatura: temperatura as LeadTemperatura } : {}),
       ...(mei !== TODOS ? { mei: mei as "sim" | "nao" } : {}),
@@ -140,7 +142,7 @@ export default function MapaLeadsPage() {
       ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
       ...(municipios.length ? { municipio: municipios.join(",") } : {}),
     }),
-    [situacao, vendedor, origem, temperatura, mei, assumido, cnaes, municipios],
+    [situacao, vendedorIds, origem, temperatura, mei, assumido, cnaes, municipios],
   );
   const chaveFiltro = JSON.stringify(filtro);
 
@@ -314,16 +316,19 @@ export default function MapaLeadsPage() {
           })),
         ])}
         {distribui &&
-          filtroSelect(
-            "Vendedor",
-            vendedor,
-            setVendedor,
-            [
-              { valor: TODOS, rotulo: "Todos" },
-              { valor: "fila", rotulo: "Sem vendedor (fila)" },
-              ...vendedores.map((v) => ({ valor: v.id, rotulo: v.nomeReduzido || v.nome })),
-            ],
-            "w-48",
+          (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">Vendedor</p>
+              <div className="w-48">
+                <VendedoresMultiSelect
+                  compacto
+                  value={vendedorIds}
+                  onChange={setVendedorIds}
+                  opcoes={vendedores}
+                  extras={[{ id: "fila", rotulo: "Sem vendedor (fila)" }]}
+                />
+              </div>
+            </div>
           )}
         {filtroSelect("Temperatura", temperatura, setTemperatura, [
           { valor: TODOS, rotulo: "Todas" },

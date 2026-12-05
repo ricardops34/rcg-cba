@@ -13,10 +13,7 @@ import { useResourceList } from "@/hooks/use-resource";
 import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { useAuthStore } from "@/stores/auth-store";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { useVendedorPadrao } from "@/hooks/use-vendedor-padrao";
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import {
@@ -66,17 +63,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  ClipboardList,
-  Eye,
-  FileText,
-  Lock,
-  MapPinned,
-  MoreHorizontal,
-  Pencil,
-  X,
-} from "lucide-react";
+import { ClipboardList, Eye, FileText, MapPinned, MoreHorizontal, Pencil, X } from "lucide-react";
 import { moeda } from "@/lib/formato";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 const DIAS_OPCOES = [120, 90, 60, 30, 15] as const;
 
@@ -128,9 +117,9 @@ export default function PosicaoClientePage() {
     "posicao-cliente:municipio",
     undefined,
   );
-  const [vendedorId, setVendedorId] = useEstadoDaTela<string | undefined>(
-    "posicao-cliente:vendedor",
-    undefined,
+  const [vendedorIds, setVendedorIds] = useEstadoDaTela<string[]>(
+    "posicao-cliente:vendedores",
+    [],
   );
   const [carteira, setCarteira] = useEstadoDaTela<SimNaoTodos>(
     "posicao-cliente:carteira",
@@ -216,7 +205,7 @@ export default function PosicaoClientePage() {
   // id como padrão.
   useVendedorPadrao(
     ehVendedorPuro ? vendedoresEscopoQuery.data?.meuVendedorId : null,
-    setVendedorId,
+    (id: string) => setVendedorIds([id]),
   );
 
   // UFs e municípios distintos presentes na carteira visível ao usuário —
@@ -226,24 +215,24 @@ export default function PosicaoClientePage() {
   // municípios daquela UF, selecionar um vendedor só mostra UF/município da
   // carteira dele, e vice-versa.
   const ufsEscopoQuery = useQuery({
-    queryKey: ["clientes", "ufs-escopo", municipio, vendedorId],
+    queryKey: ["clientes", "ufs-escopo", municipio, vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { uf: string; total: number }[] }>(
         "/clientes/ufs-escopo",
         {
-          query: { municipio, vendedorId },
+          query: { municipio, vendedorIds },
         },
       ),
   });
   const opcoesUf = ufsEscopoQuery.data?.data ?? [];
 
   const municipiosEscopoQuery = useQuery({
-    queryKey: ["clientes", "municipios-escopo", uf, vendedorId],
+    queryKey: ["clientes", "municipios-escopo", uf, vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { municipio: string; total: number }[] }>(
         "/clientes/municipios-escopo",
         {
-          query: { uf, vendedorId },
+          query: { uf, vendedorIds },
         },
       ),
   });
@@ -256,7 +245,7 @@ export default function PosicaoClientePage() {
     ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
     ...(uf ? { uf } : {}),
     ...(municipio ? { municipio } : {}),
-    ...(vendedorId ? { vendedorId } : {}),
+    ...(vendedorIds.length ? { vendedorIds } : {}),
     ...(carteira !== "todos" ? { carteira: carteira === "sim" } : {}),
     ...(diasSemComprar !== undefined ? { diasSemComprar } : {}),
     ...(temTituloVencido !== undefined ? { temTituloVencido } : {}),
@@ -297,7 +286,7 @@ export default function PosicaoClientePage() {
     status !== "ativos" ||
     !!uf ||
     !!municipio ||
-    !!vendedorId ||
+    vendedorIds.length > 0 ||
     carteira !== "todos" ||
     diasSemComprar !== undefined ||
     temTituloVencido !== undefined ||
@@ -310,7 +299,7 @@ export default function PosicaoClientePage() {
     setStatus("ativos");
     setUf(undefined);
     setMunicipio(undefined);
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setCarteira("todos");
     setDiasSemComprar(undefined);
     setTemTituloVencido(undefined);
@@ -638,7 +627,7 @@ export default function PosicaoClientePage() {
                         }}
                         uf={uf}
                         municipio={municipio}
-                        vendedorId={vendedorId}
+                        vendedorIds={vendedorIds}
                       />
                     </div>
                     {cnae && (
@@ -665,33 +654,14 @@ export default function PosicaoClientePage() {
                 {mostrarFiltroVendedor && (
                   <div className="space-y-2">
                     <FieldLabel>Vendedor</FieldLabel>
-                    <Select
-                      value={vendedorId ?? "none"}
-                      onValueChange={(v) => {
-                        setVendedorId(v === "none" ? undefined : v);
+                    <VendedoresMultiSelect
+                      value={vendedorIds}
+                      onChange={(ids) => {
+                        setVendedorIds(ids);
                         setPage(1);
                       }}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Qualquer" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Qualquer</SelectItem>
-                        {opcoesVendedor.map((v) => (
-                          <SelectItem key={v.id} value={v.id}>
-                            <span className="flex items-center gap-1.5">
-                              {vendedorFiltroLabel(v)}
-                              {!v.ativo && (
-                                <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
-                                  <Lock className="size-3" />
-                                  bloqueado
-                                </span>
-                              )}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      opcoes={opcoesVendedor}
+                    />
                   </div>
                 )}
 

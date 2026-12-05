@@ -9,6 +9,7 @@ import type { RotaNoMapa } from "@/components/comercial/mapa-clientes-leaflet";
 import { apiFetch } from "@/lib/api-client";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { Filtro, MapaClientesPainel } from "@/components/comercial/mapa-clientes-dialog";
 
 const TODOS = "todos";
@@ -54,7 +55,7 @@ export function MapaClientesTela({
   const [situacao, setSituacao] = useState<"ativos" | "inativos" | "todos">("ativos");
   const [uf, setUf] = useState(TODOS);
   const [municipio, setMunicipio] = useState(TODOS);
-  const [vendedorId, setVendedorId] = useState(TODOS);
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [dias, setDias] = useState(TODOS);
   const [topN, setTopN] = useState(TODOS);
   const [periodo, setPeriodo] = useState("12");
@@ -63,17 +64,17 @@ export function MapaClientesTela({
   const valor = (v: string) => (v === TODOS ? undefined : v);
 
   const ufs = useQuery({
-    queryKey: ["clientes", "ufs-escopo", valor(municipio), valor(vendedorId)],
+    queryKey: ["clientes", "ufs-escopo", valor(municipio), vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { uf: string; total: number }[] }>("/clientes/ufs-escopo", {
-        query: { municipio: valor(municipio), vendedorId: valor(vendedorId) },
+        query: { municipio: valor(municipio), vendedorIds },
       }),
   });
   const municipios = useQuery({
-    queryKey: ["clientes", "municipios-escopo", valor(uf), valor(vendedorId)],
+    queryKey: ["clientes", "municipios-escopo", valor(uf), vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { municipio: string; total: number }[] }>("/clientes/municipios-escopo", {
-        query: { uf: valor(uf), vendedorId: valor(vendedorId) },
+        query: { uf: valor(uf), vendedorIds },
       }),
   });
   const vendedores = useVendedoresEscopo({ apenasComCliente: true });
@@ -83,12 +84,12 @@ export function MapaClientesTela({
       ...(situacao !== "todos" ? { ativo: situacao === "ativos" } : {}),
       ...(valor(uf) ? { uf } : {}),
       ...(valor(municipio) ? { municipio } : {}),
-      ...(valor(vendedorId) ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(valor(dias) ? { diasSemComprar: Number(dias) } : {}),
       ...(valor(topN) ? { topN: Number(topN) } : {}),
       periodoMeses: Number(periodo),
     }),
-    [situacao, uf, municipio, vendedorId, dias, topN, periodo],
+    [situacao, uf, municipio, vendedorIds, dias, topN, periodo],
   );
 
   return (
@@ -136,19 +137,18 @@ export function MapaClientesTela({
           largura="w-56"
         />
         {!vendedores.data?.restrito && (
-          <Filtro
-            rotulo="Vendedor"
-            valor={vendedorId}
-            onChange={setVendedorId}
-            opcoes={[
-              { valor: TODOS, rotulo: "Todos" },
-              // Só quem tem cliente ativo na carteira (o escopo já vem do servidor).
-              ...(vendedores.data?.data ?? [])
-                .filter((v) => v.totalClientes > 0)
-                .map((v) => ({ valor: v.id, rotulo: `${v.nome} (${v.totalClientes})` })),
-            ]}
-            largura="w-56"
-          />
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">Vendedor</span>
+            <div className="w-56">
+              <VendedoresMultiSelect
+                compacto
+                value={vendedorIds}
+                onChange={setVendedorIds}
+                // Só quem tem cliente ativo na carteira (o escopo já vem do servidor).
+                opcoes={(vendedores.data?.data ?? []).filter((v) => v.totalClientes > 0)}
+              />
+            </div>
+          </div>
         )}
         <Filtro
           rotulo="Sem compra há"

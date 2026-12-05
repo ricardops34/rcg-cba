@@ -21,10 +21,7 @@ import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { tratarErroErp } from "@/lib/erro-erp";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -74,6 +71,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { moeda } from "@/lib/formato";
 
 type StatusFiltro = "todos" | StatusOrcamento;
@@ -165,8 +163,11 @@ export default function OrcamentosPage() {
   const [validade, setValidade] = useState<Periodo>(SEM_PERIODO);
   const [retorno, setRetorno] = useState<Periodo>(SEM_PERIODO);
   const [clienteId] = useState(() => urlFiltros.texto("clienteId"));
-  const [vendedorId, setVendedorId] = useState<string | undefined>(() =>
-    urlFiltros.texto("vendedorId"),
+  const [vendedorIds, setVendedorIds] = useState<string[]>(() =>
+    // O link do assistente manda um vendedor; a tela aceita vários.
+    (urlFiltros.texto("vendedorIds") ?? urlFiltros.texto("vendedorId") ?? "")
+      .split(",")
+      .filter(Boolean),
   );
 
   const vendedoresEscopoQuery = useVendedoresEscopo();
@@ -214,7 +215,7 @@ export default function OrcamentosPage() {
       ...(retorno.de ? { retornoInicio: retorno.de } : {}),
       ...(retorno.ate ? { retornoFim: retorno.ate } : {}),
       ...(clienteId ? { clienteId } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
     });
 
   const { remove, update } = useResourceMutations<
@@ -292,7 +293,7 @@ export default function OrcamentosPage() {
     statusOrcamento !== "todos" ||
     situacao !== "todas" ||
     desconto !== "todos" ||
-    !!vendedorId ||
+    vendedorIds.length > 0 ||
     [criado, validade, retorno].some((p) => p.de || p.ate);
   const limparFiltros = () => {
     setStatusOrcamento("todos");
@@ -301,7 +302,7 @@ export default function OrcamentosPage() {
     setCriado(SEM_PERIODO);
     setValidade(SEM_PERIODO);
     setRetorno(SEM_PERIODO);
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setPage(1);
   };
   /** Par de datas "de — até" de um filtro de período. */
@@ -575,25 +576,14 @@ export default function OrcamentosPage() {
               {mostrarFiltroVendedor && (
                 <div className="space-y-2">
                   <FieldLabel>Vendedor</FieldLabel>
-                  <Select
-                    value={vendedorId ?? "none"}
-                    onValueChange={(v) => {
-                      setVendedorId(v === "none" ? undefined : v);
+                  <VendedoresMultiSelect
+                    value={vendedorIds}
+                    onChange={(ids) => {
+                      setVendedorIds(ids);
                       setPage(1);
                     }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Qualquer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Qualquer</SelectItem>
-                      {opcoesVendedor.map((v) => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {vendedorFiltroLabel(v)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    opcoes={opcoesVendedor}
+                  />
                 </div>
               )}
 

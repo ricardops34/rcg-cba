@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronsUpDown, Users } from "lucide-react";
-import { useVendedoresEscopo, vendedorFiltroLabel } from "@/hooks/use-vendedores-escopo";
+import { Check, ChevronsUpDown, Lock, Users } from "lucide-react";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
+
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -14,6 +15,19 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+
+/** O mínimo para listar: o escopo do usuário ou uma lista da própria tela. */
+export interface OpcaoVendedor {
+  id: string;
+  nome: string;
+  nomeReduzido?: string | null;
+  /** Clientes na carteira; mostrado entre parênteses quando vem. */
+  totalClientes?: number;
+  ativo?: boolean;
+}
+
+const rotuloVendedor = (v: OpcaoVendedor) =>
+  `${v.nomeReduzido || v.nome}${v.totalClientes !== undefined ? ` (${v.totalClientes})` : ""}`;
 
 /**
  * Filtro de vendedor com seleção múltipla, sobre o escopo hierárquico do
@@ -33,26 +47,42 @@ export function VendedoresMultiSelect({
   value,
   onChange,
   placeholder = "Todos",
+  opcoes: opcoesDaTela,
+  extras = [],
+  compacto = false,
 }: {
   /** Ids selecionados; vazio = todos do escopo. */
   value: string[];
   onChange: (ids: string[]) => void;
   placeholder?: string;
+  /**
+   * Lista própria da tela (ex.: os vendedores da UF escolhida, com os
+   * bloqueados). Sem ela, o escopo padrão do usuário.
+   */
+  opcoes?: OpcaoVendedor[];
+  /** Opções que não são vendedor, no topo (ex.: "Sem vendedor (na fila)"). */
+  extras?: { id: string; rotulo: string }[];
+  /** Barra de filtros em linha (mapas): botão baixo e lista acima do mapa. */
+  compacto?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Mesma chave de cache do resto do app: com lista da tela, não custa nada.
   const { data } = useVendedoresEscopo();
-  const opcoes = data?.data ?? [];
+  const opcoes: OpcaoVendedor[] = opcoesDaTela ?? data?.data ?? [];
 
   const alternar = (id: string) =>
     onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
 
-  const selecionados = opcoes.filter((v) => value.includes(v.id));
+  const rotulos = [
+    ...extras.filter((e) => value.includes(e.id)).map((e) => e.rotulo),
+    ...opcoes.filter((v) => value.includes(v.id)).map(rotuloVendedor),
+  ];
   const rotulo =
     value.length === 0
       ? placeholder
-      : selecionados.length === 1
-        ? vendedorFiltroLabel(selecionados[0])
-        : `${value.length} vendedores`;
+      : rotulos.length === 1
+        ? rotulos[0]
+        : `${value.length} selecionados`;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -64,6 +94,7 @@ export function VendedoresMultiSelect({
           aria-expanded={open}
           className={cn(
             "w-full justify-between font-normal",
+            compacto && "h-8 text-xs",
             value.length === 0 && "text-muted-foreground",
           )}
         >
@@ -74,7 +105,10 @@ export function VendedoresMultiSelect({
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+      <PopoverContent
+        className={cn("w-(--radix-popover-trigger-width) p-0", compacto && "z-[1100] min-w-56")}
+        align="start"
+      >
         <Command>
           <CommandInput placeholder="Buscar vendedor..." />
           <CommandList>
@@ -89,9 +123,17 @@ export function VendedoresMultiSelect({
               <Check className={cn("size-4", value.length === 0 ? "opacity-100" : "opacity-0")} />
               Todos os vendedores
             </CommandItem>
+            {extras.map((e) => (
+              <CommandItem key={e.id} value={e.rotulo} onSelect={() => alternar(e.id)}>
+                <Check
+                  className={cn("size-4", value.includes(e.id) ? "opacity-100" : "opacity-0")}
+                />
+                {e.rotulo}
+              </CommandItem>
+            ))}
             <CommandSeparator />
             {opcoes.map((v) => {
-              const rotuloItem = vendedorFiltroLabel(v);
+              const rotuloItem = rotuloVendedor(v);
               return (
                 <CommandItem
                   // O id entra no value para nomes repetidos não se
@@ -108,6 +150,12 @@ export function VendedoresMultiSelect({
                     )}
                   />
                   {rotuloItem}
+                  {v.ativo === false && (
+                    <span className="ml-auto flex items-center gap-0.5 text-xs text-muted-foreground">
+                      <Lock className="size-3" />
+                      bloqueado
+                    </span>
+                  )}
                 </CommandItem>
               );
             })}

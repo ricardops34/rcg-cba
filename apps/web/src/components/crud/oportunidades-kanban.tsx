@@ -37,7 +37,7 @@ const dataBr = (v: string | null) => {
 
 interface KanbanProps {
   search: string;
-  vendedorId?: string;
+  vendedorIds?: string[];
   ativo?: boolean;
   onEdit: (oportunidade: Oportunidade) => void;
 }
@@ -47,7 +47,7 @@ interface PendenteMotivo {
   titulo: string;
 }
 
-export function OportunidadesKanban({ search, vendedorId, ativo, onEdit }: KanbanProps) {
+export function OportunidadesKanban({ search, vendedorIds, ativo, onEdit }: KanbanProps) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const { update } = useResourceMutations<never, { estagio: EstagioOportunidade; motivoPerda?: string }>(
     "oportunidades",
@@ -95,7 +95,7 @@ export function OportunidadesKanban({ search, vendedorId, ativo, onEdit }: Kanba
               estagio={e.value}
               label={e.label}
               search={search}
-              vendedorId={vendedorId}
+              vendedorIds={vendedorIds}
               ativo={ativo}
               onEdit={onEdit}
             />
@@ -135,27 +135,27 @@ function KanbanColumn({
   estagio,
   label,
   search,
-  vendedorId,
+  vendedorIds,
   ativo,
   onEdit,
 }: {
   estagio: EstagioOportunidade;
   label: string;
   search: string;
-  vendedorId?: string;
+  vendedorIds?: string[];
   ativo?: boolean;
   onEdit: (oportunidade: Oportunidade) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: estagio });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["oportunidades", "kanban", estagio, search, vendedorId, ativo],
+    queryKey: ["oportunidades", "kanban", estagio, search, vendedorIds, ativo],
     queryFn: () =>
       apiFetch<{ data: Oportunidade[]; total: number }>("/oportunidades", {
         query: {
           estagio,
           search: search || undefined,
-          vendedorId,
+          vendedorIds,
           ativo,
           pageSize: 50,
           sortBy: "createdAt",

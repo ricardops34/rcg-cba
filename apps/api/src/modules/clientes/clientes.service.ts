@@ -16,6 +16,8 @@ import {
   resolverEscopoOrcamentos,
   resolverEscopoVendedores,
   type EscopoVendedores,
+  vendedoresDoFiltro,
+  vendedoresPermitidos,
 } from '../../common/escopo/escopo-vendedores';
 import {
   buildPaginatedResult,
@@ -291,7 +293,7 @@ export class ClientesService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
+        ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(query)),
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),
         ...(query.tipoPessoa ? { tipoPessoa: query.tipoPessoa } : {}),
         ...(query.uf ? { uf: query.uf } : {}),
@@ -1796,11 +1798,8 @@ export class ClientesService {
     if (!user.isAdmin && !user.permissoes.includes('leads.visualizar'))
       return [];
     const escopo = await resolverEscopoVendedores(tx, empresaId, user);
-    const vendedores = query.vendedorId
-      ? escopo === null || escopo.includes(query.vendedorId)
-        ? [query.vendedorId]
-        : []
-      : escopo;
+    const pedidos = vendedoresDoFiltro(query);
+    const vendedores = pedidos ? vendedoresPermitidos(escopo, pedidos) : escopo;
     const linhas = await tx.lead.findMany({
       where: {
         empresaId,
@@ -1876,11 +1875,13 @@ export class ClientesService {
           : Prisma.sql`false`,
       );
     }
-    if (query.vendedorId) {
+    const pedidos = vendedoresDoFiltro(query);
+    if (pedidos) {
+      const ok = vendedoresPermitidos(escopo, pedidos);
       condicoes.push(
-        escopo !== null && !escopo.includes(query.vendedorId)
-          ? Prisma.sql`false`
-          : Prisma.sql`c."vendedorId" = ${query.vendedorId}`,
+        ok.length
+          ? Prisma.sql`c."vendedorId" IN (${Prisma.join(ok)})`
+          : Prisma.sql`false`,
       );
     }
     if (query.ativo !== undefined)
@@ -2258,7 +2259,7 @@ export class ClientesService {
   municipiosEscopo(
     empresaId: string,
     user: AuthenticatedUser,
-    filtros: { uf?: string; vendedorId?: string } = {},
+    filtros: { uf?: string; vendedorId?: string; vendedorIds?: string[] } = {},
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
@@ -2269,7 +2270,7 @@ export class ClientesService {
           deletedAt: null,
           municipio: { not: null },
           ...(filtros.uf ? { uf: filtros.uf } : {}),
-          ...combinarFiltroVendedor(escopo, filtros.vendedorId),
+          ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(filtros)),
         },
         _count: { _all: true },
         orderBy: { municipio: 'asc' },
@@ -2294,7 +2295,11 @@ export class ClientesService {
   ufsEscopo(
     empresaId: string,
     user: AuthenticatedUser,
-    filtros: { municipio?: string; vendedorId?: string } = {},
+    filtros: {
+      municipio?: string;
+      vendedorId?: string;
+      vendedorIds?: string[];
+    } = {},
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
@@ -2305,7 +2310,7 @@ export class ClientesService {
           deletedAt: null,
           uf: { not: null },
           ...(filtros.municipio ? { municipio: filtros.municipio } : {}),
-          ...combinarFiltroVendedor(escopo, filtros.vendedorId),
+          ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(filtros)),
         },
         _count: { _all: true },
         orderBy: { uf: 'asc' },
@@ -2334,6 +2339,7 @@ export class ClientesService {
       uf?: string;
       municipio?: string;
       vendedorId?: string;
+      vendedorIds?: string[];
       search?: string;
     } = {},
   ) {
@@ -2355,7 +2361,7 @@ export class ClientesService {
                   },
                 }
               : {}),
-            ...combinarFiltroVendedor(escopo, filtros.vendedorId),
+            ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(filtros)),
           },
           cnae: {
             deletedAt: null,

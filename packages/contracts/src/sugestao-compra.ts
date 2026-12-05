@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { booleanQueryParam, paginationQuerySchema } from "./common";
 
 /**
@@ -225,6 +226,8 @@ export const sugestaoCompraListQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   uf: z.string().trim().length(2).optional(),
   municipio: z.string().trim().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   bloqueado: booleanQueryParam,
 });

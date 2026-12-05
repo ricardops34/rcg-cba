@@ -7,10 +7,7 @@ import { toast } from "sonner";
 import type { ObjetivoVendedorMes } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError } from "@/lib/api-client";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -39,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Copy, MoreHorizontal, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { moeda } from "@/lib/formato";
 
 const MES_ABREV = [
@@ -67,7 +65,7 @@ export default function ObjetivosPage() {
   const [status, setStatus] = useState<StatusFilterValue>("todos");
   const [ano, setAno] = useState("");
   const [mes, setMes] = useState<string | undefined>(undefined);
-  const [vendedorId, setVendedorId] = useState<string | undefined>(undefined);
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
 
   const vendedoresEscopoQuery = useVendedoresEscopo();
   const opcoesVendedor = vendedoresEscopoQuery.data?.data ?? [];
@@ -82,7 +80,7 @@ export default function ObjetivosPage() {
       ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
       ...(ano && /^\d{4}$/.test(ano) ? { ano: Number(ano) } : {}),
       ...(mes ? { mes: Number(mes) } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
     });
 
   const { remove } = useResourceMutations("objetivos");
@@ -107,11 +105,11 @@ export default function ObjetivosPage() {
     }
   };
 
-  const filtrosAtivos = !!ano || !!mes || !!vendedorId;
+  const filtrosAtivos = !!ano || !!mes || vendedorIds.length > 0;
   const limparFiltros = () => {
     setAno("");
     setMes(undefined);
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setPage(1);
   };
 
@@ -230,25 +228,14 @@ export default function ObjetivosPage() {
 
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) => {
-                    setVendedorId(v === "none" ? undefined : v);
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
                     setPage(1);
                   }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {vendedorFiltroLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  opcoes={opcoesVendedor}
+                />
               </div>
             </FiltersPopover>
             <Button variant="outline" onClick={() => setCopiarAberto(true)}>

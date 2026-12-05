@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import {
   auditFieldsSchema,
   booleanQueryParam,
@@ -64,6 +65,8 @@ export type Oportunidade = z.infer<typeof oportunidadeSchema>;
 export const oportunidadeQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   estagio: estagioOportunidadeSchema.optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   clienteId: z.string().uuid().optional(),
 });

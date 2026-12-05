@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
 
 // aberto: sem baixa e ainda não vencido; vencido: sem baixa e vencimento no
@@ -80,6 +81,8 @@ export type TituloReceber = z.infer<typeof tituloReceberSchema>;
 export const tituloReceberQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   clienteId: z.string().uuid().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   // `em_aberto` é um filtro agregado: todo título ainda não baixado, vencido
   // ou não. O status devolvido nas linhas continua sendo o trio acima.

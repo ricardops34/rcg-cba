@@ -6,10 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { Atividade, Orcamento } from "@plataforma/contracts";
 import { useResourceList } from "@/hooks/use-resource";
 import { useFeriadosAgenda } from "@/hooks/use-feriados-agenda";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { TIPO_COR } from "@/components/crud/atividade-tipo";
 import {
   CATEGORIAS_EVENTO,
@@ -34,13 +31,7 @@ import { FiltersPopover } from "@/components/crud/filters-popover";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FieldLabel } from "@/components/ui/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
 import {
   Popover,
   PopoverContent,
@@ -49,6 +40,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFiltrosUrl } from "@/hooks/use-filtros-url";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import {
   AlertTriangle,
   CalendarPlus,
@@ -143,8 +135,11 @@ export default function AgendaPage() {
   // recorte saindo da tela, não mexendo num controle.
   const urlFiltros = useFiltrosUrl();
   const [clienteId] = useState(() => urlFiltros.texto("clienteId"));
-  const [vendedorId, setVendedorId] = useState<string | undefined>(() =>
-    urlFiltros.texto("vendedorId"),
+  const [vendedorIds, setVendedorIds] = useState<string[]>(() =>
+    // O link do assistente manda um vendedor; a tela aceita vários.
+    (urlFiltros.texto("vendedorIds") ?? urlFiltros.texto("vendedorId") ?? "")
+      .split(",")
+      .filter(Boolean),
   );
   // Natureza dos eventos que aparecem; começa com todas.
   const [categorias, setCategorias] = useState<CategoriaEvento[]>(() =>
@@ -190,7 +185,7 @@ export default function AgendaPage() {
     pageSize: 100,
     sortBy: "dataVencimento",
     sortOrder: "asc",
-    ...(vendedorId ? { vendedorId } : {}),
+    ...(vendedorIds.length ? { vendedorIds } : {}),
     ...(clienteId ? { clienteId } : {}),
     ...(somentePendentes || celular ? { concluida: false } : {}),
     ...(somenteImportantes ? { importante: true } : {}),
@@ -207,7 +202,7 @@ export default function AgendaPage() {
     pageSize: 100,
     sortBy: "createdAt",
     sortOrder: "asc",
-    ...(vendedorId ? { vendedorId } : {}),
+    ...(vendedorIds.length ? { vendedorIds } : {}),
   });
 
   const isLoading = atividadesQuery.isLoading || orcamentosQuery.isLoading;
@@ -303,12 +298,12 @@ export default function AgendaPage() {
       : `${a.getDate()} de ${MESES[a.getMonth()].slice(0, 3)} a ${b.getDate()} de ${MESES[b.getMonth()].slice(0, 3)} de ${b.getFullYear()}`;
 
   const filtrosAtivos =
-    !todasAsCategorias || !incluirEncerrados || !!vendedorId || somenteImportantes;
+    !todasAsCategorias || !incluirEncerrados || vendedorIds.length > 0 || somenteImportantes;
   const limparFiltros = () => {
     setCategorias(CATEGORIAS_EVENTO.map((c) => c.value));
     setIncluirEncerrados(true);
     setSomenteImportantes(false);
-    setVendedorId(undefined);
+    setVendedorIds([]);
   };
 
   // No celular o evento abre num detalhe ali mesmo: a tela de Atividades pode não estar
@@ -390,24 +385,13 @@ export default function AgendaPage() {
             {mostrarFiltroVendedor && (
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) =>
-                    setVendedorId(v === "none" ? undefined : v)
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {vendedorFiltroLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
+                  }}
+                  opcoes={opcoesVendedor}
+                />
               </div>
             )}
           </FiltersPopover>

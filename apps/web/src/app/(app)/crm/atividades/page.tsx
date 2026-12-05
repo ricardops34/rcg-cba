@@ -7,10 +7,7 @@ import { toast } from "sonner";
 import type { Atividade, TipoAtividade } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError } from "@/lib/api-client";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -41,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AlertTriangle, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { confirmar } from "@/components/ui/confirmar";
 
 type TipoFiltro = "todos" | TipoAtividade;
@@ -65,7 +63,7 @@ export default function AtividadesPage() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [status, setStatus] = useState<StatusFilterValue>("ativos");
   const [tipo, setTipo] = useState<TipoFiltro>("todos");
-  const [vendedorId, setVendedorId] = useState<string | undefined>(undefined);
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [vencidas, setVencidas] = useState(false);
 
   const vendedoresEscopoQuery = useVendedoresEscopo();
@@ -83,7 +81,7 @@ export default function AtividadesPage() {
       sortOrder,
       ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
       ...(tipo !== "todos" ? { tipo } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(vencidas ? { vencidas: true } : {}),
     });
 
@@ -103,10 +101,10 @@ export default function AtividadesPage() {
     }
   };
 
-  const filtrosAtivos = tipo !== "todos" || !!vendedorId;
+  const filtrosAtivos = tipo !== "todos" || vendedorIds.length > 0;
   const limparFiltros = () => {
     setTipo("todos");
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setPage(1);
   };
 
@@ -238,25 +236,14 @@ export default function AtividadesPage() {
             {mostrarFiltroVendedor && (
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) => {
-                    setVendedorId(v === "none" ? undefined : v);
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
                     setPage(1);
                   }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {vendedorFiltroLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  opcoes={opcoesVendedor}
+                />
               </div>
             )}
           </FiltersPopover>

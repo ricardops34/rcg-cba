@@ -195,10 +195,10 @@ export async function resolverEscopoOrcamentos(
  */
 export function escopoDeLeituraDoDocumento(
   escopo: EscopoVendedores,
-  vendedorIdQuery?: string,
+  pedido?: string | string[] | null,
 ) {
   const condicoes: Array<
-    | { vendedorId: string }
+    | { vendedorId: string | { in: string[] } }
     | {
         OR: [
           { vendedorId: { in: string[] } },
@@ -214,7 +214,9 @@ export function escopoDeLeituraDoDocumento(
       ],
     });
   }
-  if (vendedorIdQuery) condicoes.push({ vendedorId: vendedorIdQuery });
+  const ids = listaDeVendedores(pedido);
+  if (ids.length)
+    condicoes.push({ vendedorId: ids.length === 1 ? ids[0] : { in: ids } });
   return condicoes;
 }
 
@@ -232,10 +234,42 @@ export function foraDoTime(escopo: EscopoVendedores, vendedorId: string | null) 
  * sobrescrever a restrição: um vendedorId fora do escopo força resultado
  * vazio em vez de vazar carteiras de fora do time.
  */
-export function combinarFiltroVendedor(escopo: EscopoVendedores, vendedorIdQuery?: string) {
-  if (escopo === null) return vendedorIdQuery ? { vendedorId: vendedorIdQuery } : {};
-  if (!vendedorIdQuery) return { vendedorId: { in: escopo } };
-  return {
-    vendedorId: escopo.includes(vendedorIdQuery) ? vendedorIdQuery : { in: [] as string[] },
-  };
+export function combinarFiltroVendedor(
+  escopo: EscopoVendedores,
+  pedido?: string | string[] | null,
+): { vendedorId?: string | { in: string[] } } {
+  const ids = listaDeVendedores(pedido);
+  if (!ids.length) return escopo === null ? {} : { vendedorId: { in: escopo } };
+  const permitidos = vendedoresPermitidos(escopo, ids);
+  // Um só: igualdade (o que já era); vários ou nenhum permitido: `in`.
+  return permitidos.length === 1 && ids.length === 1
+    ? { vendedorId: permitidos[0] }
+    : { vendedorId: { in: permitidos } };
+}
+
+/** `string | string[] | null` → lista sem vazios nem repetidos. */
+export function listaDeVendedores(pedido?: string | string[] | null): string[] {
+  if (!pedido) return [];
+  return [...new Set((Array.isArray(pedido) ? pedido : [pedido]).filter(Boolean))];
+}
+
+/**
+ * Os vendedores pedidos no filtro da tela (docs/padrao-telas.md: filtro de
+ * vendedor é sempre de seleção múltipla): `vendedorIds`, e o `vendedorId`
+ * antigo, que links já existentes (sino, assistente, painéis) ainda mandam.
+ */
+export function vendedoresDoFiltro(q: {
+  vendedorId?: string | null;
+  vendedorIds?: string[] | null;
+}): string[] | undefined {
+  const ids = listaDeVendedores([
+    ...(q.vendedorIds ?? []),
+    ...(q.vendedorId ? [q.vendedorId] : []),
+  ]);
+  return ids.length ? ids : undefined;
+}
+
+/** Dos vendedores pedidos, só os que estão no escopo de quem consulta. */
+export function vendedoresPermitidos(escopo: EscopoVendedores, pedidos: string[]) {
+  return escopo === null ? pedidos : pedidos.filter((id) => escopo.includes(id));
 }

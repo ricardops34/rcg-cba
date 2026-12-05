@@ -30,6 +30,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { moeda } from "@/lib/formato";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 /**
  * Relatórios gerenciais de leads (Fase 4 de docs/planos/2026-12-03-trabalhar-o-lead.md).
@@ -101,7 +102,7 @@ export default function RelatoriosLeadsPage() {
   const pode = useAuthStore((s) => s.hasPermission);
   const [de, setDe] = useState(inicioDoMes());
   const [ate, setAte] = useState(hojeLocal());
-  const [vendedorId, setVendedorId] = useState("todos");
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [origem, setOrigem] = useState("todas");
 
   const escopo = useQuery({
@@ -110,13 +111,13 @@ export default function RelatoriosLeadsPage() {
       apiFetch<{ data: VendedorEscopo[]; restrito: boolean }>("/escopo/vendedores"),
   });
   const rel = useQuery({
-    queryKey: ["leads", "relatorios", de, ate, vendedorId, origem],
+    queryKey: ["leads", "relatorios", de, ate, vendedorIds, origem],
     queryFn: () =>
       apiFetch<LeadRelatorio>("/leads/relatorios", {
         query: {
           de,
           ate,
-          ...(vendedorId !== "todos" ? { vendedorId } : {}),
+          ...(vendedorIds.length ? { vendedorIds } : {}),
           ...(origem !== "todas" ? { origem } : {}),
         },
       }),
@@ -146,19 +147,15 @@ export default function RelatoriosLeadsPage() {
         </div>
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">Vendedor</p>
-          <Select value={vendedorId} onValueChange={setVendedorId}>
-            <SelectTrigger className="h-8 w-52">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todos">Toda a equipe</SelectItem>
-              {(escopo.data?.data ?? []).map((v) => (
-                <SelectItem key={v.id} value={v.id}>
-                  {v.nomeReduzido || v.nome}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="w-52">
+            <VendedoresMultiSelect
+              compacto
+              placeholder="Toda a equipe"
+              value={vendedorIds}
+              onChange={setVendedorIds}
+              opcoes={escopo.data?.data ?? []}
+            />
+          </div>
         </div>
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">Origem</p>

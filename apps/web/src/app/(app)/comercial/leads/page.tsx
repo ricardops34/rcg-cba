@@ -74,6 +74,7 @@ import {
   useCadencias,
 } from "@/components/comercial/lead-cadencias";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de três origens:
@@ -158,7 +159,7 @@ const VISOES_PRONTAS: {
     nome: "Fila sem vendedor",
     descricao: "Novos esperando ser entregues",
     supervisao: true,
-    filtros: { situacao: "novo", vendedor: "fila" },
+    filtros: { situacao: "novo", vendedores: ["fila"] },
   },
   {
     nome: "Entregues e não assumidos",
@@ -235,7 +236,8 @@ export default function LeadsPage() {
   const [etapa, setEtapa] = useState("todas");
   const [proximoPasso, setProximoPasso] = useState("todos");
   // Filtros (pedido de 21/11/2026): os mesmos do Mapa de Leads.
-  const [vendedorFiltro, setVendedorFiltro] = useState("todos");
+  // Vazio = todos; "fila" = sem vendedor (junto de vendedores, um ou outro).
+  const [vendedorFiltro, setVendedorFiltro] = useState<string[]>([]);
   const [cnaes, setCnaes] = useState<string[]>([]);
   const [municipios, setMunicipios] = useState<string[]>([]);
   const [mei, setMei] = useState("todos");
@@ -264,7 +266,7 @@ export default function LeadsPage() {
   const filtros = {
     ...(search ? { search } : {}),
     ...(origem ? { origem } : {}),
-    ...(vendedorFiltro !== "todos" ? { vendedorId: vendedorFiltro } : {}),
+    ...(vendedorFiltro.length ? { vendedorIds: vendedorFiltro.join(",") } : {}),
     ...(cnaes.length ? { cnae: cnaes.join(",") } : {}),
     ...(municipios.length ? { municipio: municipios.join(",") } : {}),
     ...(mei !== "todos" ? { mei } : {}),
@@ -308,7 +310,7 @@ export default function LeadsPage() {
     visao,
     situacao: situacao ?? "todas",
     origem: origem ?? "todas",
-    vendedor: vendedorFiltro,
+    vendedores: vendedorFiltro,
     cnaes,
     municipios,
     mei,
@@ -327,7 +329,9 @@ export default function LeadsPage() {
     setSituacao(sit === "todas" ? null : (sit as LeadSituacao));
     const ori = t("origem", "todas");
     setOrigem(ori === "todas" ? null : (ori as LeadOrigem));
-    setVendedorFiltro(t("vendedor", "todos"));
+    // Visões salvas antes de 05/12/2026 guardam um só, em `vendedor`.
+    const antigo = t("vendedor", "todos");
+    setVendedorFiltro(l("vendedores").length ? l("vendedores") : antigo === "todos" ? [] : [antigo]);
     setCnaes(l("cnaes"));
     setMunicipios(l("municipios"));
     setMei(t("mei", "todos"));
@@ -597,16 +601,19 @@ export default function LeadsPage() {
 
       <div className="flex flex-wrap items-end gap-2">
         {podeDistribuir &&
-          filtroSelect(
-            "Vendedor",
-            vendedorFiltro,
-            mudaFiltro(setVendedorFiltro),
-            [
-              { valor: "todos", rotulo: "Todos" },
-              { valor: "fila", rotulo: "Sem vendedor (fila)" },
-              ...vendedores.map((v) => ({ valor: v.id, rotulo: v.nomeReduzido || v.nome })),
-            ],
-            "w-48",
+          (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">Vendedor</p>
+              <div className="w-48">
+                <VendedoresMultiSelect
+                  compacto
+                  value={vendedorFiltro}
+                  onChange={mudaFiltro(setVendedorFiltro)}
+                  opcoes={vendedores}
+                  extras={[{ id: "fila", rotulo: "Sem vendedor (fila)" }]}
+                />
+              </div>
+            </div>
           )}
         <LeadFiltroCnaeMunicipio
           cnaes={cnaes}

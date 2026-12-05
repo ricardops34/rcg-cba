@@ -32,6 +32,8 @@ import { marcarNotificacoesDaOrigem } from '../notificacoes/registrar-notificaca
 import {
   combinarFiltroVendedor,
   resolverEscopoVendedores,
+  vendedoresDoFiltro,
+  vendedoresPermitidos,
 } from '../../common/escopo/escopo-vendedores';
 import {
   escopoHistoricoWhatsapp,
@@ -1534,8 +1536,10 @@ export class WhatsappConversasService {
       ];
 
       // Escopo hierárquico + filtro específico de vendedor
-      if (query.vendedorId) {
-        if (escopo !== null && !escopo.includes(query.vendedorId)) {
+      const pedidos = vendedoresDoFiltro(query);
+      if (pedidos) {
+        const ok = vendedoresPermitidos(escopo, pedidos);
+        if (!ok.length) {
           return {
             total: 0,
             pagina: query.pagina,
@@ -1544,7 +1548,7 @@ export class WhatsappConversasService {
           };
         }
         andConditions.push({
-          sessao: { vendedorId: query.vendedorId },
+          sessao: { vendedorId: { in: ok } },
         });
       } else if (escopo !== null) {
         andConditions.push({

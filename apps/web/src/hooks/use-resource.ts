@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PaginationQuery } from "@plataforma/contracts";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, type ValorQuery } from "@/lib/api-client";
 
 interface PaginatedResponse<T> {
   data: T[];
@@ -16,13 +16,13 @@ export function useResourceList<T>(
   resource: string,
   // Além dos campos de paginação/busca/ordenação, aceita filtros extras
   // específicos de cada recurso (ex.: ativo, papel, perfilId).
-  query: Partial<PaginationQuery> & Record<string, string | number | boolean | undefined>,
+  query: Partial<PaginationQuery> & Record<string, ValorQuery>,
 ) {
   return useQuery({
     queryKey: [resource, "list", query],
     queryFn: () =>
       apiFetch<PaginatedResponse<T>>(`/${resource}`, {
-        query: query as Record<string, string | number | boolean | undefined>,
+        query: query as Record<string, ValorQuery>,
       }),
     placeholderData: (prev) => prev,
   });

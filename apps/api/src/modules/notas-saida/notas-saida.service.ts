@@ -15,6 +15,7 @@ import {
 import {
   combinarFiltroVendedor,
   resolverEscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   autorDoEvento,
@@ -82,7 +83,7 @@ export class NotasSaidaService {
           ? escopo === null
             ? {}
             : { id: { in: [] as string[] } }
-          : { cliente: combinarFiltroVendedor(escopo, query.vendedorId) };
+          : { cliente: combinarFiltroVendedor(escopo, vendedoresDoFiltro(query)) };
       const filtroDevolucao =
         query.devolucao === true
           ? { tipo: TIPO_DEVOLUCAO }

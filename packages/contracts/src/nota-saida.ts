@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { regraDescontoVinculoFields } from "./regra-desconto";
 import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./common";
 
@@ -50,6 +51,8 @@ export type NotaSaida = z.infer<typeof notaSaidaSchema>;
 export const notaSaidaQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   clienteId: z.string().uuid().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   comodato: booleanQueryParam,
   tipo: z.string().trim().max(10).optional(),

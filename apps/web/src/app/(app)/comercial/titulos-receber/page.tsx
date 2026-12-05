@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { moeda } from "@/lib/formato";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 type TituloRow = TituloReceber & {
   cliente?: {
@@ -54,8 +55,11 @@ export default function TitulosReceberPage() {
   const [sortBy, setSortBy] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [clienteId] = useState(() => urlFiltros.texto("clienteId"));
-  const [vendedorId, setVendedorId] = useState<string | undefined>(() =>
-    urlFiltros.texto("vendedorId"),
+  const [vendedorIds, setVendedorIds] = useState<string[]>(() =>
+    // O link do assistente manda um vendedor; a tela aceita vários.
+    (urlFiltros.texto("vendedorIds") ?? urlFiltros.texto("vendedorId") ?? "")
+      .split(",")
+      .filter(Boolean),
   );
   const [status, setStatus] = useState<
     "todos" | "aberto" | "vencido" | "baixado"
@@ -82,14 +86,14 @@ export default function TitulosReceberPage() {
       page,
       pageSize,
       ...(sortBy ? { sortBy, sortOrder } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(clienteId ? { clienteId } : {}),
       ...(status !== "todos" ? { status } : {}),
     });
 
-  const filtrosAtivos = !!vendedorId || status !== "todos";
+  const filtrosAtivos = vendedorIds.length > 0 || status !== "todos";
   const limparFiltros = () => {
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setStatus("todos");
     setPage(1);
   };
@@ -169,25 +173,13 @@ export default function TitulosReceberPage() {
             {mostrarFiltroVendedor && (
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) => {
-                    setVendedorId(v === "none" ? undefined : v);
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
                     setPage(1);
                   }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.nomeReduzido || v.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </div>
             )}
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import {
   auditFieldsSchema,
   booleanQueryParam,
@@ -148,6 +149,8 @@ export const clienteQuerySchema = paginationQuerySchema.extend({
    * o legado grava em caixa alta e o usuário digita como fala.
    */
   municipio: z.string().trim().max(60).optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   carteira: booleanQueryParam,
   /**
@@ -257,12 +260,16 @@ export type VendedoresEscopoQuery = z.infer<typeof vendedoresEscopoQuerySchema>;
 // dois pra restringir sua própria contagem/lista.
 export const municipiosEscopoQuerySchema = z.object({
   uf: z.string().trim().length(2).optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
 });
 export type MunicipiosEscopoQuery = z.infer<typeof municipiosEscopoQuerySchema>;
 
 export const ufsEscopoQuerySchema = z.object({
   municipio: z.string().trim().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
 });
 export type UfsEscopoQuery = z.infer<typeof ufsEscopoQuerySchema>;
@@ -275,6 +282,8 @@ export type UfsEscopoQuery = z.infer<typeof ufsEscopoQuerySchema>;
 export const cnaesEscopoQuerySchema = z.object({
   uf: z.string().trim().length(2).optional(),
   municipio: z.string().trim().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   search: z.string().trim().min(1).max(60).optional(),
 });

@@ -13,7 +13,10 @@ import {
   type LeadRelatorioVendedor,
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import {
+  resolverEscopoVendedores,
+  vendedoresDoFiltro,
+} from '../../common/escopo/escopo-vendedores';
 import { HORARIO_TIMEZONE } from '../../common/horario/horario-trabalho';
 import { LeadsService } from './leads.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -110,7 +113,12 @@ export class LeadsRelatoriosService {
           throw new ForbiddenException(
             'Relatórios de leads são da supervisão e da gerência.',
           );
-        if (q.vendedorId && escopo !== null && !escopo.includes(q.vendedorId))
+        const pedidos = vendedoresDoFiltro(q);
+        if (
+          pedidos &&
+          escopo !== null &&
+          pedidos.some((id) => !escopo.includes(id))
+        )
           throw new ForbiddenException('Vendedor fora da sua equipe.');
 
         // Equipe (com nome) e o recorte dos leads: a equipe mais a fila.
@@ -118,8 +126,8 @@ export class LeadsRelatoriosService {
           where: {
             empresaId,
             deletedAt: null,
-            ...(q.vendedorId
-              ? { id: q.vendedorId }
+            ...(pedidos
+              ? { id: { in: pedidos } }
               : escopo !== null
                 ? { id: { in: escopo } }
                 : {}),
@@ -132,8 +140,8 @@ export class LeadsRelatoriosService {
           empresaId,
           mescladoEmId: null,
           ...(q.origem ? { origem: q.origem } : {}),
-          ...(q.vendedorId
-            ? { vendedorId: q.vendedorId }
+          ...(pedidos
+            ? { vendedorId: { in: pedidos } }
             : escopo !== null
               ? { OR: [{ vendedorId: { in: ids } }, { vendedorId: null }] }
               : {}),
@@ -287,7 +295,7 @@ export class LeadsRelatoriosService {
         });
 
         // --------------------------------------------------------- fila
-        const fila = q.vendedorId ? [] : abertos.filter((a) => !a.vendedorId);
+        const fila = pedidos ? [] : abertos.filter((a) => !a.vendedorId);
         const maisAntigo = fila.reduce<Date | null>(
           (m, a) => (!m || a.createdAt < m ? a.createdAt : m),
           null,

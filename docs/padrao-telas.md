@@ -99,7 +99,18 @@ e **Novo feriado** no mesmo `CrudHeader`.
 - Busca de cliente pesquisa razão social, nome fantasia e código; a de produto,
   código e descrição.
 - Filtro de **Vendedor** é sempre o `VendedoresMultiSelect`; vazio = toda a
-  carteira. Nunca um `Select` simples com a lista de nomes.
+  carteira. Nunca um `Select` simples com a lista de nomes. Campo de
+  formulário que escolhe **um** vendedor (dono do orçamento, da rota, da
+  região) continua `Select` — não é filtro.
+  - `opcoes`: lista própria da tela (vendedores da UF escolhida, os dos pinos
+    do mapa); sem ela, o escopo do usuário. Bloqueado aparece marcado.
+  - `extras`: opções que não são vendedor, no topo ("Sem vendedor (fila)").
+  - `compacto`: barra de filtros em linha (mapas, Leads) — botão baixo e
+    lista por cima do mapa.
+  - Na API, a consulta aceita `vendedorIds` (lista) e continua aceitando o
+    `vendedorId` antigo; o serviço usa `vendedoresDoFiltro(query)` com
+    `combinarFiltroVendedor`/`escopoDeLeituraDoDocumento`, que nunca alargam
+    o escopo. No navegador, `apiFetch` manda lista separada por vírgula.
 - Filtros que devem sobreviver ao "voltar" ficam na URL (`useFiltrosUrl`).
 
 ## Colunas e dados

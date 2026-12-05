@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 
 // Dashboard Comercial: objetivo (meta) vs realizado (agregado ao vivo de
 // notas_saida_itens), no mesmo espírito de listagemPosicao — sem tabela
@@ -6,6 +7,8 @@ import { z } from "zod";
 export const objetivoDashboardQuerySchema = z.object({
   mes: z.coerce.number().int().min(1).max(12),
   ano: z.coerce.number().int().min(2000).max(2100),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional().describe("Omitido = agrega todo o escopo hierárquico do usuário"),
   // Município do cadastro do cliente. Recorta o que foi vendido e a base de
   // clientes; o objetivo NÃO é afetado — a meta é cadastrada por vendedor/mês
@@ -23,6 +26,8 @@ export type ObjetivoDashboardQuery = z.infer<typeof objetivoDashboardQuerySchema
 export const objetivoDashboardMunicipiosQuerySchema = z.object({
   mes: z.coerce.number().int().min(1).max(12),
   ano: z.coerce.number().int().min(2000).max(2100),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
 });
 export type ObjetivoDashboardMunicipiosQuery = z.infer<

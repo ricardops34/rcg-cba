@@ -83,8 +83,33 @@ o dela, que formata diferente e é exportado.
 Verificação: `tsc` limpo; lint dos arquivos tocados comparado com o de antes
 das mudanças — nenhum erro ou aviso novo (os que restam já existiam).
 
+## Etapa 5 — filtros de vendedor (2026-12-05)
+
+Levantamento: 18 telas filtravam vendedor com `Select` de um só. Migradas
+para o `VendedoresMultiSelect`:
+
+- listagens: Clientes, Posição de Clientes, Notas de Saída, Títulos a Receber,
+  Agenda, Atividades, Oportunidades (lista e kanban), Orçamentos, Objetivos,
+  Sugestão de Compra;
+- Dashboard Comercial (e o detalhe da categoria) e Dashboard Gerencial;
+- Mapa de Clientes (tela e janela), Mapa de Leads, Leads, Relatórios de
+  Leads, Histórico do WhatsApp.
+
+Ficaram `Select` de propósito, por serem campo de formulário (um vendedor):
+rotas de visita, regiões, formulários de cliente/orçamento/atividade/
+oportunidade/objetivo, distribuição de lead.
+
+API: `vendedorIds` em 18 esquemas de consulta, com o `vendedorId` antigo
+ainda aceito; `combinarFiltroVendedor` e `escopoDeLeituraDoDocumento`
+aceitam lista. Leads aceitam "fila" na lista (sem vendedor **ou** os
+escolhidos); visões salvas antigas (`vendedor`) continuam abrindo.
+
+Corrigido junto: nas rotas de visita, o `vendedorId` pedido substituía o
+escopo (dava para ver rota de vendedor de fora da equipe).
+
 ## Falta
 
 - Conferência visual: listagens migradas (desktop e celular), diálogo de
-  confirmação, telas sem o título.
-- Formulários e filtros, tela a tela, pela lista do fim do guia.
+  confirmação, telas sem o título, filtros de vendedor (principalmente dentro
+  do botão Filtros e nos mapas).
+- Formulários, tela a tela, pela lista do fim do guia.

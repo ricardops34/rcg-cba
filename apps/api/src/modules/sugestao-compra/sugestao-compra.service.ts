@@ -14,6 +14,8 @@ import {
 import {
   resolverEscopoOrcamentos,
   resolverEscopoVendedores,
+  vendedoresDoFiltro,
+  vendedoresPermitidos,
 } from '../../common/escopo/escopo-vendedores';
 import { condicaoBuscaTermosSql } from '../../common/busca/termos-busca';
 import { resolverTabelaPrecoCliente } from '../../common/precos/resolver-tabela-preco-cliente';
@@ -435,11 +437,13 @@ export class SugestaoCompraService {
             : Prisma.sql`false`,
         );
       }
-      if (query.vendedorId) {
+      const pedidos = vendedoresDoFiltro(query);
+      if (pedidos) {
+        const ok = vendedoresPermitidos(escopo, pedidos);
         condicoes.push(
-          escopo !== null && !escopo.includes(query.vendedorId)
-            ? Prisma.sql`false`
-            : Prisma.sql`c."vendedorId" = ${query.vendedorId}`,
+          ok.length
+            ? Prisma.sql`c."vendedorId" IN (${Prisma.join(ok)})`
+            : Prisma.sql`false`,
         );
       }
       if (query.ativo !== undefined) condicoes.push(Prisma.sql`c."ativo" = ${query.ativo}`);

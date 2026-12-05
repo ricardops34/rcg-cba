@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import type { Cliente, TipoPessoa } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { apiFetch, ApiError } from "@/lib/api-client";
-import { useVendedoresEscopo, vendedorFiltroLabel } from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -33,6 +33,7 @@ import {
   useExecucaoReceita,
 } from "@/components/crud/clientes-receita-lote";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 type TipoPessoaFiltro = "todos" | TipoPessoa;
@@ -67,15 +68,18 @@ export default function ClientesPage() {
   const [cnae, setCnae] = useState<string | undefined>(() =>
     urlFiltros.texto("cnae"),
   );
-  const [vendedorId, setVendedorId] = useState<string | undefined>(() =>
-    urlFiltros.texto("vendedorId"),
+  const [vendedorIds, setVendedorIds] = useState<string[]>(() =>
+    // O link do assistente manda um vendedor; a tela aceita vários.
+    (urlFiltros.texto("vendedorIds") ?? urlFiltros.texto("vendedorId") ?? "")
+      .split(",")
+      .filter(Boolean),
   );
   const [carteira, setCarteira] = useState<SimNaoTodos>("todos");
 
   // Opções de vendedor já restritas ao escopo do usuário logado — não usa
   // /vendedores direto (aquele endpoint não tem restrição de carteira). uf
   // (faceta irmã já selecionada) restringe a lista a vendedores com cliente
-  // naquela UF, e vice-versa (ufsEscopoQuery abaixo usa vendedorId).
+  // naquela UF, e vice-versa (ufsEscopoQuery abaixo usa os vendedores).
   const vendedoresEscopoQuery = useVendedoresEscopo({ uf });
   const opcoesVendedor = vendedoresEscopoQuery.data?.data ?? [];
   const restrito = vendedoresEscopoQuery.data?.restrito ?? false;
@@ -85,10 +89,10 @@ export default function ClientesPage() {
   // UFs distintas presentes na carteira visível ao usuário — só lista o que
   // realmente existe no cadastro.
   const ufsEscopoQuery = useQuery({
-    queryKey: ["clientes", "ufs-escopo", vendedorId],
+    queryKey: ["clientes", "ufs-escopo", vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { uf: string; total: number }[] }>("/clientes/ufs-escopo", {
-        query: { vendedorId },
+        query: { vendedorIds },
       }),
   });
   const opcoesUf = ufsEscopoQuery.data?.data ?? [];
@@ -114,7 +118,7 @@ export default function ClientesPage() {
     ...(uf ? { uf } : {}),
     ...(municipio ? { municipio } : {}),
     ...(cnae ? { cnae } : {}),
-    ...(vendedorId ? { vendedorId } : {}),
+    ...(vendedorIds.length ? { vendedorIds } : {}),
     ...(carteira !== "todos" ? { carteira: carteira === "sim" } : {}),
   });
   const receita = useExecucaoReceita(() => void refetch());
@@ -138,7 +142,7 @@ export default function ClientesPage() {
     !!uf ||
     !!municipio ||
     !!cnae ||
-    !!vendedorId ||
+    vendedorIds.length > 0 ||
     carteira !== "todos";
 
   const limparFiltros = () => {
@@ -146,7 +150,7 @@ export default function ClientesPage() {
     setUf(undefined);
     setMunicipio(undefined);
     setCnae(undefined);
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setCarteira("todos");
     setPage(1);
   };
@@ -331,25 +335,14 @@ export default function ClientesPage() {
             {mostrarFiltroVendedor && (
               <div className="space-y-2">
                 <FieldLabel>Vendedor</FieldLabel>
-                <Select
-                  value={vendedorId ?? "none"}
-                  onValueChange={(v) => {
-                    setVendedorId(v === "none" ? undefined : v);
+                <VendedoresMultiSelect
+                  value={vendedorIds}
+                  onChange={(ids) => {
+                    setVendedorIds(ids);
                     setPage(1);
                   }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Qualquer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Qualquer</SelectItem>
-                    {opcoesVendedor.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {vendedorFiltroLabel(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  opcoes={opcoesVendedor}
+                />
               </div>
             )}
 

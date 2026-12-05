@@ -7,6 +7,7 @@ import {
   escopoDeLeituraDoDocumento,
   resolverEscopoVendedores,
   type EscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   buildPaginatedResult,
@@ -158,8 +159,8 @@ export class AtividadesService {
         // outro vendedor registrou em cliente da carteira: é do cliente e segue
         // o acesso a ele. Na Agenda (sem clienteId), o time de sempre.
         ...(query.clienteId
-          ? { AND: escopoDeLeituraDoDocumento(escopo, query.vendedorId) }
-          : combinarFiltroVendedor(escopo, query.vendedorId)),
+          ? { AND: escopoDeLeituraDoDocumento(escopo, vendedoresDoFiltro(query)) }
+          : combinarFiltroVendedor(escopo, vendedoresDoFiltro(query))),
         ...(query.clienteId ? { clienteId: query.clienteId } : {}),
         ...(query.oportunidadeId ? { oportunidadeId: query.oportunidadeId } : {}),
         ...(query.orcamentoId ? { orcamentoId: query.orcamentoId } : {}),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { dataCoagida } from "./common";
 
 /**
@@ -588,6 +589,8 @@ export const whatsappConversaQuerySchema = z.object({
     .default(false)
     .describe("Só as conversas de contato ainda não ligado a cliente"),
   // Presente só para supervisor/gerente; vendedor sempre vê a própria carteira.
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   // Só as conversas deste cliente. Restringe, nunca amplia: o escopo de
   // sessão continua valendo (usado pelo atendimento da Posição de Cliente).
@@ -608,6 +611,8 @@ export type WhatsappConversaQuery = z.infer<typeof whatsappConversaQuerySchema>;
 
 export const whatsappHistoricoConversaQuerySchema = z.object({
   busca: z.string().trim().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   numero: z.string().trim().optional(),
   clienteId: z.string().uuid().optional(),

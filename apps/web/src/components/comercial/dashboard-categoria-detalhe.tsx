@@ -38,7 +38,7 @@ export type Composicao = ObjetivoDashboardCategoriaDetalhe;
 export interface FiltrosDetalheCategoria {
   mes: number;
   ano: number;
-  vendedorId?: string;
+  vendedorIds?: string[];
   municipio?: string;
 }
 
@@ -64,7 +64,7 @@ export function useComposicao(
           query: {
             mes: filtros.mes,
             ano: filtros.ano,
-            ...(filtros.vendedorId ? { vendedorId: filtros.vendedorId } : {}),
+            ...(filtros.vendedorIds?.length ? { vendedorIds: filtros.vendedorIds } : {}),
             ...(filtros.municipio ? { municipio: filtros.municipio } : {}),
           },
         },

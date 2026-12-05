@@ -8,10 +8,7 @@ import type { SugestaoCompraExcluirResultado, SugestaoCompraListRow } from "@pla
 import { useResourceList } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
-import {
-  useVendedoresEscopo,
-  vendedorFiltroLabel,
-} from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { useVendedorPadrao } from "@/hooks/use-vendedor-padrao";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
@@ -57,6 +54,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 type SimNaoTodos = "todos" | "sim" | "nao";
 
@@ -81,7 +79,7 @@ export default function SugestaoCompraPage() {
   const [status, setStatus] = useState<StatusFilterValue>("ativos");
   const [uf, setUf] = useState<string | undefined>(undefined);
   const [municipio, setMunicipio] = useState<string | undefined>(undefined);
-  const [vendedorId, setVendedorId] = useState<string | undefined>(undefined);
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [bloqueado, setBloqueado] = useState<SimNaoTodos>("todos");
 
   const [visualizarCliente, setVisualizarCliente] = useState<{
@@ -110,7 +108,7 @@ export default function SugestaoCompraPage() {
   const mostrarFiltroVendedor = !ehVendedorPuro;
   useVendedorPadrao(
     ehVendedorPuro ? vendedoresEscopoQuery.data?.meuVendedorId : null,
-    setVendedorId,
+    (id: string) => setVendedorIds([id]),
   );
 
   // O cálculo em lote é gerencial: vendedor "de carteira" continua com o
@@ -124,24 +122,24 @@ export default function SugestaoCompraPage() {
   // Facetas irmãs: cada uma se restringe pelos demais filtros já
   // selecionados — mesmo racional de Posição de Cliente.
   const ufsEscopoQuery = useQuery({
-    queryKey: ["clientes", "ufs-escopo", municipio, vendedorId],
+    queryKey: ["clientes", "ufs-escopo", municipio, vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { uf: string; total: number }[] }>(
         "/clientes/ufs-escopo",
         {
-          query: { municipio, vendedorId },
+          query: { municipio, vendedorIds },
         },
       ),
   });
   const opcoesUf = ufsEscopoQuery.data?.data ?? [];
 
   const municipiosEscopoQuery = useQuery({
-    queryKey: ["clientes", "municipios-escopo", uf, vendedorId],
+    queryKey: ["clientes", "municipios-escopo", uf, vendedorIds],
     queryFn: () =>
       apiFetch<{ data: { municipio: string; total: number }[] }>(
         "/clientes/municipios-escopo",
         {
-          query: { uf, vendedorId },
+          query: { uf, vendedorIds },
         },
       ),
   });
@@ -157,7 +155,7 @@ export default function SugestaoCompraPage() {
       ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
       ...(uf ? { uf } : {}),
       ...(municipio ? { municipio } : {}),
-      ...(vendedorId ? { vendedorId } : {}),
+      ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(bloqueado !== "todos" ? { bloqueado: bloqueado === "sim" } : {}),
     });
 
@@ -190,14 +188,14 @@ export default function SugestaoCompraPage() {
     status !== "ativos" ||
     !!uf ||
     !!municipio ||
-    !!vendedorId ||
+    vendedorIds.length > 0 ||
     bloqueado !== "todos";
 
   const limparFiltros = () => {
     setStatus("ativos");
     setUf(undefined);
     setMunicipio(undefined);
-    setVendedorId(undefined);
+    setVendedorIds([]);
     setBloqueado("todos");
     setPage(1);
   };
@@ -383,25 +381,14 @@ export default function SugestaoCompraPage() {
               {mostrarFiltroVendedor && (
                 <div className="space-y-2">
                   <FieldLabel>Vendedor</FieldLabel>
-                  <Select
-                    value={vendedorId ?? "none"}
-                    onValueChange={(v) => {
-                      setVendedorId(v === "none" ? undefined : v);
+                  <VendedoresMultiSelect
+                    value={vendedorIds}
+                    onChange={(ids) => {
+                      setVendedorIds(ids);
                       setPage(1);
                     }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Qualquer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Qualquer</SelectItem>
-                      {opcoesVendedor.map((v) => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {vendedorFiltroLabel(v)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    opcoes={opcoesVendedor}
+                  />
                 </div>
               )}
 

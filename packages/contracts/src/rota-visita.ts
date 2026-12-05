@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import type { RotaCalculadaPor } from "./geocodificacao";
 
 /**
@@ -55,6 +56,8 @@ export type RotaVisitaCreate = z.infer<typeof rotaVisitaCreateSchema>;
 export const rotaVisitaQuerySchema = z.object({
   de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
 });
 export type RotaVisitaQuery = z.infer<typeof rotaVisitaQuerySchema>;

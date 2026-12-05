@@ -75,6 +75,7 @@ const lista = (v?: string) =>
  */
 export function filtrosLead(q: {
   vendedorId?: string;
+  vendedorIds?: string[];
   mei?: 'sim' | 'nao';
   assumido?: 'sim' | 'nao';
   uf?: string;
@@ -83,12 +84,24 @@ export function filtrosLead(q: {
 }): Prisma.LeadWhereInput {
   const municipios = lista(q.municipio);
   const cnaes = lista(q.cnae);
+  // "fila" = sem vendedor; com vendedores junto, é um ou outro.
+  const pedidos = [
+    ...new Set([
+      ...(q.vendedorIds ?? []),
+      ...(q.vendedorId ? [q.vendedorId] : []),
+    ]),
+  ];
+  const reais = pedidos.filter((v) => v !== 'fila');
+  const fila = pedidos.includes('fila');
+  const porVendedor: Prisma.LeadWhereInput | null = !pedidos.length
+    ? null
+    : fila && reais.length
+      ? { OR: [{ vendedorId: null }, { vendedorId: { in: reais } }] }
+      : fila
+        ? { vendedorId: null }
+        : { vendedorId: { in: reais } };
   return {
-    ...(q.vendedorId === 'fila'
-      ? { vendedorId: null }
-      : q.vendedorId
-        ? { vendedorId: q.vendedorId }
-        : {}),
+    ...(porVendedor ? { AND: [porVendedor] } : {}),
     ...(q.mei ? { mei: q.mei === 'sim' } : {}),
     ...(q.assumido
       ? { assumidoEm: q.assumido === 'sim' ? { not: null } : null }

@@ -4,6 +4,7 @@ import {
   combinarFiltroVendedor,
   resolverEscopoVendedores,
   type EscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   buildPaginatedResult,
@@ -85,7 +86,7 @@ export class OportunidadesService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
+        ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(query)),
         ...(query.clienteId ? { clienteId: query.clienteId } : {}),
         ...(query.estagio ? { estagio: query.estagio } : {}),
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),

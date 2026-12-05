@@ -3,6 +3,7 @@ import { PrismaService, type TenantTx } from '../../common/prisma/prisma.service
 import {
   combinarFiltroVendedor,
   resolverEscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   buildPaginatedResult,
@@ -69,7 +70,7 @@ export class ObjetivosService {
       const where = {
         empresaId,
         deletedAt: null,
-        ...combinarFiltroVendedor(escopo, query.vendedorId),
+        ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(query)),
         ...(query.ano !== undefined ? { ano: query.ano } : {}),
         ...(query.mes !== undefined ? { mes: query.mes } : {}),
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),
@@ -510,7 +511,7 @@ export class ObjetivosService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       const venda = await corteDeVenda(tx, empresaId);
-      const filtroVendedor = combinarFiltroVendedor(escopo, query.vendedorId);
+      const filtroVendedor = combinarFiltroVendedor(escopo, vendedoresDoFiltro(query));
 
       const objetivos = await tx.objetivoVendedorMes.findMany({
         where: {
@@ -677,7 +678,7 @@ export class ObjetivosService {
 
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       const venda = await corteDeVenda(tx, empresaId);
-      const filtroVendedor = combinarFiltroVendedor(escopo, query.vendedorId);
+      const filtroVendedor = combinarFiltroVendedor(escopo, vendedoresDoFiltro(query));
 
       const grupos = await tx.notaSaidaItem.groupBy({
         by: ['produtoId', 'clienteId'],
@@ -874,7 +875,7 @@ export class ObjetivosService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       const venda = await corteDeVenda(tx, empresaId);
-      const filtroVendedor = combinarFiltroVendedor(escopo, query.vendedorId);
+      const filtroVendedor = combinarFiltroVendedor(escopo, vendedoresDoFiltro(query));
 
       const grupos = await tx.notaSaidaItem.groupBy({
         by: ['clienteId'],
@@ -924,7 +925,7 @@ export class ObjetivosService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       const venda = await corteDeVenda(tx, empresaId);
-      const filtroVendedor = combinarFiltroVendedor(escopo, query.vendedorId);
+      const filtroVendedor = combinarFiltroVendedor(escopo, vendedoresDoFiltro(query));
 
       const itensWhere = {
         empresaId,

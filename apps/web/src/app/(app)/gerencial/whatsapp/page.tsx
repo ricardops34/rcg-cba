@@ -39,6 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 type ListaHistoricoConversas = {
   total: number;
@@ -75,7 +76,7 @@ function nomeExibicaoConversa(c: WhatsappConversa) {
 export default function HistoricoWhatsappPage() {
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(1);
-  const [vendedorId, setVendedorId] = useState<string>("todos");
+  const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [numero, setNumero] = useState<string>("todos");
   const [dataDe, setDataDe] = useState<string>("");
   const [dataAte, setDataAte] = useState<string>("");
@@ -85,7 +86,7 @@ export default function HistoricoWhatsappPage() {
   // Limpa filtros e seleção ao trocar de empresa
   useEffect(() => {
     setConversaId(null);
-    setVendedorId("todos");
+    setVendedorIds([]);
     setNumero("todos");
     setDataDe("");
     setDataAte("");
@@ -104,9 +105,9 @@ export default function HistoricoWhatsappPage() {
   // "Todas as instâncias" continua valendo pra não restringir demais.
   const numerosDoVendedor = useMemo(() => {
     const todos = opcoesFiltro?.numeros ?? [];
-    if (vendedorId === "todos") return todos;
-    return todos.filter((n) => n.vendedorId === vendedorId);
-  }, [opcoesFiltro, vendedorId]);
+    if (!vendedorIds.length) return todos;
+    return todos.filter((n) => !!n.vendedorId && vendedorIds.includes(n.vendedorId));
+  }, [opcoesFiltro, vendedorIds]);
 
   // Trocar de vendedor com um número de outro vendedor já escolhido deixaria
   // o filtro contraditório (nenhum resultado, sem explicar por quê) — volta
@@ -128,7 +129,7 @@ export default function HistoricoWhatsappPage() {
       "whatsapp-gerencial-conversas",
       empresaId,
       busca,
-      vendedorId,
+      vendedorIds,
       numero,
       dataDe,
       dataAte,
@@ -137,7 +138,7 @@ export default function HistoricoWhatsappPage() {
     queryFn: () => {
       const params = new URLSearchParams();
       if (busca.trim()) params.set("busca", busca.trim());
-      if (vendedorId && vendedorId !== "todos") params.set("vendedorId", vendedorId);
+      if (vendedorIds.length) params.set("vendedorIds", vendedorIds.join(","));
       if (numero && numero !== "todos") params.set("numero", numero);
       if (dataDe) params.set("de", dataDe);
       if (dataAte) params.set("ate", dataAte);
@@ -204,13 +205,13 @@ export default function HistoricoWhatsappPage() {
   }, [conversaId, mensagens.length]);
 
   const filtrosAtivos =
-    vendedorId !== "todos" ||
+    vendedorIds.length > 0 ||
     numero !== "todos" ||
     Boolean(dataDe) ||
     Boolean(dataAte);
 
   const limparFiltros = () => {
-    setVendedorId("todos");
+    setVendedorIds([]);
     setNumero("todos");
     setDataDe("");
     setDataAte("");
@@ -235,26 +236,17 @@ export default function HistoricoWhatsappPage() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Vendedor e instância à vista: dentro do "Filtros" ninguém achava.
                 A lista traz só quem tem ou teve WhatsApp na equipe do usuário. */}
-            <Select
-              value={vendedorId}
-              onValueChange={(v) => {
-                setVendedorId(v);
-                setPagina(1);
-              }}
-            >
-              <SelectTrigger className="h-9 w-56 text-xs" aria-label="Vendedor">
-                <SelectValue placeholder="Todos os vendedores" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os vendedores</SelectItem>
-                {opcoesFiltro?.vendedores.map((v) => (
-                  <SelectItem key={v.id} value={v.id}>
-                    {v.nome}
-                    {!v.ativo ? " (inativo)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="w-56">
+              <VendedoresMultiSelect
+                placeholder="Todos os vendedores"
+                value={vendedorIds}
+                onChange={(ids) => {
+                  setVendedorIds(ids);
+                  setPagina(1);
+                }}
+                opcoes={opcoesFiltro?.vendedores ?? []}
+              />
+            </div>
 
             <Select
               value={numero}
@@ -324,14 +316,16 @@ export default function HistoricoWhatsappPage() {
       {filtrosAtivos && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <span className="font-medium text-foreground">Filtros:</span>
-          {vendedorId !== "todos" && (
+          {vendedorIds.length > 0 && (
             <Badge variant="secondary" className="gap-1 text-xs">
               Vendedor:{" "}
-              {opcoesFiltro?.vendedores.find((v) => v.id === vendedorId)?.nome ??
-                vendedorId}
+              {vendedorIds.length === 1
+                ? (opcoesFiltro?.vendedores.find((v) => v.id === vendedorIds[0])?.nome ??
+                  vendedorIds[0])
+                : `${vendedorIds.length} vendedores`}
               <button
                 type="button"
-                onClick={() => setVendedorId("todos")}
+                onClick={() => setVendedorIds([])}
                 className="ml-1 hover:text-foreground"
               >
                 <X className="size-3" />

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { booleanQueryParam, paginationQuerySchema } from "./common";
 
 // Linha da listagem de Posição de Cliente (não confundir com a Posição de
@@ -51,6 +52,8 @@ export const posicaoClienteListQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   uf: z.string().trim().length(2).optional(),
   municipio: z.string().trim().optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   carteira: booleanQueryParam,
   diasSemComprar: z.coerce

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { regraDescontoVinculoFields } from "./regra-desconto";
 import {
   auditFieldsSchema,
@@ -501,6 +502,8 @@ export const orcamentoQuerySchema = paginationQuerySchema.extend({
   status: statusOrcamentoSchema.optional(),
   /** Filtra por quem originou: "só o que o supervisor vendeu". */
   origem: origemVendaSchema.optional(),
+  /** Vários vendedores (filtro padrão das telas); soma-se ao `vendedorId`. */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   clienteId: z.string().uuid().optional(),
   oportunidadeId: z.string().uuid().optional(),

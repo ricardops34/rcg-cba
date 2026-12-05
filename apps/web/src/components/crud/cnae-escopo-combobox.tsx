@@ -21,7 +21,7 @@ import {
  * carteira visível ao usuário (GET /clientes/cnaes-escopo) — não o catálogo
  * inteiro sincronizado do IBGE (esse é o da CnaeCombobox, em
  * cliente-cnae-section.tsx). Busca por prefixo do código ou trecho da
- * descrição; uf/município/vendedorId são as facetas irmãs já selecionadas no
+ * descrição; uf/município/vendedores são as facetas irmãs já selecionadas no
  * painel de Filtros, mesma regra dos combos de UF/Município/Vendedor.
  */
 export function CnaeEscopoCombobox({
@@ -29,24 +29,24 @@ export function CnaeEscopoCombobox({
   onChange,
   uf,
   municipio,
-  vendedorId,
+  vendedorIds,
   placeholder = "Qualquer",
 }: {
   value: CnaeEscopoRow | null;
   onChange: (cnae: CnaeEscopoRow | null) => void;
   uf?: string;
   municipio?: string;
-  vendedorId?: string;
+  vendedorIds?: string[];
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const { data, isFetching } = useQuery({
-    queryKey: ["clientes", "cnaes-escopo", uf, municipio, vendedorId, search],
+    queryKey: ["clientes", "cnaes-escopo", uf, municipio, vendedorIds, search],
     queryFn: () =>
       apiFetch<{ data: CnaeEscopoRow[] }>("/clientes/cnaes-escopo", {
-        query: { uf, municipio, vendedorId, search: search || undefined },
+        query: { uf, municipio, vendedorIds, search: search || undefined },
       }),
     enabled: open,
   });

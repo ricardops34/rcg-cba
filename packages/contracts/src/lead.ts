@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { vendedorIdsSchema } from "./consultas";
 import { dataCoagida, paginationQuerySchema } from "./common";
 import { tipoAtividadeSchema } from "./atividade";
 
@@ -262,6 +263,18 @@ export interface LeadEvento {
 const leadFiltrosComuns = {
   /** Um vendedor, ou "fila" para os sem dono. */
   vendedorId: z.union([z.string().uuid(), z.literal("fila")]).optional(),
+  /** Vários (filtro padrão das telas); "fila" na lista inclui os sem dono. */
+  vendedorIds: z.preprocess(
+    (v) => {
+      if (v === undefined || v === null || v === "") return undefined;
+      const l = (Array.isArray(v) ? v : [v])
+        .flatMap((x) => String(x).split(","))
+        .map((x) => x.trim())
+        .filter(Boolean);
+      return l.length ? l : undefined;
+    },
+    z.array(z.union([z.string().uuid(), z.literal("fila")])).max(51).optional(),
+  ),
   mei: z.enum(["sim", "nao"]).optional(),
   assumido: z.enum(["sim", "nao"]).optional(),
   uf: z.string().trim().toUpperCase().length(2).optional(),
@@ -674,6 +687,8 @@ export type LeadCadenciaLote = z.infer<typeof leadCadenciaLoteSchema>;
 export const leadRelatorioQuerySchema = z.object({
   de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD"),
   ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD"),
+  /** Vários vendedores (filtro padrão das telas). */
+  vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   origem: leadOrigemSchema.optional(),
 });

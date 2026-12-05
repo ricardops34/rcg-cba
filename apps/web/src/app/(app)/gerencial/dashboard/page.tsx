@@ -16,7 +16,7 @@ import {
 } from "@/components/comercial/dashboard-categoria-detalhe";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { useVendedoresEscopo, vendedorFiltroLabel } from "@/hooks/use-vendedores-escopo";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,6 +47,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { moeda } from "@/lib/formato";
+import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -55,7 +56,6 @@ const MESES = [
 
 const ANO_ATUAL = new Date().getFullYear();
 const ANOS = Array.from({ length: 6 }, (_, i) => ANO_ATUAL - 4 + i);
-const TODOS = "todos";
 
 const inteiro = (v: number) => v.toLocaleString("pt-BR");
 const percento = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
@@ -66,7 +66,7 @@ const dataCurta = (iso: string | null) =>
 interface Filtros {
   mes: number;
   ano: number;
-  vendedorId: string;
+  vendedorIds: string[];
   mostrarValores: boolean;
   mostrarSupervisorGerente: boolean;
 }
@@ -157,7 +157,7 @@ export default function DashboardGerencialPage() {
   const filtrosIniciais: Filtros = {
     mes: hoje.getMonth() + 1,
     ano: hoje.getFullYear(),
-    vendedorId: TODOS,
+    vendedorIds: [],
     mostrarValores: true,
     mostrarSupervisorGerente: false,
   };
@@ -182,13 +182,13 @@ export default function DashboardGerencialPage() {
   const opcoesVendedor = vendedoresEscopoQuery.data?.data ?? [];
 
   const { data, isLoading } = useQuery({
-    queryKey: ["objetivos", "dashboard-gerencial", filtros.mes, filtros.ano, filtros.vendedorId],
+    queryKey: ["objetivos", "dashboard-gerencial", filtros.mes, filtros.ano, filtros.vendedorIds],
     queryFn: () =>
       apiFetch<DashboardGerencial>("/objetivos/dashboard-gerencial", {
         query: {
           mes: filtros.mes,
           ano: filtros.ano,
-          ...(filtros.vendedorId === TODOS ? {} : { vendedorId: filtros.vendedorId }),
+          ...(filtros.vendedorIds.length ? { vendedorIds: filtros.vendedorIds } : {}),
         },
       }),
   });
@@ -214,7 +214,7 @@ export default function DashboardGerencialPage() {
   // Produtos do detalhe. Mesma base do realizado da linha.
   const composicaoVendedor = useComposicao(
     null,
-    { mes: filtros.mes, ano: filtros.ano, vendedorId: detalheVendedorId ?? undefined },
+    { mes: filtros.mes, ano: filtros.ano, vendedorIds: detalheVendedorId ? [detalheVendedorId] : undefined },
     detalheVendedorId !== null,
   );
 
@@ -244,11 +244,13 @@ export default function DashboardGerencialPage() {
   const resumo = data?.resumo;
 
   const nomeVendedorFiltrado =
-    filtros.vendedorId === TODOS
+    filtros.vendedorIds.length === 0
       ? null
-      : (opcoesVendedor.find((v) => v.id === filtros.vendedorId)?.nomeReduzido ?? null);
+      : filtros.vendedorIds.length === 1
+        ? (opcoesVendedor.find((v) => v.id === filtros.vendedorIds[0])?.nomeReduzido ?? null)
+        : `${filtros.vendedorIds.length} vendedores`;
   const quantidadeFiltros = [
-    filtros.vendedorId !== TODOS,
+    filtros.vendedorIds.length > 0,
     !filtros.mostrarValores,
     filtros.mostrarSupervisorGerente,
   ].filter(Boolean).length;
@@ -366,22 +368,11 @@ export default function DashboardGerencialPage() {
 
             <div className="space-y-1.5">
               <p className="text-xs text-muted-foreground">Vendedor</p>
-              <Select
-                value={rascunho.vendedorId}
-                onValueChange={(v) => setRascunho((r) => ({ ...r, vendedorId: v }))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Todos" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TODOS}>Todos</SelectItem>
-                  {opcoesVendedor.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {vendedorFiltroLabel(v)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <VendedoresMultiSelect
+                value={rascunho.vendedorIds}
+                onChange={(ids) => setRascunho((r) => ({ ...r, vendedorIds: ids }))}
+                opcoes={opcoesVendedor}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -889,7 +880,7 @@ export default function DashboardGerencialPage() {
         filtros={{
           mes: filtros.mes,
           ano: filtros.ano,
-          vendedorId: detalheVendedorId ?? undefined,
+          vendedorIds: detalheVendedorId ? [detalheVendedorId] : undefined,
         }}
         recorte={[detalhe.data?.periodo.label, detalhe.data?.nome].filter(Boolean).join(" · ")}
         mostrarValores={mostrarValores}

@@ -23,6 +23,7 @@ import {
   resolverEscopoOrcamentos,
   arvoreDoVendedor,
   type EscopoVendedores,
+  vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
 import {
   autorDoEvento,
@@ -739,8 +740,8 @@ export class OrcamentosService {
         // as ações seguem `buscarParaAcao`, pelo vendedor do orçamento.
         AND: [
           ...(query.clienteId
-            ? escopoDeLeituraDoDocumento(escopo, query.vendedorId)
-            : [combinarFiltroVendedor(escopo, query.vendedorId)]),
+            ? escopoDeLeituraDoDocumento(escopo, vendedoresDoFiltro(query))
+            : [combinarFiltroVendedor(escopo, vendedoresDoFiltro(query))]),
           ...filtrosE,
         ],
         ...(query.validadeInicio || query.validadeFim

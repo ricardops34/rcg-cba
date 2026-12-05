@@ -21,7 +21,11 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import {
+  resolverEscopoVendedores,
+  combinarFiltroVendedor,
+  vendedoresDoFiltro,
+} from '../../common/escopo/escopo-vendedores';
 import {
   GeocodificacaoService,
   NOME_MOTOR,
@@ -249,8 +253,8 @@ export class RotasVisitaService {
         where: {
           empresaId,
           deletedAt: null,
-          ...(escopo ? { vendedorId: { in: escopo } } : {}),
-          ...(q.vendedorId ? { vendedorId: q.vendedorId } : {}),
+          // O pedido nunca alarga o escopo (antes, `vendedorId` o substituía).
+          ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(q)),
           ...(q.de || q.ate
             ? {
                 data: {
