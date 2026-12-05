@@ -972,7 +972,7 @@ export function PosicaoClienteConteudo({
         data-tour="posicao-cliente-detalhe-cabecalho"
       >
         {mostrarVoltar ? (
-          <Button variant="ghost" size="icon" onClick={() => router.push(LIST_ROUTE)}>
+          <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => router.push(LIST_ROUTE)}>
             <ArrowLeft className="size-4" />
           </Button>
         ) : null}

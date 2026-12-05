@@ -44,6 +44,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Rotas de visita: o filtro de vendedor passou a respeitar a equipe de quem consulta.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Geral",
+        texto:
+          "Botões e avisos no mesmo padrão: Cancelar sempre ao lado esquerdo do Salvar, botões só com ícone com nome para leitores de tela, e mensagens de confirmação mais curtas.",
+      },
     ],
   },
   {

@@ -317,7 +317,7 @@ export default function PosicaoClientePage() {
   const menuAcoes = (c: PosicaoClienteListRow) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
+        <Button aria-label="Ações"
           variant="ghost"
           size="icon"
           className="size-8"

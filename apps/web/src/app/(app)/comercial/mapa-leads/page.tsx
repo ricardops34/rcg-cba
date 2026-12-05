@@ -399,7 +399,7 @@ export default function MapaLeadsPage() {
                     <Users className="mr-1 inline size-4" />
                     {numero(selecionados.size)} lead(s) na área
                   </p>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setArea(null)}>
+                  <Button aria-label="Fechar" variant="ghost" size="icon-sm" onClick={() => setArea(null)}>
                     <X className="size-4" />
                   </Button>
                 </div>
@@ -437,7 +437,7 @@ export default function MapaLeadsPage() {
               <CardContent className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium leading-tight">{selecionado.titulo}</p>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setSelecionado(null)}>
+                  <Button aria-label="Fechar" variant="ghost" size="icon-sm" onClick={() => setSelecionado(null)}>
                     <X className="size-4" />
                   </Button>
                 </div>

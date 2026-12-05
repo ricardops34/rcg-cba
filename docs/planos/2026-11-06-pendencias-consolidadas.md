@@ -57,14 +57,14 @@ Etapas 1–2, 4–5, 7–8, 10–14 já feitas. Faltam:
 
 | # | Item | Quem |
 |---|------|------|
-| D1 | Decisão C.1: escrita nas 5 tabelas globais (estados, municípios, países, CEPs, CNAEs) só da plataforma? Conferir antes quais perfis têm `editar`/`excluir` | decisão |
-| D2 | Decisão C.2: regra de desconto vinda do ERP — a tela pode editar? | decisão |
-| D3 | Etapa 26: restringir a escrita das globais (guard, ou migration + catálogo para o seed não devolver) | código (após D1) |
-| D4 | Etapa 27: unicidade — conferir antes de criar, 409 claro, recriar excluído reativa a linha | código |
-| D5 | Etapas 28/29: regra de desconto — bloquear excluir em uso, trava para padrão e código, `chave` na regra criada pela tela | código (após D2) |
-| D6 | Etapa 30: limite próprio de `ceps/consulta` e validade do cache de CEP | código |
-| D7 | Etapa 31: permissão de relatório em categorias, `limpar` nos campos obrigatórios | código |
-| D8 | Etapa 32: testes do módulo | código |
+| D1 | **FEITO 06/11 (6f90aa64):** só a plataforma altera as 5 globais (PlatformAdminGuard); as telas escondem Novo/Editar/Excluir de quem não é da plataforma | decisão |
+| D2 | **FEITO 06/11 (6f90aa64):** regra vinda do ERP (com `chave`) é só leitura na tela; a criada na tela fica sem `chave` de propósito | decisão |
+| D3 | **FEITO 06/11:** ver D1 | código (após D1) |
+| D4 | **FEITO 06/11 (44fe86ab):** unicidade com 409 claro e reativação do excluído | código |
+| D5 | **FEITO 06/11 (44fe86ab, 7d297bbd):** regra em uso não exclui; travas da padrão e do código. A `chave` na regra da tela ficou superada pela D2 | código (após D2) |
+| D6 | **FEITO 06/11 (44fe86ab):** limite de `ceps/consulta` e validade do cache | código |
+| D7 | **FEITO 06/11 (9b80e344, 7d297bbd):** permissão de relatório em categorias, `limpar` nos campos obrigatórios | código |
+| D8 | **FEITO 06/11:** specs em `apps/api/src/modules/cadastros/` | código |
 
 ## E. WhatsApp e equipe
 
@@ -108,6 +108,9 @@ guarda · **P.4** tela de administração e troca de senha.
 5. WhatsApp (E), conferências (G) e Portal (F) conforme prioridade.
 
 ## Andamento
+
+- 2026-12-05 — **Grupo D conferido:** D1–D8 já estavam feitos desde 06/11 (o índice não tinha sido
+  atualizado). Nada pendente em Cadastros.
 
 _(registrar aqui a data e o item ao fechar cada um)_
 

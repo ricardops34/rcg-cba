@@ -98,7 +98,7 @@ export default function CepsPage() {
       cell: (c) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-8" onClick={(ev) => ev.stopPropagation()}>
+            <Button aria-label="Ações" variant="ghost" size="icon" className="size-8" onClick={(ev) => ev.stopPropagation()}>
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>

@@ -777,7 +777,7 @@ function ModuloRow({
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-8">
+                  <Button aria-label="Ações" variant="ghost" size="icon" className="size-8">
                     <MoreHorizontal className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -1018,7 +1018,7 @@ function MenuRow({
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="size-8">
+                  <Button aria-label="Ações" variant="ghost" size="icon" className="size-8">
                     <MoreHorizontal className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -1182,7 +1182,7 @@ function RotinaRow({
           />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-7">
+              <Button aria-label="Ações" variant="ghost" size="icon" className="size-7">
                 <MoreHorizontal className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>

@@ -226,7 +226,7 @@ export default function RegioesVendedoresPage() {
         {modo.tipo === "editar" && (
           <div className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Arraste os pontos para ajustar a área.</span>
-            <Button size="sm" variant="ghost" onClick={() => setModo({ tipo: "normal" })}>
+            <Button size="sm" variant="outline" onClick={() => setModo({ tipo: "normal" })}>
               <X className="size-4" />
               Cancelar
             </Button>

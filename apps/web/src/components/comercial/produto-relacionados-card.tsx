@@ -210,7 +210,7 @@ export function ProdutoRelacionadosCard({
                         </span>
                       )}
                       {permitirEdicao && (
-                        <Button
+                        <Button aria-label="Remover"
                           variant="ghost"
                           size="icon"
                           className="ml-auto"

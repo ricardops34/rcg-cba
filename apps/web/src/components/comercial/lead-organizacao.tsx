@@ -245,15 +245,15 @@ export function GerenciarEtiquetasDialog({
               ))}
             </SelectContent>
           </Select>
+          {editando && (
+            <Button type="button" variant="outline" onClick={limpar}>
+              Cancelar
+            </Button>
+          )}
           <Button type="submit" disabled={!nome.trim() || salvar.isPending}>
             {salvar.isPending && <Loader2 className="size-4 animate-spin" />}
             {editando ? "Salvar" : "Criar"}
           </Button>
-          {editando && (
-            <Button type="button" variant="ghost" onClick={limpar}>
-              Cancelar
-            </Button>
-          )}
         </form>
         <div className="max-h-80 space-y-1 overflow-y-auto">
           {(todas.data ?? []).map((e) => (

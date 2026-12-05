@@ -232,7 +232,7 @@ export default function IntegracaoPage() {
       cell: (c) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
+            <Button aria-label="Ações"
               variant="ghost"
               size="icon"
               className="size-8"
@@ -788,6 +788,7 @@ function NovaChaveDialog({ onClose }: { onClose: () => void }) {
                   type="button"
                   variant="outline"
                   size="icon"
+                  aria-label="Copiar chave"
                   onClick={copiar}
                 >
                   {copiado ? (

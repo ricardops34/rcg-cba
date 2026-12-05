@@ -385,7 +385,13 @@ export function SegundaViaTitulo({
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-8 max-md:size-10" disabled={baixando}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Opções de emissão do boleto"
+                className="size-8 max-md:size-10"
+                disabled={baixando}
+              >
                 {baixando ? <Loader2 className="size-4 animate-spin" /> : <Barcode className="size-4 text-amber-600 dark:text-amber-400" />}
               </Button>
             </DropdownMenuTrigger>

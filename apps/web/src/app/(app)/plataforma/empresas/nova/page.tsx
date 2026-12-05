@@ -228,7 +228,7 @@ export default function NovaEmpresaPage() {
     <PlataformaGuard>
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <Button
+          <Button aria-label="Voltar"
             variant="outline"
             size="icon"
             onClick={() => router.push("/plataforma/empresas")}

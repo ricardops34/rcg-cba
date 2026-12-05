@@ -100,7 +100,7 @@ export default function EmpresasPage() {
       cell: (e) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(ev) => ev.stopPropagation()}>
+            <Button aria-label="Ações" variant="ghost" size="icon" className="h-8 w-8" onClick={(ev) => ev.stopPropagation()}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>

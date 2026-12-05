@@ -537,7 +537,7 @@ export default function HistoricoWhatsappPage() {
               {/* Cabeçalho da conversa selecionada */}
               <div className="flex items-center justify-between border-b px-4 py-3 bg-muted/40">
                 <div className="flex items-center gap-3 min-w-0">
-                  <Button
+                  <Button aria-label="Voltar"
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => setConversaId(null)}

@@ -1422,7 +1422,7 @@ function PainelCliente({
       ),
     onSuccess: (res) => {
       if (res.ok && res.fotoUrl) {
-        toast.success("Foto de perfil atualizada com sucesso!");
+        toast.success("Foto de perfil atualizada.");
         void queryClient.invalidateQueries({
           queryKey: ["whatsapp-conversas"],
         });

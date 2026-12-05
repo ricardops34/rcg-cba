@@ -58,7 +58,7 @@ export function FichasTecnicasDialog({
         body: { fichaId: escolhida },
       }),
     onSuccess: () => {
-      toast.success("Ficha técnica enviada na conversa!");
+      toast.success("Ficha técnica enviada na conversa.");
       setEscolhida(null);
       setBusca("");
       onOpenChange(false);

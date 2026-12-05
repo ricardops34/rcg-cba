@@ -2614,7 +2614,7 @@ export function OrcamentoFormContent({
                                 {moeda(vlrTabela)}
                               </TableCell>
                               <TableCell className="px-1">
-                                <Button
+                                <Button aria-label="Remover"
                                   type="button"
                                   variant="ghost"
                                   size="icon"

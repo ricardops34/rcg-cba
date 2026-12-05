@@ -188,7 +188,7 @@ export function UsuarioForm({ usuario }: { usuario?: Usuario }) {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="icon" onClick={() => router.push(LIST_ROUTE)} className="size-9 shadow-xs">
+        <Button aria-label="Voltar" variant="outline" size="icon" onClick={() => router.push(LIST_ROUTE)} className="size-9 shadow-xs">
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-xl font-bold tracking-tight">{usuario ? usuario.nome : "Novo usuário"}</h1>

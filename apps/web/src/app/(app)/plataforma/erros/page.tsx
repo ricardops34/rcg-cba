@@ -128,7 +128,7 @@ function DetalheGrupo({
   const copiarStack = (stack: string) => {
     navigator.clipboard.writeText(stack);
     setCopiado(true);
-    toast.success("Stack trace copiado!");
+    toast.success("Detalhe técnico copiado.");
     setTimeout(() => setCopiado(false), 2000);
   };
 

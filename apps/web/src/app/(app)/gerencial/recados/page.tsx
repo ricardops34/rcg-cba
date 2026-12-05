@@ -157,7 +157,7 @@ export default function RecadosPage() {
     onSuccess: () => {
       setRecadoParaEditar(null);
       void queryClient.invalidateQueries({ queryKey: ["whatsapp-recados"] });
-      toast.success("Recado agendado atualizado com sucesso!");
+      toast.success("Recado agendado atualizado.");
     },
     onError: (erro) => toast.error(mensagemErro(erro, "Erro ao editar recado")),
   });

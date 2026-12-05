@@ -100,7 +100,7 @@ export function RegraDescontoForm({ regra }: { regra?: RegraDesconto }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => router.push(LIST_ROUTE)}>
+        <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => router.push(LIST_ROUTE)}>
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-xl font-semibold tracking-tight">
@@ -274,7 +274,7 @@ export function RegraDescontoForm({ regra }: { regra?: RegraDesconto }) {
                         />
                       </TableCell>
                       <TableCell className="px-1.5">
-                        <Button
+                        <Button aria-label="Remover"
                           type="button"
                           variant="ghost"
                           size="icon"

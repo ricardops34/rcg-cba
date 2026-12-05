@@ -195,11 +195,11 @@ export default function SmsPage() {
         <div className="space-y-1">
           <FieldLabel>Ano</FieldLabel>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" onClick={() => { setAno((a) => a - 1); setPage(1); }}>
+            <Button aria-label="Anterior" variant="outline" size="icon" onClick={() => { setAno((a) => a - 1); setPage(1); }}>
               <ChevronLeft className="size-4" />
             </Button>
             <span className="w-14 text-center font-medium tabular-nums">{ano}</span>
-            <Button variant="outline" size="icon" onClick={() => { setAno((a) => a + 1); setPage(1); }}>
+            <Button aria-label="Próximo" variant="outline" size="icon" onClick={() => { setAno((a) => a + 1); setPage(1); }}>
               <ChevronRight className="size-4" />
             </Button>
           </div>

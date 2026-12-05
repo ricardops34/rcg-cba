@@ -150,7 +150,7 @@ export function RespostasRapidasDialog({
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={resetarForm}>
+              <Button type="button" variant="outline" size="sm" onClick={resetarForm}>
                 Cancelar
               </Button>
               <Button
@@ -189,7 +189,7 @@ export function RespostasRapidasDialog({
                       <p className="line-clamp-2 text-muted-foreground text-[11px] mt-0.5">{r.conteudo}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button
+                      <Button aria-label="Editar"
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -198,7 +198,7 @@ export function RespostasRapidasDialog({
                       >
                         <Pencil className="size-3" />
                       </Button>
-                      <Button
+                      <Button aria-label="Excluir"
                         type="button"
                         variant="ghost"
                         size="icon"

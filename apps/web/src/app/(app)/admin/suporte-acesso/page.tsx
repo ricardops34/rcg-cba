@@ -44,7 +44,7 @@ export default function SuporteAcessoPage() {
       });
     },
     onSuccess: () => {
-      toast.success("Acesso de suporte liberado com sucesso!");
+      toast.success("Acesso de suporte liberado.");
       setModalOpen(false);
       setMotivo("");
       queryClient.invalidateQueries({ queryKey: ["suporte-acesso-ativo"] });

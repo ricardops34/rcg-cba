@@ -146,7 +146,7 @@ export function ProdutoFichasCard({
                     >
                       <Pencil className="size-4" />
                     </Button>
-                    <Button
+                    <Button aria-label="Excluir"
                       variant="ghost"
                       size="icon"
                       onClick={() => setAExcluir(ficha)}

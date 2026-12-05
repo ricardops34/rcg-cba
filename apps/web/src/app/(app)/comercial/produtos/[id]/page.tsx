@@ -47,7 +47,7 @@ export default function ProdutoDetalhePage() {
   return (
     <div data-tour="rotina" className="space-y-4">
       <div className="flex items-start gap-3">
-        <Button
+        <Button aria-label="Voltar"
           variant="ghost"
           size="icon"
           onClick={() => router.push(LIST_ROUTE)}

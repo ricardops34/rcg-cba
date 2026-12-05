@@ -377,7 +377,7 @@ export default function ProdutosCamposPage() {
 
                       <div className="flex items-center gap-1 ml-auto">
                         {podeEditar && (
-                          <Button
+                          <Button aria-label="Editar"
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-muted-foreground hover:text-foreground"
@@ -387,7 +387,7 @@ export default function ProdutosCamposPage() {
                           </Button>
                         )}
                         {podeExcluir && (
-                          <Button
+                          <Button aria-label="Excluir"
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"

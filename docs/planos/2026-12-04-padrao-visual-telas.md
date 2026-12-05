@@ -107,6 +107,19 @@ escolhidos); visões salvas antigas (`vendedor`) continuam abrindo.
 Corrigido junto: nas rotas de visita, o `vendedorId` pedido substituía o
 escopo (dava para ver rota de vendedor de fora da equipe).
 
+## Etapa 6 — formulários e botões (2026-12-05)
+
+- Rodapés Cancelar/Salvar: 39 pares conferidos; 3 corrigidos (Cancelar
+  `outline` e à esquerda) — desenho de região, etiquetas de lead, respostas
+  rápidas.
+- Botão só com ícone: 74 ganharam `aria-label` (Ações, Voltar, Excluir/
+  Remover, Editar, Fechar, Anterior/Próximo, Copiar…); os de dentro de
+  `Tooltip` ou com `sr-only` já estavam certos.
+- Avisos (`toast`): 6 sem exclamação nem "com sucesso".
+
+Fica fora: cores fixas do Tailwind (~86 arquivos, muitas são cor de status ou
+de gráfico) — pedir antes de mexer, porque muda a aparência.
+
 ## Falta
 
 - Conferência visual: listagens migradas (desktop e celular), diálogo de

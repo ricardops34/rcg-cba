@@ -149,7 +149,7 @@ export function Composer({
       }),
     onSuccess: (data) => {
       setTexto(data.sugestao);
-      toast.success("Sugestão de resposta gerada com sucesso pela IA!");
+      toast.success("Sugestão de resposta pronta.");
     },
     onError: (err) =>
       toast.error(err instanceof ApiError ? err.message : "Falha ao gerar sugestão com IA"),
