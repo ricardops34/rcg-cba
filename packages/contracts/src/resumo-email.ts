@@ -55,6 +55,42 @@ export const RESUMO_PUBLICO_LABEL: Record<ResumoPublico, string> = {
   diretoria: "Diretoria",
 };
 
+/**
+ * Os e-mails automáticos desta tela (04/12/2026): o resumo comercial, a
+ * felicitação de aniversário (vendedor, supervisor e gerente) e o
+ * acompanhamento das metas (meio do mês e últimos dias úteis).
+ */
+export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas"] as const;
+export type ResumoEmailTipo = (typeof RESUMO_EMAIL_TIPOS)[number];
+export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
+  resumo: "Resumo comercial",
+  aniversario: "Aniversário",
+  metas: "Acompanhamento de metas",
+};
+
+const horaSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
+
+/** Felicitação de aniversário: na manhã do dia, a quem tem a data no cadastro de Vendedores. */
+export const aniversarioEmailSchema = z.object({
+  ativo: z.boolean(),
+  hora: horaSchema,
+  /** Texto do cartão; vazio usa o padrão. */
+  mensagem: z.string().max(1000),
+});
+export type AniversarioEmailConfig = z.infer<typeof aniversarioEmailSchema>;
+
+/**
+ * Acompanhamento das metas: no dia `diaMeio` (ou no dia útil seguinte) e em
+ * cada um dos `diasFinais` últimos dias úteis do mês, na `hora`.
+ */
+export const metasEmailSchema = z.object({
+  ativo: z.boolean(),
+  hora: horaSchema,
+  diaMeio: z.number().int().min(1).max(28),
+  diasFinais: z.number().int().min(1).max(10),
+});
+export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
+
 const envioSchema = z.object({
   periodicidade: resumoPeriodicidadeSchema,
   /** Semanal: 1 = segunda … 7 = domingo. Mensal: dia do mês (1 a 28). Diária: ignorado. */
@@ -76,9 +112,11 @@ export const resumoEmailConfigSchema = z
     vendedor: envioSchema,
     /** Supervisor, gerente e diretoria: a equipe. */
     equipe: envioSchema,
-    hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM"),
+    hora: horaSchema,
     soDiasUteis: z.boolean(),
     coberturaDias: z.number().int().min(7).max(365),
+    aniversario: aniversarioEmailSchema,
+    metas: metasEmailSchema,
   })
   .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 7, {
     message: "Dia da semana de 1 a 7",
@@ -101,13 +139,16 @@ export interface ResumoEmailEstado {
     nome: string;
     email: string | null;
   }[];
-  /** Próximos envios previstos, por público ("vendedor" e "equipe"). */
-  proximos: { vendedor: string | null; equipe: string | null };
+  /** Próximos envios previstos: o resumo, por público, e o das metas. */
+  proximos: { vendedor: string | null; equipe: string | null; metas: string | null };
+  /** Próximos aniversários de quem recebe (vendedor, supervisor e gerente); `dia` = "DD/MM". */
+  aniversariantes: { usuarioId: string; nome: string; dia: string }[];
 }
 
 export const resumoEmailPreviaQuerySchema = z.object({
   usuarioId: z.string().uuid(),
   publico: z.enum(RESUMO_PUBLICOS),
+  tipo: z.enum(RESUMO_EMAIL_TIPOS).default("resumo"),
 });
 export type ResumoEmailPreviaQuery = z.infer<typeof resumoEmailPreviaQuerySchema>;
 
@@ -120,11 +161,13 @@ export interface ResumoEmailPrevia {
 export const resumoEmailTesteSchema = z.object({
   usuarioId: z.string().uuid(),
   publico: z.enum(RESUMO_PUBLICOS),
+  tipo: z.enum(RESUMO_EMAIL_TIPOS).default("resumo"),
 });
 export type ResumoEmailTeste = z.infer<typeof resumoEmailTesteSchema>;
 
 export interface ResumoEmailEnvio {
   id: string;
+  tipo: ResumoEmailTipo;
   usuarioNome: string | null;
   publico: ResumoPublico;
   periodo: string;

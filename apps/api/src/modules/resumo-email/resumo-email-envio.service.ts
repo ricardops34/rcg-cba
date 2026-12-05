@@ -12,18 +12,22 @@ import type {
   ResumoEmailEnvio,
   ResumoEmailEstado,
   ResumoEmailPrevia,
+  ResumoEmailTipo,
   ResumoPublico,
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
-import { MailService } from '../../common/mail/mail.service';
+import { MailService, type AnexoEmail } from '../../common/mail/mail.service';
 import { smtpDaEmpresa } from '../../common/mail/smtp-da-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
   ResumoEmailConfigService,
+  diaLocal,
+  ehAniversario,
   type Destinatario,
 } from './resumo-email-config.service';
+import { momentoLocal } from '../../common/horario/horario-trabalho';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -33,6 +37,43 @@ const INTERVALO_MS = 15 * 60_000;
 /** Envio do público: vendedor usa a configuração de vendedor; o resto, a de equipe. */
 const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
   p === 'vendedor' ? c.vendedor : c.equipe;
+
+/** Aniversário e metas: vendedor, supervisor e gerente (decisão de 04/12/2026). */
+const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
+
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, o resto resumo. */
+export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
+  if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
+    return 'aniversario';
+  if (periodo.startsWith('MT') || periodo.startsWith('teste:metas:'))
+    return 'metas';
+  return 'resumo';
+}
+
+/** Os próximos aniversários de quem recebe (até 10, a partir de hoje). */
+export function proximosAniversarios(
+  destinatarios: Destinatario[],
+  agora: Date,
+) {
+  const hoje = diaLocal(agora).slice(5, 10);
+  const vistos = new Set<string>();
+  return destinatarios
+    .filter((d) => d.aniversario && PUBLICOS_NOVOS.includes(d.publico))
+    .filter((d) => !vistos.has(d.usuarioId) && !!vistos.add(d.usuarioId))
+    .map((d) => {
+      const mmdd = d.aniversario!;
+      return {
+        usuarioId: d.usuarioId,
+        nome: d.nome,
+        dia: `${mmdd.slice(3, 5)}/${mmdd.slice(0, 2)}`,
+        // Ainda este ano (0) ou no próximo (1), para ordenar a partir de hoje.
+        ordem: `${mmdd >= hoje ? 0 : 1}${mmdd}`,
+      };
+    })
+    .sort((a, b) => a.ordem.localeCompare(b.ordem))
+    .slice(0, 10)
+    .map((a) => ({ usuarioId: a.usuarioId, nome: a.nome, dia: a.dia }));
+}
 
 /**
  * Envio automático do resumo por e-mail
@@ -93,7 +134,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
   private async varrerEmpresa(empresaId: string, agora: Date) {
     const cfg = await this.config.ler(empresaId);
-    if (!cfg.ativo) return;
+    // Cada e-mail liga e desliga sozinho (04/12/2026).
+    if (!cfg.ativo && !cfg.aniversario.ativo && !cfg.metas.ativo) return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
     if (!(await this.podeEnviar(empresaId, smtp))) return;
 
@@ -106,20 +148,79 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     );
     const diaUtil = (d: string) => util.util(d);
 
-    for (const dest of destinatarios) {
-      if (!cfg.publicos[dest.publico]) continue;
-      const envio = envioDo(cfg, dest.publico);
-      if (!envio.itens.length) continue;
-      const periodo = this.config.periodoDevido(
-        envio,
-        cfg.hora,
-        agora,
-        diaUtil,
-        cfg.soDiasUteis,
+    if (cfg.ativo)
+      for (const dest of destinatarios) {
+        if (!cfg.publicos[dest.publico]) continue;
+        const envio = envioDo(cfg, dest.publico);
+        if (!envio.itens.length) continue;
+        const periodo = this.config.periodoDevido(
+          envio,
+          cfg.hora,
+          agora,
+          diaUtil,
+          cfg.soDiasUteis,
+        );
+        if (!periodo) continue;
+        await this.enviar(empresaId, dest, periodo, false, smtp, () =>
+          this.conteudo(empresaId, dest, cfg, 'resumo', agora),
+        );
+      }
+
+    // Aniversário: na manhã do dia, uma vez por ano (`A2026`).
+    const hoje = diaLocal(agora);
+    if (
+      cfg.aniversario.ativo &&
+      momentoLocal(agora).hora >= cfg.aniversario.hora
+    )
+      for (const dest of destinatarios) {
+        if (!PUBLICOS_NOVOS.includes(dest.publico)) continue;
+        if (!ehAniversario(dest.aniversario, hoje)) continue;
+        await this.enviar(
+          empresaId,
+          dest,
+          `A${hoje.slice(0, 4)}`,
+          false,
+          smtp,
+          () => this.conteudo(empresaId, dest, cfg, 'aniversario', agora),
+        );
+      }
+
+    // Metas: dia do meio e últimos dias úteis (`MT2026-12-15`).
+    const periodoMetas = cfg.metas.ativo
+      ? this.config.metasDevido(cfg.metas, agora, diaUtil)
+      : null;
+    if (periodoMetas)
+      for (const dest of destinatarios) {
+        if (!PUBLICOS_NOVOS.includes(dest.publico)) continue;
+        await this.enviar(empresaId, dest, periodoMetas, false, smtp, () =>
+          this.conteudo(empresaId, dest, cfg, 'metas', agora),
+        );
+      }
+  }
+
+  /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
+  private conteudo(
+    empresaId: string,
+    dest: Destinatario,
+    cfg: ResumoEmailConfig,
+    tipo: ResumoEmailTipo,
+    agora: Date,
+  ) {
+    if (tipo === 'aniversario')
+      return this.montagem.montarAniversario(
+        empresaId,
+        dest,
+        cfg.aniversario.mensagem,
       );
-      if (!periodo) continue;
-      await this.enviar(empresaId, dest, cfg, periodo, false, agora, smtp);
-    }
+    if (tipo === 'metas')
+      return this.montagem.montarMetas(empresaId, dest, agora);
+    return this.montagem.montar(
+      empresaId,
+      dest,
+      envioDo(cfg, dest.publico),
+      cfg.coberturaDias,
+      agora,
+    );
   }
 
   /**
@@ -130,11 +231,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   private async enviar(
     empresaId: string,
     dest: Destinatario,
-    cfg: ResumoEmailConfig,
     periodo: string,
     teste: boolean,
-    agora: Date,
     smtp: Awaited<ReturnType<typeof smtpDaEmpresa>>,
+    gerar: () => Promise<{
+      assunto: string;
+      html: string;
+      anexos: AnexoEmail[];
+    }>,
     paraOutro?: string,
   ) {
     const destino = paraOutro ?? dest.email;
@@ -173,14 +277,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         }),
       );
     try {
-      const envio = envioDo(cfg, dest.publico);
-      const { assunto, html, anexos } = await this.montagem.montar(
-        empresaId,
-        dest,
-        envio,
-        cfg.coberturaDias,
-        agora,
-      );
+      const { assunto, html, anexos } = await gerar();
       const saiu = await this.mail.send(
         destino,
         teste ? `[Teste] ${assunto}` : assunto,
@@ -251,7 +348,11 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           diaUtil,
           config.soDiasUteis,
         ),
+        metas: config.metas.ativo
+          ? this.config.proximoMetas(config.metas, agora, diaUtil)
+          : null,
       },
+      aniversariantes: proximosAniversarios(destinatarios, agora),
     };
   }
 
@@ -277,14 +378,16 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     empresaId: string,
     usuarioId: string,
     publico: ResumoPublico,
+    tipo: ResumoEmailTipo = 'resumo',
   ): Promise<ResumoEmailPrevia> {
     const cfg = await this.config.ler(empresaId);
     const dest = await this.destinatario(empresaId, usuarioId, publico);
-    const { assunto, html, anexos } = await this.montagem.montar(
+    const { assunto, html, anexos } = await this.conteudo(
       empresaId,
       dest,
-      envioDo(cfg, publico),
-      cfg.coberturaDias,
+      cfg,
+      tipo,
+      new Date(),
     );
     // Na tela, a imagem embutida do e-mail (cid:) não abre: vira data URI.
     let previa = html;
@@ -303,6 +406,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     user: AuthenticatedUser,
     usuarioId: string,
     publico: ResumoPublico,
+    tipo: ResumoEmailTipo = 'resumo',
   ) {
     const cfg = await this.config.ler(empresaId);
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
@@ -317,14 +421,17 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     });
     if (!eu?.email)
       throw new BadRequestException('Seu usuário não tem e-mail.');
+    const agora = new Date();
     const r = await this.enviar(
       empresaId,
       dest,
-      cfg,
-      `teste:${new Date().toISOString()}`,
+      // O resumo mantém a chave antiga; os outros levam o tipo (histórico).
+      tipo === 'resumo'
+        ? `teste:${agora.toISOString()}`
+        : `teste:${tipo}:${agora.toISOString()}`,
       true,
-      new Date(),
       smtp,
+      () => this.conteudo(empresaId, dest, cfg, tipo, agora),
       eu.email,
     );
     if (r?.status === 'erro')
@@ -346,6 +453,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
       return linhas.map((l) => ({
         id: l.id,
+        tipo: tipoDoPeriodo(l.periodo),
         usuarioNome: nome.get(l.usuarioId) ?? null,
         publico: l.publico as ResumoPublico,
         periodo: l.periodo,

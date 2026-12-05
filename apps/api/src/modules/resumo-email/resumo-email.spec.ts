@@ -1,4 +1,13 @@
-import { ResumoEmailConfigService } from './resumo-email-config.service';
+import {
+  ResumoEmailConfigService,
+  diasDasMetas,
+  diasUteisRestantes,
+  ehAniversario,
+} from './resumo-email-config.service';
+import {
+  proximosAniversarios,
+  tipoDoPeriodo,
+} from './resumo-email-envio.service';
 import { sinalDoCliente, type HistoricoCliente } from './resumo-email-carteira';
 import { writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -273,6 +282,9 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
         findFirst: () => ok({ id: 'v1' }),
       },
       parametroEmpresa: { findFirst: () => ok(null) },
+      feriado: {
+        findMany: () => ok([{ data: new Date('2026-12-25T00:00:00Z') }]),
+      },
       lead: { count: () => ok(2) },
       atividade: { count: () => ok(4) },
       $queryRaw: (sql: { strings?: string[] } | string[]) => {
@@ -286,6 +298,7 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
             {
               clienteId: 'c1',
               vendedorId: 'v1',
+              aniversario: null,
               compras: 6,
               meses: 6,
               valor: 6000,
@@ -296,6 +309,7 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
             {
               clienteId: 'c2',
               vendedorId: 'v1',
+              aniversario: null,
               compras: 6,
               meses: 6,
               valor: 12000,
@@ -324,6 +338,25 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
       },
     };
     const objetivos = {
+      dashboardGerencial: () =>
+        ok({
+          resumo: { realizado: 50000, objetivo: 100000, percRealizado: 50 },
+          linhas: [
+            {
+              nome: 'RUBENS',
+              objetivo: 60000,
+              realizado: 20000,
+              percRealizado: 33.3,
+            },
+            {
+              nome: 'ANA',
+              objetivo: 40000,
+              realizado: 30000,
+              percRealizado: 75,
+            },
+            { nome: 'PARADO', objetivo: 0, realizado: 0, percRealizado: 0 },
+          ],
+        }),
       dashboard: () =>
         ok({
           objetivoValor: 63525,
@@ -387,6 +420,7 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
         nome: 'JOAO GABRIEL NISHIDA',
         email: 'j@x.com',
         vendedorId: 'v1',
+        aniversario: null,
       },
       { periodicidade: 'semanal', itens: todos },
       30,
@@ -418,6 +452,53 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).not.toContain('Não foi possível calcular');
   });
 
+  it('aniversário: felicita pelo primeiro nome, com a mensagem da empresa', async () => {
+    const dest = {
+      publico: 'gerente' as const,
+      usuarioId: 'u3',
+      nome: 'MARIA SOUZA',
+      email: 'm@x.com',
+      vendedorId: 'v3',
+      aniversario: '12-04',
+    };
+    const padrao = await servico().montarAniversario('emp', dest, '');
+    expect(padrao.assunto).toBe('Feliz aniversário, Maria!');
+    expect(padrao.html).toContain('equipe da RCG');
+    const propria = await servico().montarAniversario(
+      'emp',
+      dest,
+      'Parabéns, {nome}!\n\nUm abraço <da diretoria>.',
+    );
+    expect(propria.html).toContain('Parabéns, Maria!');
+    expect(propria.html).toContain('&lt;da diretoria&gt;');
+    expect(propria.html).not.toMatch(/<a\b/i);
+  });
+
+  it('metas da equipe: total, quanto falta por dia útil e a linha de cada vendedor', async () => {
+    const r = await servico().montarMetas(
+      'emp',
+      {
+        publico: 'supervisor',
+        usuarioId: 'u2',
+        nome: 'GABRIEL',
+        email: 'g@x.com',
+        vendedorId: 'v9',
+        aniversario: null,
+      },
+      // 28/12/2026, 08:10 local: restam 28, 29, 30 e 31 (4 dias úteis).
+      new Date('2026-12-28T12:10:00Z'),
+    );
+    expect(r.assunto).toBe('Metas da equipe — 50% em dezembro de 2026');
+    expect(r.html).toContain('R$ 50 mil de R$ 100 mil');
+    // Faltam R$ 50 mil em 4 dias úteis.
+    expect(r.html).toContain('R$ 12,5 mil por dia útil');
+    expect(r.html).toContain('RUBENS');
+    expect(r.html).toContain('ANA');
+    // Sem meta e sem venda no mês: fora da tabela.
+    expect(r.html).not.toContain('PARADO');
+    expect(r.html).not.toMatch(/<a\b/i);
+  });
+
   it('não leva link nenhum nem dado pessoal de cliente', async () => {
     const r = await servico().montar(
       'emp',
@@ -427,6 +508,7 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
         nome: 'GABRIEL',
         email: 'g@x.com',
         vendedorId: 'v9',
+        aniversario: null,
       },
       { periodicidade: 'semanal', itens: todos },
       30,
@@ -439,5 +521,99 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).not.toContain('MARIA DA SILVA');
     expect(r.html).toContain('Projeção do mês');
     expect(r.html).toContain('Gerencial &gt; Dashboard Gerencial');
+  });
+});
+
+describe('Aniversário e metas — quando envia', () => {
+  const svc = new ResumoEmailConfigService({} as never, {} as never);
+  const metas = { ativo: true, hora: '08:00', diaMeio: 15, diasFinais: 5 };
+
+  it('metas em dezembro/2026: dia 15 e os 5 últimos dias úteis (Natal fora)', () => {
+    expect([...diasDasMetas('2026-12-01', 15, 5, util)].sort()).toEqual([
+      '2026-12-15',
+      '2026-12-24',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+    ]);
+  });
+
+  it('dia do meio em fim de semana vai para o dia útil seguinte', () => {
+    // 15/11/2026 é domingo.
+    expect(diasDasMetas('2026-11-01', 15, 5, util).has('2026-11-16')).toBe(
+      true,
+    );
+    expect(diasDasMetas('2026-11-01', 15, 5, util).has('2026-11-15')).toBe(
+      false,
+    );
+  });
+
+  it('metas só a partir da hora, com a chave do dia', () => {
+    // 15/12/2026 07:30 e 08:10 em Campo Grande (UTC-4).
+    expect(
+      svc.metasDevido(metas, new Date('2026-12-15T11:30:00Z'), util),
+    ).toBeNull();
+    expect(svc.metasDevido(metas, new Date('2026-12-15T12:10:00Z'), util)).toBe(
+      'MT2026-12-15',
+    );
+    expect(
+      svc.metasDevido(metas, new Date('2026-12-16T12:10:00Z'), util),
+    ).toBeNull();
+    expect(
+      svc.proximoMetas(metas, new Date('2026-12-16T12:10:00Z'), util),
+    ).toBe('2026-12-24T12:00:00.000Z');
+  });
+
+  it('dias úteis que restam contam o dia de hoje', () => {
+    expect(diasUteisRestantes('2026-12-28', util)).toBe(4);
+    expect(diasUteisRestantes('2026-12-31', util)).toBe(1);
+  });
+
+  it('aniversário no dia; 29/02 lembrado em 28/02 fora do ano bissexto', () => {
+    expect(ehAniversario('12-04', '2026-12-04')).toBe(true);
+    expect(ehAniversario('12-05', '2026-12-04')).toBe(false);
+    expect(ehAniversario(null, '2026-12-04')).toBe(false);
+    expect(ehAniversario('02-29', '2027-02-28')).toBe(true);
+    expect(ehAniversario('02-29', '2028-02-28')).toBe(false);
+    expect(ehAniversario('02-29', '2028-02-29')).toBe(true);
+  });
+
+  it('histórico: o tipo sai da chave do período', () => {
+    expect(tipoDoPeriodo('A2026')).toBe('aniversario');
+    expect(tipoDoPeriodo('teste:aniversario:2026-12-04T10:00:00Z')).toBe(
+      'aniversario',
+    );
+    expect(tipoDoPeriodo('MT2026-12-15')).toBe('metas');
+    expect(tipoDoPeriodo('M2026-12')).toBe('resumo');
+    expect(tipoDoPeriodo('S2026-12-03')).toBe('resumo');
+    expect(tipoDoPeriodo('teste:2026-12-04T10:00:00Z')).toBe('resumo');
+  });
+
+  it('próximos aniversários a partir de hoje, sem a diretoria', () => {
+    const d = (
+      usuarioId: string,
+      aniversario: string | null,
+      publico: 'vendedor' | 'diretoria' = 'vendedor',
+    ) => ({
+      publico,
+      usuarioId,
+      nome: usuarioId,
+      email: null,
+      vendedorId: null,
+      aniversario,
+    });
+    const r = proximosAniversarios(
+      [
+        d('jan', '01-10'),
+        d('dez', '12-20'),
+        d('hoje', '12-04'),
+        d('dir', '12-05', 'diretoria'),
+        d('sem', null),
+      ],
+      new Date('2026-12-04T15:00:00Z'),
+    );
+    expect(r.map((x) => x.usuarioId)).toEqual(['hoje', 'dez', 'jan']);
+    expect(r[0].dia).toBe('04/12');
   });
 });

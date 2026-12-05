@@ -6,6 +6,7 @@ import {
   type ResumoPublico,
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
 import { resolverEscopoDoUsuario } from '../../common/escopo/escopo-vendedores';
 import {
   buscarEmpresaDoEmail,
@@ -19,6 +20,8 @@ import { ParametrosService } from '../parametros/parametros.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import {
   diaLocal,
+  diasDoMes,
+  diasUteisRestantes,
   offsetLocal,
   type Destinatario,
 } from './resumo-email-config.service';
@@ -32,6 +35,7 @@ import {
   COR,
   SELO_PENDENCIA,
   cartoes,
+  chip,
   esc,
   graficoColunas,
   primeiroNome,
@@ -352,13 +356,6 @@ export class ResumoEmailMontagemService {
       }
     }
 
-    // ------------------------------------------------------------ layout
-    const empresa = await buscarEmpresaDoEmail(this.prisma, empresaId);
-    const logo = await carregarLogoEmail(empresa.logoUrl);
-    const corCabecalho = await this.parametros.obterTexto(
-      empresaId,
-      'EMAIL_COR_CABECALHO',
-    );
     const titulo = tituloDoPublico(dest.publico);
     const corpo = `
       <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Olá, ${esc(primeiroNome(dest.nome))}!</div>
@@ -370,17 +367,39 @@ export class ResumoEmailMontagemService {
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
         Resumo automático. O detalhe de cada número está no sistema, no caminho indicado em cada quadro.
       </div>`;
-    const comLinks = layoutEmail(empresa, corpo, {
-      corCabecalho: corCabecalho || empresa.bannerCor || '#0f172a',
-      badgeTitulo: NOME_PERIODICIDADE[envio.periodicidade],
-      temLogo: !!logo,
-    });
-    // Nenhum link no e-mail (decisão do usuário, 03/12/2026) — nem o do rodapé
-    // padrão da plataforma: fica o texto, sai o <a>.
-    const html = comLinks.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1');
     return {
       assunto: `${titulo.assunto} — ${periodo.rotulo}`,
-      html,
+      ...(await this.envelope(
+        empresaId,
+        corpo,
+        NOME_PERIODICIDADE[envio.periodicidade],
+      )),
+    };
+  }
+
+  /**
+   * Cabeçalho e rodapé da empresa em volta do corpo, com o logo embutido.
+   * Nenhum link no e-mail (decisão do usuário, 03/12/2026) — nem o do rodapé
+   * padrão da plataforma: fica o texto, sai o <a>.
+   */
+  private async envelope(
+    empresaId: string,
+    corpo: string,
+    badge: string,
+  ): Promise<{ html: string; anexos: AnexoEmail[] }> {
+    const empresa = await buscarEmpresaDoEmail(this.prisma, empresaId);
+    const logo = await carregarLogoEmail(empresa.logoUrl);
+    const corCabecalho = await this.parametros.obterTexto(
+      empresaId,
+      'EMAIL_COR_CABECALHO',
+    );
+    const comLinks = layoutEmail(empresa, corpo, {
+      corCabecalho: corCabecalho || empresa.bannerCor || '#0f172a',
+      badgeTitulo: badge,
+      temLogo: !!logo,
+    });
+    return {
+      html: comLinks.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1'),
       anexos: logo
         ? [
             {
@@ -391,6 +410,160 @@ export class ResumoEmailMontagemService {
             },
           ]
         : [],
+    };
+  }
+
+  /**
+   * Felicitação de aniversário (04/12/2026): vendedor, supervisor e gerente,
+   * pela data do cadastro de Vendedores. `{nome}` na mensagem vira o primeiro
+   * nome; vazia, vai a mensagem padrão.
+   */
+  async montarAniversario(
+    empresaId: string,
+    dest: Destinatario,
+    mensagem: string,
+  ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
+    const empresa = await buscarEmpresaDoEmail(this.prisma, empresaId);
+    const nome = primeiroNome(dest.nome);
+    const texto = (
+      mensagem.trim() ||
+      `Hoje o dia é seu! Toda a equipe da ${empresa.nomeFantasia} deseja a você um aniversário cheio de alegria, saúde e conquistas.\n\nObrigado por fazer parte do nosso time. Parabéns!`
+    ).replaceAll('{nome}', nome);
+    const paragrafos = texto
+      .split(/\n{2,}/)
+      .map(
+        (p) =>
+          `<p style="font-size:15px;color:${COR.texto};line-height:1.6;margin:12px 0 0">${esc(p).replace(/\n/g, '<br>')}</p>`,
+      )
+      .join('');
+    const corpo = `
+      <div style="text-align:center;padding:8px 0 4px">
+        <div style="font-size:48px;line-height:1">🎉</div>
+        <div style="font-size:26px;font-weight:800;color:${COR.texto};line-height:1.3;margin-top:8px">Feliz aniversário, ${esc(nome)}!</div>
+      </div>
+      <div style="max-width:480px;margin:0 auto;text-align:center">${paragrafos}</div>`;
+    return {
+      assunto: `Feliz aniversário, ${nome}!`,
+      ...(await this.envelope(empresaId, corpo, 'Feliz aniversário')),
+    };
+  }
+
+  /**
+   * Acompanhamento das metas (04/12/2026): no meio do mês e nos últimos dias
+   * úteis. O vendedor vê a meta dele; supervisor e gerente, a equipe — o total
+   * e a linha de cada vendedor. Só números internos, nenhum dado de cliente.
+   */
+  async montarMetas(
+    empresaId: string,
+    dest: Destinatario,
+    agora = new Date(),
+  ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
+    const hoje = diaLocal(agora);
+    const [ano, mes] = hoje.split('-').map(Number);
+    const equipe = dest.publico !== 'vendedor';
+    const user = {
+      id: dest.usuarioId,
+      nome: dest.nome,
+      isAdmin: dest.publico === 'diretoria',
+      permissoes: [],
+    } as unknown as AuthenticatedUser;
+    const util = await this.prisma.withTenant(empresaId, (tx) =>
+      carregarCalendarioUtil(tx, empresaId),
+    );
+    const diaUtil = (d: string) => util.util(d);
+    const restam = diasUteisRestantes(hoje, diaUtil);
+    const uteisMes = diasDoMes(hoje).filter(diaUtil);
+    const passados = uteisMes.filter((d) => d < hoje).length;
+    // Ritmo esperado: a fração dos dias úteis do mês que já passou.
+    const ritmo = uteisMes.length
+      ? Math.round((passados / uteisMes.length) * 1000) / 10
+      : 0;
+
+    const d = await comRepeticao(() =>
+      this.objetivos.dashboardGerencial(empresaId, user, {
+        mes,
+        ano,
+        ...(equipe || !dest.vendedorId ? {} : { vendedorId: dest.vendedorId }),
+      }),
+    );
+    const { realizado, objetivo } = d.resumo;
+    const temMeta = objetivo > 0;
+    const perc = temMeta ? Math.round((realizado / objetivo) * 1000) / 10 : 0;
+    const falta = Math.max(0, objetivo - realizado);
+    const porDia = restam > 0 ? falta / restam : falta;
+    const tom = tomMeta(perc, ritmo, temMeta);
+    const nomeMes = new Date(Date.UTC(ano, mes - 1, 15)).toLocaleDateString(
+      'pt-BR',
+      { month: 'long', year: 'numeric', timeZone: 'UTC' },
+    );
+
+    const lista: Cartao[] = [
+      {
+        rotulo: equipe ? 'Meta da equipe' : 'Sua meta',
+        valor: temMeta ? pctTxt(perc) : '—',
+        tom,
+        progresso: temMeta ? perc : undefined,
+        detalhe: temMeta
+          ? `${moedaCurta(realizado)} de ${moedaCurta(objetivo)} · esperado ${num(ritmo)}%`
+          : 'sem meta cadastrada no mês',
+      },
+      {
+        rotulo: 'Falta vender',
+        valor: temMeta ? (falta > 0 ? moedaCurta(falta) : 'Meta batida') : '—',
+        tom: !temMeta ? 'neutro' : falta > 0 ? tom : 'bom',
+        selo: temMeta && falta <= 0 ? 'Parabéns' : undefined,
+        detalhe:
+          temMeta && falta > 0
+            ? restam > 0
+              ? `${moedaCurta(porDia)} por dia útil · ${restam} ${restam === 1 ? 'dia útil' : 'dias úteis'} até o fim do mês`
+              : 'último dia do mês'
+            : undefined,
+      },
+    ];
+
+    // A equipe: só quem tem meta ou venda no mês, do mais atrasado ao mais adiantado.
+    const linhas = equipe
+      ? d.linhas
+          .filter((l) => l.objetivo > 0 || l.realizado > 0)
+          .sort((a, b) => a.percRealizado - b.percRealizado)
+      : [];
+    const tabela = linhas.length
+      ? `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px">
+          <tr><td colspan="4" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">Por vendedor</td></tr>
+          <tr style="color:${COR.suave}">
+            <td style="padding:4px 14px">Vendedor</td>
+            <td align="right" style="padding:4px 8px">Meta</td>
+            <td align="right" style="padding:4px 8px">Realizado</td>
+            <td align="right" style="padding:4px 14px">%</td>
+          </tr>
+          ${linhas
+            .map((l) => {
+              const t = tomMeta(l.percRealizado, ritmo, l.objetivo > 0);
+              return `<tr style="border-top:1px solid ${COR.borda}">
+                <td style="padding:6px 14px;color:${COR.texto};border-top:1px solid ${COR.borda}">${esc(l.nome)}</td>
+                <td align="right" style="padding:6px 8px;white-space:nowrap;border-top:1px solid ${COR.borda}">${l.objetivo > 0 ? esc(moedaCurta(l.objetivo)) : '—'}</td>
+                <td align="right" style="padding:6px 8px;white-space:nowrap;border-top:1px solid ${COR.borda}">${esc(moedaCurta(l.realizado))}</td>
+                <td align="right" style="padding:6px 14px;white-space:nowrap;border-top:1px solid ${COR.borda}">${l.objetivo > 0 ? chip(t, pctTxt(Math.round(l.percRealizado * 10) / 10)) : '—'}</td>
+              </tr>`;
+            })
+            .join('')}
+        </table>`
+      : '';
+
+    const corpo = `
+      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Olá, ${esc(primeiroNome(dest.nome))}!</div>
+      <div style="font-size:14px;color:${COR.suave};margin-top:4px">
+        ${equipe ? 'Metas da sua equipe' : 'Sua meta'} · <strong style="color:${COR.texto}">${esc(nomeMes)}</strong>
+      </div>
+      ${cartoes(lista)}
+      ${tabela}
+      <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
+        Acompanhamento automático das metas. O detalhe está no sistema, em
+        <strong style="color:${COR.texto}">${equipe ? 'Gerencial > Dashboard Gerencial' : 'Comercial > Dashboard'}</strong>.
+      </div>`;
+    return {
+      assunto: `${equipe ? 'Metas da equipe' : 'Sua meta'} — ${temMeta ? `${pctTxt(perc)} em ` : ''}${nomeMes}`,
+      ...(await this.envelope(empresaId, corpo, 'Acompanhamento de metas')),
     };
   }
 

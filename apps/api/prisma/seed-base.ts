@@ -163,7 +163,8 @@ const PARAMETROS_PADRAO = [
     parametro: 'RESUMO_VENDEDOR_ITENS',
     tipo: 'texto' as const,
     tamanho: 200,
-    conteudo: 'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,agenda',
+    conteudo:
+      'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,agenda',
     descricao:
       'Resumo por e-mail do vendedor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
@@ -171,7 +172,8 @@ const PARAMETROS_PADRAO = [
     parametro: 'RESUMO_EQUIPE_ITENS',
     tipo: 'texto' as const,
     tamanho: 200,
-    conteudo: 'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
+    conteudo:
+      'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
     descricao:
       'Resumo por e-mail da equipe: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
@@ -181,6 +183,61 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '30',
     descricao: 'Resumo por e-mail: janela da cobertura de carteira, em dias',
+  },
+  // Aniversário e metas (docs/planos/2026-12-04-emails-aniversario-metas.md).
+  // Espelha a migration 20261204210000_emails_aniversario_metas.
+  {
+    parametro: 'RESUMO_ANIV_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'E-mail de feliz aniversário a vendedor, supervisor e gerente (data do cadastro de Vendedores)',
+  },
+  {
+    parametro: 'RESUMO_ANIV_HORA',
+    tipo: 'texto' as const,
+    tamanho: 5,
+    conteudo: '08:00',
+    descricao: 'E-mail de aniversário: hora do envio no dia (HH:MM)',
+  },
+  {
+    parametro: 'RESUMO_ANIV_MENSAGEM',
+    tipo: 'texto' as const,
+    tamanho: 1000,
+    conteudo: '',
+    descricao: 'E-mail de aniversário: mensagem (vazio usa a padrão)',
+  },
+  {
+    parametro: 'RESUMO_METAS_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'E-mail de acompanhamento das metas: vendedor (a dele) e supervisão (a equipe)',
+  },
+  {
+    parametro: 'RESUMO_METAS_HORA',
+    tipo: 'texto' as const,
+    tamanho: 5,
+    conteudo: '08:00',
+    descricao: 'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
+  },
+  {
+    parametro: 'RESUMO_METAS_DIA_MEIO',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '15',
+    descricao:
+      'E-mail de acompanhamento das metas: dia do envio do meio do mês (vai no dia útil seguinte se cair em fim de semana ou feriado)',
+  },
+  {
+    parametro: 'RESUMO_METAS_DIAS_FINAIS',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '5',
+    descricao:
+      'E-mail de acompanhamento das metas: envio diário nos N últimos dias úteis do mês',
   },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.
@@ -498,8 +555,7 @@ const PARAMETROS_PADRAO = [
     tipo: 'booleano' as const,
     tamanho: null,
     conteudo: 'false',
-    descricao:
-      'Habilita o envio de SMS pela iAgente nesta empresa',
+    descricao: 'Habilita o envio de SMS pela iAgente nesta empresa',
   },
   {
     parametro: 'SMS_BOLETO',
@@ -514,24 +570,21 @@ const PARAMETROS_PADRAO = [
     tipo: 'booleano' as const,
     tamanho: null,
     conteudo: 'true',
-    descricao:
-      'Permite enviar cobrança de títulos vencidos por SMS',
+    descricao: 'Permite enviar cobrança de títulos vencidos por SMS',
   },
   {
     parametro: 'SMS_MENSAGEM_LIVRE',
     tipo: 'booleano' as const,
     tamanho: null,
     conteudo: 'true',
-    descricao:
-      'Permite enviar mensagem livre por SMS ao cliente',
+    descricao: 'Permite enviar mensagem livre por SMS ao cliente',
   },
   {
     parametro: 'SMS_SENHA_PROVISORIA',
     tipo: 'booleano' as const,
     tamanho: null,
     conteudo: 'true',
-    descricao:
-      'Envia a senha provisória do vendedor também por SMS',
+    descricao: 'Envia a senha provisória do vendedor também por SMS',
   },
   {
     parametro: 'SMS_TOKEN',

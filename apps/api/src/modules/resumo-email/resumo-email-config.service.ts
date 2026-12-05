@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   RESUMO_ITENS,
+  type MetasEmailConfig,
   type ResumoEmailConfig,
   type ResumoItem,
   type ResumoPeriodicidade,
@@ -32,6 +33,14 @@ export const P = {
   hora: 'RESUMO_HORA',
   soDiasUteis: 'RESUMO_SO_DIAS_UTEIS',
   coberturaDias: 'RESUMO_COBERTURA_DIAS',
+  // Migration 20261204210000_emails_aniversario_metas (04/12/2026).
+  anivAtivo: 'RESUMO_ANIV_ATIVO',
+  anivHora: 'RESUMO_ANIV_HORA',
+  anivMensagem: 'RESUMO_ANIV_MENSAGEM',
+  metasAtivo: 'RESUMO_METAS_ATIVO',
+  metasHora: 'RESUMO_METAS_HORA',
+  metasDiaMeio: 'RESUMO_METAS_DIA_MEIO',
+  metasDiasFinais: 'RESUMO_METAS_DIAS_FINAIS',
 } as const;
 
 const DESCRICAO: Record<
@@ -119,7 +128,50 @@ const DESCRICAO: Record<
     tamanho: null,
     descricao: 'Resumo por e-mail: janela da cobertura de carteira, em dias',
   },
+  [P.anivAtivo]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'E-mail de feliz aniversário a vendedor, supervisor e gerente (data do cadastro de Vendedores)',
+  },
+  [P.anivHora]: {
+    tipo: 'texto',
+    tamanho: 5,
+    descricao: 'E-mail de aniversário: hora do envio no dia (HH:MM)',
+  },
+  [P.anivMensagem]: {
+    tipo: 'texto',
+    tamanho: 1000,
+    descricao: 'E-mail de aniversário: mensagem (vazio usa a padrão)',
+  },
+  [P.metasAtivo]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'E-mail de acompanhamento das metas: vendedor (a dele) e supervisão (a equipe)',
+  },
+  [P.metasHora]: {
+    tipo: 'texto',
+    tamanho: 5,
+    descricao: 'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
+  },
+  [P.metasDiaMeio]: {
+    tipo: 'numero',
+    tamanho: null,
+    descricao:
+      'E-mail de acompanhamento das metas: dia do envio do meio do mês (vai no dia útil seguinte se cair em fim de semana ou feriado)',
+  },
+  [P.metasDiasFinais]: {
+    tipo: 'numero',
+    tamanho: null,
+    descricao:
+      'E-mail de acompanhamento das metas: envio diário nos N últimos dias úteis do mês',
+  },
 };
+
+const HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const horaOu = (v: string | null, padrao: string) =>
+  v && HORA_OK.test(v) ? v : padrao;
 
 const periodicidade = (v: string | null, padrao: ResumoPeriodicidade) =>
   v === 'diaria' || v === 'semanal' || v === 'mensal' ? v : padrao;
@@ -140,6 +192,8 @@ export interface Destinatario {
   nome: string;
   email: string | null;
   vendedorId: string | null;
+  /** "MM-DD" do cadastro de Vendedores (aniversário); null sem data ou na diretoria. */
+  aniversario: string | null;
 }
 
 /** Deslocamento do fuso da operação num instante ("-04:00"). */
@@ -158,6 +212,50 @@ export function offsetLocal(d: Date) {
 /** Dia local "AAAA-MM-DD" de um instante. */
 export const diaLocal = (d: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: HORARIO_TIMEZONE }).format(d);
+
+/** Dias "AAAA-MM-DD" do mês de um dia, do 1º ao último. */
+export function diasDoMes(dia: string): string[] {
+  const [a, m] = dia.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return Array.from(
+    { length: ultimo },
+    (_, i) => `${dia.slice(0, 8)}${String(i + 1).padStart(2, '0')}`,
+  );
+}
+
+/**
+ * Dias do mês em que vai o acompanhamento das metas (decisão de 04/12/2026):
+ * o `diaMeio` (ou o dia útil seguinte, se cair em fim de semana ou feriado) e
+ * os `diasFinais` últimos dias úteis.
+ */
+export function diasDasMetas(
+  dia: string,
+  diaMeio: number,
+  diasFinais: number,
+  diaUtil: (dia: string) => boolean,
+): Set<string> {
+  const uteis = diasDoMes(dia).filter(diaUtil);
+  const meio = uteis.find((d) => Number(d.slice(8, 10)) >= diaMeio);
+  return new Set([...(meio ? [meio] : []), ...uteis.slice(-diasFinais)]);
+}
+
+/** Dias úteis de `dia` (inclusive) até o fim do mês. */
+export function diasUteisRestantes(
+  dia: string,
+  diaUtil: (dia: string) => boolean,
+): number {
+  return diasDoMes(dia).filter((d) => d >= dia && diaUtil(d)).length;
+}
+
+/** É aniversário hoje? 29/02 é lembrado em 28/02 nos anos não bissextos. */
+export function ehAniversario(aniversario: string | null, dia: string) {
+  if (!aniversario) return false;
+  const mmdd = dia.slice(5, 10);
+  if (aniversario === mmdd) return true;
+  if (aniversario !== '02-29' || mmdd !== '02-28') return false;
+  const ano = Number(dia.slice(0, 4));
+  return !(ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0));
+}
 
 /**
  * Configuração do resumo por e-mail: parâmetros da empresa, lidos e gravados
@@ -210,6 +308,17 @@ export class ResumoEmailConfigService {
       hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(hora) ? hora : '07:00',
       soDiasUteis: await b(P.soDiasUteis, true),
       coberturaDias: Math.min(365, Math.max(7, await n(P.coberturaDias, 30))),
+      aniversario: {
+        ativo: await b(P.anivAtivo, false),
+        hora: horaOu(await t(P.anivHora), '08:00'),
+        mensagem: ((await t(P.anivMensagem)) ?? '').slice(0, 1000),
+      },
+      metas: {
+        ativo: await b(P.metasAtivo, false),
+        hora: horaOu(await t(P.metasHora), '08:00'),
+        diaMeio: Math.min(28, Math.max(1, await n(P.metasDiaMeio, 15))),
+        diasFinais: Math.min(10, Math.max(1, await n(P.metasDiasFinais, 5))),
+      },
     };
   }
 
@@ -230,6 +339,13 @@ export class ResumoEmailConfigService {
       [P.hora]: c.hora,
       [P.soDiasUteis]: String(c.soDiasUteis),
       [P.coberturaDias]: String(c.coberturaDias),
+      [P.anivAtivo]: String(c.aniversario.ativo),
+      [P.anivHora]: c.aniversario.hora,
+      [P.anivMensagem]: c.aniversario.mensagem.trim(),
+      [P.metasAtivo]: String(c.metas.ativo),
+      [P.metasHora]: c.metas.hora,
+      [P.metasDiaMeio]: String(c.metas.diaMeio),
+      [P.metasDiasFinais]: String(c.metas.diasFinais),
     };
     await this.prisma.withTenant(empresaId, async (tx) => {
       for (const [parametro, conteudo] of Object.entries(valores)) {
@@ -284,6 +400,7 @@ export class ResumoEmailConfigService {
         email: true,
         superiorId: true,
         usuarioId: true,
+        dataNascimento: true,
       },
     });
     const todos = await tx.vendedor.findMany({
@@ -327,6 +444,10 @@ export class ResumoEmailConfigService {
         nome: v.nome,
         email: v.email?.trim() || u.email?.trim() || null,
         vendedorId: v.id,
+        // @db.Date chega à meia-noite UTC: mês e dia pelo UTC.
+        aniversario: v.dataNascimento
+          ? v.dataNascimento.toISOString().slice(5, 10)
+          : null,
       });
     }
 
@@ -353,6 +474,7 @@ export class ResumoEmailConfigService {
           nome: d.usuario.nome,
           email: d.usuario.email?.trim() || null,
           vendedorId: null,
+          aniversario: null,
         });
     return lista.sort((a, b) => a.nome.localeCompare(b.nome));
   }
@@ -401,6 +523,38 @@ export class ResumoEmailConfigService {
       if (quando < agora) continue;
       if (this.periodoDevido(envio, hora, quando, diaUtil, soDiasUteis))
         return quando.toISOString();
+    }
+    return null;
+  }
+
+  /** Chave do acompanhamento das metas que vence agora (`MT2026-12-15`), ou null. */
+  metasDevido(
+    metas: MetasEmailConfig,
+    agora: Date,
+    diaUtil: (dia: string) => boolean,
+  ): string | null {
+    if (momentoLocal(agora).hora < metas.hora) return null;
+    const hoje = diaLocal(agora);
+    return diasDasMetas(hoje, metas.diaMeio, metas.diasFinais, diaUtil).has(
+      hoje,
+    )
+      ? `MT${hoje}`
+      : null;
+  }
+
+  /** Próximo acompanhamento das metas (texto para a tela), nos próximos 62 dias. */
+  proximoMetas(
+    metas: MetasEmailConfig,
+    agora: Date,
+    diaUtil: (dia: string) => boolean,
+  ): string | null {
+    for (let i = 0; i < 62; i++) {
+      const d = new Date(agora.getTime() + i * 86_400_000);
+      const quando = new Date(
+        `${diaLocal(d)}T${metas.hora}:00${offsetLocal(d)}`,
+      );
+      if (quando < agora) continue;
+      if (this.metasDevido(metas, quando, diaUtil)) return quando.toISOString();
     }
     return null;
   }

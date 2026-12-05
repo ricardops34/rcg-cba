@@ -72,7 +72,12 @@ export class ResumoEmailController {
     @Query() q: ResumoEmailPreviaQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.envio.previa(user.empresaAtivaId, q.usuarioId, q.publico);
+    return this.envio.previa(
+      user.empresaAtivaId,
+      q.usuarioId,
+      q.publico,
+      q.tipo,
+    );
   }
 
   @ApiOperation({
@@ -92,6 +97,7 @@ export class ResumoEmailController {
       user,
       dto.usuarioId,
       dto.publico,
+      dto.tipo,
     );
   }
 

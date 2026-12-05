@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, Loader2, Send } from "lucide-react";
 import {
+  RESUMO_EMAIL_TIPOS,
+  RESUMO_EMAIL_TIPO_LABEL,
   RESUMO_ITENS,
   RESUMO_ITEM_LABEL,
   RESUMO_PERIODICIDADE_LABEL,
@@ -14,6 +16,7 @@ import {
   type ResumoEmailEnvio,
   type ResumoEmailEstado,
   type ResumoEmailPrevia,
+  type ResumoEmailTipo,
   type ResumoItem,
   type ResumoPeriodicidade,
   type ResumoPublico,
@@ -28,6 +31,7 @@ import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -204,6 +208,7 @@ export default function ResumoEmailPage() {
   });
 
   // Prévia e teste: escolhe uma pessoa da lista.
+  const [tipo, setTipo] = useState<ResumoEmailTipo>("resumo");
   const [escolhido, setEscolhido] = useState("");
   const [previa, setPrevia] = useState<ResumoEmailPrevia | null>(null);
   const pessoa = estado.data?.destinatarios.find(
@@ -212,7 +217,7 @@ export default function ResumoEmailPage() {
   const verPrevia = useMutation({
     mutationFn: () =>
       apiFetch<ResumoEmailPrevia>("/resumo-email/previa", {
-        query: { usuarioId: pessoa!.usuarioId, publico: pessoa!.publico },
+        query: { usuarioId: pessoa!.usuarioId, publico: pessoa!.publico, tipo },
       }),
     onSuccess: setPrevia,
     onError: (e) =>
@@ -222,7 +227,7 @@ export default function ResumoEmailPage() {
     mutationFn: () =>
       apiFetch<{ enviadoPara: string }>("/resumo-email/teste", {
         method: "POST",
-        body: { usuarioId: pessoa!.usuarioId, publico: pessoa!.publico },
+        body: { usuarioId: pessoa!.usuarioId, publico: pessoa!.publico, tipo },
       }),
     onSuccess: (r) => {
       toast.success(`Teste enviado para ${r.enviadoPara}.`);
@@ -244,6 +249,7 @@ export default function ResumoEmailPage() {
     tela: "resumo-email-historico",
     ordenacao: {
       createdAt: (h) => h.createdAt,
+      tipo: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo],
       usuarioNome: (h) => h.usuarioNome,
       publico: (h) => RESUMO_PUBLICO_LABEL[h.publico],
       status: (h) => STATUS[h.status],
@@ -272,6 +278,7 @@ export default function ResumoEmailPage() {
   ];
   const colunasHistorico: ColumnDef<ResumoEmailEnvio>[] = [
     { header: "Quando", sortKey: "createdAt", className: "whitespace-nowrap", cell: (h) => quando(h.createdAt) },
+    { header: "E-mail", sortKey: "tipo", cell: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo] },
     { header: "Pessoa", sortKey: "usuarioNome", cell: (h) => h.usuarioNome ?? "—" },
     { header: "Como", sortKey: "publico", cell: (h) => RESUMO_PUBLICO_LABEL[h.publico] },
     { header: "Período", className: "text-xs", cell: (h) => (h.teste ? "Teste" : h.periodo) },
@@ -325,9 +332,9 @@ export default function ResumoEmailPage() {
             <CardContent className="space-y-4 p-4">
               <label className="flex items-center justify-between gap-4">
                 <span>
-                  <span className="font-medium">Envio automático do resumo</span>
+                  <span className="font-medium">Envio automático do resumo comercial</span>
                   <FieldDescription>
-                    Desligado, ninguém recebe — nem nos dias e hora marcados.
+                    Desligado, ninguém recebe o resumo. Aniversário e metas ligam à parte, abaixo.
                   </FieldDescription>
                 </span>
                 <Switch
@@ -418,6 +425,151 @@ export default function ResumoEmailPage() {
             />
           </div>
 
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <label className="flex items-center justify-between gap-4">
+                  <span>
+                    <CardTitle className="text-base">Aniversário</CardTitle>
+                    <span className="text-sm text-muted-foreground">
+                      Feliz aniversário a vendedor, supervisor e gerente, na manhã do dia. A data
+                      vem do cadastro de Vendedores.
+                    </span>
+                  </span>
+                  <Switch
+                    checked={cfg.aniversario.ativo}
+                    disabled={!podeEditar}
+                    onCheckedChange={(v) => muda({ aniversario: { ...cfg.aniversario, ativo: v } })}
+                  />
+                </label>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <FieldLabel>Hora do envio</FieldLabel>
+                  <Input
+                    type="time"
+                    value={cfg.aniversario.hora}
+                    disabled={!podeEditar}
+                    onChange={(ev) =>
+                      muda({ aniversario: { ...cfg.aniversario, hora: ev.target.value } })
+                    }
+                    className="w-32"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <FieldLabel>Mensagem</FieldLabel>
+                  <Textarea
+                    rows={4}
+                    maxLength={1000}
+                    value={cfg.aniversario.mensagem}
+                    disabled={!podeEditar}
+                    placeholder="Vazio usa a mensagem padrão, em nome da empresa."
+                    onChange={(ev) =>
+                      muda({ aniversario: { ...cfg.aniversario, mensagem: ev.target.value } })
+                    }
+                  />
+                  <FieldDescription>
+                    {"{nome}"} vira o primeiro nome de quem recebe. Linha em branco separa
+                    parágrafos.
+                  </FieldDescription>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold">Próximos aniversários</p>
+                  {e.aniversariantes.length ? (
+                    <ul className="space-y-0.5 text-sm">
+                      {e.aniversariantes.map((a) => (
+                        <li key={a.usuarioId} className="flex gap-3">
+                          <span className="w-12 tabular-nums text-muted-foreground">{a.dia}</span>
+                          {a.nome}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Ninguém que recebe tem a data de nascimento no cadastro de Vendedores.
+                    </p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <label className="flex items-center justify-between gap-4">
+                  <span>
+                    <CardTitle className="text-base">Acompanhamento de metas</CardTitle>
+                    <span className="text-sm text-muted-foreground">
+                      O vendedor recebe a meta dele; supervisor e gerente, a equipe (total e cada
+                      vendedor). Próximo envio: {cfg.metas.ativo ? quando(e.proximos.metas) : "desligado"}.
+                    </span>
+                  </span>
+                  <Switch
+                    checked={cfg.metas.ativo}
+                    disabled={!podeEditar}
+                    onCheckedChange={(v) => muda({ metas: { ...cfg.metas, ativo: v } })}
+                  />
+                </label>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap items-end gap-4">
+                  <div className="space-y-1">
+                    <FieldLabel>Hora do envio</FieldLabel>
+                    <Input
+                      type="time"
+                      value={cfg.metas.hora}
+                      disabled={!podeEditar}
+                      onChange={(ev) => muda({ metas: { ...cfg.metas, hora: ev.target.value } })}
+                      className="w-32"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <FieldLabel>Dia do meio do mês</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={28}
+                      value={cfg.metas.diaMeio}
+                      disabled={!podeEditar}
+                      onChange={(ev) =>
+                        muda({
+                          metas: {
+                            ...cfg.metas,
+                            diaMeio: Math.min(28, Math.max(1, Number(ev.target.value) || 15)),
+                          },
+                        })
+                      }
+                      className="w-24"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <FieldLabel>Últimos dias úteis</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={cfg.metas.diasFinais}
+                      disabled={!podeEditar}
+                      onChange={(ev) =>
+                        muda({
+                          metas: {
+                            ...cfg.metas,
+                            diasFinais: Math.min(10, Math.max(1, Number(ev.target.value) || 5)),
+                          },
+                        })
+                      }
+                      className="w-24"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Vai no dia {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
+                  ou feriado) e todo dia nos {cfg.metas.diasFinais} últimos dias úteis do mês:
+                  realizado × meta, quanto falta e quanto vender por dia útil para fechar.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
           {podeEditar && (
             <div className="flex justify-end gap-2">
               {rascunho && (
@@ -438,6 +590,29 @@ export default function ResumoEmailPage() {
             <CardContent className="space-y-3 p-4">
               <div className="flex flex-wrap items-end gap-2">
                 <div className="space-y-1">
+                  <FieldLabel>E-mail</FieldLabel>
+                  <Select
+                    value={tipo}
+                    onValueChange={(v) => {
+                      setTipo(v as ResumoEmailTipo);
+                      setPrevia(null);
+                      // Aniversário e metas não vão à diretoria.
+                      if (v !== "resumo" && escolhido.startsWith("diretoria:")) setEscolhido("");
+                    }}
+                  >
+                    <SelectTrigger className="w-56">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {RESUMO_EMAIL_TIPOS.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {RESUMO_EMAIL_TIPO_LABEL[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
                   <FieldLabel>Pessoa</FieldLabel>
                   <Select
                     value={escolhido}
@@ -450,7 +625,9 @@ export default function ResumoEmailPage() {
                       <SelectValue placeholder="Escolha quem recebe" />
                     </SelectTrigger>
                     <SelectContent>
-                      {e.destinatarios.map((d) => (
+                      {e.destinatarios
+                        .filter((d) => tipo === "resumo" || d.publico !== "diretoria")
+                        .map((d) => (
                         <SelectItem
                           key={`${d.publico}:${d.usuarioId}`}
                           value={`${d.publico}:${d.usuarioId}`}
@@ -485,7 +662,7 @@ export default function ResumoEmailPage() {
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                O teste vai para o seu e-mail, com o resumo da pessoa escolhida. O destino de cada
+                O teste vai para o seu e-mail, com o e-mail da pessoa escolhida. O destino de cada
                 pessoa é o e-mail do cadastro de vendedor; vazio, o e-mail do usuário.
               </p>
               {previa && (

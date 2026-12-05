@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: VERSAO_A_PUBLICAR,
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "E-mail de feliz aniversário: vendedores, supervisores e gerentes recebem na manhã do aniversário, pela data de nascimento do cadastro de Vendedores. Liga em Administração > Resumo por e-mail, com hora e mensagem próprias e a lista dos próximos aniversários.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "E-mail de acompanhamento das metas: no dia 15 (ou no dia útil seguinte) e todo dia nos 5 últimos dias úteis do mês, às 08:00. O vendedor recebe a meta dele; supervisor e gerente, a da equipe com cada vendedor — realizado, quanto falta e quanto vender por dia útil. Liga em Administração > Resumo por e-mail.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.04-2049",
     notas: [
       {
