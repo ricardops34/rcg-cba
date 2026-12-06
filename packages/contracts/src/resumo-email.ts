@@ -56,8 +56,21 @@ export const RESUMO_PUBLICO_LABEL: Record<ResumoPublico, string> = {
 };
 
 /**
+ * Quem pode receber algum e-mail desta tela: os públicos do resumo e, só para
+ * o aniversário, o "usuario" — usuário ativo da empresa fora desses públicos
+ * (decisão de 06/12/2026: a felicitação vale para todo usuário ativo com a
+ * data de nascimento informada).
+ */
+export const RESUMO_DESTINOS = [...RESUMO_PUBLICOS, "usuario"] as const;
+export type ResumoDestino = (typeof RESUMO_DESTINOS)[number];
+export const RESUMO_DESTINO_LABEL: Record<ResumoDestino, string> = {
+  ...RESUMO_PUBLICO_LABEL,
+  usuario: "Usuário",
+};
+
+/**
  * Os e-mails automáticos desta tela (04/12/2026): o resumo comercial, a
- * felicitação de aniversário (vendedor, supervisor e gerente) e o
+ * felicitação de aniversário (todo usuário ativo com a data de nascimento) e o
  * acompanhamento das metas (meio do mês e últimos dias úteis).
  */
 export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas"] as const;
@@ -70,7 +83,11 @@ export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
 
 const horaSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
 
-/** Felicitação de aniversário: na manhã do dia, a quem tem a data no cadastro de Vendedores. */
+/**
+ * Felicitação de aniversário: na manhã do dia, a todo usuário ativo da empresa
+ * com a data de nascimento — a do cadastro de Vendedores ou, sem ela, a do
+ * usuário (06/12/2026).
+ */
 export const aniversarioEmailSchema = z.object({
   ativo: z.boolean(),
   hora: horaSchema,
@@ -141,13 +158,20 @@ export interface ResumoEmailEstado {
   }[];
   /** Próximos envios previstos: o resumo, por público, e o das metas. */
   proximos: { vendedor: string | null; equipe: string | null; metas: string | null };
-  /** Próximos aniversários de quem recebe (vendedor, supervisor e gerente); `dia` = "DD/MM". */
+  /** Quem recebe a felicitação de aniversário: usuários ativos com a data. */
+  aniversario: {
+    publico: ResumoDestino;
+    usuarioId: string;
+    nome: string;
+    email: string | null;
+  }[];
+  /** Próximos aniversários dos usuários ativos (até 10); `dia` = "DD/MM". */
   aniversariantes: { usuarioId: string; nome: string; dia: string }[];
 }
 
 export const resumoEmailPreviaQuerySchema = z.object({
   usuarioId: z.string().uuid(),
-  publico: z.enum(RESUMO_PUBLICOS),
+  publico: z.enum(RESUMO_DESTINOS),
   tipo: z.enum(RESUMO_EMAIL_TIPOS).default("resumo"),
 });
 export type ResumoEmailPreviaQuery = z.infer<typeof resumoEmailPreviaQuerySchema>;
@@ -160,7 +184,7 @@ export interface ResumoEmailPrevia {
 
 export const resumoEmailTesteSchema = z.object({
   usuarioId: z.string().uuid(),
-  publico: z.enum(RESUMO_PUBLICOS),
+  publico: z.enum(RESUMO_DESTINOS),
   tipo: z.enum(RESUMO_EMAIL_TIPOS).default("resumo"),
 });
 export type ResumoEmailTeste = z.infer<typeof resumoEmailTesteSchema>;
@@ -169,7 +193,7 @@ export interface ResumoEmailEnvio {
   id: string;
   tipo: ResumoEmailTipo;
   usuarioNome: string | null;
-  publico: ResumoPublico;
+  publico: ResumoDestino;
   periodo: string;
   destino: string | null;
   status: "enviando" | "enviado" | "erro" | "sem_email" | "sem_smtp";

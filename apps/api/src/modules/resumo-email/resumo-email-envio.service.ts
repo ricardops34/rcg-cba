@@ -13,6 +13,7 @@ import type {
   ResumoEmailEstado,
   ResumoEmailPrevia,
   ResumoEmailTipo,
+  ResumoDestino,
   ResumoPublico,
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -25,7 +26,8 @@ import {
   ResumoEmailConfigService,
   diaLocal,
   ehAniversario,
-  type Destinatario,
+  ehDestinatario,
+  type Aniversariante,
 } from './resumo-email-config.service';
 import { momentoLocal } from '../../common/horario/horario-trabalho';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
@@ -38,7 +40,7 @@ const INTERVALO_MS = 15 * 60_000;
 const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
   p === 'vendedor' ? c.vendedor : c.equipe;
 
-/** Aniversário e metas: vendedor, supervisor e gerente (decisão de 04/12/2026). */
+/** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
 /** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, o resto resumo. */
@@ -50,15 +52,15 @@ export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   return 'resumo';
 }
 
-/** Os próximos aniversários de quem recebe (até 10, a partir de hoje). */
+/** Os próximos aniversários, uma linha por pessoa (até 10, a partir de hoje). */
 export function proximosAniversarios(
-  destinatarios: Destinatario[],
+  aniversariantes: Aniversariante[],
   agora: Date,
 ) {
   const hoje = diaLocal(agora).slice(5, 10);
   const vistos = new Set<string>();
-  return destinatarios
-    .filter((d) => d.aniversario && PUBLICOS_NOVOS.includes(d.publico))
+  return aniversariantes
+    .filter((d) => d.aniversario)
     .filter((d) => !vistos.has(d.usuarioId) && !!vistos.add(d.usuarioId))
     .map((d) => {
       const mmdd = d.aniversario!;
@@ -139,13 +141,17 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
     if (!(await this.podeEnviar(empresaId, smtp))) return;
 
-    const { destinatarios, util } = await this.prisma.withTenant(
-      empresaId,
-      async (tx) => ({
-        destinatarios: await this.config.destinatarios(tx, empresaId),
-        util: await carregarCalendarioUtil(tx, empresaId),
-      }),
-    );
+    const { destinatarios, aniversariantes, util } =
+      await this.prisma.withTenant(empresaId, async (tx) => {
+        const destinatarios = await this.config.destinatarios(tx, empresaId);
+        return {
+          destinatarios,
+          aniversariantes: cfg.aniversario.ativo
+            ? await this.config.aniversariantes(tx, empresaId, destinatarios)
+            : [],
+          util: await carregarCalendarioUtil(tx, empresaId),
+        };
+      });
     const diaUtil = (d: string) => util.util(d);
 
     if (cfg.ativo)
@@ -166,14 +172,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
-    // Aniversário: na manhã do dia, uma vez por ano (`A2026`).
+    // Aniversário: na manhã do dia, uma vez por ano (`A2026`), a todo usuário
+    // ativo com a data — uma vez por pessoa (06/12/2026).
     const hoje = diaLocal(agora);
     if (
       cfg.aniversario.ativo &&
       momentoLocal(agora).hora >= cfg.aniversario.hora
     )
-      for (const dest of destinatarios) {
-        if (!PUBLICOS_NOVOS.includes(dest.publico)) continue;
+      for (const dest of aniversariantes) {
         if (!ehAniversario(dest.aniversario, hoje)) continue;
         await this.enviar(
           empresaId,
@@ -201,7 +207,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
   private conteudo(
     empresaId: string,
-    dest: Destinatario,
+    dest: Aniversariante,
     cfg: ResumoEmailConfig,
     tipo: ResumoEmailTipo,
     agora: Date,
@@ -212,6 +218,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         dest,
         cfg.aniversario.mensagem,
       );
+    if (!ehDestinatario(dest))
+      throw new BadRequestException('Esta pessoa só recebe o aniversário.');
     if (tipo === 'metas')
       return this.montagem.montarMetas(empresaId, dest, agora);
     return this.montagem.montar(
@@ -230,7 +238,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
    */
   private async enviar(
     empresaId: string,
-    dest: Destinatario,
+    dest: Aniversariante,
     periodo: string,
     teste: boolean,
     smtp: Awaited<ReturnType<typeof smtpDaEmpresa>>,
@@ -315,13 +323,19 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   async estado(empresaId: string): Promise<ResumoEmailEstado> {
     const config = await this.config.ler(empresaId);
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
-    const { destinatarios, util } = await this.prisma.withTenant(
-      empresaId,
-      async (tx) => ({
-        destinatarios: await this.config.destinatarios(tx, empresaId),
-        util: await carregarCalendarioUtil(tx, empresaId),
-      }),
-    );
+    const { destinatarios, aniversariantes, util } =
+      await this.prisma.withTenant(empresaId, async (tx) => {
+        const destinatarios = await this.config.destinatarios(tx, empresaId);
+        return {
+          destinatarios,
+          aniversariantes: await this.config.aniversariantes(
+            tx,
+            empresaId,
+            destinatarios,
+          ),
+          util: await carregarCalendarioUtil(tx, empresaId),
+        };
+      });
     const agora = new Date();
     const diaUtil = (d: string) => util.util(d);
     return {
@@ -352,17 +366,28 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           ? this.config.proximoMetas(config.metas, agora, diaUtil)
           : null,
       },
-      aniversariantes: proximosAniversarios(destinatarios, agora),
+      aniversario: aniversariantes.map((d) => ({
+        publico: d.publico,
+        usuarioId: d.usuarioId,
+        nome: d.nome,
+        email: d.email,
+      })),
+      aniversariantes: proximosAniversarios(aniversariantes, agora),
     };
   }
 
   private async destinatario(
     empresaId: string,
     usuarioId: string,
-    publico: ResumoPublico,
-  ) {
-    const lista = await this.prisma.withTenant(empresaId, (tx) =>
-      this.config.destinatarios(tx, empresaId),
+    publico: ResumoDestino,
+    tipo: ResumoEmailTipo,
+  ): Promise<Aniversariante> {
+    const lista: Aniversariante[] = await this.prisma.withTenant(
+      empresaId,
+      (tx) =>
+        tipo === 'aniversario'
+          ? this.config.aniversariantes(tx, empresaId)
+          : this.config.destinatarios(tx, empresaId),
     );
     const d = lista.find(
       (x) => x.usuarioId === usuarioId && x.publico === publico,
@@ -377,11 +402,11 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   async previa(
     empresaId: string,
     usuarioId: string,
-    publico: ResumoPublico,
+    publico: ResumoDestino,
     tipo: ResumoEmailTipo = 'resumo',
   ): Promise<ResumoEmailPrevia> {
     const cfg = await this.config.ler(empresaId);
-    const dest = await this.destinatario(empresaId, usuarioId, publico);
+    const dest = await this.destinatario(empresaId, usuarioId, publico, tipo);
     const { assunto, html, anexos } = await this.conteudo(
       empresaId,
       dest,
@@ -405,7 +430,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     empresaId: string,
     user: AuthenticatedUser,
     usuarioId: string,
-    publico: ResumoPublico,
+    publico: ResumoDestino,
     tipo: ResumoEmailTipo = 'resumo',
   ) {
     const cfg = await this.config.ler(empresaId);
@@ -414,7 +439,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException(
         'Ligue o envio de e-mails e configure o SMTP em Administração > E-mail antes do teste.',
       );
-    const dest = await this.destinatario(empresaId, usuarioId, publico);
+    const dest = await this.destinatario(empresaId, usuarioId, publico, tipo);
     const eu = await this.prisma.usuario.findFirst({
       where: { id: user.id },
       select: { email: true },
@@ -455,7 +480,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         id: l.id,
         tipo: tipoDoPeriodo(l.periodo),
         usuarioNome: nome.get(l.usuarioId) ?? null,
-        publico: l.publico as ResumoPublico,
+        publico: l.publico as ResumoDestino,
         periodo: l.periodo,
         destino: l.destino,
         status: l.status as ResumoEmailEnvio['status'],

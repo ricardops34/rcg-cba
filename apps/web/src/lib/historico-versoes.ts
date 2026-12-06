@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "E-mail de aniversário para todos os usuários ativos que têm a data de nascimento informada, não só vendedores, supervisores e gerentes. O quadro Próximos aniversários mostra todos, cada pessoa uma vez.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.05-0044",
     notas: [
       {

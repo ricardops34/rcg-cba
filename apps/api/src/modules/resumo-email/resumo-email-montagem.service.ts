@@ -23,6 +23,7 @@ import {
   diasDoMes,
   diasUteisRestantes,
   offsetLocal,
+  type Aniversariante,
   type Destinatario,
 } from './resumo-email-config.service';
 import {
@@ -414,13 +415,13 @@ export class ResumoEmailMontagemService {
   }
 
   /**
-   * Felicitação de aniversário (04/12/2026): vendedor, supervisor e gerente,
-   * pela data do cadastro de Vendedores. `{nome}` na mensagem vira o primeiro
+   * Felicitação de aniversário (04/12/2026): todo usuário ativo com a data de
+   * nascimento (06/12/2026), a do cadastro de Vendedores ou a do usuário. `{nome}` na mensagem vira o primeiro
    * nome; vazia, vai a mensagem padrão.
    */
   async montarAniversario(
     empresaId: string,
-    dest: Destinatario,
+    dest: Aniversariante,
     mensagem: string,
   ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
     const empresa = await buscarEmpresaDoEmail(this.prisma, empresaId);

@@ -11,6 +11,7 @@ import {
   RESUMO_ITENS,
   RESUMO_ITEM_LABEL,
   RESUMO_PERIODICIDADE_LABEL,
+  RESUMO_DESTINO_LABEL,
   RESUMO_PUBLICO_LABEL,
   type ResumoEmailConfig,
   type ResumoEmailEnvio,
@@ -211,9 +212,13 @@ export default function ResumoEmailPage() {
   const [tipo, setTipo] = useState<ResumoEmailTipo>("resumo");
   const [escolhido, setEscolhido] = useState("");
   const [previa, setPrevia] = useState<ResumoEmailPrevia | null>(null);
-  const pessoa = estado.data?.destinatarios.find(
-    (d) => `${d.publico}:${d.usuarioId}` === escolhido,
-  );
+  // Aniversário: todo usuário ativo com a data; resumo e metas: quem recebe o resumo.
+  const pessoasDoTipo = (t: ResumoEmailTipo) =>
+    (t === "aniversario"
+      ? estado.data?.aniversario
+      : estado.data?.destinatarios.filter((d) => t === "resumo" || d.publico !== "diretoria")) ??
+    [];
+  const pessoa = pessoasDoTipo(tipo).find((d) => `${d.publico}:${d.usuarioId}` === escolhido);
   const verPrevia = useMutation({
     mutationFn: () =>
       apiFetch<ResumoEmailPrevia>("/resumo-email/previa", {
@@ -251,7 +256,7 @@ export default function ResumoEmailPage() {
       createdAt: (h) => h.createdAt,
       tipo: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo],
       usuarioNome: (h) => h.usuarioNome,
-      publico: (h) => RESUMO_PUBLICO_LABEL[h.publico],
+      publico: (h) => RESUMO_DESTINO_LABEL[h.publico],
       status: (h) => STATUS[h.status],
     },
     ordemInicial: { sortBy: "createdAt", sortOrder: "desc" },
@@ -280,7 +285,7 @@ export default function ResumoEmailPage() {
     { header: "Quando", sortKey: "createdAt", className: "whitespace-nowrap", cell: (h) => quando(h.createdAt) },
     { header: "E-mail", sortKey: "tipo", cell: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo] },
     { header: "Pessoa", sortKey: "usuarioNome", cell: (h) => h.usuarioNome ?? "—" },
-    { header: "Como", sortKey: "publico", cell: (h) => RESUMO_PUBLICO_LABEL[h.publico] },
+    { header: "Como", sortKey: "publico", cell: (h) => RESUMO_DESTINO_LABEL[h.publico] },
     { header: "Período", className: "text-xs", cell: (h) => (h.teste ? "Teste" : h.periodo) },
     { header: "Para", className: "text-xs", cell: (h) => h.destino ?? "—" },
     {
@@ -432,8 +437,8 @@ export default function ResumoEmailPage() {
                   <span>
                     <CardTitle className="text-base">Aniversário</CardTitle>
                     <span className="text-sm text-muted-foreground">
-                      Feliz aniversário a vendedor, supervisor e gerente, na manhã do dia. A data
-                      vem do cadastro de Vendedores.
+                      Feliz aniversário a todo usuário ativo com a data de nascimento, na manhã do
+                      dia. A data vem do cadastro de Vendedores; sem ela, a do usuário.
                     </span>
                   </span>
                   <Switch
@@ -486,7 +491,7 @@ export default function ResumoEmailPage() {
                     </ul>
                   ) : (
                     <p className="text-sm text-muted-foreground">
-                      Ninguém que recebe tem a data de nascimento no cadastro de Vendedores.
+                      Nenhum usuário ativo tem a data de nascimento informada.
                     </p>
                   )}
                 </div>
@@ -596,8 +601,13 @@ export default function ResumoEmailPage() {
                     onValueChange={(v) => {
                       setTipo(v as ResumoEmailTipo);
                       setPrevia(null);
-                      // Aniversário e metas não vão à diretoria.
-                      if (v !== "resumo" && escolhido.startsWith("diretoria:")) setEscolhido("");
+                      // Cada e-mail tem a sua lista: quem não está nela sai da escolha.
+                      if (
+                        !pessoasDoTipo(v as ResumoEmailTipo).some(
+                          (d) => `${d.publico}:${d.usuarioId}` === escolhido,
+                        )
+                      )
+                        setEscolhido("");
                     }}
                   >
                     <SelectTrigger className="w-56">
@@ -625,14 +635,12 @@ export default function ResumoEmailPage() {
                       <SelectValue placeholder="Escolha quem recebe" />
                     </SelectTrigger>
                     <SelectContent>
-                      {e.destinatarios
-                        .filter((d) => tipo === "resumo" || d.publico !== "diretoria")
-                        .map((d) => (
+                      {pessoasDoTipo(tipo).map((d) => (
                         <SelectItem
                           key={`${d.publico}:${d.usuarioId}`}
                           value={`${d.publico}:${d.usuarioId}`}
                         >
-                          {d.nome} · {RESUMO_PUBLICO_LABEL[d.publico]}
+                          {d.nome} · {RESUMO_DESTINO_LABEL[d.publico]}
                         </SelectItem>
                       ))}
                     </SelectContent>

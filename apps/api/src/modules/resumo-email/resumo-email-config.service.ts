@@ -5,6 +5,7 @@ import {
   type ResumoEmailConfig,
   type ResumoItem,
   type ResumoPeriodicidade,
+  type ResumoDestino,
   type ResumoPublico,
 } from '@plataforma/contracts';
 import {
@@ -192,9 +193,25 @@ export interface Destinatario {
   nome: string;
   email: string | null;
   vendedorId: string | null;
-  /** "MM-DD" do cadastro de Vendedores (aniversário); null sem data ou na diretoria. */
+  /** "MM-DD" do cadastro de Vendedores; sem ela, a do usuário. null sem data. */
   aniversario: string | null;
 }
+
+/**
+ * Quem recebe a felicitação de aniversário: um destinatário do resumo ou,
+ * `publico: 'usuario'`, outro usuário ativo da empresa (06/12/2026).
+ */
+export type Aniversariante = Omit<Destinatario, 'publico'> & {
+  publico: ResumoDestino;
+};
+
+/** É destinatário do resumo (e das metas), não só do aniversário? */
+export const ehDestinatario = (d: Aniversariante): d is Destinatario =>
+  d.publico !== 'usuario';
+
+/** "MM-DD" de uma data de nascimento (gravada à meia-noite UTC). */
+const mesDia = (d: Date | null | undefined) =>
+  d ? d.toISOString().slice(5, 10) : null;
 
 /** Deslocamento do fuso da operação num instante ("-04:00"). */
 export function offsetLocal(d: Date) {
@@ -418,6 +435,7 @@ export class ResumoEmailConfigService {
         id: true,
         nome: true,
         email: true,
+        dataNascimento: true,
         perfil: { select: { nome: true } },
       },
     });
@@ -445,9 +463,7 @@ export class ResumoEmailConfigService {
         email: v.email?.trim() || u.email?.trim() || null,
         vendedorId: v.id,
         // @db.Date chega à meia-noite UTC: mês e dia pelo UTC.
-        aniversario: v.dataNascimento
-          ? v.dataNascimento.toISOString().slice(5, 10)
-          : null,
+        aniversario: mesDia(v.dataNascimento) ?? mesDia(u.dataNascimento),
       });
     }
 
@@ -464,7 +480,11 @@ export class ResumoEmailConfigService {
           },
         },
       },
-      select: { usuario: { select: { id: true, nome: true, email: true } } },
+      select: {
+        usuario: {
+          select: { id: true, nome: true, email: true, dataNascimento: true },
+        },
+      },
     });
     for (const d of diretoria)
       if (!comVendedor.has(d.usuario.id))
@@ -474,9 +494,58 @@ export class ResumoEmailConfigService {
           nome: d.usuario.nome,
           email: d.usuario.email?.trim() || null,
           vendedorId: null,
-          aniversario: null,
+          aniversario: mesDia(d.usuario.dataNascimento),
         });
     return lista.sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+
+  /**
+   * Quem recebe a felicitação de aniversário (decisão de 06/12/2026): todo
+   * usuário ativo da empresa com a data de nascimento informada, **uma vez por
+   * pessoa**. Quem já recebe o resumo vai com o público de lá (e a data do
+   * cadastro de Vendedores, se houver); os demais, como `usuario`. Fora o
+   * perfil de suporte da plataforma, que não é gente da empresa.
+   */
+  async aniversariantes(
+    tx: TenantTx,
+    empresaId: string,
+    destinatarios?: Destinatario[],
+  ): Promise<Aniversariante[]> {
+    const lista = destinatarios ?? (await this.destinatarios(tx, empresaId));
+    const porPessoa = new Map<string, Aniversariante>();
+    for (const d of lista)
+      if (d.aniversario && !porPessoa.has(d.usuarioId))
+        porPessoa.set(d.usuarioId, d);
+    const vinculos = await tx.usuarioEmpresa.findMany({
+      where: {
+        empresaId,
+        ativo: true,
+        deletedAt: null,
+        usuario: {
+          ativo: true,
+          deletedAt: null,
+          dataNascimento: { not: null },
+          perfil: { administraPlataforma: false },
+        },
+      },
+      select: {
+        usuario: {
+          select: { id: true, nome: true, email: true, dataNascimento: true },
+        },
+      },
+    });
+    const jaNaLista = new Set(lista.map((d) => d.usuarioId));
+    for (const { usuario: u } of vinculos)
+      if (!jaNaLista.has(u.id) && !porPessoa.has(u.id))
+        porPessoa.set(u.id, {
+          publico: 'usuario',
+          usuarioId: u.id,
+          nome: u.nome,
+          email: u.email?.trim() || null,
+          vendedorId: null,
+          aniversario: mesDia(u.dataNascimento),
+        });
+    return [...porPessoa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
   }
 
   /**

@@ -8,8 +8,11 @@ Pedido de 2026-12-04:
 
 ## Decisões do usuário (2026-12-04)
 
-1. **Aniversário: vendedor, supervisor e gerente.** A data vem do cadastro de
-   Vendedores (`dataNascimento`). Clientes e diretoria não recebem.
+1. **Aniversário: todo usuário ativo com a data informada** (revisto em
+   2026-12-06; antes eram só vendedor, supervisor e gerente). A data vem do
+   cadastro de Vendedores e, sem ela, do usuário. Vale no e-mail e no quadro
+   "Próximos aniversários", **uma vez por pessoa**. Clientes não recebem; o
+   perfil de suporte da plataforma também não.
 2. **Metas: vendedor e supervisão.** O vendedor recebe a própria meta;
    supervisor e gerente recebem a equipe abaixo deles (total e linha de cada
    vendedor).
@@ -58,6 +61,17 @@ Pedido de 2026-12-04:
   de e-mail na prévia/teste; coluna E-mail no histórico.
 - Testes: datas das metas (dezembro com Natal, dia 15 em domingo), hora,
   29/02, próximos aniversários, tipo pelo período, montagem dos dois e-mails.
+
+## Revisão de 2026-12-06: todos os usuários ativos
+
+- `ResumoEmailConfigService.aniversariantes`: os destinatários do resumo com
+  data (público de lá) + os outros usuários ativos da empresa com
+  `dataNascimento` (público novo `usuario`, só do aniversário), um por pessoa;
+  fora `administraPlataforma`.
+- Contrato: `RESUMO_DESTINOS`/`ResumoDestino` (prévia, teste e histórico) e
+  `ResumoEmailEstado.aniversario` (a lista do seletor quando o tipo é Aniversário).
+- Diretoria e quem tem vendedor também usam a data do usuário quando o cadastro
+  de Vendedores está sem ela.
 
 ## Falta
 

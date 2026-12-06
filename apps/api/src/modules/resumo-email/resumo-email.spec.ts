@@ -590,7 +590,7 @@ describe('Aniversário e metas — quando envia', () => {
     expect(tipoDoPeriodo('teste:2026-12-04T10:00:00Z')).toBe('resumo');
   });
 
-  it('próximos aniversários a partir de hoje, sem a diretoria', () => {
+  it('próximos aniversários a partir de hoje, de todos (06/12/2026)', () => {
     const d = (
       usuarioId: string,
       aniversario: string | null,
@@ -613,7 +613,70 @@ describe('Aniversário e metas — quando envia', () => {
       ],
       new Date('2026-12-04T15:00:00Z'),
     );
-    expect(r.map((x) => x.usuarioId)).toEqual(['hoje', 'dez', 'jan']);
+    expect(r.map((x) => x.usuarioId)).toEqual(['hoje', 'dir', 'dez', 'jan']);
     expect(r[0].dia).toBe('04/12');
+  });
+
+  it('aniversariantes: usuário ativo com data entra uma vez, com o público do resumo se tiver', async () => {
+    const nasc = (mmdd: string) => new Date(`1990-${mmdd}T00:00:00Z`);
+    const tx = {
+      usuarioEmpresa: {
+        findMany: jest.fn(() =>
+          Promise.resolve([
+            // Já está no resumo como vendedor: não repete.
+            {
+              usuario: {
+                id: 'u-ana',
+                nome: 'Ana',
+                email: 'a@x.com',
+                dataNascimento: nasc('03-02'),
+              },
+            },
+            {
+              usuario: {
+                id: 'u-caio',
+                nome: 'Caio',
+                email: ' c@x.com ',
+                dataNascimento: nasc('07-15'),
+              },
+            },
+          ]),
+        ),
+      },
+    };
+    const lista = await new ResumoEmailConfigService(
+      {} as never,
+      {} as never,
+    ).aniversariantes(tx as never, 'emp', [
+      {
+        publico: 'vendedor',
+        usuarioId: 'u-ana',
+        nome: 'Ana',
+        email: 'ana@vendas.com',
+        vendedorId: 'v1',
+        aniversario: '03-01',
+      },
+      {
+        publico: 'diretoria',
+        usuarioId: 'u-dir',
+        nome: 'Dir',
+        email: null,
+        vendedorId: null,
+        aniversario: null,
+      },
+    ]);
+    expect(
+      lista.map((d) => [d.usuarioId, d.publico, d.aniversario, d.email]),
+    ).toEqual([
+      ['u-ana', 'vendedor', '03-01', 'ana@vendas.com'],
+      ['u-caio', 'usuario', '07-15', 'c@x.com'],
+    ]);
+    const where = (
+      tx.usuarioEmpresa.findMany.mock.calls[0] as unknown[]
+    )[0] as {
+      where: { usuario: { perfil: unknown; dataNascimento: unknown } };
+    };
+    expect(where.where.usuario.perfil).toEqual({ administraPlataforma: false });
+    expect(where.where.usuario.dataNascimento).toEqual({ not: null });
   });
 });
