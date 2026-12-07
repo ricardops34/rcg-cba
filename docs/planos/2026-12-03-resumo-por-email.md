@@ -49,7 +49,7 @@ Os números são os mesmos das telas (painel de metas, acompanhamento da equipe,
 leads): o resumo chama os mesmos serviços.
 
 ### Período
-- Diária: o dia anterior (metas: o mês corrente até ontem).
+- Diária: do último dia útil até ontem, desde 07/12 (metas: o mês desse dia útil).
 - Semanal: os 7 dias anteriores (metas: o mês corrente).
 - Mensal: o mês anterior fechado (metas: o mês anterior).
 - Cobertura: janela própria em dias (parâmetro), porque é "quem eu toquei nos
@@ -140,5 +140,7 @@ Decisões do usuário: resumo e acompanhamento das metas só saem em dia útil
 - Sábado não é dia útil, mesmo com a empresa aberta.
 - Semanal (segunda a sexta) e mensal que caem em dia sem envio vão no próximo
   dia com envio, com a chave e o período do dia original.
+- Diária de segunda cobre de sexta a domingo (decisão do usuário). Se o mês virou
+  no fim de semana, as metas são as do mês que fechou.
 - Saiu `RESUMO_SO_DIAS_UTEIS` (migration `20261207120000`).
 - Não vale para o aniversário (vai no dia) nem para o teste pedido na tela.

@@ -13,6 +13,8 @@ import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
+import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
+import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
   HORARIO_TIMEZONE,
@@ -285,6 +287,17 @@ export class AgendaEnvio {
   readonly diaDeEnvio = (dia: string) =>
     this.util(dia) && this.faixas(dia).length > 0;
 
+  /** O dia de envio anterior a `dia` (na segunda, a sexta). */
+  anterior(dia: string) {
+    const d = new Date(`${dia}T00:00:00Z`);
+    for (let i = 0; i < 60; i++) {
+      d.setUTCDate(d.getUTCDate() - 1);
+      const ymd = d.toISOString().slice(0, 10);
+      if (this.diaDeEnvio(ymd)) return ymd;
+    }
+    return undefined;
+  }
+
   /** A empresa está atendendo neste instante, num dia útil? */
   aberta(agora: Date) {
     const dia = diaLocal(agora);
@@ -319,6 +332,15 @@ export class AgendaEnvio {
       momentoLocal(agora).hora >= this.horaDoDia(diaLocal(agora), hora)
     );
   }
+}
+
+/** Dias úteis (feriados da empresa) e horário de atendimento da empresa. */
+export async function carregarAgendaEnvio(tx: TenantTx, empresaId: string) {
+  const calendario = await carregarCalendarioUtil(tx, empresaId);
+  return new AgendaEnvio(
+    (dia) => calendario.util(dia),
+    await carregarHorarioEmpresa(tx, empresaId),
+  );
 }
 
 /**

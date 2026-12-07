@@ -16,19 +16,14 @@ import type {
   ResumoDestino,
   ResumoPublico,
 } from '@plataforma/contracts';
-import {
-  PrismaService,
-  type TenantTx,
-} from '../../common/prisma/prisma.service';
+import { PrismaService } from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
-import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
-import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { MailService, type AnexoEmail } from '../../common/mail/mail.service';
 import { smtpDaEmpresa } from '../../common/mail/smtp-da-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
-  AgendaEnvio,
   ResumoEmailConfigService,
+  carregarAgendaEnvio,
   diaLocal,
   ehAniversario,
   ehDestinatario,
@@ -157,7 +152,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           aniversariantes: cfg.aniversario.ativo
             ? await this.config.aniversariantes(tx, empresaId, destinatarios)
             : [],
-          agenda: await this.agenda(tx, empresaId),
+          agenda: await carregarAgendaEnvio(tx, empresaId),
         };
       });
     // A varredura pode demorar (muitas pessoas, muitas empresas): confere o
@@ -221,15 +216,6 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           this.conteudo(empresaId, dest, cfg, 'metas', agora),
         );
       }
-  }
-
-  /** Dias úteis e horário de atendimento da empresa. */
-  private async agenda(tx: TenantTx, empresaId: string) {
-    const calendario = await carregarCalendarioUtil(tx, empresaId);
-    return new AgendaEnvio(
-      (dia) => calendario.util(dia),
-      await carregarHorarioEmpresa(tx, empresaId),
-    );
   }
 
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
@@ -363,7 +349,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
             empresaId,
             destinatarios,
           ),
-          agenda: await this.agenda(tx, empresaId),
+          agenda: await carregarAgendaEnvio(tx, empresaId),
         };
       });
     const agora = new Date();

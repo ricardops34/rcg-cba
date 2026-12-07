@@ -173,6 +173,29 @@ describe('Resumo por e-mail — o que cobre', () => {
     expect([p.metaMes, p.metaAno, p.dias]).toEqual([12, 2026, 1]);
   });
 
+  it('diária de segunda: do último dia útil (sexta) até domingo', () => {
+    expect(agenda.anterior('2026-12-07')).toBe('2026-12-04');
+    // Natal na sexta: a segunda cobre desde a quinta.
+    expect(agenda.anterior('2026-12-28')).toBe('2026-12-24');
+    const p = periodoDoResumo(
+      'diaria',
+      new Date('2026-12-07T12:00:00Z'),
+      '2026-12-04',
+    );
+    expect(p.rotulo).toBe('04/12 a 06/12/2026');
+    expect([p.dias, p.metaMes, p.mes?.dias]).toEqual([3, 12, 6]);
+  });
+
+  it('diária: mês que fecha no fim de semana aparece fechado na segunda', () => {
+    // 02/08/2027 é segunda; a sexta foi 30/07.
+    const p = periodoDoResumo(
+      'diaria',
+      new Date('2027-08-02T12:00:00Z'),
+      '2027-07-30',
+    );
+    expect([p.metaMes, p.metaAno, p.fracaoMes]).toEqual([7, 2027, 1]);
+  });
+
   it('semanal: os 7 dias anteriores', () => {
     const p = periodoDoResumo('semanal', quinta);
     expect(p.rotulo).toBe('26/11 a 02/12/2026');

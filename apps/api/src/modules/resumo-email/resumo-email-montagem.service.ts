@@ -21,6 +21,7 @@ import type { AuthenticatedUser } from '../../common/decorators/current-user.dec
 import {
   diaLocal,
   diasDoMes,
+  carregarAgendaEnvio,
   diasUteisRestantes,
   offsetLocal,
   type Aniversariante,
@@ -184,13 +185,16 @@ export interface PeriodoResumo {
 }
 
 /**
- * O que cada envio cobre: diária = ontem; semanal = os 7 dias anteriores;
- * mensal = o mês anterior fechado. Metas: o mês de ontem (no mensal, o mês
- * anterior, fechado).
+ * O que cada envio cobre: diária = do último dia útil (`desde`) até ontem — na
+ * segunda, de sexta a domingo (07/12/2026); semanal = os 7 dias anteriores;
+ * mensal = o mês anterior fechado. Metas: o mês de ontem (na diária, o do
+ * último dia útil, para o fechamento do mês não se perder no fim de semana; no
+ * mensal, o mês anterior, fechado).
  */
 export function periodoDoResumo(
   p: ResumoPeriodicidade,
   agora: Date,
+  desde?: string,
 ): PeriodoResumo {
   const hoje = diaLocal(agora);
   const ontem = diaLocal(new Date(inicioDia(hoje).getTime() - DIA / 2));
@@ -220,21 +224,28 @@ export function periodoDoResumo(
     };
   }
   const ate = inicioDia(hoje);
-  const dias = p === 'diaria' ? 1 : 7;
-  const de = new Date(ate.getTime() - dias * DIA);
-  const [a, m, d] = ontem.split('-').map(Number);
+  const primeiro =
+    p === 'diaria'
+      ? (desde ?? ontem)
+      : diaLocal(new Date(ate.getTime() - 7 * DIA));
+  const de = inicioDia(primeiro);
+  const dias = Math.round((ate.getTime() - de.getTime()) / DIA);
+  const diaMeta = p === 'diaria' ? primeiro : ontem;
+  const [a, m] = diaMeta.split('-').map(Number);
   const diasNoMes = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  const inicioMes = inicioDia(`${diaMeta.slice(0, 7)}-01`);
+  const diasMes = Math.round((ate.getTime() - inicioMes.getTime()) / DIA);
   return {
     rotulo:
-      p === 'diaria' ? br(ontem) : `${br(diaLocal(de), false)} a ${br(ontem)}`,
+      primeiro === ontem ? br(ontem) : `${br(primeiro, false)} a ${br(ontem)}`,
     de,
     ate,
     dias,
     metaMes: m,
     metaAno: a,
-    fracaoMes: d / diasNoMes,
+    fracaoMes: Math.min(1, diasMes / diasNoMes),
     nomeCurto: p === 'diaria' ? 'Dia' : 'Semana',
-    mes: { de: inicioDia(`${ontem.slice(0, 7)}-01`), dias: d },
+    mes: { de: inicioMes, dias: diasMes },
   };
 }
 
@@ -302,7 +313,15 @@ export class ResumoEmailMontagemService {
       isAdmin: dest.publico === 'diretoria',
       permissoes: [],
     } as unknown as AuthenticatedUser;
-    const periodo = periodoDoResumo(envio.periodicidade, referencia);
+    const desde =
+      envio.periodicidade === 'diaria'
+        ? await this.prisma.withTenant(empresaId, async (tx) =>
+            (await carregarAgendaEnvio(tx, empresaId)).anterior(
+              diaLocal(referencia),
+            ),
+          )
+        : undefined;
+    const periodo = periodoDoResumo(envio.periodicidade, referencia, desde);
 
     const vendedorIds = await this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoDoUsuario(tx, empresaId, {

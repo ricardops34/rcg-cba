@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Administração",
         texto:
-          "Resumo por e-mail e acompanhamento de metas só são enviados em dias úteis e no horário de atendimento da empresa. O resumo semanal ou mensal que cai em fim de semana ou feriado vai no dia útil seguinte.",
+          "Resumo por e-mail e acompanhamento de metas só são enviados em dias úteis e no horário de atendimento da empresa. O resumo semanal ou mensal que cai em fim de semana ou feriado vai no dia útil seguinte. O diário passa a cobrir desde o último dia útil: na segunda, de sexta a domingo.",
       },
       {
         tipo: "novidade",

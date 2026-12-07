@@ -158,7 +158,7 @@ function EnvioEditor({
         </div>
         <p className="text-xs text-muted-foreground">
           {envio.periodicidade === "diaria"
-            ? "Cobre o dia anterior; metas do mês até ontem."
+            ? "Cobre do último dia útil até ontem (na segunda, de sexta a domingo); metas do mês."
             : envio.periodicidade === "semanal"
               ? "Cobre os 7 dias anteriores; metas do mês corrente."
               : "Cobre o mês anterior fechado (metas do mês anterior)."}
