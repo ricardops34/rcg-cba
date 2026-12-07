@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadGatewayException,
   BadRequestException,
@@ -25,15 +26,28 @@ import {
   formatarTextoHtml,
   type TagsContextoEmail,
 } from '../../common/mail/substituir-tags';
-import { registrarAtividadeDocumento } from '../../common/atividades/registrar-atividade-documento';
+import {
+  registrarAtividadeDocumento,
+  type DocumentoParaAtividade,
+} from '../../common/atividades/registrar-atividade-documento';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { ParametrosService } from '../parametros/parametros.service';
 import { NotasSaidaService } from '../notas-saida/notas-saida.service';
 import { TitulosReceberService } from '../titulos-receber/titulos-receber.service';
+import { EmailsEnviadosService } from '../emails-enviados/emails-enviados.service';
 import { EmailConfigService } from '../email/email-config.service';
 
 /** Teto de títulos numa cobrança: o e-mail tem limite de tamanho. */
 const MAX_TITULOS_COBRANCA = 30;
+
+/** O cliente que recebe, com quem atende a carteira. */
+interface ClienteDoEmail {
+  id: string;
+  razaoSocial: string;
+  emails: string[];
+  vendedorId: string | null;
+  vendedorEmail: string | null;
+}
 
 type TituloLinha = {
   id: string;
@@ -77,6 +91,7 @@ export class DocumentosEmailService {
     private readonly notas: NotasSaidaService,
     private readonly titulos: TitulosReceberService,
     private readonly emailConfig: EmailConfigService,
+    private readonly emailsEnviados: EmailsEnviadosService,
   ) {}
 
   /** Carrega configurações de template, logo e dados do colaborador para o envio. */
@@ -105,9 +120,13 @@ export class DocumentosEmailService {
         if (modelos.incluirAssinaturaUsuario) {
           remetente = {
             nome: u.nomeReduzido || u.nome,
-            cargo: u.perfil?.nome || (user.isAdmin ? 'Administração' : 'Departamento Comercial'),
+            cargo:
+              u.perfil?.nome ||
+              (user.isAdmin ? 'Administração' : 'Departamento Comercial'),
             email: modelos.incluirEmailUsuario ? u.email : null,
-            telefone: modelos.incluirTelefoneUsuario ? (u.celular || u.telefone) : null,
+            telefone: modelos.incluirTelefoneUsuario
+              ? u.celular || u.telefone
+              : null,
           };
         }
       }
@@ -223,9 +242,11 @@ export class DocumentosEmailService {
         danfe.nomeArquivo,
       )}</code>${input.incluirXml ? ' e o arquivo XML' : ''}.</p>`;
 
-    await this.enviar(
+    const envio = await this.enviar(
       empresaId,
-      cliente.emails,
+      user,
+      'nota',
+      cliente,
       assunto,
       layoutEmail(empresa, corpo, {
         remetente,
@@ -237,23 +258,21 @@ export class DocumentosEmailService {
       replyTo,
     );
 
-    await this.prisma.withTenant(empresaId, (tx) =>
-      registrarAtividadeDocumento(tx, {
-        empresaId,
-        autor: user.id,
-        evento: 'danfe_email',
-        clienteId: danfe.clienteId,
-        vendedorId: danfe.vendedorId,
-        numero,
-        descricao: [
-          `Enviado para ${cliente.emails.join(', ')}`,
-          input.incluirXml ? 'com o XML' : null,
-          danfe.cancelada ? 'NOTA CANCELADA' : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      }),
-    );
+    await this.registrarHistorico(envio, {
+      empresaId,
+      autor: user.id,
+      evento: 'danfe_email',
+      clienteId: danfe.clienteId,
+      vendedorId: danfe.vendedorId,
+      numero,
+      descricao: [
+        `Enviado para ${cliente.emails.join(', ')}`,
+        input.incluirXml ? 'com o XML' : null,
+        danfe.cancelada ? 'NOTA CANCELADA' : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
 
     return {
       enviadoPara: cliente.emails,
@@ -362,9 +381,11 @@ export class DocumentosEmailService {
       </div>
       <p style="font-size:12px;color:#64748b">O boleto para pagamento segue anexado em formato PDF.</p>`;
 
-    await this.enviar(
+    const envio = await this.enviar(
       empresaId,
-      cliente.emails,
+      user,
+      'boleto',
+      cliente,
       assunto,
       layoutEmail(empresa, corpo, {
         remetente,
@@ -376,20 +397,18 @@ export class DocumentosEmailService {
       replyTo,
     );
 
-    await this.prisma.withTenant(empresaId, (tx) =>
-      registrarAtividadeDocumento(tx, {
-        empresaId,
-        autor: user.id,
-        evento: 'boleto_email',
-        clienteId: boleto.clienteId,
-        vendedorId: boleto.vendedorId,
-        numero: boleto.numeroDocumento,
-        descricao: `Enviado para ${cliente.emails.join(', ')} · ${this.titulos.descreverBoleto(
-          boleto.vencimento,
-          boleto.encargos,
-        )}`,
-      }),
-    );
+    await this.registrarHistorico(envio, {
+      empresaId,
+      autor: user.id,
+      evento: 'boleto_email',
+      clienteId: boleto.clienteId,
+      vendedorId: boleto.vendedorId,
+      numero: boleto.numeroDocumento,
+      descricao: `Enviado para ${cliente.emails.join(', ')} · ${this.titulos.descreverBoleto(
+        boleto.vencimento,
+        boleto.encargos,
+      )}`,
+    });
 
     return {
       enviadoPara: cliente.emails,
@@ -560,9 +579,11 @@ export class DocumentosEmailService {
       </table>
       <p style="font-size:12px;color:#64748b;font-style:italic">Os boletos em anexo estão com o valor atualizado (juros e multa) até hoje. Seguem também os DANFEs das notas fiscais de origem.</p>`;
 
-    await this.enviar(
+    const envio = await this.enviar(
       empresaId,
-      cliente.emails,
+      user,
+      'cobranca',
+      cliente,
       assunto,
       layoutEmail(empresa, corpo, {
         remetente,
@@ -574,24 +595,22 @@ export class DocumentosEmailService {
       replyTo,
     );
 
-    await this.prisma.withTenant(empresaId, (tx) =>
-      registrarAtividadeDocumento(tx, {
-        empresaId,
-        autor: user.id,
-        evento: 'cobranca_email',
-        clienteId,
-        vendedorId: null,
-        numero: '',
-        descricao: [
-          `Enviado para ${cliente.emails.join(', ')}`,
-          `${titulos.length} título(s) vencido(s) · ${moeda(total)}`,
-          `${anexos.length} anexo(s)`,
-          avisos.length ? `${avisos.length} sem documento` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      }),
-    );
+    await this.registrarHistorico(envio, {
+      empresaId,
+      autor: user.id,
+      evento: 'cobranca_email',
+      clienteId,
+      vendedorId: null,
+      numero: '',
+      descricao: [
+        `Enviado para ${cliente.emails.join(', ')}`,
+        `${titulos.length} título(s) vencido(s) · ${moeda(total)}`,
+        `${anexos.length} anexo(s)`,
+        avisos.length ? `${avisos.length} sem documento` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
 
     return {
       enviadoPara: cliente.emails,
@@ -605,14 +624,29 @@ export class DocumentosEmailService {
   // -------------------------------------------------------------------------
 
   /** Cliente e os e-mails do cadastro — sem e-mail não há para quem mandar. */
-  private async cliente(empresaId: string, clienteId: string | null) {
+  private async cliente(
+    empresaId: string,
+    clienteId: string | null,
+  ): Promise<ClienteDoEmail> {
     if (!clienteId) {
       throw new BadRequestException('O documento não tem cliente vinculado.');
     }
     const cliente = await this.prisma.withTenant(empresaId, (tx) =>
       tx.cliente.findFirst({
         where: { id: clienteId, empresaId, deletedAt: null },
-        select: { razaoSocial: true, email: true },
+        select: {
+          razaoSocial: true,
+          email: true,
+          vendedorId: true,
+          vendedor: {
+            select: {
+              email: true,
+              ativo: true,
+              vinculo: true,
+              usuario: { select: { email: true } },
+            },
+          },
+        },
       }),
     );
     if (!cliente) throw new NotFoundException('Cliente não encontrado');
@@ -622,7 +656,17 @@ export class DocumentosEmailService {
         `O cliente ${cliente.razaoSocial} não tem e-mail válido no cadastro.`,
       );
     }
-    return { razaoSocial: cliente.razaoSocial, emails };
+    const v = cliente.vendedor;
+    const atende = v?.ativo && v.vinculo !== 'sistema';
+    return {
+      id: clienteId,
+      razaoSocial: cliente.razaoSocial,
+      emails,
+      vendedorId: cliente.vendedorId,
+      vendedorEmail: atende
+        ? v.email?.trim() || v.usuario?.email || null
+        : null,
+    };
   }
 
   /** Notas com XML de mesmo número dos títulos, uma por número. */
@@ -663,27 +707,73 @@ export class DocumentosEmailService {
     });
   }
 
+  /**
+   * Envia com registro em E-mails Enviados. Com as respostas dirigidas ao
+   * colaborador, elas vão ao vendedor da carteira, a quem enviou e à caixa da
+   * empresa, nessa ordem: há leitor que só responde ao primeiro (07/12/2026).
+   */
   private async enviar(
     empresaId: string,
-    para: string[],
+    user: AuthenticatedUser,
+    tipo: 'nota' | 'boleto' | 'cobranca',
+    cliente: ClienteDoEmail,
     assunto: string,
     html: string,
     anexos: AnexoEmail[],
     replyTo?: string | null,
-  ) {
+  ): Promise<string[]> {
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
     if (!this.mail.configurado(smtp)) {
       throw new ConflictException(
         'Envio de e-mail não configurado. Preencha os parâmetros SMTP em Administração > Parâmetros.',
       );
     }
+    const respostas = replyTo
+      ? extrairEmails(
+          [
+            cliente.vendedorEmail,
+            replyTo,
+            this.mail.caixaDoRemetente(smtp),
+          ].join(';'),
+        )
+      : undefined;
     try {
-      await this.mail.send(para, assunto, html, smtp, anexos, replyTo);
+      const ids = await this.emailsEnviados.enviar(
+        empresaId,
+        {
+          tipo,
+          clienteId: cliente.id,
+          vendedorId: cliente.vendedorId,
+          autorId: user.id,
+        },
+        {
+          para: cliente.emails,
+          assunto,
+          html,
+          smtp,
+          anexos,
+          replyTo: respostas,
+        },
+      );
+      return ids ?? [];
     } catch (erro) {
       throw new BadGatewayException(
         `O servidor de e-mail recusou o envio: ${(erro as Error).message}`,
       );
     }
+  }
+
+  /** O envio no histórico de atendimento, ligado à situação do e-mail. */
+  private async registrarHistorico(
+    envio: string[],
+    documento: DocumentoParaAtividade,
+  ) {
+    const id = randomUUID();
+    const gravou = await this.prisma.withTenant(documento.empresaId, (tx) =>
+      registrarAtividadeDocumento(tx, { ...documento, id }),
+    );
+    if (gravou)
+      await this.emailsEnviados.ligarAtividade(documento.empresaId, envio, id);
   }
 }
 

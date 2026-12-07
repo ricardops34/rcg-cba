@@ -136,6 +136,8 @@ const ORDEM_DE_EXCLUSAO = [
   // envio, então sai antes). O token da iAgente é parâmetro: fica.
   'SmsResposta',
   'SmsEnvio',
+  // E-mails a clientes e à equipe: apontam para cliente, vendedor e atividade.
+  'EmailEnviado',
   // --- movimento ----------------------------------------------------------
   // A carga por arquivo é o dado de negócio ainda em trânsito do ERP: limpar
   // a base e deixar o arquivo para trás faria uma retomada repovoar o que

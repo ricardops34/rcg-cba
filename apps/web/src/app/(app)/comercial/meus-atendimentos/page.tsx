@@ -17,7 +17,7 @@ import type {
   EscopoAtendimento,
   MeusAtendimentos,
 } from "@plataforma/contracts";
-import { CATEGORIA_ATENDIMENTO_ROTULO } from "@plataforma/contracts";
+import { CATEGORIA_ATENDIMENTO_ROTULO, EMAIL_ENVIADO_STATUS_LABEL } from "@plataforma/contracts";
 import { apiFetch } from "@/lib/api-client";
 import { useFiltrosUrl } from "@/hooks/use-filtros-url";
 import { avatarColorClass, initials } from "@/lib/avatar-color";
@@ -446,6 +446,17 @@ function Publicacao({
             {item.descricao}
           </p>
         )}
+        {item.emails.map((e) => (
+          <p
+            key={e.destino}
+            className={cn(
+              "mt-0.5 text-xs break-all",
+              e.status === "falhou" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {e.destino}: {EMAIL_ENVIADO_STATUS_LABEL[e.status]}
+          </p>
+        ))}
       </div>
     </article>
   );

@@ -33,6 +33,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Comercial",
+        texto:
+          "E-mails Enviados: acompanhe o envio de DANFE, boleto e cobrança aos clientes e os e-mails de resumo e metas da equipe, com a situação de cada um. O vendedor vê os dele; supervisor e gerente, os da equipe. A situação aparece também em Meus Atendimentos.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
+          "Quando o cliente responde a um e-mail de DANFE, boleto ou cobrança, a resposta vai para o vendedor da carteira, para quem enviou e para a caixa da empresa.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Administração",
         texto:

@@ -62,6 +62,8 @@ const POR_EMAIL = new Set<EventoDocumento>([
 ]);
 
 export interface DocumentoParaAtividade {
+  /** Id da atividade, quando quem chama precisa ligar outro registro a ela. */
+  id?: string;
   empresaId: string;
   /**
    * Usuário que executou — responde pela ação (vai em createdBy).
@@ -116,6 +118,7 @@ export async function registrarAtividadeDocumento(
   const agora = new Date();
   await tx.atividade.create({
     data: {
+      id: documento.id,
       empresaId,
       clienteId,
       vendedorId,

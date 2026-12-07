@@ -4,6 +4,7 @@ import { MailService } from '../../common/mail/mail.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { NotasSaidaService } from '../notas-saida/notas-saida.service';
 import { TitulosReceberService } from '../titulos-receber/titulos-receber.service';
+import { EmailsEnviadosService } from '../emails-enviados/emails-enviados.service';
 import { EmailConfigService } from '../email/email-config.service';
 import { EMAIL_MODELOS_PADRAO } from '@plataforma/contracts';
 import {
@@ -28,6 +29,12 @@ describe('DocumentosEmailService', () => {
               ? 'financeiro@joao.com.br; compras@joao.com.br'
               : opcoes.emailCliente,
           vendedorId: 'vendedor-1',
+          vendedor: {
+            email: 'vendedor@rcg.com.br',
+            ativo: true,
+            vinculo: null,
+            usuario: null,
+          },
         }),
       },
       notaSaida: {
@@ -58,7 +65,11 @@ describe('DocumentosEmailService', () => {
     };
     const mail = {
       configurado: jest.fn().mockReturnValue(opcoes.smtp ?? true),
-      send: jest.fn().mockResolvedValue(true),
+      caixaDoRemetente: jest.fn().mockReturnValue('comercial@rcg.com.br'),
+    };
+    const emailsEnviados = {
+      enviar: jest.fn().mockResolvedValue(['envio-1', 'envio-2']),
+      ligarAtividade: jest.fn().mockResolvedValue(undefined),
     };
     const parametros = { obterTexto: jest.fn().mockResolvedValue(null) };
     const notas = {
@@ -126,12 +137,13 @@ describe('DocumentosEmailService', () => {
       notas as unknown as NotasSaidaService,
       titulos as unknown as TitulosReceberService,
       emailConfig as unknown as EmailConfigService,
+      emailsEnviados as unknown as EmailsEnviadosService,
     );
-    return { service, mail, tx, titulos, notas, emailConfig };
+    return { service, emailsEnviados, tx, titulos, notas, emailConfig };
   }
 
   it('DANFE e XML vão para os e-mails do cadastro do cliente, e o envio entra no histórico', async () => {
-    const { service, mail, tx } = montar();
+    const { service, emailsEnviados, tx } = montar();
     const r = await service.enviarNota(empresaId, user, 'nota-1', {
       incluirXml: true,
     });
@@ -140,7 +152,20 @@ describe('DocumentosEmailService', () => {
       'financeiro@joao.com.br',
       'compras@joao.com.br',
     ]);
-    const [para, assunto, html, , anexos] = mail.send.mock.calls[0];
+    const [, registro, mensagem] = emailsEnviados.enviar.mock.calls[0];
+    const { para, assunto, html, anexos, replyTo } = mensagem;
+    expect(registro).toEqual({
+      tipo: 'nota',
+      clienteId: 'cliente-1',
+      vendedorId: 'vendedor-1',
+      autorId: 'usuario-1',
+    });
+    // Resposta: vendedor da carteira, quem enviou e a caixa da empresa.
+    expect(replyTo).toEqual([
+      'vendedor@rcg.com.br',
+      'operador@rcg.com.br',
+      'comercial@rcg.com.br',
+    ]);
     expect(para).toEqual(['financeiro@joao.com.br', 'compras@joao.com.br']);
     expect(assunto).toBe('NF 116067 — RCG DISTRIBUIDORA');
     expect(html).toContain('REPRESENTACOES CAMPO GRANDE LTDA');
@@ -154,10 +179,15 @@ describe('DocumentosEmailService', () => {
       titulo: 'DANFE enviado por e-mail — NF 116067',
       createdBy: 'usuario-1',
     });
+    expect(emailsEnviados.ligarAtividade).toHaveBeenCalledWith(
+      empresaId,
+      ['envio-1', 'envio-2'],
+      tx.atividade.create.mock.calls[0][0].data.id,
+    );
   });
 
   it('funcionalidade desligada em Administração > E-mail: nada é gerado nem enviado', async () => {
-    const { service, mail, notas, emailConfig } = montar();
+    const { service, emailsEnviados, notas, emailConfig } = montar();
     emailConfig.exigir.mockRejectedValueOnce(
       new ConflictException('E-mail de DANFE e XML desabilitado.'),
     );
@@ -166,28 +196,30 @@ describe('DocumentosEmailService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
     expect(emailConfig.exigir).toHaveBeenCalledWith(empresaId, 'documentos');
     expect(notas.gerarDanfe).not.toHaveBeenCalled();
-    expect(mail.send).not.toHaveBeenCalled();
+    expect(emailsEnviados.enviar).not.toHaveBeenCalled();
   });
 
   it('cliente sem e-mail no cadastro: 409, e nada é enviado', async () => {
-    const { service, mail } = montar({ emailCliente: null });
+    const { service, emailsEnviados } = montar({ emailCliente: null });
     await expect(
       service.enviarNota(empresaId, user, 'nota-1', { incluirXml: false }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(mail.send).not.toHaveBeenCalled();
+    expect(emailsEnviados.enviar).not.toHaveBeenCalled();
   });
 
   it('sem SMTP configurado: 409 apontando os parâmetros', async () => {
-    const { service, mail } = montar({ smtp: false });
+    const { service, emailsEnviados } = montar({ smtp: false });
     await expect(
       service.enviarBoleto(empresaId, user, 't1', { atualizado: true }),
     ).rejects.toThrow(/Administração > Parâmetros/);
-    expect(mail.send).not.toHaveBeenCalled();
+    expect(emailsEnviados.enviar).not.toHaveBeenCalled();
   });
 
   it('servidor recusou: 502 com o motivo, e não grava histórico de um envio que não saiu', async () => {
-    const { service, mail, tx } = montar();
-    mail.send.mockRejectedValueOnce(new Error('535 Authentication failed'));
+    const { service, emailsEnviados, tx } = montar();
+    emailsEnviados.enviar.mockRejectedValueOnce(
+      new Error('535 Authentication failed'),
+    );
     await expect(
       service.enviarBoleto(empresaId, user, 't1', { atualizado: true }),
     ).rejects.toBeInstanceOf(BadGatewayException);
@@ -195,7 +227,7 @@ describe('DocumentosEmailService', () => {
   });
 
   it('cobrança: tabela dos vencidos, boleto de quem tem e DANFE da nota de mesmo número', async () => {
-    const { service, mail, tx, titulos, notas } = montar();
+    const { service, emailsEnviados, tx, titulos, notas } = montar();
     const r = await service.enviarCobranca(empresaId, user, 'cliente-1');
 
     expect(titulos.findAll.mock.calls[0][2]).toMatchObject({
@@ -208,7 +240,7 @@ describe('DocumentosEmailService', () => {
     expect(r.anexos).toEqual(['boleto-116067A.pdf', 'danfe-116067.pdf']);
     expect(r.avisos).toEqual(['Título 116067/B: sem 2ª via de boleto']);
 
-    const [, assunto, html] = mail.send.mock.calls[0];
+    const { assunto, html } = emailsEnviados.enviar.mock.calls[0][2];
     expect(assunto).toBe('Títulos em atraso — RCG DISTRIBUIDORA');
     expect(html).toContain('116067/A');
     expect(html).toContain('Fale conosco');

@@ -123,6 +123,7 @@ export * from "./demo";
 export * from "./lead";
 export * from "./resumo-email";
 export * from "./oportunidades-carteira";
+export * from "./email-enviado";
 export * from "./prospeccao";
 export * from "./receita-base";
 export * from "./produto-campo";

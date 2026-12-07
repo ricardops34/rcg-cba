@@ -64,6 +64,7 @@ import { RelatoriosModule } from './modules/relatorios/relatorios.module';
 import { AcompanhamentoModule } from './modules/acompanhamento/acompanhamento.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { ResumoEmailModule } from './modules/resumo-email/resumo-email.module';
+import { EmailsEnviadosModule } from './modules/emails-enviados/emails-enviados.module';
 import { OportunidadesCarteiraModule } from './modules/oportunidades-carteira/oportunidades-carteira.module';
 import { ReceitaBaseModule } from './modules/receita-base/receita-base.module';
 import { ProdutoCamposModule } from './modules/produto-campos/produto-campos.module';
@@ -180,6 +181,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     LeadsModule,
     ResumoEmailModule,
     OportunidadesCarteiraModule,
+    EmailsEnviadosModule,
     ReceitaBaseModule,
     ProdutoCamposModule,
   ],

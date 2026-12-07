@@ -20,6 +20,23 @@ export interface AnexoEmail {
   cid?: string;
 }
 
+export interface MensagemEmail {
+  para: string | string[];
+  assunto: string;
+  html: string;
+  smtp?: ConfiguracaoSmtp | null;
+  anexos?: AnexoEmail[];
+  replyTo?: string | string[] | null;
+  /** Marca de alta prioridade (a exclamação do Outlook). Usar pouco. */
+  prioritario?: boolean;
+}
+
+/** O que o servidor respondeu: o id da mensagem e os endereços que recusou. */
+export interface ResultadoEnvio {
+  messageId: string | null;
+  recusados: string[];
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -58,15 +75,39 @@ export class MailService {
     daEmpresa?: ConfiguracaoSmtp | null,
     anexos: AnexoEmail[] = [],
     replyTo?: string | null,
-    /** Marca de alta prioridade (a exclamação do Outlook). Usar pouco. */
-    prioritario = false,
   ): Promise<boolean> {
+    const r = await this.enviar({
+      para: to,
+      assunto: subject,
+      html,
+      smtp: daEmpresa,
+      anexos,
+      replyTo,
+    });
+    return r !== null;
+  }
+
+  /**
+   * A caixa de onde os e-mails saem, para também receber as respostas. `null`
+   * se não houver ou se for um endereço que não recebe (no-reply).
+   */
+  caixaDoRemetente(daEmpresa?: ConfiguracaoSmtp | null): string | null {
     const cfg = daEmpresa?.host?.trim() ? daEmpresa : this.doAmbiente;
+    const email = /[^\s<>"]+@[^\s<>"]+/.exec(cfg?.remetente ?? '')?.[0];
+    return email && !/^(no|nao|não)[-_.]?(reply|respond)/i.test(email)
+      ? email.toLowerCase()
+      : null;
+  }
+
+  /** Como o `send`, com a resposta do servidor; `null` sem SMTP configurado. */
+  async enviar(m: MensagemEmail): Promise<ResultadoEnvio | null> {
+    const { para: to, assunto: subject, html, anexos = [] } = m;
+    const cfg = m.smtp?.host?.trim() ? m.smtp : this.doAmbiente;
     if (!cfg) {
       this.logger.warn(
         `SMTP não configurado (nem parâmetro da empresa, nem SMTP_HOST) — e-mail para ${String(to)} não enviado: ${subject}`,
       );
-      return false;
+      return null;
     }
 
     const transporter = nodemailer.createTransport({
@@ -77,12 +118,12 @@ export class MailService {
         ? { user: cfg.usuario, pass: cfg.senha ?? '' }
         : undefined,
     });
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from: cfg.remetente || 'no-reply@plataforma.local',
       to,
-      replyTo: replyTo?.trim() || undefined,
+      replyTo: m.replyTo?.length ? m.replyTo : undefined,
       subject,
-      priority: prioritario ? 'high' : undefined,
+      priority: m.prioritario ? 'high' : undefined,
       html,
       attachments: anexos.map((a) => ({
         filename: a.nome,
@@ -93,6 +134,9 @@ export class MailService {
       })),
     });
     this.logger.log(`E-mail enviado para ${String(to)}: ${subject}`);
-    return true;
+    return {
+      messageId: info.messageId ?? null,
+      recusados: (info.rejected ?? []).map(String),
+    };
   }
 }

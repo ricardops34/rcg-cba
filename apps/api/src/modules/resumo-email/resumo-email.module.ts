@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ParametrosModule } from '../parametros/parametros.module';
+import { EmailsEnviadosModule } from '../emails-enviados/emails-enviados.module';
 import { ObjetivosModule } from '../objetivos/objetivos.module';
 import { AcompanhamentoModule } from '../acompanhamento/acompanhamento.module';
 import { ResumoEmailController } from './resumo-email.controller';
@@ -13,7 +14,12 @@ import { ResumoEmailEnvioService } from './resumo-email-envio.service';
  * automaticamente ao vendedor (carteira) e à supervisão (equipe).
  */
 @Module({
-  imports: [ParametrosModule, ObjetivosModule, AcompanhamentoModule],
+  imports: [
+    ParametrosModule,
+    ObjetivosModule,
+    AcompanhamentoModule,
+    EmailsEnviadosModule,
+  ],
   controllers: [ResumoEmailController],
   providers: [
     ResumoEmailConfigService,

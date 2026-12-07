@@ -7,6 +7,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { RESUMO_EMAIL_TIPO_LABEL } from '@plataforma/contracts';
 import type {
   ResumoEmailConfig,
   ResumoEmailEnvio,
@@ -20,6 +21,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { MailService, type AnexoEmail } from '../../common/mail/mail.service';
 import { smtpDaEmpresa } from '../../common/mail/smtp-da-empresa';
+import { EmailsEnviadosService } from '../emails-enviados/emails-enviados.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
   ResumoEmailConfigService,
@@ -101,6 +103,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     private readonly mail: MailService,
     private readonly config: ResumoEmailConfigService,
     private readonly montagem: ResumoEmailMontagemService,
+    private readonly emailsEnviados: EmailsEnviadosService,
   ) {}
 
   onModuleInit() {
@@ -291,7 +294,21 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         return null;
       throw e;
     }
-    if (!destino) return { status: 'sem_email' as const };
+    // Resumo e metas aparecem em E-mails Enviados; teste e aniversário, não.
+    const tipo = tipoDoPeriodo(periodo);
+    const registro =
+      teste || tipo === 'aniversario'
+        ? null
+        : { tipo, usuarioId: dest.usuarioId, vendedorId: dest.vendedorId };
+    if (!destino) {
+      if (registro)
+        await this.emailsEnviados.registrarSemEmail(
+          empresaId,
+          registro,
+          RESUMO_EMAIL_TIPO_LABEL[tipo],
+        );
+      return { status: 'sem_email' as const };
+    }
 
     const marcar = (status: string, erro: string | null = null) =>
       this.prisma.withTenant(empresaId, (tx) =>
@@ -302,16 +319,18 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       );
     try {
       const { assunto, html, anexos } = await gerar();
-      const saiu = await this.mail.send(
-        destino,
-        teste ? `[Teste] ${assunto}` : assunto,
+      const mensagem = {
+        para: [destino],
+        assunto: teste ? `[Teste] ${assunto}` : assunto,
         html,
         smtp,
         anexos,
-        null,
         // Só as metas, poucos dias no mês: em todo e-mail a marca perde o efeito.
-        tipoDoPeriodo(periodo) === 'metas',
-      );
+        prioritario: tipo === 'metas',
+      };
+      const saiu = registro
+        ? await this.emailsEnviados.enviar(empresaId, registro, mensagem)
+        : await this.mail.enviar(mensagem);
       await marcar(saiu ? 'enviado' : 'sem_smtp');
       return { status: saiu ? ('enviado' as const) : ('sem_smtp' as const) };
     } catch (e) {

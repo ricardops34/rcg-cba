@@ -4,6 +4,7 @@ import type { TenantTx } from '../../common/prisma/prisma.service';
 import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import type {
   CategoriaAtendimento,
+  EmailEnviadoStatus,
   MeusAtendimentos,
   MeusAtendimentosQuery,
 } from '@plataforma/contracts';
@@ -139,6 +140,10 @@ export class MeusAtendimentosService {
             clienteId: true,
             cliente: { select: { razaoSocial: true, nomeFantasia: true } },
             vendedor: { select: { nomeReduzido: true, nome: true } },
+            emailsEnviados: {
+              select: { destino: true, status: true },
+              orderBy: { destino: 'asc' },
+            },
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: limite + 1,
@@ -169,6 +174,10 @@ export class MeusAtendimentosService {
       clienteNome: a.cliente?.nomeFantasia || a.cliente?.razaoSocial || null,
       vendedorNome: a.vendedor?.nomeReduzido || a.vendedor?.nome || null,
       concluida: a.concluida,
+      emails: a.emailsEnviados.map((e) => ({
+        destino: e.destino,
+        status: e.status as EmailEnviadoStatus,
+      })),
     }));
 
     const conta = (categoria: CategoriaAtendimento) =>

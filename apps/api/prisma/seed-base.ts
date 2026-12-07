@@ -733,6 +733,8 @@ async function limparDados() {
   await prisma.produtoFichaTrecho.deleteMany();
   await prisma.produtoFicha.deleteMany();
   await prisma.clienteContato.deleteMany();
+  await prisma.emailEnviado.deleteMany();
+  await prisma.resumoEmailEnvio.deleteMany();
   await prisma.empresaHorarioAtendimento.deleteMany();
   await prisma.feriado.deleteMany();
   await prisma.notaEntrada.deleteMany();

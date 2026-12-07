@@ -1,7 +1,8 @@
 # Plano: acompanhamento dos e-mails enviados
 
-> **Status (07/12/2026): proposta, aguardando as decisões do usuário.** Nada
-> implementado, salvo a tag no assunto e a prioridade (abaixo).
+> **Status (07/12/2026): fase 1 implementada** (migration
+> `20261207180000_emails_enviados`), com testes automáticos; migration e telas
+> ainda não conferidas em dev. Fases 2 e 3 aguardam decisões.
 
 ## Pedido (usuário, 07/12/2026)
 
@@ -13,7 +14,14 @@
 
 ## Já feito
 
-Assunto com `[RESUMO]` e `[METAS]`; alta prioridade só em `[METAS]`.
+- Assunto com `[RESUMO]` e `[METAS]`; alta prioridade só em `[METAS]`.
+- Fase 1: módulo `emails-enviados` e a tela. Teste e aniversário ficam fora.
+- Resposta do cliente (decisão do usuário, opção B): vai ao vendedor da
+  carteira, a quem enviou e à caixa da empresa, nessa ordem. Endereço do tipo
+  no-reply fica fora. Vale com "Roteamento de Respostas" ligado.
+- Situação de cada e-mail no registro do envio em Meus Atendimentos
+  (`atividadeId`). **O indicador de lido, quando existir, entra nesse mesmo
+  registro** (pedido do usuário).
 
 ## O que existe hoje
 
@@ -67,6 +75,7 @@ Assunto com `[RESUMO]` e `[METAS]`; alta prioridade só em `[METAS]`.
 
 ## Decisões pendentes
 
-1. Abertura em e-mail de cliente: medir ou não.
+1. Indicador de lido do cliente (pedido pelo usuário): imagem de abertura ou
+   recibo de leitura, que depende da fase 3.
 2. Respostas: só as ligadas a um envio (proposta) ou caixa de e-mail completa.
 3. Que serviço de e-mail a empresa usa no envio (define o acesso da fase 3).

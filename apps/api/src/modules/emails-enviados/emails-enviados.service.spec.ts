@@ -1,0 +1,104 @@
+import { emailEnviadoQuerySchema } from '@plataforma/contracts';
+import type { MailService } from '../../common/mail/mail.service';
+import type { PrismaService } from '../../common/prisma/prisma.service';
+import { EmailsEnviadosService } from './emails-enviados.service';
+
+// docs/planos/2026-12-07-acompanhamento-emails.md
+describe('EmailsEnviadosService', () => {
+  function montar(arvore: string[] = ['v1']) {
+    const tx = {
+      emailEnviado: {
+        createMany: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({}),
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      usuario: { findMany: jest.fn().mockResolvedValue([]) },
+      vendedor: { findFirst: jest.fn().mockResolvedValue({ id: 'v1' }) },
+      $queryRaw: jest.fn().mockResolvedValue(arvore.map((id) => ({ id }))),
+    };
+    const prisma = {
+      withTenant: (_: string, fn: (t: typeof tx) => unknown) => fn(tx),
+    };
+    const mail = { enviar: jest.fn() };
+    const service = new EmailsEnviadosService(
+      prisma as unknown as PrismaService,
+      mail as unknown as MailService,
+    );
+    return { service, tx, mail };
+  }
+  const registro = { tipo: 'boleto' as const, clienteId: 'c1' };
+  const mensagem = {
+    para: ['a@x.com', 'b@x.com'],
+    assunto: 'Boleto',
+    html: '<p>corpo</p>',
+  };
+  type Update = [{ where: { id: { in: string[] } }; data: { status: string } }];
+
+  it('uma linha por destinatário, sem o corpo; o recusado fica como falha', async () => {
+    const { service, tx, mail } = montar();
+    mail.enviar.mockResolvedValue({ messageId: '<1>', recusados: ['B@x.com'] });
+    await expect(service.enviar('e', registro, mensagem)).resolves.toHaveLength(
+      2,
+    );
+
+    const [[criado]] = tx.emailEnviado.createMany.mock.calls as [
+      [{ data: { id: string; destino: string }[] }],
+    ];
+    expect(criado.data.map((l) => l.destino)).toEqual(['a@x.com', 'b@x.com']);
+    expect(JSON.stringify(criado)).not.toContain('corpo');
+    const updates = (tx.emailEnviado.updateMany.mock.calls as Update[]).map(
+      ([u]) => [u.where.id.in, u.data.status],
+    );
+    expect(updates).toEqual([
+      [[criado.data[0].id], 'enviado'],
+      [[criado.data[1].id], 'falhou'],
+    ]);
+  });
+
+  it('servidor recusou: registra a falha e propaga o erro', async () => {
+    const { service, tx, mail } = montar();
+    mail.enviar.mockRejectedValue(new Error('535 recusado'));
+    await expect(service.enviar('e', registro, mensagem)).rejects.toThrow(
+      '535',
+    );
+    expect(tx.emailEnviado.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: 'falhou', erro: '535 recusado' },
+      }),
+    );
+  });
+
+  it('falha ao gravar a situação não vira erro de um e-mail que saiu', async () => {
+    const { service, tx, mail } = montar();
+    mail.enviar.mockResolvedValue({ messageId: '<1>', recusados: [] });
+    tx.emailEnviado.updateMany.mockRejectedValue(new Error('banco'));
+    await expect(service.enviar('e', registro, mensagem)).resolves.toHaveLength(
+      2,
+    );
+  });
+
+  it('listagem: só a equipe de quem consulta, mesmo pedindo vendedor de fora', async () => {
+    const { service, tx } = montar(['v1', 'v2']);
+    const fora = '2113ce67-5cf9-40e6-b1ed-fa88281c2a92';
+    await service.listar(
+      'e',
+      { id: 'u1', isAdmin: false } as never,
+      emailEnviadoQuerySchema.parse({ vendedorIds: fora, ate: '2026-12-07' }),
+    );
+    const [[{ where }]] = tx.emailEnviado.findMany.mock.calls as [
+      [{ where: { AND: unknown[] } }],
+    ];
+    expect(where.AND).toEqual([
+      {
+        OR: [
+          { vendedorId: { in: ['v1', 'v2'] } },
+          { cliente: { is: { vendedorId: { in: ['v1', 'v2'] } } } },
+        ],
+      },
+      { vendedorId: fora },
+      // O dia inteiro, no fuso da operação.
+      { createdAt: { lt: new Date('2026-12-08T04:00:00Z') } },
+    ]);
+  });
+});

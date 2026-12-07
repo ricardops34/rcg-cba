@@ -1024,7 +1024,7 @@ function FormularioIdentidade({
               <div>
                 <FieldLabel className="text-sm">Roteamento de Respostas (Reply-To)</FieldLabel>
                 <FieldDescription className="text-xs">
-                  Quando o cliente clicar no botão "Responder" no seu leitor de e-mail, a resposta vai diretamente para o colaborador em vez da caixa de envio do sistema.
+                  Quando o cliente clicar no botão "Responder" no seu leitor de e-mail, a resposta vai para o vendedor da carteira, para quem enviou e para a caixa de envio da empresa. Desligado, só para a caixa de envio.
                 </FieldDescription>
               </div>
               <Switch checked={replyToUsuario} onCheckedChange={setReplyToUsuario} />

@@ -211,6 +211,7 @@ model Empresa {
   leadVisoes                 LeadVisao[]
   leadCadencias              LeadCadencia[]
   resumoEmailEnvios          ResumoEmailEnvio[]
+  emailsEnviados             EmailEnviado[]
   whatsappRecados            WhatsappRecadoInterno[]
   whatsappRecadoDestinos     WhatsappRecadoDestinatario[]
   notificacoes               Notificacao[]
@@ -1860,6 +1861,7 @@ model Vendedor {
   whatsappSessaoPeriodos WhatsappSessaoPeriodo[]
   regioes              VendedorRegiao[]
   rotasVisita          RotaVisita[]
+  emailsEnviados       EmailEnviado[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -2023,6 +2025,7 @@ model Cliente {
   whatsappContatos  WhatsappContato[]
   whatsappConversas WhatsappConversa[]
   contatosPortal    ClienteContato[]
+  emailsEnviados    EmailEnviado[]
   portalHabilitacao PortalClienteHabilitacao?
 
   @@unique([empresaId, chave])
@@ -4248,6 +4251,7 @@ model Atividade {
   orcamento    Orcamento?    @relation(fields: [orcamentoId], references: [id])
   vendedor     Vendedor      @relation("AtividadeVendedorCarteira", fields: [vendedorId], references: [id])
   vendedorAtendimento Vendedor? @relation("AtividadeVendedorAtendimento", fields: [vendedorAtendimentoId], references: [id])
+  emailsEnviados EmailEnviado[]
 
   @@index([empresaId, vendedorId])
   @@index([empresaId, vendedorAtendimentoId])
@@ -6524,4 +6528,42 @@ model ResumoEmailEnvio {
   @@unique([empresaId, publico, usuarioId, periodo])
   @@index([empresaId, createdAt])
   @@map("resumo_email_envios")
+}
+
+/// E-mail enviado a cliente ou à equipe, uma linha por destinatário
+/// (docs/planos/2026-12-07-acompanhamento-emails.md). Sem corpo nem anexos.
+model EmailEnviado {
+  id          String   @id @default(uuid())
+  empresaId   String
+  /// nota | boleto | cobranca | resumo | metas
+  tipo        String
+  /// enviando | enviado | falhou | sem_email
+  status      String
+  erro        String?
+  assunto     String
+  destino     String?
+  /// Message-ID do envio: é por ele que a devolução e a resposta se ligam aqui.
+  messageId   String?
+  clienteId   String?
+  vendedorId  String?
+  /// Quem recebe, nos e-mails da equipe.
+  usuarioId   String?
+  /// Quem mandou; nulo no automático.
+  autorId     String?
+  /// O registro do envio no histórico de atendimento.
+  atividadeId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  cliente   Cliente?   @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  vendedor  Vendedor?  @relation(fields: [vendedorId], references: [id], onDelete: SetNull)
+  atividade Atividade? @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, createdAt])
+  @@index([empresaId, vendedorId, createdAt])
+  @@index([empresaId, clienteId])
+  @@index([empresaId, messageId])
+  @@index([atividadeId])
+  @@map("emails_enviados")
 }
