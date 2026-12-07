@@ -298,6 +298,24 @@ export const SUGESTAO_COMPRA_CALCULADA_EXAMPLE: SugestaoCompraCalculada = {
   aviso: null,
 };
 
+/**
+ * O que oferecer a um lead, pelos CNAEs dele (`GET /leads/:id/sugestao`).
+ * Calculado na hora. `base` diz se o produto veio da atividade principal ou
+ * de uma secundária; o preço é o da tabela padrão da praça do lead.
+ */
+export const leadSugestaoItemSchema = sugestaoCompraCalculadaItemSchema.extend({
+  base: z.enum(["principal", "secundaria"]),
+});
+export type LeadSugestaoItem = z.infer<typeof leadSugestaoItemSchema>;
+
+export const leadSugestaoSchema = z.object({
+  leadId: z.string().uuid(),
+  itens: z.array(leadSugestaoItemSchema),
+  /** Sem itens: por quê (lead sem CNAE, ninguém do ramo com compras). */
+  aviso: z.string().nullable(),
+});
+export type LeadSugestao = z.infer<typeof leadSugestaoSchema>;
+
 /** Corpo de `POST /sugestao-compra/cliente/:id/gerar` — recálculo de um único cliente. */
 export const sugestaoCompraGerarClienteBodySchema = z.object({
   meses: z.coerce

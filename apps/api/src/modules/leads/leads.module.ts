@@ -11,6 +11,8 @@ import { LeadsConteudoInicialService } from './leads-conteudo-inicial.service';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { ProspeccaoService } from './prospeccao.service';
 import { GeocodificacaoModule } from '../geocodificacao/geocodificacao.module';
+import { SugestaoCompraModule } from '../sugestao-compra/sugestao-compra.module';
+import { LeadsSugestaoService } from './leads-sugestao.service';
 import { ReceitaBaseModule } from '../receita-base/receita-base.module';
 
 /**
@@ -22,7 +24,13 @@ import { ReceitaBaseModule } from '../receita-base/receita-base.module';
   // Coordenadas pelo Google ao salvar o endereço do lead.
   // Fonte e limites da coleta (parâmetros de Administração > Base da Receita).
   // Parâmetros: prazos dos avisos de leads no sino.
-  imports: [GeocodificacaoModule, ReceitaBaseModule, ParametrosModule],
+  // Sugestão de compra: o que oferecer ao lead, pelos CNAEs dele.
+  imports: [
+    GeocodificacaoModule,
+    ReceitaBaseModule,
+    ParametrosModule,
+    SugestaoCompraModule,
+  ],
   // A prospecção vem antes: `leads/prospeccao/...` não pode cair numa rota
   // `leads/:id` (hoje só há PATCH :id, mas a ordem evita a surpresa).
   // Pelo mesmo motivo a organização (etiquetas, visões) vem antes.
@@ -38,6 +46,7 @@ import { ReceitaBaseModule } from '../receita-base/receita-base.module';
     LeadsCadenciasService,
     LeadsAvisosService,
     LeadsRelatoriosService,
+    LeadsSugestaoService,
     LeadsConteudoInicialService,
   ],
 })

@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "CRM",
+        texto:
+          "Leads: a ficha mostra \"O que oferecer\", com os produtos que clientes das mesmas atividades (CNAE) do lead compram, o motivo e o preço de tabela. No orçamento feito para o lead, a aba Sugestão traz a mesma lista, pronta para adicionar.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.07-1622",
     notas: [
       {

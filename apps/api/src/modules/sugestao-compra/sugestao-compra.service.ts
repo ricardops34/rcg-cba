@@ -18,7 +18,10 @@ import {
   vendedoresPermitidos,
 } from '../../common/escopo/escopo-vendedores';
 import { condicaoBuscaTermosSql } from '../../common/busca/termos-busca';
-import { resolverTabelaPrecoCliente } from '../../common/precos/resolver-tabela-preco-cliente';
+import {
+  resolverTabelaPrecoCliente,
+  resolverTabelaPrecoPorPraca,
+} from '../../common/precos/resolver-tabela-preco-cliente';
 import {
   paginationToSkipTake,
   buildPaginatedResult,
@@ -27,6 +30,8 @@ import { ParametrosService } from '../parametros/parametros.service';
 import { PESO_NIVEL_CNAE, sugestaoCompraQuerySchema } from '@plataforma/contracts';
 import type {
   ClienteSemelhante,
+  LeadSugestao,
+  LeadSugestaoItem,
   ProdutoSugerido,
   SugestaoCompraCalculada,
   SugestaoCompraExcluirResultado,
@@ -754,10 +759,35 @@ export class SugestaoCompraService {
     });
     const principais = vinculos.filter((v) => v.principal);
     const doRamo = principais.length > 0 ? principais : vinculos;
-    const codigosAlvo = doRamo
-      .map((v) => (v.cnae.codigoErp ?? '').replace(/\D/g, ''))
-      .filter((c) => c.length === 7);
-    if (doRamo.length === 0 || codigosAlvo.length === 0) return null;
+    return this.ramoDosCnaes(
+      tx,
+      empresaId,
+      doRamo.map((v) => ({
+        codigo: v.cnae.codigoErp,
+        descricao: v.cnae.descricao,
+      })),
+      desde,
+      clienteId,
+    );
+  }
+
+  /**
+   * Os degraus de `clientesDoMesmoRamo` a partir dos códigos: o alvo pode ser
+   * um cliente ou um lead, que tem CNAE mas não tem cadastro. `clienteId` é o
+   * próprio alvo, que não se compara consigo (nulo no lead sem cadastro).
+   */
+  private async ramoDosCnaes(
+    tx: TenantTx,
+    empresaId: string,
+    cnaes: { codigo: string | null; descricao: string | null }[],
+    desde: Date,
+    clienteId: string | null,
+  ): Promise<{ pares: string[]; rotulo: string } | null> {
+    const alvos = cnaes
+      .map((c) => ({ ...c, codigo: (c.codigo ?? '').replace(/\D/g, '') }))
+      .filter((c) => c.codigo.length === 7);
+    if (alvos.length === 0) return null;
+    const codigosAlvo = alvos.map((c) => c.codigo);
 
     // Uma consulta só, no nível mais amplo (grupo); os degraus se resolvem
     // aqui, pelo prefixo do código. `comprou` usa a mesma definição de venda
@@ -786,14 +816,12 @@ export class SugestaoCompraService {
       WHERE cc."empresaId" = ${empresaId}
         AND cc."deletedAt" IS NULL
         AND cc."principal" = true
-        AND cc."clienteId" <> ${clienteId}
+        AND cc."clienteId" IS DISTINCT FROM ${clienteId}
         AND left(k."codigoErp", 3) IN (${Prisma.join(grupos)})
     `);
 
     const codigo = codigosAlvo[0];
-    const descricao =
-      doRamo.find((v) => (v.cnae.codigoErp ?? '').replace(/\D/g, '') === codigo)
-        ?.cnae.descricao ?? '';
+    const descricao = alvos[0].descricao ?? '';
     const degraus = [
       {
         digitos: 7,
@@ -952,31 +980,13 @@ export class SugestaoCompraService {
       : pares.map((p) => p.clienteId);
     const total = referencia.length;
 
-    // Produto que só um da referência compra é idiossincrasia dele, não padrão
-    // — salvo quando a referência tem só um ou dois clientes.
-    const minimo = Math.min(2, total);
-    const produtos = await tx.$queryRaw<
-      { produtoId: string; clientes: number }[]
-    >(Prisma.sql`
-      SELECT pr."id" AS "produtoId",
-             COUNT(DISTINCT i."clienteId")::int AS "clientes"
-      FROM "notas_saida_itens" i
-      JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
-      JOIN "produtos" pr ON pr."id" = i."produtoId"
-           AND ${PRODUTO_VENDAVEL}
-      WHERE i."empresaId" = ${empresaId}
-        AND i."clienteId" IN (${Prisma.join(referencia)})
-        AND i."produtoId" IS NOT NULL
-        AND NOT (i."produtoId" = ANY(${cestaAlvo}::text[]))
-        AND i."deletedAt" IS NULL
-        AND i."ativo" = true
-        AND i."dtEmissao" >= ${desde}
-        AND ${NOTA_DE_VENDA}
-      GROUP BY pr."id"
-      HAVING COUNT(DISTINCT i."clienteId") >= ${minimo}
-      ORDER BY "clientes" DESC, SUM(i."vlrTotal") DESC
-      LIMIT ${queryPadrao.limite}
-    `);
+    const produtos = await this.produtosDaReferencia(tx, {
+      empresaId,
+      referencia,
+      cestaAlvo,
+      desde,
+      limite: queryPadrao.limite,
+    });
     if (produtos.length === 0) return [];
 
     const ramoTexto = ramo.rotulo;
@@ -992,6 +1002,287 @@ export class SugestaoCompraService {
         : `${p.clientes} de ${total} clientes ${ramoTexto} compram este produto`,
       loteId,
     }));
+  }
+
+  /** O que a referência compra e o alvo não, por quantos dela compram. */
+  private async produtosDaReferencia(
+    tx: TenantTx,
+    p: {
+      empresaId: string;
+      referencia: string[];
+      cestaAlvo: string[];
+      desde: Date;
+      limite: number;
+    },
+  ): Promise<
+    {
+      produtoId: string;
+      codigoErp: string;
+      descricao: string;
+      clientes: number;
+    }[]
+  > {
+    // Produto que só um da referência compra é idiossincrasia dele, não padrão
+    // — salvo quando a referência tem só um cliente.
+    const minimo = Math.min(2, p.referencia.length);
+    return tx.$queryRaw(Prisma.sql`
+      SELECT pr."id" AS "produtoId", pr."codigoErp", pr."descricao",
+             COUNT(DISTINCT i."clienteId")::int AS "clientes"
+      FROM "notas_saida_itens" i
+      JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
+      JOIN "produtos" pr ON pr."id" = i."produtoId"
+           AND ${PRODUTO_VENDAVEL}
+      WHERE i."empresaId" = ${p.empresaId}
+        AND i."clienteId" IN (${Prisma.join(p.referencia)})
+        AND i."produtoId" IS NOT NULL
+        AND NOT (i."produtoId" = ANY(${p.cestaAlvo}::text[]))
+        AND i."deletedAt" IS NULL
+        AND i."ativo" = true
+        AND i."dtEmissao" >= ${p.desde}
+        AND ${NOTA_DE_VENDA}
+      GROUP BY pr."id"
+      HAVING COUNT(DISTINCT i."clienteId") >= ${minimo}
+      ORDER BY "clientes" DESC, SUM(i."vlrTotal") DESC
+      LIMIT ${p.limite}
+    `);
+  }
+
+  /**
+   * O que oferecer a um **lead**, pelos CNAEs dele (2026-12-07). Calculado na
+   * hora, nada gravado: lead não tem compra, então a referência é o ramo
+   * inteiro — o mesmo que o cliente sem compras recebe.
+   *
+   * 1. Atividade principal, com os degraus de `clientesDoMesmoRamo`.
+   * 2. Atividades secundárias, como complemento: só a subclasse exata e só com
+   *    `MIN_PARES_RAMO` compradores. Empresa registra CNAE secundário que não
+   *    exerce; em degraus, ele puxaria produto sem ligação com o negócio.
+   *
+   * Lead que já virou cliente (`clienteId`) não recebe o que já compra. Só
+   * saem produtos e contagens, nunca o nome dos clientes comparados. Quem
+   * chama confere antes se o usuário vê o lead.
+   */
+  async paraLead(
+    tx: TenantTx,
+    empresaId: string,
+    lead: {
+      id: string;
+      clienteId: string | null;
+      municipio: string | null;
+      uf: string | null;
+      cnaes: { codigo: string; descricao: string | null; principal: boolean }[];
+    },
+  ): Promise<LeadSugestao> {
+    if (lead.cnaes.length === 0) {
+      return {
+        leadId: lead.id,
+        itens: [],
+        aviso:
+          'Lead sem CNAE — a sugestão é pelo ramo de atividade. Informe o CNPJ para buscar a empresa na Receita.',
+      };
+    }
+    const padrao = sugestaoCompraQuerySchema.parse({});
+    const meses = await this.parametros.obterNumero(
+      empresaId,
+      'SUGESTAO_COMPRA_MESES',
+      padrao.meses,
+      tx,
+    );
+    const desde = new Date();
+    desde.setMonth(desde.getMonth() - meses);
+
+    const cesta = lead.clienteId
+      ? await this.cestaDoCliente(tx, empresaId, lead.clienteId, desde)
+      : [];
+    const principais = lead.cnaes.filter((c) => c.principal);
+    const doRamo = principais.length > 0 ? principais : lead.cnaes;
+    const secundarios = lead.cnaes.filter((c) => !doRamo.includes(c));
+
+    const achados: Omit<
+      LeadSugestaoItem,
+      'ordem' | 'origem' | 'geradaEm' | 'precoTabelaCliente'
+    >[] = [];
+
+    const ramo = await this.ramoDosCnaes(
+      tx,
+      empresaId,
+      doRamo,
+      desde,
+      lead.clienteId,
+    );
+    if (ramo && ramo.pares.length > 0) {
+      const total = ramo.pares.length;
+      const produtos = await this.produtosDaReferencia(tx, {
+        empresaId,
+        referencia: ramo.pares,
+        cestaAlvo: cesta,
+        desde,
+        limite: padrao.limite,
+      });
+      for (const p of produtos) {
+        achados.push({
+          produtoId: p.produtoId,
+          codigoErp: p.codigoErp,
+          descricao: p.descricao,
+          score: Math.round((p.clientes / total) * 100) / 100,
+          motivo: `${p.clientes} de ${total} clientes ${ramo.rotulo} compram este produto`,
+          base: 'principal',
+        });
+      }
+    }
+
+    if (secundarios.length > 0) {
+      const produtos = await this.produtosDosCnaesSecundarios(tx, {
+        empresaId,
+        codigos: secundarios.map((c) => c.codigo),
+        clienteId: lead.clienteId,
+        foraDaLista: [...cesta, ...achados.map((a) => a.produtoId)],
+        desde,
+        limite: padrao.limite,
+      });
+      for (const p of produtos) {
+        const nome =
+          secundarios.find((c) => c.codigo === p.codigo)?.descricao ?? '';
+        achados.push({
+          produtoId: p.produtoId,
+          codigoErp: p.codigoErp,
+          descricao: p.descricao,
+          score: Math.round((p.clientes / p.total) * 100) / 100,
+          motivo: `${p.clientes} de ${p.total} clientes da atividade secundária (${p.codigo.slice(0, 4)}-${p.codigo[4]}/${p.codigo.slice(5)} ${nome}) compram este produto`,
+          base: 'secundaria',
+        });
+      }
+    }
+
+    // Lead não tem tabela de preço: vale a padrão da praça, a mesma que o
+    // orçamento avulso usa.
+    const precos = achados.length
+      ? await this.precosNaTabelaDoCliente(
+          tx,
+          empresaId,
+          lead.clienteId
+            ? await resolverTabelaPrecoCliente(tx, empresaId, lead.clienteId)
+            : await resolverTabelaPrecoPorPraca(tx, empresaId, {
+                municipio: lead.municipio,
+                uf: lead.uf,
+              }),
+          achados.map((a) => a.produtoId),
+        )
+      : new Map<string, number>();
+    const agora = new Date().toISOString();
+    return {
+      leadId: lead.id,
+      itens: achados.map((a, i) => ({
+        ...a,
+        ordem: i + 1,
+        origem: 'local' as const,
+        geradaEm: agora,
+        precoTabelaCliente: precos.get(a.produtoId) ?? null,
+      })),
+      aviso: achados.length
+        ? null
+        : 'Nenhum cliente das atividades (CNAE) deste lead com compras no período para comparar.',
+    };
+  }
+
+  /**
+   * Produtos comprados pelos clientes cujo CNAE principal é uma das
+   * atividades secundárias do lead. O mesmo produto pode vir de mais de uma:
+   * fica a atividade em que mais clientes compram. `total` são os clientes da
+   * atividade, como no ramo principal.
+   */
+  private async produtosDosCnaesSecundarios(
+    tx: TenantTx,
+    p: {
+      empresaId: string;
+      codigos: string[];
+      clienteId: string | null;
+      foraDaLista: string[];
+      desde: Date;
+      limite: number;
+    },
+  ): Promise<
+    {
+      produtoId: string;
+      codigoErp: string;
+      descricao: string;
+      codigo: string;
+      clientes: number;
+      total: number;
+    }[]
+  > {
+    // Os clientes saem antes, numa consulta à parte: com a lista pronta o banco
+    // varre as notas pelo cliente; tudo numa consulta só levava segundos.
+    const pares = await tx.$queryRaw<
+      { clienteId: string; codigo: string }[]
+    >(Prisma.sql`
+      SELECT DISTINCT cc."clienteId", k."codigoErp" AS "codigo"
+      FROM "cliente_cnaes" cc
+      JOIN "cnaes" k ON k."id" = cc."cnaeId"
+      JOIN "clientes" c ON c."id" = cc."clienteId"
+           AND c."deletedAt" IS NULL AND c."ativo" = true
+      WHERE cc."empresaId" = ${p.empresaId}
+        AND cc."deletedAt" IS NULL
+        AND cc."principal" = true
+        AND cc."clienteId" IS DISTINCT FROM ${p.clienteId}
+        AND k."codigoErp" IN (${Prisma.join(p.codigos)})
+    `);
+    if (pares.length < MIN_PARES_RAMO) return [];
+    const clienteIds = pares.map((x) => x.clienteId);
+
+    return tx.$queryRaw(Prisma.sql`
+      WITH cestas AS MATERIALIZED (
+        SELECT i."clienteId", i."produtoId", SUM(i."vlrTotal") AS "valor"
+        FROM "notas_saida_itens" i
+        JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
+        WHERE i."empresaId" = ${p.empresaId}
+          AND i."clienteId" IN (${Prisma.join([...new Set(clienteIds)])})
+          AND i."produtoId" IS NOT NULL
+          AND i."deletedAt" IS NULL
+          AND i."ativo" = true
+          AND i."dtEmissao" >= ${p.desde}
+          AND ${NOTA_DE_VENDA}
+        GROUP BY i."clienteId", i."produtoId"
+      ),
+      pares AS MATERIALIZED (
+        SELECT * FROM unnest(
+          ${clienteIds}::text[],
+          ${pares.map((x) => x.codigo)}::text[]
+        ) AS u("clienteId", "codigo")
+      ),
+      compras AS MATERIALIZED (
+        SELECT pa."codigo", ce.*
+        FROM cestas ce
+        JOIN pares pa ON pa."clienteId" = ce."clienteId"
+      ),
+      atividades AS (
+        SELECT t."codigo", t."total"
+        FROM (
+          SELECT "codigo", COUNT(*)::int AS "total" FROM pares GROUP BY "codigo"
+        ) t
+        JOIN (
+          SELECT "codigo" FROM compras
+          GROUP BY "codigo"
+          HAVING COUNT(DISTINCT "clienteId") >= ${MIN_PARES_RAMO}
+        ) q ON q."codigo" = t."codigo"
+      ),
+      melhores AS (
+        SELECT DISTINCT ON (co."produtoId")
+               co."produtoId", co."codigo", a."total",
+               COUNT(*)::int AS "clientes", SUM(co."valor") AS "valor"
+        FROM compras co
+        JOIN atividades a ON a."codigo" = co."codigo"
+        WHERE NOT (co."produtoId" = ANY(${p.foraDaLista}::text[]))
+        GROUP BY co."produtoId", co."codigo", a."total"
+        HAVING COUNT(*) >= 2
+        ORDER BY co."produtoId", COUNT(*) DESC, SUM(co."valor") DESC
+      )
+      SELECT m."produtoId", pr."codigoErp", pr."descricao",
+             m."codigo", m."clientes", m."total"
+      FROM melhores m
+      JOIN "produtos" pr ON pr."id" = m."produtoId" AND ${PRODUTO_VENDAVEL}
+      ORDER BY m."clientes" DESC, m."valor" DESC
+      LIMIT ${p.limite}
+    `);
   }
 
   /**

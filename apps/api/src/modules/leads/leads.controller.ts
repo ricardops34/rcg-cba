@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { LEAD_EXAMPLE } from '@plataforma/contracts';
 import { LeadsService } from './leads.service';
+import { LeadsSugestaoService } from './leads-sugestao.service';
 import {
   LeadAnotacaoDto,
   LeadContatoRegistrarDto,
@@ -50,7 +51,10 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('leads')
 export class LeadsController {
-  constructor(private readonly service: LeadsService) {}
+  constructor(
+    private readonly service: LeadsService,
+    private readonly sugestoes: LeadsSugestaoService,
+  ) {}
 
   @ApiOperation({
     summary: 'Leads captados',
@@ -137,6 +141,20 @@ export class LeadsController {
   @Get(':id/receita')
   receita(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.receita(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'O que oferecer ao lead',
+    description:
+      'Produtos que os clientes das mesmas atividades (CNAE) do lead compram: ' +
+      'primeiro a principal, depois as secundárias. Calculado na hora, com o ' +
+      'preço da tabela padrão da praça. Mesmo recorte da listagem. Requer ' +
+      'leads.visualizar ou montar orçamento.',
+  })
+  @RequirePermission('leads', 'visualizar', ...MONTA_ORCAMENTO)
+  @Get(':id/sugestao')
+  sugestao(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.sugestoes.obter(user.empresaAtivaId, user, id);
   }
 
   @ApiOperation({

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { LeadAcoes } from "./lead-acoes";
+import { LeadSugestaoSecao } from "./lead-sugestao";
 import { CadenciaDoLead } from "./lead-cadencias";
 import { DuplicadosAviso, EtiquetasDoLead, PessoasDoLead } from "./lead-organizacao";
 import {
@@ -301,6 +302,8 @@ function FichaCorpo({
           />
 
           {lead.interesse && <p className="text-sm">{lead.interesse}</p>}
+
+          {aberto && <LeadSugestaoSecao leadId={lead.id} />}
 
           {/* Anotação fixada: o que todo mundo precisa ler antes de falar
                 com o lead (o "pinned note" do Pipedrive). */}

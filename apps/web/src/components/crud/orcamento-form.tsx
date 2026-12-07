@@ -16,6 +16,7 @@ import {
   type CondicaoPagamento,
   type Oportunidade,
   type Lead,
+  type LeadSugestao,
   type Orcamento,
   type OrcamentoConfig,
   type OrcamentoCreate,
@@ -1345,7 +1346,18 @@ export function OrcamentoFormContent({
       ),
     enabled: !!clienteId && podeVerSugestao,
   });
-  const sugestoes = sugestaoQuery.data?.itens ?? [];
+  // Orçamento avulso de um lead: não há cliente, mas há o CNAE do lead — a
+  // sugestão é a mesma da ficha dele, calculada na hora (07/12/2026).
+  const leadIdSugestao = !clienteId && avulso ? (form.watch("leadId") ?? null) : null;
+  const sugestaoLeadQuery = useQuery({
+    queryKey: ["lead-sugestao", leadIdSugestao],
+    queryFn: () => apiFetch<LeadSugestao>(`/leads/${leadIdSugestao}/sugestao`),
+    enabled: !!leadIdSugestao && podeVerSugestao,
+    staleTime: 10 * 60_000,
+  });
+  const sugestaoAtual = leadIdSugestao ? sugestaoLeadQuery : sugestaoQuery;
+  const temAlvoSugestao = !!clienteId || !!leadIdSugestao;
+  const sugestoes: SugestaoCompraCalculadaItem[] = sugestaoAtual.data?.itens ?? [];
   // "Calcular agora" quando a aba está vazia (04/12/2026): a sugestão vem do
   // lote, e cliente que ficou fora dele (CNAE novo, lote não rodado) deixava
   // a aba vazia sem saída para o vendedor. Mesma regra e mesmo endpoint da
@@ -3039,25 +3051,25 @@ export function OrcamentoFormContent({
 
                 {podeVerSugestao && (
                   <TabsContent value="sugestao" className="space-y-2 pt-3">
-                    {!clienteId && (
+                    {!temAlvoSugestao && (
                       <p className="text-sm text-muted-foreground">Selecione um cliente primeiro.</p>
                     )}
-                    {clienteId && sugestaoQuery.isLoading && (
+                    {temAlvoSugestao && sugestaoAtual.isLoading && (
                       <p className="text-sm text-muted-foreground">Carregando sugestão de compra...</p>
                     )}
-                    {clienteId && sugestaoQuery.isError && (
+                    {temAlvoSugestao && sugestaoAtual.isError && (
                       <p className="text-sm text-muted-foreground">
-                        Não foi possível carregar a sugestão deste cliente.
+                        Não foi possível carregar a sugestão deste {leadIdSugestao ? "lead" : "cliente"}.
                       </p>
                     )}
-                    {clienteId && sugestaoQuery.isSuccess && sugestoes.length === 0 && (
+                    {temAlvoSugestao && sugestaoAtual.isSuccess && sugestoes.length === 0 && (
                       <div className="space-y-2">
                         {/* O motivo de verdade (sem CNAE, CPF, ainda não calculada) vem da API. */}
                         <p className="text-sm text-muted-foreground">
-                          {sugestaoQuery.data?.aviso ??
+                          {sugestaoAtual.data?.aviso ??
                             "Nenhuma sugestão calculada para este cliente ainda."}
                         </p>
-                        {podeCalcularSugestao && (
+                        {clienteId && podeCalcularSugestao && (
                           <Button
                             type="button"
                             size="sm"

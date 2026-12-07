@@ -195,3 +195,18 @@ conferência visual antes de publicar.
   Sem próximo passo, Funil no Kanban, Quentes em atendimento, Prospecção
   (Receita) no Kanban; para a supervisão, Fila sem vendedor e Entregues e não
   assumidos.
+
+## O que oferecer ao lead (pedido de 07/12)
+
+"Usar a sugestão de venda no lead com base nos CNAEs do lead."
+
+- `GET /leads/:id/sugestao`, calculado na hora (nada gravado), pelo mesmo motor da
+  sugestão de compra (`SugestaoCompraService.paraLead`). Mesmo recorte de quem vê o lead.
+- Até 10 produtos da **atividade principal** (degraus subclasse → classe → grupo) e
+  até 10 das **secundárias** (só subclasse exata, com pelo menos 5 clientes que
+  compraram: empresa registra CNAE secundário que não exerce).
+- Preço da tabela padrão da praça do lead, a mesma do orçamento avulso.
+- Aparece na ficha do lead aberto (seção "O que oferecer") e na aba Sugestão do
+  orçamento feito para o lead.
+- Testado em dev com CNAEs simulados (transação desfeita): 0,6 s. Falta conferência
+  visual e publicar.
