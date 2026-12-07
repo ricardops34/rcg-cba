@@ -127,7 +127,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '1',
     descricao:
-      'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+      'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   {
     parametro: 'RESUMO_EQUIPE_PERIODICIDADE',
@@ -143,21 +143,14 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '1',
     descricao:
-      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   {
     parametro: 'RESUMO_HORA',
     tipo: 'texto' as const,
     tamanho: 5,
-    conteudo: '07:00',
+    conteudo: '08:00',
     descricao: 'Resumo por e-mail: hora do envio (HH:MM)',
-  },
-  {
-    parametro: 'RESUMO_SO_DIAS_UTEIS',
-    tipo: 'booleano' as const,
-    tamanho: null,
-    conteudo: 'true',
-    descricao: 'Resumo por e-mail diário: não envia em fim de semana e feriado',
   },
   {
     parametro: 'RESUMO_VENDEDOR_ITENS',
@@ -221,7 +214,8 @@ const PARAMETROS_PADRAO = [
     tipo: 'texto' as const,
     tamanho: 5,
     conteudo: '08:00',
-    descricao: 'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
+    descricao:
+      'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
   },
   {
     parametro: 'RESUMO_METAS_DIA_MEIO',

@@ -110,7 +110,10 @@ export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
 
 const envioSchema = z.object({
   periodicidade: resumoPeriodicidadeSchema,
-  /** Semanal: 1 = segunda … 7 = domingo. Mensal: dia do mês (1 a 28). Diária: ignorado. */
+  /**
+   * Semanal: 1 = segunda … 5 = sexta. Mensal: dia do mês (1 a 28). Diária:
+   * ignorado. Caindo em dia não útil, vai no dia útil seguinte.
+   */
   dia: z.number().int().min(1).max(28),
   itens: z.array(resumoItemSchema).max(RESUMO_ITENS.length),
 });
@@ -129,18 +132,21 @@ export const resumoEmailConfigSchema = z
     vendedor: envioSchema,
     /** Supervisor, gerente e diretoria: a equipe. */
     equipe: envioSchema,
+    /**
+     * Hora do envio. O resumo e as metas só saem em dia útil e no horário de
+     * atendimento da empresa (07/12/2026): fora dele, a hora é ajustada.
+     */
     hora: horaSchema,
-    soDiasUteis: z.boolean(),
     coberturaDias: z.number().int().min(7).max(365),
     aniversario: aniversarioEmailSchema,
     metas: metasEmailSchema,
   })
-  .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 7, {
-    message: "Dia da semana de 1 a 7",
+  .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
+    message: "Dia da semana de segunda a sexta",
     path: ["vendedor", "dia"],
   })
-  .refine((c) => c.equipe.periodicidade !== "semanal" || c.equipe.dia <= 7, {
-    message: "Dia da semana de 1 a 7",
+  .refine((c) => c.equipe.periodicidade !== "semanal" || c.equipe.dia <= 5, {
+    message: "Dia da semana de segunda a sexta",
     path: ["equipe", "dia"],
   });
 export type ResumoEmailConfig = z.infer<typeof resumoEmailConfigSchema>;

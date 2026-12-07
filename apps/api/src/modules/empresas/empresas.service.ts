@@ -10,6 +10,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { buildPaginatedResult, paginationToSkipTake } from '../../common/pagination/paginate';
 import {
@@ -18,7 +19,7 @@ import {
   LOGOS_DIR,
   logoPublicPath,
 } from '../../common/uploads/uploads.config';
-import type { EmpresaCreate, EmpresaQuery, EmpresaUpdate } from '@plataforma/contracts';
+import type { EmpresaCreate, EmpresaHorarios, EmpresaQuery, EmpresaUpdate } from '@plataforma/contracts';
 
 const SORT_FIELDS = new Set([
   'razaoSocial',
@@ -242,6 +243,27 @@ export class EmpresasService {
     return this.prisma.empresa.update({
       where: { id },
       data: { ...(dados as object), updatedBy: user.id } as never,
+    });
+  }
+
+  /** Horário de atendimento da empresa (sem cadastro, o comercial padrão). */
+  async horarios(id: string, user: AtorEmpresa): Promise<EmpresaHorarios> {
+    await this.garantirEscopo(user, id);
+    return this.prisma.withTenant(id, async (tx) => ({
+      horarios: await carregarHorarioEmpresa(tx, id),
+    }));
+  }
+
+  /** Substitui todas as faixas do horário de atendimento. */
+  async salvarHorarios(id: string, input: EmpresaHorarios, user: AtorEmpresa): Promise<EmpresaHorarios> {
+    await this.garantirEscopo(user, id);
+    await this.findOne(id);
+    return this.prisma.withTenant(id, async (tx) => {
+      await tx.empresaHorarioAtendimento.deleteMany({ where: { empresaId: id } });
+      await tx.empresaHorarioAtendimento.createMany({
+        data: input.horarios.map((h) => ({ ...h, empresaId: id, createdBy: user.id, updatedBy: user.id })),
+      });
+      return { horarios: await carregarHorarioEmpresa(tx, id) };
     });
   }
 

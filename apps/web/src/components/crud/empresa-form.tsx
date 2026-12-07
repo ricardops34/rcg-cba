@@ -31,6 +31,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowLeft, Building2, FileText, ImageIcon, MapPin, Sparkles, Trash2, Upload } from "lucide-react";
+import { EmpresaHorariosSection } from "@/components/crud/empresa-horarios-section";
 import { EmpresaTermosEditor } from "@/components/crud/empresa-termos-editor";
 
 const LIST_ROUTE = "/admin/empresas";
@@ -383,6 +384,7 @@ export function EmpresaForm({
                     </Field>
                   </div>
                 </FieldGroup>
+                {empresa && <EmpresaHorariosSection empresaId={empresa.id} />}
               </TabsContent>
 
               {/* ABA 2: ENDEREÇO & CONTATO */}

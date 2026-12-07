@@ -16,17 +16,23 @@ import type {
   ResumoDestino,
   ResumoPublico,
 } from '@plataforma/contracts';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
+import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { MailService, type AnexoEmail } from '../../common/mail/mail.service';
 import { smtpDaEmpresa } from '../../common/mail/smtp-da-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
+  AgendaEnvio,
   ResumoEmailConfigService,
   diaLocal,
   ehAniversario,
   ehDestinatario,
+  referenciaDoPeriodo,
   type Aniversariante,
 } from './resumo-email-config.service';
 import { momentoLocal } from '../../common/horario/horario-trabalho';
@@ -82,7 +88,8 @@ export function proximosAniversarios(
  * (docs/planos/2026-12-03-resumo-por-email.md).
  *
  * A cada 15 min, por empresa com o resumo ligado e SMTP: se hoje é dia de
- * envio e já passou da hora, manda a quem ainda não recebeu aquele período.
+ * envio (dia útil, empresa aberta) e já passou da hora, manda a quem ainda não
+ * recebeu aquele período.
  * A linha do histórico é gravada **antes** de enviar (índice único por pessoa
  * + público + período): duas instâncias da API ou um reinício no meio não
  * mandam de novo.
@@ -115,6 +122,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   async varrer(agora = new Date()) {
     if (this.rodando) return;
     this.rodando = true;
+    const inicio = Date.now();
     try {
       const empresas = await this.prisma.empresa.findMany({
         where: { deletedAt: null, ...whereEmpresaAcessivel() },
@@ -122,7 +130,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       });
       for (const { id } of empresas) {
         try {
-          await this.varrerEmpresa(id, agora);
+          await this.varrerEmpresa(id, agora, inicio);
         } catch (e) {
           this.logger.error(
             `Resumo por e-mail da empresa ${id}: ${(e as Error).message}`,
@@ -134,14 +142,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async varrerEmpresa(empresaId: string, agora: Date) {
+  private async varrerEmpresa(empresaId: string, agora: Date, inicio: number) {
     const cfg = await this.config.ler(empresaId);
     // Cada e-mail liga e desliga sozinho (04/12/2026).
     if (!cfg.ativo && !cfg.aniversario.ativo && !cfg.metas.ativo) return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
     if (!(await this.podeEnviar(empresaId, smtp))) return;
 
-    const { destinatarios, aniversariantes, util } =
+    const { destinatarios, aniversariantes, agenda } =
       await this.prisma.withTenant(empresaId, async (tx) => {
         const destinatarios = await this.config.destinatarios(tx, empresaId);
         return {
@@ -149,13 +157,17 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           aniversariantes: cfg.aniversario.ativo
             ? await this.config.aniversariantes(tx, empresaId, destinatarios)
             : [],
-          util: await carregarCalendarioUtil(tx, empresaId),
+          agenda: await this.agenda(tx, empresaId),
         };
       });
-    const diaUtil = (d: string) => util.util(d);
+    // A varredura pode demorar (muitas pessoas, muitas empresas): confere o
+    // relógio a cada pessoa, para não passar do horário da empresa no meio.
+    const podeSair = () =>
+      agenda.aberta(new Date(agora.getTime() + Date.now() - inicio));
 
     if (cfg.ativo)
       for (const dest of destinatarios) {
+        if (!podeSair()) break;
         if (!cfg.publicos[dest.publico]) continue;
         const envio = envioDo(cfg, dest.publico);
         if (!envio.itens.length) continue;
@@ -163,12 +175,18 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           envio,
           cfg.hora,
           agora,
-          diaUtil,
-          cfg.soDiasUteis,
+          agenda,
         );
         if (!periodo) continue;
         await this.enviar(empresaId, dest, periodo, false, smtp, () =>
-          this.conteudo(empresaId, dest, cfg, 'resumo', agora),
+          this.conteudo(
+            empresaId,
+            dest,
+            cfg,
+            'resumo',
+            agora,
+            referenciaDoPeriodo(periodo, agora),
+          ),
         );
       }
 
@@ -193,15 +211,25 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
     // Metas: dia do meio e últimos dias úteis (`MT2026-12-15`).
     const periodoMetas = cfg.metas.ativo
-      ? this.config.metasDevido(cfg.metas, agora, diaUtil)
+      ? this.config.metasDevido(cfg.metas, agora, agenda)
       : null;
     if (periodoMetas)
       for (const dest of destinatarios) {
+        if (!podeSair()) break;
         if (!PUBLICOS_NOVOS.includes(dest.publico)) continue;
         await this.enviar(empresaId, dest, periodoMetas, false, smtp, () =>
           this.conteudo(empresaId, dest, cfg, 'metas', agora),
         );
       }
+  }
+
+  /** Dias úteis e horário de atendimento da empresa. */
+  private async agenda(tx: TenantTx, empresaId: string) {
+    const calendario = await carregarCalendarioUtil(tx, empresaId);
+    return new AgendaEnvio(
+      (dia) => calendario.util(dia),
+      await carregarHorarioEmpresa(tx, empresaId),
+    );
   }
 
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
@@ -211,6 +239,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     cfg: ResumoEmailConfig,
     tipo: ResumoEmailTipo,
     agora: Date,
+    referencia = agora,
   ) {
     if (tipo === 'aniversario')
       return this.montagem.montarAniversario(
@@ -228,6 +257,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       envioDo(cfg, dest.publico),
       cfg.coberturaDias,
       agora,
+      referencia,
     );
   }
 
@@ -323,7 +353,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   async estado(empresaId: string): Promise<ResumoEmailEstado> {
     const config = await this.config.ler(empresaId);
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
-    const { destinatarios, aniversariantes, util } =
+    const { destinatarios, aniversariantes, agenda } =
       await this.prisma.withTenant(empresaId, async (tx) => {
         const destinatarios = await this.config.destinatarios(tx, empresaId);
         return {
@@ -333,11 +363,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
             empresaId,
             destinatarios,
           ),
-          util: await carregarCalendarioUtil(tx, empresaId),
+          agenda: await this.agenda(tx, empresaId),
         };
       });
     const agora = new Date();
-    const diaUtil = (d: string) => util.util(d);
     return {
       config,
       smtpConfigurado: await this.podeEnviar(empresaId, smtp),
@@ -352,18 +381,11 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           config.vendedor,
           config.hora,
           agora,
-          diaUtil,
-          config.soDiasUteis,
+          agenda,
         ),
-        equipe: this.config.proximo(
-          config.equipe,
-          config.hora,
-          agora,
-          diaUtil,
-          config.soDiasUteis,
-        ),
+        equipe: this.config.proximo(config.equipe, config.hora, agora, agenda),
         metas: config.metas.ativo
-          ? this.config.proximoMetas(config.metas, agora, diaUtil)
+          ? this.config.proximoMetas(config.metas, agora, agenda)
           : null,
       },
       aniversario: aniversariantes.map((d) => ({

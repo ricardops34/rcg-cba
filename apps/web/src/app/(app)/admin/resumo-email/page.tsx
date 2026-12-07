@@ -52,7 +52,7 @@ import { useListaLocal } from "@/hooks/use-lista-local";
  * (públicos, periodicidade, itens), a prévia, o teste e o histórico.
  */
 
-const DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+const DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"];
 const STATUS: Record<ResumoEmailEnvio["status"], string> = {
   enviando: "Enviando",
   enviado: "Enviado",
@@ -403,15 +403,12 @@ export default function ResumoEmailPage() {
                     className="w-32"
                   />
                 </div>
-                <label className="flex items-center gap-2 pb-2 text-sm">
-                  <Switch
-                    checked={cfg.soDiasUteis}
-                    disabled={!podeEditar}
-                    onCheckedChange={(v) => muda({ soDiasUteis: v })}
-                  />
-                  Diária só em dias úteis (pula fim de semana e feriado)
-                </label>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Só sai em dia útil e no horário de atendimento da empresa (Administração &gt;
+                Empresas); hora marcada fora dele é ajustada. O semanal e o mensal que caem em fim
+                de semana ou feriado vão no dia útil seguinte.
+              </p>
             </CardContent>
           </Card>
 
@@ -570,6 +567,7 @@ export default function ResumoEmailPage() {
                   Vai no dia {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
                   ou feriado) e todo dia nos {cfg.metas.diasFinais} últimos dias úteis do mês:
                   realizado × meta, quanto falta e quanto vender por dia útil para fechar.
+                  Só sai no horário de atendimento da empresa.
                 </p>
               </CardContent>
             </Card>

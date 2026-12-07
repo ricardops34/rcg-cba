@@ -1,8 +1,10 @@
 import {
+  AgendaEnvio,
   ResumoEmailConfigService,
   diasDasMetas,
   diasUteisRestantes,
   ehAniversario,
+  referenciaDoPeriodo,
 } from './resumo-email-config.service';
 import {
   proximosAniversarios,
@@ -16,102 +18,147 @@ import {
   periodoDoResumo,
   ResumoEmailMontagemService,
 } from './resumo-email-montagem.service';
-import { RESUMO_ITENS } from '@plataforma/contracts';
+import { HORARIO_COMERCIAL_PADRAO, RESUMO_ITENS } from '@plataforma/contracts';
 
 const util = (d: string) => {
   const s = new Date(`${d}T00:00:00Z`).getUTCDay();
   return s !== 0 && s !== 6 && d !== '2026-12-25';
 };
 
+const agenda = new AgendaEnvio(util, HORARIO_COMERCIAL_PADRAO);
+
 describe('Resumo por e-mail — quando envia', () => {
   const svc = new ResumoEmailConfigService({} as never, {} as never);
-  // Quinta-feira, 03/12/2026, 07:30 em Campo Grande (11:30 UTC).
-  const quinta730 = new Date('2026-12-03T11:30:00Z');
+  // Horas locais de Campo Grande (UTC-4).
+  const local = (dia: string, hora: string) =>
+    new Date(`${dia}T${hora}:00-04:00`);
+  const devido = (
+    periodicidade: 'diaria' | 'semanal' | 'mensal',
+    dia: number,
+    agora: Date,
+    hora = '08:00',
+    ag = agenda,
+  ) => svc.periodoDevido({ periodicidade, dia }, hora, agora, ag);
 
-  it('antes da hora não envia; depois, envia o período do dia', () => {
-    const cedo = new Date('2026-12-03T10:30:00Z'); // 06:30 local
+  it('só a partir da hora configurada e antes das 18h', () => {
     expect(
-      svc.periodoDevido(
-        { periodicidade: 'diaria', dia: 1 },
-        '07:00',
-        cedo,
-        util,
-        true,
-      ),
+      devido('diaria', 1, local('2026-12-03', '08:30'), '09:00'),
     ).toBeNull();
+    expect(devido('diaria', 1, local('2026-12-03', '09:00'), '09:00')).toBe(
+      '2026-12-03',
+    );
+    expect(devido('diaria', 1, local('2026-12-03', '17:59'))).toBe(
+      '2026-12-03',
+    );
+    expect(devido('diaria', 1, local('2026-12-03', '18:00'))).toBeNull();
+    // Nem com uma hora antiga gravada antes das 8h.
     expect(
-      svc.periodoDevido(
-        { periodicidade: 'diaria', dia: 1 },
-        '07:00',
-        quinta730,
-        util,
-        true,
-      ),
-    ).toBe('2026-12-03');
+      devido('diaria', 1, local('2026-12-03', '07:30'), '07:00'),
+    ).toBeNull();
   });
 
-  it('diária só em dia útil, quando pedido', () => {
-    const natal = new Date('2026-12-25T12:00:00Z');
-    expect(
-      svc.periodoDevido(
-        { periodicidade: 'diaria', dia: 1 },
-        '07:00',
-        natal,
-        util,
-        true,
-      ),
-    ).toBeNull();
-    expect(
-      svc.periodoDevido(
-        { periodicidade: 'diaria', dia: 1 },
-        '07:00',
-        natal,
-        util,
-        false,
-      ),
-    ).toBe('2026-12-25');
+  it('nunca em fim de semana ou feriado, em nenhuma periodicidade', () => {
+    for (const dia of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+      const agora = local(dia, '10:00');
+      expect(devido('diaria', 1, agora)).toBeNull();
+      expect(devido('semanal', 5, agora)).toBeNull();
+      expect(devido('mensal', Number(dia.slice(8)), agora)).toBeNull();
+    }
   });
 
   it('semanal no dia da semana escolhido (4 = quinta); mensal no dia do mês', () => {
-    expect(
-      svc.periodoDevido(
-        { periodicidade: 'semanal', dia: 4 },
-        '07:00',
-        quinta730,
-        util,
-        true,
-      ),
-    ).toBe('S2026-12-03');
-    expect(
-      svc.periodoDevido(
-        { periodicidade: 'semanal', dia: 1 },
-        '07:00',
-        quinta730,
-        util,
-        true,
-      ),
-    ).toBeNull();
-    expect(
-      svc.periodoDevido(
-        { periodicidade: 'mensal', dia: 3 },
-        '07:00',
-        quinta730,
-        util,
-        true,
-      ),
-    ).toBe('M2026-12');
+    const quinta = local('2026-12-03', '08:30');
+    expect(devido('semanal', 4, quinta)).toBe('S2026-12-03');
+    expect(devido('semanal', 1, quinta)).toBeNull();
+    expect(devido('mensal', 3, quinta)).toBe('M2026-12');
+    expect(devido('mensal', 2, quinta)).toBeNull();
   });
 
-  it('próximo envio semanal de segunda: 07/12 às 7h locais', () => {
+  it('semanal e mensal em dia não útil vão no útil seguinte, uma vez só', () => {
+    // Natal na sexta: vai na segunda, 28/12, com a chave do dia original.
+    const segunda = local('2026-12-28', '08:30');
+    expect(devido('semanal', 5, segunda)).toBe('S2026-12-25');
+    expect(devido('mensal', 26, segunda)).toBe('M2026-12');
+    expect(devido('semanal', 5, local('2026-12-29', '08:30'))).toBeNull();
+    expect(devido('mensal', 26, local('2026-12-29', '08:30'))).toBeNull();
+  });
+
+  it('mensal adiado para o mês seguinte continua cobrindo o período dele', () => {
+    // 28/02/2027 é domingo.
+    const agora = local('2027-03-01', '08:30');
+    const chave = devido('mensal', 28, agora)!;
+    expect(chave).toBe('M2027-02');
+    expect(
+      periodoDoResumo('mensal', referenciaDoPeriodo(chave, agora)).rotulo,
+    ).toBe('janeiro de 2027');
+    expect(
+      periodoDoResumo('semanal', referenciaDoPeriodo('S2026-12-25', agora))
+        .rotulo,
+    ).toBe('18/12 a 24/12/2026');
+  });
+
+  it('próximo envio semanal de segunda: 07/12 às 8h locais', () => {
     expect(
       svc.proximo(
         { periodicidade: 'semanal', dia: 1 },
-        '07:00',
-        quinta730,
-        util,
-        true,
+        '08:00',
+        local('2026-12-03', '07:30'),
+        agenda,
       ),
-    ).toBe('2026-12-07T11:00:00.000Z');
+    ).toBe('2026-12-07T12:00:00.000Z');
+  });
+
+  it('segue o horário da empresa: abertura, intervalo, sexta mais curta', () => {
+    const faixa = (diaSemana: number, horaInicio: string, horaFim: string) => ({
+      diaSemana,
+      horaInicio,
+      horaFim,
+    });
+    // Fecha na segunda; quinta com intervalo; sexta até 16h; abre no sábado.
+    const ag = new AgendaEnvio(util, [
+      faixa(2, '07:00', '17:00'),
+      faixa(4, '13:00', '17:00'),
+      faixa(4, '07:00', '11:00'),
+      faixa(5, '07:00', '16:00'),
+      faixa(6, '07:00', '11:00'),
+    ]);
+    const em = (dia: string, agora: string, hora: string) =>
+      devido('diaria', 1, local(dia, agora), hora, ag);
+    expect(em('2026-12-03', '07:00', '06:00')).toBe('2026-12-03');
+    expect(em('2026-12-03', '06:45', '06:00')).toBeNull();
+    // No intervalo não sai; marcado para ele, vai na volta.
+    expect(em('2026-12-03', '12:00', '07:00')).toBeNull();
+    expect(em('2026-12-03', '13:00', '11:30')).toBe('2026-12-03');
+    // Marcado para depois de fechar: uma hora antes do fechamento.
+    expect(em('2026-12-04', '14:45', '17:30')).toBeNull();
+    expect(em('2026-12-04', '15:00', '17:30')).toBe('2026-12-04');
+    // Sábado não é dia útil, mesmo com a empresa aberta.
+    expect(em('2026-12-05', '08:00', '08:00')).toBeNull();
+    // Semanal de segunda, com a empresa fechada: vai na terça.
+    expect(
+      devido('semanal', 1, local('2026-12-08', '08:00'), '08:00', ag),
+    ).toBe('S2026-12-07');
+    expect(
+      svc.proximo(
+        { periodicidade: 'diaria', dia: 1 },
+        '17:30',
+        local('2026-12-04', '08:00'),
+        ag,
+      ),
+    ).toBe(local('2026-12-04', '15:00').toISOString());
+  });
+
+  it('domingo gravado antes vira segunda', async () => {
+    const cfg = await new ResumoEmailConfigService(
+      {} as never,
+      {
+        obterBoolean: (_: string, __: string, d: boolean) => Promise.resolve(d),
+        obterTexto: () => Promise.resolve(null),
+        obterNumero: (_: string, p: string, d: number) =>
+          Promise.resolve(p === 'RESUMO_VENDEDOR_DIA' ? 7 : d),
+      } as never,
+    ).ler('emp');
+    expect(cfg.vendedor.dia).toBe(1);
   });
 });
 
@@ -552,16 +599,20 @@ describe('Aniversário e metas — quando envia', () => {
   it('metas só a partir da hora, com a chave do dia', () => {
     // 15/12/2026 07:30 e 08:10 em Campo Grande (UTC-4).
     expect(
-      svc.metasDevido(metas, new Date('2026-12-15T11:30:00Z'), util),
-    ).toBeNull();
-    expect(svc.metasDevido(metas, new Date('2026-12-15T12:10:00Z'), util)).toBe(
-      'MT2026-12-15',
-    );
-    expect(
-      svc.metasDevido(metas, new Date('2026-12-16T12:10:00Z'), util),
+      svc.metasDevido(metas, new Date('2026-12-15T11:30:00Z'), agenda),
     ).toBeNull();
     expect(
-      svc.proximoMetas(metas, new Date('2026-12-16T12:10:00Z'), util),
+      svc.metasDevido(metas, new Date('2026-12-15T12:10:00Z'), agenda),
+    ).toBe('MT2026-12-15');
+    // 18:00 local: fora do horário comercial.
+    expect(
+      svc.metasDevido(metas, new Date('2026-12-15T22:00:00Z'), agenda),
+    ).toBeNull();
+    expect(
+      svc.metasDevido(metas, new Date('2026-12-16T12:10:00Z'), agenda),
+    ).toBeNull();
+    expect(
+      svc.proximoMetas(metas, new Date('2026-12-16T12:10:00Z'), agenda),
     ).toBe('2026-12-24T12:00:00.000Z');
   });
 

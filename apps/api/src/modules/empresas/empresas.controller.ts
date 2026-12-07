@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseGuards,
@@ -24,9 +25,9 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { EMPRESA_CREATE_EXAMPLE, EMPRESA_EXAMPLE } from '@plataforma/contracts';
+import { EMPRESA_CREATE_EXAMPLE, EMPRESA_EXAMPLE, EMPRESA_HORARIOS_EXAMPLE } from '@plataforma/contracts';
 import { EmpresasService } from './empresas.service';
-import { EmpresaCreateDto, EmpresaQueryDto, EmpresaUpdateDto } from './dto/empresa.dto';
+import { EmpresaCreateDto, EmpresaHorariosDto, EmpresaQueryDto, EmpresaUpdateDto } from './dto/empresa.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -123,6 +124,37 @@ export class EmpresasController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.update(id, dto, user);
+  }
+
+  @ApiOperation({
+    summary: 'Consultar o horário de atendimento da empresa',
+    description:
+      'Faixas por dia da semana; sem nenhuma cadastrada, segunda a sexta, 08:00–18:00. ' +
+      'Requer empresas.visualizar.',
+  })
+  @ApiParam({ name: 'id', example: EMPRESA_ID_EXAMPLE })
+  @ApiResponse({ status: 200, schema: { example: EMPRESA_HORARIOS_EXAMPLE } })
+  @RequirePermission('empresas', 'visualizar')
+  @Get(':id/horarios')
+  horarios(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.horarios(id, user);
+  }
+
+  @ApiOperation({
+    summary: 'Definir o horário de atendimento da empresa',
+    description: 'Substitui todas as faixas. Requer empresas.editar.',
+  })
+  @ApiParam({ name: 'id', example: EMPRESA_ID_EXAMPLE })
+  @ApiBodyExample(EMPRESA_HORARIOS_EXAMPLE)
+  @ApiResponse({ status: 200, schema: { example: EMPRESA_HORARIOS_EXAMPLE } })
+  @RequirePermission('empresas', 'editar')
+  @Put(':id/horarios')
+  salvarHorarios(
+    @Param('id') id: string,
+    @Body() dto: EmpresaHorariosDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.salvarHorarios(id, dto, user);
   }
 
   @ApiOperation({

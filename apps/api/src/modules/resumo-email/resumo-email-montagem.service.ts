@@ -290,6 +290,8 @@ export class ResumoEmailMontagemService {
     envio: { periodicidade: ResumoPeriodicidade; itens: ResumoItem[] },
     coberturaDias: number,
     agora = new Date(),
+    /** Dia que define o período coberto (envio adiado por dia não útil). */
+    referencia = agora,
   ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
     const equipe = dest.publico !== 'vendedor';
     // Usuário "de mentira" só com o que o recorte usa: o id e, na diretoria,
@@ -300,7 +302,7 @@ export class ResumoEmailMontagemService {
       isAdmin: dest.publico === 'diretoria',
       permissoes: [],
     } as unknown as AuthenticatedUser;
-    const periodo = periodoDoResumo(envio.periodicidade, agora);
+    const periodo = periodoDoResumo(envio.periodicidade, referencia);
 
     const vendedorIds = await this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoDoUsuario(tx, empresaId, {

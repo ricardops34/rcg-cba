@@ -7,6 +7,7 @@ import {
   type ResumoPeriodicidade,
   type ResumoDestino,
   type ResumoPublico,
+  type UsuarioHorario,
 } from '@plataforma/contracts';
 import {
   PrismaService,
@@ -32,7 +33,6 @@ export const P = {
   eqDia: 'RESUMO_EQUIPE_DIA',
   eqItens: 'RESUMO_EQUIPE_ITENS',
   hora: 'RESUMO_HORA',
-  soDiasUteis: 'RESUMO_SO_DIAS_UTEIS',
   coberturaDias: 'RESUMO_COBERTURA_DIAS',
   // Migration 20261204210000_emails_aniversario_metas (04/12/2026).
   anivAtivo: 'RESUMO_ANIV_ATIVO',
@@ -88,7 +88,7 @@ const DESCRICAO: Record<
     tipo: 'numero',
     tamanho: null,
     descricao:
-      'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+      'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   [P.vendItens]: {
     tipo: 'texto',
@@ -106,7 +106,7 @@ const DESCRICAO: Record<
     tipo: 'numero',
     tamanho: null,
     descricao:
-      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 7 = domingo) ou do mês (1 a 28)',
+      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   [P.eqItens]: {
     tipo: 'texto',
@@ -118,11 +118,6 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: 5,
     descricao: 'Resumo por e-mail: hora do envio (HH:MM)',
-  },
-  [P.soDiasUteis]: {
-    tipo: 'booleano',
-    tamanho: null,
-    descricao: 'Resumo por e-mail diário: não envia em fim de semana e feriado',
   },
   [P.coberturaDias]: {
     tipo: 'numero',
@@ -173,6 +168,10 @@ const DESCRICAO: Record<
 const HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const horaOu = (v: string | null, padrao: string) =>
   v && HORA_OK.test(v) ? v : padrao;
+
+/** Dia do envio: no semanal, sábado e domingo (valor antigo) viram segunda. */
+const diaDoEnvio = (p: ResumoPeriodicidade, dia: number) =>
+  p === 'semanal' && dia > 5 ? 1 : Math.min(28, Math.max(1, dia));
 
 const periodicidade = (v: string | null, padrao: ResumoPeriodicidade) =>
   v === 'diaria' || v === 'semanal' || v === 'mensal' ? v : padrao;
@@ -256,6 +255,86 @@ export function diasDasMetas(
   return new Set([...(meio ? [meio] : []), ...uteis.slice(-diasFinais)]);
 }
 
+/** Folga antes do fechamento, para dar tempo de enviar a todos. */
+const FOLGA_MIN = 60;
+
+const menosMinutos = (hora: string, min: number) => {
+  const [h, m] = hora.split(':').map(Number);
+  const t = Math.max(0, h * 60 + m - min);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
+/**
+ * Quando o resumo e as metas podem sair (07/12/2026): só em dia útil e dentro
+ * do horário de atendimento da empresa. Dia útil em que a empresa não abre
+ * também não é dia de envio.
+ */
+export class AgendaEnvio {
+  constructor(
+    private readonly util: (dia: string) => boolean,
+    private readonly horarios: UsuarioHorario[],
+  ) {}
+
+  private faixas(dia: string) {
+    const semana = new Date(`${dia}T00:00:00Z`).getUTCDay();
+    return this.horarios
+      .filter((h) => h.diaSemana === semana)
+      .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+  }
+
+  readonly diaDeEnvio = (dia: string) =>
+    this.util(dia) && this.faixas(dia).length > 0;
+
+  /** A empresa está atendendo neste instante, num dia útil? */
+  aberta(agora: Date) {
+    const dia = diaLocal(agora);
+    const { hora } = momentoLocal(agora);
+    return (
+      this.util(dia) &&
+      this.faixas(dia).some((f) => hora >= f.horaInicio && hora < f.horaFim)
+    );
+  }
+
+  /**
+   * A hora configurada, ajustada ao dia: antes de abrir ou no intervalo, vai
+   * para a abertura seguinte; perto ou depois de fechar, para uma hora antes
+   * do fechamento.
+   */
+  horaDoDia(dia: string, hora: string) {
+    const faixas = this.faixas(dia);
+    const ultima = faixas[faixas.length - 1];
+    if (!ultima) return hora;
+    const f = faixas.find((x) => hora < x.horaFim) ?? ultima;
+    const ajustada = hora > f.horaInicio ? hora : f.horaInicio;
+    if (f !== ultima) return ajustada;
+    const limite = menosMinutos(f.horaFim, FOLGA_MIN);
+    if (ajustada <= limite) return ajustada;
+    return limite > f.horaInicio ? limite : f.horaInicio;
+  }
+
+  /** Está na hora de um envio marcado para `hora`? */
+  naHora(agora: Date, hora: string) {
+    return (
+      this.aberta(agora) &&
+      momentoLocal(agora).hora >= this.horaDoDia(diaLocal(agora), hora)
+    );
+  }
+}
+
+/**
+ * O dia a que o resumo se refere, pela chave do período. O semanal e o mensal
+ * adiados por feriado ou fim de semana cobrem o mesmo período que cobririam no
+ * dia certo: o mensal de 28/02 enviado em 01/03 ainda é o de janeiro.
+ */
+export function referenciaDoPeriodo(periodo: string, agora: Date): Date {
+  const dia = periodo.startsWith('S')
+    ? periodo.slice(1)
+    : periodo.startsWith('M')
+      ? `${periodo.slice(1)}-01`
+      : null;
+  return dia ? new Date(`${dia}T12:00:00${offsetLocal(agora)}`) : agora;
+}
+
 /** Dias úteis de `dia` (inclusive) até o fim do mês. */
 export function diasUteisRestantes(
   dia: string,
@@ -291,7 +370,14 @@ export class ResumoEmailConfigService {
     const t = (p: string) => this.parametros.obterTexto(empresaId, p);
     const n = (p: string, d: number) =>
       this.parametros.obterNumero(empresaId, p, d);
-    const hora = (await t(P.hora)) ?? '07:00';
+    const vendPeriodicidade = periodicidade(
+      await t(P.vendPeriodicidade),
+      'semanal',
+    );
+    const eqPeriodicidade = periodicidade(
+      await t(P.eqPeriodicidade),
+      'semanal',
+    );
     return {
       ativo: await b(P.ativo, false),
       publicos: {
@@ -301,8 +387,8 @@ export class ResumoEmailConfigService {
         diretoria: await b(P.diretoria, false),
       },
       vendedor: {
-        periodicidade: periodicidade(await t(P.vendPeriodicidade), 'semanal'),
-        dia: Math.min(28, Math.max(1, await n(P.vendDia, 1))),
+        periodicidade: vendPeriodicidade,
+        dia: diaDoEnvio(vendPeriodicidade, await n(P.vendDia, 1)),
         itens: itens(await t(P.vendItens), [
           'metas',
           'cobertura',
@@ -312,8 +398,8 @@ export class ResumoEmailConfigService {
         ]),
       },
       equipe: {
-        periodicidade: periodicidade(await t(P.eqPeriodicidade), 'semanal'),
-        dia: Math.min(28, Math.max(1, await n(P.eqDia, 1))),
+        periodicidade: eqPeriodicidade,
+        dia: diaDoEnvio(eqPeriodicidade, await n(P.eqDia, 1)),
         itens: itens(await t(P.eqItens), [
           'metas',
           'cobertura',
@@ -322,8 +408,7 @@ export class ResumoEmailConfigService {
           'atendimento',
         ]),
       },
-      hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(hora) ? hora : '07:00',
-      soDiasUteis: await b(P.soDiasUteis, true),
+      hora: horaOu(await t(P.hora), '08:00'),
       coberturaDias: Math.min(365, Math.max(7, await n(P.coberturaDias, 30))),
       aniversario: {
         ativo: await b(P.anivAtivo, false),
@@ -354,7 +439,6 @@ export class ResumoEmailConfigService {
       [P.eqDia]: String(c.equipe.dia),
       [P.eqItens]: c.equipe.itens.join(','),
       [P.hora]: c.hora,
-      [P.soDiasUteis]: String(c.soDiasUteis),
       [P.coberturaDias]: String(c.coberturaDias),
       [P.anivAtivo]: String(c.aniversario.ativo),
       [P.anivHora]: c.aniversario.hora,
@@ -550,28 +634,29 @@ export class ResumoEmailConfigService {
 
   /**
    * O período que vence agora para uma periodicidade, ou `null` se hoje não é
-   * dia de envio (ou ainda não deu a hora). A chave do período é o que impede
-   * mandar duas vezes.
+   * dia de envio, ainda não deu a hora ou a empresa está fechada. O
+   * semanal e o mensal que caem em dia não útil vão no dia útil seguinte, com
+   * a chave do dia original. A chave é o que impede mandar duas vezes.
    */
   periodoDevido(
     envio: { periodicidade: ResumoPeriodicidade; dia: number },
     hora: string,
     agora: Date,
-    diaUtil: (dia: string) => boolean,
-    soDiasUteis: boolean,
+    agenda: AgendaEnvio,
   ): string | null {
-    const local = momentoLocal(agora);
-    if (local.hora < hora) return null;
+    if (!agenda.naHora(agora, hora)) return null;
     const hoje = diaLocal(agora);
-    if (envio.periodicidade === 'diaria')
-      return !soDiasUteis || diaUtil(hoje) ? hoje : null;
-    if (envio.periodicidade === 'semanal') {
-      const diaSemana = local.diaSemana === 0 ? 7 : local.diaSemana;
-      return diaSemana === envio.dia ? `S${hoje}` : null;
-    }
-    return Number(hoje.slice(8, 10)) === envio.dia
-      ? `M${hoje.slice(0, 7)}`
-      : null;
+    if (envio.periodicidade === 'diaria') return hoje;
+    // Hoje e os dias não úteis logo antes, que ficaram para hoje.
+    let dia = hoje;
+    do {
+      const data = new Date(`${dia}T00:00:00Z`);
+      if (envio.periodicidade === 'semanal') {
+        if ((data.getUTCDay() || 7) === envio.dia) return `S${dia}`;
+      } else if (data.getUTCDate() === envio.dia) return `M${dia.slice(0, 7)}`;
+      dia = new Date(data.getTime() - 86_400_000).toISOString().slice(0, 10);
+    } while (!agenda.diaDeEnvio(dia));
+    return null;
   }
 
   /** Próximo envio previsto (texto para a tela), procurando nos próximos 62 dias. */
@@ -579,18 +664,16 @@ export class ResumoEmailConfigService {
     envio: { periodicidade: ResumoPeriodicidade; dia: number },
     hora: string,
     agora: Date,
-    diaUtil: (dia: string) => boolean,
-    soDiasUteis: boolean,
+    agenda: AgendaEnvio,
   ): string | null {
-    const [hh, mm] = hora.split(':').map(Number);
     for (let i = 0; i < 62; i++) {
       const d = new Date(agora.getTime() + i * 86_400_000);
       const dia = diaLocal(d);
       const quando = new Date(
-        `${dia}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00${offsetLocal(d)}`,
+        `${dia}T${agenda.horaDoDia(dia, hora)}:00${offsetLocal(d)}`,
       );
       if (quando < agora) continue;
-      if (this.periodoDevido(envio, hora, quando, diaUtil, soDiasUteis))
+      if (this.periodoDevido(envio, hora, quando, agenda))
         return quando.toISOString();
     }
     return null;
@@ -600,13 +683,16 @@ export class ResumoEmailConfigService {
   metasDevido(
     metas: MetasEmailConfig,
     agora: Date,
-    diaUtil: (dia: string) => boolean,
+    agenda: AgendaEnvio,
   ): string | null {
-    if (momentoLocal(agora).hora < metas.hora) return null;
+    if (!agenda.naHora(agora, metas.hora)) return null;
     const hoje = diaLocal(agora);
-    return diasDasMetas(hoje, metas.diaMeio, metas.diasFinais, diaUtil).has(
+    return diasDasMetas(
       hoje,
-    )
+      metas.diaMeio,
+      metas.diasFinais,
+      agenda.diaDeEnvio,
+    ).has(hoje)
       ? `MT${hoje}`
       : null;
   }
@@ -615,15 +701,16 @@ export class ResumoEmailConfigService {
   proximoMetas(
     metas: MetasEmailConfig,
     agora: Date,
-    diaUtil: (dia: string) => boolean,
+    agenda: AgendaEnvio,
   ): string | null {
     for (let i = 0; i < 62; i++) {
       const d = new Date(agora.getTime() + i * 86_400_000);
+      const dia = diaLocal(d);
       const quando = new Date(
-        `${diaLocal(d)}T${metas.hora}:00${offsetLocal(d)}`,
+        `${dia}T${agenda.horaDoDia(dia, metas.hora)}:00${offsetLocal(d)}`,
       );
       if (quando < agora) continue;
-      if (this.metasDevido(metas, quando, diaUtil)) return quando.toISOString();
+      if (this.metasDevido(metas, quando, agenda)) return quando.toISOString();
     }
     return null;
   }

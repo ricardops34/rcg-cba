@@ -58,6 +58,7 @@ export * from "./integracao-carga-formatos";
 export * from "./auth";
 export * from "./politica-senha";
 export * from "./usuario-horario";
+export * from "./empresa-horario";
 export * from "./acesso";
 export * from "./whatsapp";
 export * from "./inicio";

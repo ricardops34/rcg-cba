@@ -63,8 +63,7 @@ leads): o resumo chama os mesmos serviços.
 | `RESUMO_DIRETORIA_ATIVO` | desligado |
 | `RESUMO_VENDEDOR_PERIODICIDADE` / `RESUMO_EQUIPE_PERIODICIDADE` | semanal |
 | `RESUMO_VENDEDOR_DIA` / `RESUMO_EQUIPE_DIA` | 1 (segunda; no mensal, dia do mês) |
-| `RESUMO_HORA` | 07:00 |
-| `RESUMO_SO_DIAS_UTEIS` | ligado (diária pula fim de semana e feriado) |
+| `RESUMO_HORA` | 08:00 (ajustada ao horário da empresa, desde 07/12) |
 | `RESUMO_VENDEDOR_ITENS` | metas, cobertura, leads, orcamentos, agenda |
 | `RESUMO_EQUIPE_ITENS` | metas, cobertura, leads, orcamentos, atendimento |
 | `RESUMO_COBERTURA_DIAS` | 30 |
@@ -128,3 +127,18 @@ enviar links"; "resumo e estatísticas — cards, gráficos".
   Até o link do rodapé padrão da plataforma é tirado no resumo (os outros
   e-mails não mudam). Teste garante zero `<a`/`href` e nenhum nome de cliente.
 - Projeção do mês só a partir de 20% do mês.
+
+## Só em dia útil e no horário da empresa (07/12)
+
+Decisões do usuário: resumo e acompanhamento das metas só saem em dia útil
+(feriados da empresa contam) e dentro do horário de atendimento da empresa.
+
+- Horário em `empresa_horarios_atendimento`, agora editável em Administração >
+  Empresas (primeira aba), com intervalo. Sem cadastro: seg. a sex., 08:00–18:00.
+- Hora marcada antes de abrir ou no intervalo vai na abertura seguinte; perto
+  ou depois de fechar, uma hora antes do fechamento. Conferido a cada pessoa.
+- Sábado não é dia útil, mesmo com a empresa aberta.
+- Semanal (segunda a sexta) e mensal que caem em dia sem envio vão no próximo
+  dia com envio, com a chave e o período do dia original.
+- Saiu `RESUMO_SO_DIAS_UTEIS` (migration `20261207120000`).
+- Não vale para o aniversário (vai no dia) nem para o teste pedido na tela.

@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "Resumo por e-mail e acompanhamento de metas só são enviados em dias úteis e no horário de atendimento da empresa. O resumo semanal ou mensal que cai em fim de semana ou feriado vai no dia útil seguinte.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Horário de atendimento no cadastro da empresa, por dia da semana e com intervalo. Sem alteração, vale segunda a sexta, das 8h às 18h.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.06-0942",
     notas: [
       {
