@@ -1,4 +1,4 @@
-import { emailEnviadoQuerySchema } from '@plataforma/contracts';
+import { paginationQuerySchema } from '@plataforma/contracts';
 import type { MailService } from '../../common/mail/mail.service';
 import type { PrismaService } from '../../common/prisma/prisma.service';
 import type { ParametrosService } from '../parametros/parametros.service';
@@ -16,6 +16,7 @@ describe('EmailsEnviadosService', () => {
       },
       usuario: { findMany: jest.fn().mockResolvedValue([]) },
       vendedor: { findFirst: jest.fn().mockResolvedValue({ id: 'v1' }) },
+      cliente: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue(arvore.map((id) => ({ id }))),
     };
     const prisma = {
@@ -59,6 +60,29 @@ describe('EmailsEnviadosService', () => {
       [[criado.data[0].id], 'enviado'],
       [[criado.data[1].id], 'falhou'],
     ]);
+  });
+
+  it('aba do cliente: cliente fora da carteira não lista nada', async () => {
+    const { service, tx } = montar(['v1']);
+    const user = { id: 'u', empresaAtivaId: 'e' } as never;
+    const q = paginationQuerySchema.parse({});
+    await expect(service.listarDoCliente('e', user, 'c1', q)).rejects.toThrow(
+      'Cliente não encontrado',
+    );
+    expect(tx.emailEnviado.findMany).not.toHaveBeenCalled();
+
+    tx.cliente.findFirst.mockResolvedValue({ id: 'c1' });
+    await service.listarDoCliente('e', user, 'c1', q);
+    expect(tx.cliente.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          vendedorId: { in: ['v1'] },
+        }) as unknown,
+      }),
+    );
+    expect(tx.emailEnviado.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { empresaId: 'e', clienteId: 'c1' } }),
+    );
   });
 
   it('leitura da caixa ligada: recibo e respostas também para a caixa', async () => {
@@ -158,29 +182,5 @@ describe('EmailsEnviadosService', () => {
     await expect(service.enviar('e', registro, mensagem)).resolves.toHaveLength(
       2,
     );
-  });
-
-  it('listagem: só a equipe de quem consulta, mesmo pedindo vendedor de fora', async () => {
-    const { service, tx } = montar(['v1', 'v2']);
-    const fora = '2113ce67-5cf9-40e6-b1ed-fa88281c2a92';
-    await service.listar(
-      'e',
-      { id: 'u1', isAdmin: false } as never,
-      emailEnviadoQuerySchema.parse({ vendedorIds: fora, ate: '2026-12-07' }),
-    );
-    const [[{ where }]] = tx.emailEnviado.findMany.mock.calls as [
-      [{ where: { AND: unknown[] } }],
-    ];
-    expect(where.AND).toEqual([
-      {
-        OR: [
-          { vendedorId: { in: ['v1', 'v2'] } },
-          { cliente: { is: { vendedorId: { in: ['v1', 'v2'] } } } },
-        ],
-      },
-      { vendedorId: fora },
-      // O dia inteiro, no fuso da operação.
-      { createdAt: { lt: new Date('2026-12-08T04:00:00Z') } },
-    ]);
   });
 });

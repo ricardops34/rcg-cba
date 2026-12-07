@@ -503,7 +503,7 @@ function FormularioEmail({
               <div>
                 <FieldLabel>Ler a caixa da conta de envio</FieldLabel>
                 <FieldDescription>
-                  Mostra em E-mails Enviados e em Meus Atendimentos o que foi lido, respondido ou
+                  Mostra na Posição de Cliente e em Meus Atendimentos o que foi lido, respondido ou
                   devolvido. Use uma conta só da plataforma. Nada é apagado nem marcado como lido na
                   caixa, e o texto das respostas não é guardado.
                 </FieldDescription>

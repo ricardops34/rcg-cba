@@ -1,20 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
   EmailEnviado,
-  EmailEnviadoQuery,
   EmailEnviadoStatus,
   EmailEnviadoTipo,
+  PaginationQuery,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import {
-  escopoDeLeituraDoDocumento,
-  resolverEscopoVendedores,
-  vendedoresDoFiltro,
-} from '../../common/escopo/escopo-vendedores';
+import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import { urlDoSistema } from '../../common/mail/email-acesso';
-import { instanteLocal } from '../../common/horario/expediente';
 import {
   MailService,
   type MensagemEmail,
@@ -23,7 +18,10 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { leituraAtiva, montarConta } from './leitura-caixa';
 
@@ -261,97 +259,72 @@ export class EmailsEnviadosService {
    * O vendedor vê os e-mails dele e os dos clientes da carteira; supervisor e
    * gerente, os da equipe. O filtro de vendedor nunca alarga esse alcance.
    */
-  async listar(
+  /**
+   * Aba E-mails da Posição de Cliente (07/12/2026). O que é do cliente segue o
+   * acesso ao cliente: quem o atende vê também o que outro vendedor mandou.
+   */
+  async listarDoCliente(
     empresaId: string,
     user: AuthenticatedUser,
-    q: EmailEnviadoQuery,
+    clienteId: string,
+    q: PaginationQuery,
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
-      const contem = { contains: q.search, mode: 'insensitive' as const };
-      const where: Prisma.EmailEnviadoWhereInput = {
-        empresaId,
-        AND: [
-          ...escopoDeLeituraDoDocumento(escopo, vendedoresDoFiltro(q)),
-          ...(q.para
-            ? [
-                {
-                  tipo:
-                    q.para === 'equipe'
-                      ? { in: TIPOS_EQUIPE }
-                      : { notIn: TIPOS_EQUIPE },
-                },
-              ]
-            : []),
-          ...(q.tipo ? [{ tipo: q.tipo }] : []),
-          ...(q.status ? [{ status: q.status }] : []),
-          ...(q.de
-            ? [{ createdAt: { gte: instanteLocal(q.de, '00:00') } }]
-            : []),
-          ...(q.ate
-            ? [
-                {
-                  createdAt: { lt: instanteLocal(diaSeguinte(q.ate), '00:00') },
-                },
-              ]
-            : []),
-          ...(q.search
-            ? [
-                {
-                  OR: [
-                    { assunto: contem },
-                    { destino: contem },
-                    { vendedor: { is: { nome: contem } } },
-                    { cliente: { is: { razaoSocial: contem } } },
-                    { cliente: { is: { nomeFantasia: contem } } },
-                    { cliente: { is: { codigoErp: contem } } },
-                  ],
-                },
-              ]
-            : []),
-        ],
-      };
-      const total = await tx.emailEnviado.count({ where });
-      const linhas = await tx.emailEnviado.findMany({
-        where,
-        ...paginationToSkipTake(q),
-        orderBy: [
-          { createdAt: q.sortBy === 'createdAt' ? q.sortOrder : 'desc' },
-          { id: 'asc' },
-        ],
-        include: {
-          cliente: { select: { id: true, codigoErp: true, razaoSocial: true } },
-          vendedor: { select: { id: true, nome: true, nomeReduzido: true } },
+      const cliente = await tx.cliente.findFirst({
+        where: {
+          id: clienteId,
+          empresaId,
+          deletedAt: null,
+          ...(escopo ? { vendedorId: { in: escopo } } : {}),
         },
+        select: { id: true },
       });
-      const pessoas = linhas
-        .flatMap((l) => [l.usuarioId, l.autorId])
-        .filter((id): id is string => !!id);
-      const usuarios = await tx.usuario.findMany({
-        where: { id: { in: [...new Set(pessoas)] } },
-        select: { id: true, nome: true },
-      });
-      const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
-      const data: EmailEnviado[] = linhas.map((l) => ({
-        id: l.id,
-        tipo: l.tipo as EmailEnviadoTipo,
-        status: l.status as EmailEnviadoStatus,
-        statusEm: l.statusEm?.toISOString() ?? null,
-        erro: l.erro,
-        assunto: l.assunto,
-        destino: l.destino,
-        createdAt: l.createdAt.toISOString(),
-        cliente: l.cliente,
-        vendedor: l.vendedor,
-        usuarioNome: (l.usuarioId && nome.get(l.usuarioId)) || null,
-        autorNome: (l.autorId && nome.get(l.autorId)) || null,
-      }));
-      return buildPaginatedResult(data, total, q);
+      if (!cliente) throw new NotFoundException('Cliente não encontrado');
+      return this.pagina(tx, { empresaId, clienteId }, q);
     });
   }
-}
 
-const diaSeguinte = (dia: string) =>
-  new Date(Date.parse(`${dia}T00:00:00Z`) + 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  private async pagina(
+    tx: TenantTx,
+    where: Prisma.EmailEnviadoWhereInput,
+    q: PaginationQuery,
+  ) {
+    const total = await tx.emailEnviado.count({ where });
+    const linhas = await tx.emailEnviado.findMany({
+      where,
+      ...paginationToSkipTake(q),
+      orderBy: [
+        { createdAt: q.sortBy === 'createdAt' ? q.sortOrder : 'desc' },
+        { id: 'asc' },
+      ],
+      include: {
+        cliente: { select: { id: true, codigoErp: true, razaoSocial: true } },
+        vendedor: { select: { id: true, nome: true, nomeReduzido: true } },
+      },
+    });
+    const pessoas = linhas
+      .flatMap((l) => [l.usuarioId, l.autorId])
+      .filter((id): id is string => !!id);
+    const usuarios = await tx.usuario.findMany({
+      where: { id: { in: [...new Set(pessoas)] } },
+      select: { id: true, nome: true },
+    });
+    const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
+    const data: EmailEnviado[] = linhas.map((l) => ({
+      id: l.id,
+      tipo: l.tipo as EmailEnviadoTipo,
+      status: l.status as EmailEnviadoStatus,
+      statusEm: l.statusEm?.toISOString() ?? null,
+      erro: l.erro,
+      assunto: l.assunto,
+      destino: l.destino,
+      createdAt: l.createdAt.toISOString(),
+      cliente: l.cliente,
+      vendedor: l.vendedor,
+      usuarioNome: (l.usuarioId && nome.get(l.usuarioId)) || null,
+      autorNome: (l.autorId && nome.get(l.autorId)) || null,
+    }));
+    return buildPaginatedResult(data, total, q);
+  }
+}

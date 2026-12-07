@@ -204,7 +204,7 @@ export class CaixaEmailService implements OnModuleInit, OnModuleDestroy {
               tipo: 'email_devolvido',
               titulo: `E-mail devolvido: ${l.cliente?.razaoSocial ?? l.destino}`,
               descricao: `${EMAIL_ENVIADO_TIPO_LABEL[l.tipo as EmailEnviadoTipo]} para ${l.destino}. ${(d.motivo ?? '').split(' (')[0]}.`,
-              rota: '/comercial/emails-enviados',
+              rota: `/comercial/posicao-cliente/${l.clienteId}?aba=emails`,
               referenciaId: l.id,
               ocorridaEm: quando,
             });

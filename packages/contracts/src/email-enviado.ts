@@ -1,9 +1,5 @@
-import { z } from "zod";
-import { paginationQuerySchema } from "./common";
-import { vendedorIdsSchema } from "./consultas";
-
 /**
- * Comercial > E-mails Enviados (docs/planos/2026-12-07-acompanhamento-emails.md):
+ * E-mails enviados (docs/planos/2026-12-07-acompanhamento-emails.md):
  * os e-mails mandados a clientes e os automáticos da equipe, um registro por
  * destinatário, com a situação do envio. Recorte pela hierarquia no servidor.
  */
@@ -44,19 +40,6 @@ export const EMAIL_ENVIADO_STATUS_LABEL: Record<EmailEnviadoStatus, string> = {
   falhou: "Falhou",
   sem_email: "Sem e-mail",
 };
-
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
-
-export const emailEnviadoQuerySchema = paginationQuerySchema.extend({
-  /** Cliente (e-mails enviados a clientes) ou equipe (resumo e metas). */
-  para: z.enum(["cliente", "equipe"]).optional(),
-  tipo: z.enum(EMAIL_ENVIADO_TIPOS).optional(),
-  status: z.enum(EMAIL_ENVIADO_STATUS).optional(),
-  vendedorIds: vendedorIdsSchema,
-  de: dia.optional(),
-  ate: dia.optional(),
-});
-export type EmailEnviadoQuery = z.infer<typeof emailEnviadoQuerySchema>;
 
 export interface EmailEnviado {
   id: string;

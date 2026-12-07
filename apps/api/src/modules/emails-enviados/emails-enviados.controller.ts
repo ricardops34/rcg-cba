@@ -1,7 +1,7 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
-import { emailEnviadoQuerySchema } from '@plataforma/contracts';
+import { paginationQuerySchema } from '@plataforma/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -11,7 +11,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { EmailsEnviadosService } from './emails-enviados.service';
 
-class EmailEnviadoQueryDto extends createZodDto(emailEnviadoQuerySchema) {}
+class EmailsDoClienteQueryDto extends createZodDto(paginationQuerySchema) {}
 
 @ApiTags('emails-enviados')
 @ApiBearerAuth()
@@ -21,16 +21,23 @@ export class EmailsEnviadosController {
   constructor(private readonly service: EmailsEnviadosService) {}
 
   @ApiOperation({
-    summary: 'E-mails enviados a clientes e à equipe, com a situação do envio',
+    summary: 'E-mails enviados a um cliente, com a situação de cada um',
     description:
-      'Recorte pela hierarquia de Vendedores. Requer emails-enviados.visualizar.',
+      'Aba E-mails da Posição de Cliente. O cliente precisa estar na carteira ' +
+      'do usuário. Requer posicao-cliente.visualizar.',
   })
-  @RequirePermission('emails-enviados', 'visualizar')
-  @Get()
-  listar(
-    @Query() q: EmailEnviadoQueryDto,
+  @RequirePermission('posicao-cliente', 'visualizar')
+  @Get('cliente/:clienteId')
+  listarDoCliente(
+    @Param('clienteId') clienteId: string,
+    @Query() q: EmailsDoClienteQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.service.listar(user.empresaAtivaId, user, q);
+    return this.service.listarDoCliente(
+      user.empresaAtivaId,
+      user,
+      clienteId,
+      q,
+    );
   }
 }

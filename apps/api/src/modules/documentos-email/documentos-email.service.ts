@@ -708,7 +708,7 @@ export class DocumentosEmailService {
   }
 
   /**
-   * Envia com registro em E-mails Enviados. Com as respostas dirigidas ao
+   * Envia com registro (aba E-mails da Posição de Cliente). Com as respostas dirigidas ao
    * colaborador, elas vão ao vendedor da carteira, a quem enviou e à caixa da
    * empresa, nessa ordem: há leitor que só responde ao primeiro (07/12/2026).
    */

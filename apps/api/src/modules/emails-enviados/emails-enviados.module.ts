@@ -5,7 +5,7 @@ import { EmailAberturaController } from './email-abertura.controller';
 import { EmailsEnviadosController } from './emails-enviados.controller';
 import { EmailsEnviadosService } from './emails-enviados.service';
 
-/** Comercial > E-mails Enviados e o envio com registro (07/12/2026). */
+/** Envio com registro e a aba E-mails da Posição de Cliente (07/12/2026). */
 @Module({
   imports: [ParametrosModule],
   controllers: [EmailsEnviadosController, EmailAberturaController],

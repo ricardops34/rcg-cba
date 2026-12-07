@@ -63,6 +63,19 @@
   período, tipo, situação e cliente. O recorte é no servidor.
 - E-mails de senha e acesso ficam fora.
 
+### Posição de Cliente (pedido de 07/12)
+
+Aba **E-mails** com os envios ao cliente e a situação de cada um
+(`GET /emails-enviados/cliente/:id`, acesso ao cliente). Meus Atendimentos já
+mostrava a leitura. "Recebido" = **Respondido**: o texto da resposta não é
+guardado.
+
+**O menu Comercial > E-mails Enviados foi removido** (decisão do usuário, 07/12;
+migration `20261207230000_remover_menu_emails_enviados`). A tabela fica. Com ele
+saiu a visão de supervisor e gerente dos e-mails da equipe: o envio de resumo e
+metas continua em Administração > Resumo por e-mail. O aviso de devolução do
+sino abre a aba do cliente.
+
 ### Fase 2 — abertura (implementada)
 
 Decisão do usuário (07/12/2026): **só a imagem, guardando só data e hora**; sem

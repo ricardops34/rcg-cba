@@ -34,6 +34,7 @@ import {
   useSmsDisponivel,
 } from "@/components/comercial/segunda-via";
 import { HistoricoAtendimento } from "@/components/comercial/historico-atendimento";
+import { PosicaoClienteEmails } from "@/components/comercial/posicao-cliente-emails";
 import { PosicaoClienteMapa } from "@/components/comercial/posicao-cliente-mapa";
 import { LiberacoesDesconto, useLiberacoesPendentes } from "@/components/comercial/posicao-cliente-liberacoes";
 import { useAuthStore } from "@/stores/auth-store";
@@ -567,6 +568,9 @@ export function PosicaoClienteConteudo({
   // à edição do cliente.
   const [verCadastro, setVerCadastro] = useState(false);
   const router = useRouter();
+  // Aba E-mails: quem só monta orçamento abre a Posição sem ter a rotina. O
+  // aviso de devolução do sino chega com ?aba=emails.
+  const podeVerPosicao = useAuthStore((s) => s.hasPermission)("posicao-cliente", "visualizar");
   // Liberação de desconto: só quem aprova orçamento vê a aba, e o aviso do
   // sino chega com ?aba=liberacoes.
   const podeLiberarDesconto = useAuthStore((s) => s.hasPermission)("orcamentos", "aprovar");
@@ -998,7 +1002,13 @@ export function PosicaoClienteConteudo({
 
 
       <Tabs
-        defaultValue={podeLiberarDesconto && abaPedida === "liberacoes" ? "liberacoes" : "dados"}
+        defaultValue={
+          podeLiberarDesconto && abaPedida === "liberacoes"
+            ? "liberacoes"
+            : podeVerPosicao && abaPedida === "emails"
+              ? "emails"
+              : "dados"
+        }
         data-tour="posicao-cliente-detalhe-conteudo"
         className={preencherAltura ? "md:min-h-[280px] md:flex-1" : undefined}
       >
@@ -1027,6 +1037,7 @@ export function PosicaoClienteConteudo({
             <TabsTrigger value="mix">Mix de produtos ({mix.length})</TabsTrigger>
             <TabsTrigger value="sugestao">Sugestão ({sugestaoCalculada?.itens.length ?? 0})</TabsTrigger>
             <TabsTrigger value="historico">Histórico de atendimento</TabsTrigger>
+            {podeVerPosicao && <TabsTrigger value="emails">E-mails</TabsTrigger>}
             <TabsTrigger value="mapa">Mapa</TabsTrigger>
             {podeLiberarDesconto && (
               <TabsTrigger value="liberacoes">
@@ -1305,6 +1316,12 @@ export function PosicaoClienteConteudo({
         <TabsContent value="historico" className={rolagemAba}>
           <HistoricoAtendimento clienteId={id} />
         </TabsContent>
+
+        {podeVerPosicao && (
+          <TabsContent value="emails" className={rolagemAba}>
+            <PosicaoClienteEmails clienteId={id} />
+          </TabsContent>
+        )}
 
         <TabsContent value="mapa" className={rolagemAba}>
           <PosicaoClienteMapa cliente={cliente} />

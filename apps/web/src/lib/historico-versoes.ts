@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Comercial",
+        texto:
+          "Posição de Cliente: a nova aba E-mails mostra os e-mails enviados ao cliente e a situação de cada um (enviado, aberto, lido, respondido ou devolvido), com data e hora. Ela substitui a tela E-mails Enviados, que saiu do menu; Meus Atendimentos continua mostrando a leitura.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.07-1710",
     notas: [
       {
@@ -37,12 +48,6 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         modulo: "CRM",
         texto:
           "Leads: a ficha mostra \"O que oferecer\", com os produtos que clientes das mesmas atividades (CNAE) do lead compram, o motivo e o preço de tabela. No orçamento feito para o lead, a aba Sugestão traz a mesma lista, pronta para adicionar.",
-      },
-      {
-        tipo: "novidade",
-        modulo: "Comercial",
-        texto:
-          "Posição de Cliente: a nova aba E-mails mostra os e-mails enviados ao cliente e a situação de cada um (enviado, aberto, lido, respondido ou devolvido), com data e hora.",
       },
     ],
   },

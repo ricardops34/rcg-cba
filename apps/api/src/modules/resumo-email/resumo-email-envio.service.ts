@@ -294,7 +294,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         return null;
       throw e;
     }
-    // Resumo e metas aparecem em E-mails Enviados; teste e aniversário, não.
+    // Resumo e metas ficam registrados com a situação; teste e aniversário, não.
     const tipo = tipoDoPeriodo(periodo);
     const registro =
       teste || tipo === 'aniversario'

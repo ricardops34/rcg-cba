@@ -344,17 +344,6 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'oportunidades-carteira',
     moduloId: MODULO.comercial,
   },
-  // E-mails a clientes e os automáticos da equipe, com a situação do envio
-  // (07/12/2026). Recorte pela hierarquia. Espelha a migration
-  // 20261207180000_emails_enviados.
-  {
-    id: 'seed-menu-emails-enviados',
-    nome: 'E-mails Enviados',
-    rota: '/comercial/emails-enviados',
-    icone: 'mail-check',
-    codigo: 'emails-enviados',
-    moduloId: MODULO.comercial,
-  },
   // Mapa da carteira e dos leads, com calor e Top N (20/11/2026,
   // docs/planos/2026-11-20-mapas-clientes-rotas.md). Escopo de carteira no servidor.
   // Evolução de venda por categoria, cliente e CNAE, com produto e cliente no
@@ -931,7 +920,6 @@ export const VENDEDOR_PERMISSOES: Record<string, Acao[]> = {
   'posicao-cliente': ['visualizar'],
   // Lista de chance de compra, risco e comodato da própria carteira (03/12/2026).
   'oportunidades-carteira': ['visualizar'],
-  'emails-enviados': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'notas-saida': ['visualizar'],
   produtos: ['visualizar'],
@@ -1076,7 +1064,6 @@ export const RELATORIOS_PERMISSOES: Record<string, Acao[]> = {
 export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   ...RELATORIOS_PERMISSOES,
   clientes: ['visualizar', 'cadastrar', 'editar', 'aprovar'],
-  'emails-enviados': ['visualizar'],
   'clientes-alteracoes': ['visualizar'],
   produtos: ['visualizar', 'cadastrar', 'editar'],
   'tabelas-preco': ['visualizar', 'cadastrar', 'editar'],
