@@ -2,8 +2,11 @@
 
 > **Status (07/12/2026): fases 1 e 3 implementadas** (migrations
 > `20261207180000_emails_enviados` e `20261207220000_email_retorno_caixa`), com
-> testes automáticos. Falta aplicar as migrations em dev, conferir as telas e
-> testar a leitura numa caixa real. A fase 2 (imagem de abertura) não foi feita:
+> testes automáticos. Migrations aplicadas em dev e leitura testada de ponta a
+> ponta num servidor IMAP de teste (lido, respondido, devolvido e sino). Falta
+> conferir as telas e testar com a conta do cPanel. Certificado inválido é
+> recusado: nesse caso, usar em "Servidor de leitura" o nome do servidor da
+> hospedagem. A fase 2 (imagem de abertura) não foi feita:
 > o "lido" vem do recibo de leitura.
 
 ## Pedido (usuário, 07/12/2026)
