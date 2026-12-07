@@ -308,6 +308,9 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         html,
         smtp,
         anexos,
+        null,
+        // Só as metas, poucos dias no mês: em todo e-mail a marca perde o efeito.
+        tipoDoPeriodo(periodo) === 'metas',
       );
       await marcar(saiu ? 'enviado' : 'sem_smtp');
       return { status: saiu ? ('enviado' as const) : ('sem_smtp' as const) };

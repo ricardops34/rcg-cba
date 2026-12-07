@@ -44,6 +44,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Horário de atendimento no cadastro da empresa, por dia da semana e com intervalo. Sem alteração, vale segunda a sexta, das 8h às 18h.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "Os e-mails de resumo e de metas chegam com [RESUMO] e [METAS] no assunto, para achar e filtrar na caixa de entrada. O de metas vai marcado como alta prioridade.",
+      },
     ],
   },
   {

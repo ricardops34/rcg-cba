@@ -58,6 +58,8 @@ export class MailService {
     daEmpresa?: ConfiguracaoSmtp | null,
     anexos: AnexoEmail[] = [],
     replyTo?: string | null,
+    /** Marca de alta prioridade (a exclamação do Outlook). Usar pouco. */
+    prioritario = false,
   ): Promise<boolean> {
     const cfg = daEmpresa?.host?.trim() ? daEmpresa : this.doAmbiente;
     if (!cfg) {
@@ -80,6 +82,7 @@ export class MailService {
       to,
       replyTo: replyTo?.trim() || undefined,
       subject,
+      priority: prioritario ? 'high' : undefined,
       html,
       attachments: anexos.map((a) => ({
         filename: a.nome,

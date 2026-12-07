@@ -497,7 +497,9 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
       hoje,
     );
     writeFileSync(join(tmpdir(), 'resumo-previa.html'), r.html);
-    expect(r.assunto).toBe('Seu resumo comercial — 26/11 a 02/12/2026');
+    expect(r.assunto).toBe(
+      '[RESUMO] Seu resumo comercial — 26/11 a 02/12/2026',
+    );
     expect(r.html).toContain('Olá, Joao!');
     expect(r.html).toContain('Resumo semanal');
     expect(r.html).toContain('#0b5394');
@@ -558,7 +560,7 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
       // 28/12/2026, 08:10 local: restam 28, 29, 30 e 31 (4 dias úteis).
       new Date('2026-12-28T12:10:00Z'),
     );
-    expect(r.assunto).toBe('Metas da equipe — 50% em dezembro de 2026');
+    expect(r.assunto).toBe('[METAS] Metas da equipe — 50% em dezembro de 2026');
     expect(r.html).toContain('R$ 50 mil de R$ 100 mil');
     // Faltam R$ 50 mil em 4 dias úteis.
     expect(r.html).toContain('R$ 12,5 mil por dia útil');
@@ -585,7 +587,9 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
       new Date('2026-12-20T11:30:00Z'),
     );
     writeFileSync(join(tmpdir(), 'resumo-equipe.html'), r.html);
-    expect(r.assunto).toBe('Resumo comercial da equipe — 13/12 a 19/12/2026');
+    expect(r.assunto).toBe(
+      '[RESUMO] Resumo comercial da equipe — 13/12 a 19/12/2026',
+    );
     // Sem link nenhum, nem o do rodapé padrão.
     expect(r.html).not.toMatch(/<a\s|href=/i);
     expect(r.html).not.toContain('MARIA DA SILVA');

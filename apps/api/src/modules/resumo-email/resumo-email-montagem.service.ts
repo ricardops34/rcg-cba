@@ -390,7 +390,7 @@ export class ResumoEmailMontagemService {
         Resumo automático. O detalhe de cada número está no sistema, no caminho indicado em cada quadro.
       </div>`;
     return {
-      assunto: `${titulo.assunto} — ${periodo.rotulo}`,
+      assunto: `[RESUMO] ${titulo.assunto} — ${periodo.rotulo}`,
       ...(await this.envelope(
         empresaId,
         corpo,
@@ -584,7 +584,7 @@ export class ResumoEmailMontagemService {
         <strong style="color:${COR.texto}">${equipe ? 'Gerencial > Dashboard Gerencial' : 'Comercial > Dashboard'}</strong>.
       </div>`;
     return {
-      assunto: `${equipe ? 'Metas da equipe' : 'Sua meta'} — ${temMeta ? `${pctTxt(perc)} em ` : ''}${nomeMes}`,
+      assunto: `[METAS] ${equipe ? 'Metas da equipe' : 'Sua meta'} — ${temMeta ? `${pctTxt(perc)} em ` : ''}${nomeMes}`,
       ...(await this.envelope(empresaId, corpo, 'Acompanhamento de metas')),
     };
   }
