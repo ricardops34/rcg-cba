@@ -18,6 +18,7 @@ export const EMAIL_ENVIADO_TIPO_LABEL: Record<EmailEnviadoTipo, string> = {
 };
 
 /**
+ * `aberto` = a imagem do e-mail foi carregada: indício de leitura, não prova.
  * `enviado` = o servidor de e-mail aceitou; não quer dizer lido nem entregue.
  * `lido`, `respondido` e `devolvido` vêm da leitura da caixa de envio, quando
  * ligada em Administração > E-mail.
@@ -25,6 +26,7 @@ export const EMAIL_ENVIADO_TIPO_LABEL: Record<EmailEnviadoTipo, string> = {
 export const EMAIL_ENVIADO_STATUS = [
   "enviando",
   "enviado",
+  "aberto",
   "lido",
   "respondido",
   "devolvido",
@@ -35,6 +37,7 @@ export type EmailEnviadoStatus = (typeof EMAIL_ENVIADO_STATUS)[number];
 export const EMAIL_ENVIADO_STATUS_LABEL: Record<EmailEnviadoStatus, string> = {
   enviando: "Enviando",
   enviado: "Enviado",
+  aberto: "Aberto",
   lido: "Lido",
   respondido: "Respondido",
   devolvido: "Devolvido",
@@ -59,7 +62,7 @@ export interface EmailEnviado {
   id: string;
   tipo: EmailEnviadoTipo;
   status: EmailEnviadoStatus;
-  /** Quando foi lido, respondido ou devolvido. */
+  /** Quando foi aberto, lido, respondido ou devolvido. */
   statusEm: string | null;
   erro: string | null;
   assunto: string;

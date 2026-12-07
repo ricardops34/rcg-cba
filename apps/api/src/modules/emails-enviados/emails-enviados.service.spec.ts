@@ -88,6 +88,56 @@ describe('EmailsEnviadosService', () => {
     expect(desligado.mail.enviar).toHaveBeenCalledWith(envio);
   });
 
+  describe('imagem de abertura', () => {
+    const antes = process.env.WEB_URL;
+    beforeEach(() => {
+      process.env.WEB_URL = 'https://p.x';
+    });
+    afterEach(() => {
+      if (antes === undefined) delete process.env.WEB_URL;
+      else process.env.WEB_URL = antes;
+    });
+
+    it('uma mensagem por endereço, cada uma com a sua imagem', async () => {
+      const { service, mail } = montar([], ['EMAIL_ABERTURA_CLIENTE']);
+      mail.enviar
+        .mockResolvedValueOnce({ messageId: '<1>', recusados: [] })
+        .mockRejectedValueOnce(new Error('550'));
+      // Um falhou e o outro saiu: não vira erro, senão reenviariam aos dois.
+      const ids = await service.enviar('e', registro, mensagem);
+      expect(ids).toHaveLength(2);
+      const enviadas = mail.enviar.mock.calls as [
+        { para: string[]; html: string },
+      ][];
+      enviadas.forEach(([m], i) => {
+        expect(m.para).toEqual([mensagem.para[i]]);
+        expect(m.html).toContain(
+          `https://p.x/api/v1/emails-abertura/e/${ids![i]}.gif`,
+        );
+      });
+    });
+
+    it('a do cliente não vale para a equipe', async () => {
+      const { service, mail } = montar([], ['EMAIL_ABERTURA_CLIENTE']);
+      mail.enviar.mockResolvedValue({ messageId: '<1>', recusados: [] });
+      await service.enviar('e', { tipo: 'resumo' }, mensagem);
+      expect(mail.enviar).toHaveBeenCalledWith(mensagem);
+    });
+
+    it('grava só data e hora, só a primeira vez; erro não propaga', async () => {
+      const { service, tx } = montar();
+      const id = '2113ce67-5cf9-40e6-b1ed-fa88281c2a92';
+      await service.registrarAbertura('x', id);
+      expect(tx.emailEnviado.updateMany).not.toHaveBeenCalled();
+      tx.emailEnviado.updateMany.mockRejectedValue(new Error('banco'));
+      await service.registrarAbertura(id, id);
+      expect(tx.emailEnviado.updateMany).toHaveBeenCalledWith({
+        where: { empresaId: id, id, status: 'enviado' },
+        data: { status: 'aberto', statusEm: expect.any(Date) as Date },
+      });
+    });
+  });
+
   it('servidor recusou: registra a falha e propaga o erro', async () => {
     const { service, tx, mail } = montar();
     mail.enviar.mockRejectedValue(new Error('535 recusado'));

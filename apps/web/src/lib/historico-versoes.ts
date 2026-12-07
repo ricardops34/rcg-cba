@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "E-mail: E-mails Enviados e Meus Atendimentos podem mostrar quando o e-mail foi aberto, com data e hora. Vem desligado; ligue em Administração > E-mail, separado para clientes e equipe.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.07-1505",
     notas: [
       {

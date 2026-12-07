@@ -13,6 +13,7 @@ import {
   resolverEscopoVendedores,
   vendedoresDoFiltro,
 } from '../../common/escopo/escopo-vendedores';
+import { urlDoSistema } from '../../common/mail/email-acesso';
 import { instanteLocal } from '../../common/horario/expediente';
 import {
   MailService,
@@ -38,6 +39,11 @@ export interface RegistroEmail {
 }
 
 const TIPOS_EQUIPE: EmailEnviadoTipo[] = ['resumo', 'metas'];
+
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+const imagemDeAbertura = (base: string, empresaId: string, id: string) =>
+  `<img src="${base}/api/v1/emails-abertura/${empresaId}/${id}.gif" width="1" height="1" alt="" style="display:block;border:0">`;
 
 /**
  * Envio com registro (docs/planos/2026-12-07-acompanhamento-emails.md): uma
@@ -78,12 +84,44 @@ export class EmailsEnviadosService {
         })),
       }),
     );
+    const completa = {
+      ...mensagem,
+      ...(await this.retorno(empresaId, registro.tipo, mensagem)),
+    };
+    // Com a imagem de abertura, uma mensagem por endereço: é a imagem de cada
+    // uma que diz quem abriu.
+    const base = await this.baseDaImagem(empresaId, registro.tipo);
+    if (!base) return this.enviarUma(empresaId, linhas, completa);
+    const enviados: string[] = [];
+    let erro: unknown;
+    for (const l of linhas) {
+      try {
+        const r = await this.enviarUma(empresaId, [l], {
+          ...completa,
+          para: [l.destino],
+          // No começo: o Gmail corta o fim de mensagem longa.
+          html: imagemDeAbertura(base, empresaId, l.id) + mensagem.html,
+        });
+        if (r) enviados.push(...r);
+      } catch (e) {
+        erro = e;
+      }
+    }
+    // Saiu para alguém: a falha dos outros fica no registro, e repetir o envio
+    // mandaria em dobro para quem recebeu.
+    if (enviados.length) return linhas.map((l) => l.id);
+    if (erro) throw erro as Error;
+    return null;
+  }
+
+  private async enviarUma(
+    empresaId: string,
+    linhas: { id: string; destino: string }[],
+    mensagem: MensagemEmail,
+  ): Promise<string[] | null> {
     const ids = linhas.map((l) => l.id);
     try {
-      const r = await this.mail.enviar({
-        ...mensagem,
-        ...(await this.retorno(empresaId, registro.tipo, mensagem)),
-      });
+      const r = await this.mail.enviar(mensagem);
       if (!r) {
         await this.atualizar(empresaId, ids, {
           status: 'falhou',
@@ -131,7 +169,7 @@ export class EmailsEnviadosService {
     const recibo = await this.parametros.obterBoolean(
       empresaId,
       equipe ? 'EMAIL_RECIBO_EQUIPE' : 'EMAIL_RECIBO_CLIENTE',
-      !equipe,
+      false,
     );
     const respostas = [mensagem.replyTo ?? []].flat();
     return {
@@ -141,6 +179,37 @@ export class EmailsEnviadosService {
         ? { replyTo: [...new Set([...respostas, caixa])] }
         : {}),
     };
+  }
+
+  /** Endereço público da imagem; `null` com a abertura desligada. */
+  private async baseDaImagem(empresaId: string, tipo: EmailEnviadoTipo) {
+    const ligada = await this.parametros.obterBoolean(
+      empresaId,
+      TIPOS_EQUIPE.includes(tipo)
+        ? 'EMAIL_ABERTURA_EQUIPE'
+        : 'EMAIL_ABERTURA_CLIENTE',
+      false,
+    );
+    return ligada ? urlDoSistema() : null;
+  }
+
+  /**
+   * A imagem do e-mail foi carregada. Guarda só a data e a hora da primeira
+   * vez (decisão do usuário, 07/12/2026): nada de IP, aparelho ou local. Não
+   * propaga erro, que iria com o IP para o log de erros.
+   */
+  async registrarAbertura(empresaId: string, id: string) {
+    if (!UUID.test(empresaId) || !UUID.test(id)) return;
+    try {
+      await this.prisma.withTenant(empresaId, (tx) =>
+        tx.emailEnviado.updateMany({
+          where: { empresaId, id, status: 'enviado' },
+          data: { status: 'aberto', statusEm: new Date() },
+        }),
+      );
+    } catch (e) {
+      this.logger.warn(`Abertura de e-mail não registrada: ${String(e)}`);
+    }
   }
 
   /** Liga o envio ao registro dele no histórico de atendimento. */

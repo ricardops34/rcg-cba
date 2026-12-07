@@ -31,10 +31,10 @@ const LIMITE_BYTES = 256 * 1024;
 
 /** De que situação cada retorno pode partir: nunca volta atrás. */
 const PARTE_DE: Record<RetornoEmail['situacao'], EmailEnviadoStatus[]> = {
-  devolvido: ['enviado'],
+  devolvido: ['enviado', 'aberto'],
   // A devolução pode ser de um encaminhamento do cliente; a leitura corrige.
-  lido: ['enviado', 'devolvido'],
-  respondido: ['enviado', 'devolvido', 'lido'],
+  lido: ['enviado', 'aberto', 'devolvido'],
+  respondido: ['enviado', 'aberto', 'devolvido', 'lido'],
 };
 
 /**

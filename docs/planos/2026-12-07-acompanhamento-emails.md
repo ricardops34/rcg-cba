@@ -6,8 +6,8 @@
 > ponta num servidor IMAP de teste (lido, respondido, devolvido e sino). Falta
 > conferir as telas e testar com a conta do cPanel. Certificado inválido é
 > recusado: nesse caso, usar em "Servidor de leitura" o nome do servidor da
-> hospedagem. A fase 2 (imagem de abertura) não foi feita:
-> o "lido" vem do recibo de leitura.
+> hospedagem. A fase 2 (imagem de
+> abertura) também está implementada.
 
 ## Pedido (usuário, 07/12/2026)
 
@@ -63,7 +63,21 @@
   período, tipo, situação e cliente. O recorte é no servidor.
 - E-mails de senha e acesso ficam fora.
 
-### Fase 2 — abertura
+### Fase 2 — abertura (implementada)
+
+Decisão do usuário (07/12/2026): **só a imagem, guardando só data e hora**; sem
+link de confirmação.
+
+- Duas chaves em Administração > E-mail, cliente e equipe, desligadas. O recibo
+  de leitura também passou a nascer desmarcado.
+- Situação **Aberto**, com a primeira abertura. Lido e Respondido valem mais.
+- Com a imagem, sai uma mensagem por endereço, para saber quem abriu.
+- `GET /api/v1/emails-abertura/<empresa>/<envio>.gif`, sem login; responde
+  sempre a mesma imagem. Endereço base: `WEB_URL` ou o primeiro `CORS_ORIGIN`.
+- Nada de IP, aparelho ou local na plataforma.
+
+Proposta original:
+
 
 - Equipe: imagem de abertura no resumo e nas metas, mostrada como "Aberto
   (indicativo)". Não usar para cobrar ninguém: "não aberto" não prova nada.
@@ -82,8 +96,8 @@ Cenário do usuário: hospedagem cPanel e uma conta só da plataforma.
 - A cada 5 minutos, só a caixa de entrada e só leitura: nada é apagado nem
   marcado como lido. Ao subir a API, relê 15 dias. Só grava o que casa com o
   Message-ID de um envio da empresa, e nunca o texto da resposta.
-- **Lido**: recibo de leitura. Pedido ao cliente vem ligado e à equipe,
-  desligado; os dois só valem com a leitura ativa. A pessoa pode recusar, e
+- **Lido**: recibo de leitura. Pedido ao cliente e à equipe, os dois
+  desmarcados; só valem com a leitura ativa. A pessoa pode recusar, e
   celular e Gmail costumam ignorar: sem recibo não quer dizer "não leu".
 - **Respondido**: resposta de pessoa. Automática e colega do mesmo domínio não
   contam. A caixa entra no Reply-To, depois do vendedor e de quem enviou.
@@ -99,6 +113,3 @@ Cenário do usuário: hospedagem cPanel e uma conta só da plataforma.
 - "Email Deliverability" (SPF e DKIM) sem pendência.
 - Limite de envios por hora da hospedagem.
 
-## Em aberto
-
-- Imagem de abertura (fase 2): só se o recibo se mostrar insuficiente.

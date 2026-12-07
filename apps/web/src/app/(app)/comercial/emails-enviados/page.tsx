@@ -50,6 +50,7 @@ const COR_STATUS: Record<
 > = {
   enviando: "outline",
   enviado: "secondary",
+  aberto: "default",
   lido: "default",
   respondido: "default",
   devolvido: "destructive",
@@ -267,9 +268,9 @@ export default function EmailsEnviadosPage() {
 
       <p className="text-xs text-muted-foreground">
         Enviado quer dizer que o servidor de e-mail aceitou a mensagem; não confirma a entrega nem a
-        leitura. Lido, Respondido e Devolvido aparecem com a leitura da caixa ligada em
-        Administração &gt; E-mail. O recibo de leitura depende de a pessoa aceitar: sem ele, o
-        e-mail pode ter sido lido.
+        leitura. Aberto quer dizer que a imagem do e-mail foi carregada: é um indício, porque alguns
+        programas bloqueiam a imagem e outros a carregam sozinhos. Sem essa marca, o e-mail pode ter
+        sido lido.
       </p>
       <PosicaoClienteSheet
         clienteId={posicaoId}

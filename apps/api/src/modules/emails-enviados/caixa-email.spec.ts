@@ -181,7 +181,9 @@ describe('CaixaEmailService.aplicar', () => {
     const [[{ where }]] = tx.emailEnviado.updateMany.mock.calls as [
       [{ where: { status: unknown } }],
     ];
-    expect(where.status).toEqual({ in: ['enviado', 'devolvido'] });
+    expect(where.status).toEqual({
+      in: ['enviado', 'aberto', 'devolvido'],
+    });
     expect(tx.$executeRaw).not.toHaveBeenCalled();
   });
 });

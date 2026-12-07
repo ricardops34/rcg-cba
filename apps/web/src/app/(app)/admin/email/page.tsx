@@ -96,6 +96,23 @@ const FUNCIONALIDADES: Array<{
   },
 ];
 
+const ABERTURAS: Array<{
+  chave: "aberturaCliente" | "aberturaEquipe";
+  rotulo: string;
+  detalhe: string;
+}> = [
+  {
+    chave: "aberturaCliente",
+    rotulo: "Registrar abertura pelo cliente",
+    detalhe: "DANFE, boleto e cobrança. Com vários endereços, vai um e-mail para cada um.",
+  },
+  {
+    chave: "aberturaEquipe",
+    rotulo: "Registrar abertura pela equipe",
+    detalhe: "Resumo comercial e acompanhamento de metas.",
+  },
+];
+
 const RECIBOS: Array<{
   chave: "reciboCliente" | "reciboEquipe";
   rotulo: string;
@@ -280,6 +297,8 @@ function FormularioEmail({
     boleto: cfg.boleto,
     cobranca: cfg.cobranca,
     senhaProvisoria: cfg.senhaProvisoria,
+    aberturaCliente: cfg.aberturaCliente,
+    aberturaEquipe: cfg.aberturaEquipe,
     leituraAtiva: cfg.leituraAtiva,
     imapHost: cfg.imapHost,
     imapPorta: cfg.imapPorta ? String(cfg.imapPorta) : "",
@@ -462,6 +481,24 @@ function FormularioEmail({
 
           <div className="space-y-3">
             <FieldLabel>Retorno dos E-mails</FieldLabel>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ABERTURAS.map((a) => (
+                <label
+                  key={a.chave}
+                  className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3"
+                >
+                  <span>
+                    <span className="block text-sm font-medium">{a.rotulo}</span>
+                    <span className="block text-xs text-muted-foreground">{a.detalhe}</span>
+                  </span>
+                  <Switch checked={form[a.chave]} onCheckedChange={(v) => muda(a.chave, v)} />
+                </label>
+              ))}
+            </div>
+            <FieldDescription>
+              Uma imagem invisível no e-mail avisa quando ele é aberto. Guarda só a data e a hora. Cite
+              esse registro no aviso de privacidade da empresa.
+            </FieldDescription>
             <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
               <div>
                 <FieldLabel>Ler a caixa da conta de envio</FieldLabel>

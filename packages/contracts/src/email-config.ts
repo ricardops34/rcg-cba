@@ -21,6 +21,8 @@ export const emailConfiguracaoUpdateSchema = z.object({
   boleto: z.boolean().describe("EMAIL_BOLETO"),
   cobranca: z.boolean().describe("EMAIL_COBRANCA"),
   senhaProvisoria: z.boolean().describe("EMAIL_SENHA_PROVISORIA"),
+  aberturaCliente: z.boolean().describe("EMAIL_ABERTURA_CLIENTE — imagem de abertura ao cliente"),
+  aberturaEquipe: z.boolean().describe("EMAIL_ABERTURA_EQUIPE — imagem no resumo e nas metas"),
   leituraAtiva: z.boolean().describe("EMAIL_LEITURA_ATIVA — lê a caixa da conta de envio"),
   imapHost: z.string().trim().max(120).describe("EMAIL_IMAP_HOST — vazio usa o servidor de envio"),
   imapPorta: z.coerce.number().int().min(1).max(65535).nullable().describe("EMAIL_IMAP_PORTA"),

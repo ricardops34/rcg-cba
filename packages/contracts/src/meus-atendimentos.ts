@@ -123,7 +123,7 @@ export const atendimentoItemSchema = z.object({
     z.object({
       destino: z.string().nullable(),
       status: z.enum(EMAIL_ENVIADO_STATUS),
-      /** Quando foi lido, respondido ou devolvido. */
+      /** Quando foi aberto, lido, respondido ou devolvido. */
       statusEm: z.string().datetime().nullable(),
     }),
   ),

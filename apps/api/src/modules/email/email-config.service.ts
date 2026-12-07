@@ -113,6 +113,20 @@ export const EMAIL_PARAMETROS = {
     padrao: 'true',
     descricao: 'Envia a senha provisória do vendedor por e-mail',
   },
+  aberturaCliente: {
+    parametro: 'EMAIL_ABERTURA_CLIENTE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'false',
+    descricao: 'Registra data e hora de abertura dos e-mails ao cliente',
+  },
+  aberturaEquipe: {
+    parametro: 'EMAIL_ABERTURA_EQUIPE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'false',
+    descricao: 'Registra data e hora de abertura do resumo e das metas',
+  },
   leituraAtiva: {
     parametro: 'EMAIL_LEITURA_ATIVA',
     tipo: 'booleano',
@@ -138,7 +152,7 @@ export const EMAIL_PARAMETROS = {
     parametro: 'EMAIL_RECIBO_CLIENTE',
     tipo: 'booleano',
     tamanho: null,
-    padrao: 'true',
+    padrao: 'false',
     descricao: 'Pede recibo de leitura nos e-mails ao cliente',
   },
   reciboEquipe: {
@@ -286,6 +300,8 @@ export class EmailConfigService {
       boleto: await this.bool(empresaId, P.boleto),
       cobranca: await this.bool(empresaId, P.cobranca),
       senhaProvisoria: await this.bool(empresaId, P.senhaProvisoria),
+      aberturaCliente: await this.bool(empresaId, P.aberturaCliente),
+      aberturaEquipe: await this.bool(empresaId, P.aberturaEquipe),
       leituraAtiva: await this.bool(empresaId, P.leituraAtiva),
       imapHost: await texto(P.imapHost),
       imapPorta:
@@ -347,6 +363,8 @@ export class EmailConfigService {
       [P.boleto, String(dados.boleto)],
       [P.cobranca, String(dados.cobranca)],
       [P.senhaProvisoria, String(dados.senhaProvisoria)],
+      [P.aberturaCliente, String(dados.aberturaCliente)],
+      [P.aberturaEquipe, String(dados.aberturaEquipe)],
       [P.leituraAtiva, String(dados.leituraAtiva)],
       [P.imapHost, dados.imapHost || null],
       [P.imapPorta, dados.imapPorta ? String(dados.imapPorta) : null],
