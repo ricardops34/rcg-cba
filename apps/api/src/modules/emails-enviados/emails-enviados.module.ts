@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
+import { ParametrosModule } from '../parametros/parametros.module';
+import { CaixaEmailService } from './caixa-email.service';
 import { EmailsEnviadosController } from './emails-enviados.controller';
 import { EmailsEnviadosService } from './emails-enviados.service';
 
 /** Comercial > E-mails Enviados e o envio com registro (07/12/2026). */
 @Module({
+  imports: [ParametrosModule],
   controllers: [EmailsEnviadosController],
-  providers: [EmailsEnviadosService],
-  exports: [EmailsEnviadosService],
+  providers: [EmailsEnviadosService, CaixaEmailService],
+  exports: [EmailsEnviadosService, CaixaEmailService],
 })
 export class EmailsEnviadosModule {}

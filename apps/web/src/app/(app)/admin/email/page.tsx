@@ -11,6 +11,7 @@ import {
   type CurrentUser,
   type EmailConfiguracao,
   type EmailConfiguracaoUpdate,
+  type EmailLeituraTesteResultado,
   type EmailModelosConfiguracao,
   type EmailModelosUpdate,
   type EmailModeloTipo,
@@ -47,9 +48,10 @@ import {
   Upload,
 } from "lucide-react";
 
-type FormSMTP = Omit<EmailConfiguracaoUpdate, "senha" | "porta"> & {
+type FormSMTP = Omit<EmailConfiguracaoUpdate, "senha" | "porta" | "imapPorta"> & {
   senha: string;
   porta: string;
+  imapPorta: string;
 };
 
 interface EmpresaVisualEmail {
@@ -91,6 +93,23 @@ const FUNCIONALIDADES: Array<{
     chave: "senhaProvisoria",
     rotulo: "Senha provisória",
     detalhe: "Ao criar o acesso do vendedor ou reenviar a senha.",
+  },
+];
+
+const RECIBOS: Array<{
+  chave: "reciboCliente" | "reciboEquipe";
+  rotulo: string;
+  detalhe: string;
+}> = [
+  {
+    chave: "reciboCliente",
+    rotulo: "Pedir recibo ao cliente",
+    detalhe: "DANFE, boleto e cobrança. O programa de e-mail do cliente pode perguntar se ele aceita.",
+  },
+  {
+    chave: "reciboEquipe",
+    rotulo: "Pedir recibo à equipe",
+    detalhe: "Resumo comercial e acompanhamento de metas.",
   },
 ];
 
@@ -261,6 +280,11 @@ function FormularioEmail({
     boleto: cfg.boleto,
     cobranca: cfg.cobranca,
     senhaProvisoria: cfg.senhaProvisoria,
+    leituraAtiva: cfg.leituraAtiva,
+    imapHost: cfg.imapHost,
+    imapPorta: cfg.imapPorta ? String(cfg.imapPorta) : "",
+    reciboCliente: cfg.reciboCliente,
+    reciboEquipe: cfg.reciboEquipe,
   }));
   const muda = <K extends keyof FormSMTP>(chave: K, valor: FormSMTP[K]) =>
     setForm((f) => ({ ...f, [chave]: valor }));
@@ -272,6 +296,7 @@ function FormularioEmail({
         body: {
           ...form,
           porta: form.porta ? Number(form.porta) : null,
+          imapPorta: form.imapPorta ? Number(form.imapPorta) : null,
           senha: form.senha || undefined,
         },
       }),
@@ -289,6 +314,23 @@ function FormularioEmail({
     onSuccess: (r) => toast.success(`E-mail de teste enviado para ${r.enviadoPara}`),
     onError: (err) =>
       toast.error(err instanceof ApiError ? err.message : "Falha no envio de teste", {
+        duration: 15_000,
+      }),
+  });
+
+  const testarLeitura = useMutation({
+    mutationFn: () =>
+      apiFetch<EmailLeituraTesteResultado>("/email/teste-leitura", { method: "POST" }),
+    onSuccess: (r) => {
+      toast.success(`Leitura funcionando: ${r.caixa}, ${r.mensagens} mensagem(ns) na caixa`);
+      if (r.remetenteDiferente)
+        toast.warning(
+          `O remetente é ${r.remetenteDiferente}, mas a caixa lida é ${r.caixa}. As devoluções voltam para o remetente e não serão vistas: use a mesma conta nos dois.`,
+          { duration: 20_000 },
+        );
+    },
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : "Falha ao ler a caixa", {
         duration: 15_000,
       }),
   });
@@ -416,6 +458,77 @@ function FormularioEmail({
                 </label>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <FieldLabel>Retorno dos E-mails</FieldLabel>
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <div>
+                <FieldLabel>Ler a caixa da conta de envio</FieldLabel>
+                <FieldDescription>
+                  Mostra em E-mails Enviados e em Meus Atendimentos o que foi lido, respondido ou
+                  devolvido. Use uma conta só da plataforma. Nada é apagado nem marcado como lido na
+                  caixa, e o texto das respostas não é guardado.
+                </FieldDescription>
+              </div>
+              <Switch checked={form.leituraAtiva} onCheckedChange={(v) => muda("leituraAtiva", v)} />
+            </div>
+            {form.leituraAtiva && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor="imap-host" className="text-xs">
+                      Servidor de leitura (IMAP)
+                    </FieldLabel>
+                    <Input
+                      id="imap-host"
+                      value={form.imapHost}
+                      disabled={!form.host}
+                      placeholder="vazio usa o servidor de envio"
+                      onChange={(e) => muda("imapHost", e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor="imap-porta" className="text-xs">
+                      Porta
+                    </FieldLabel>
+                    <Input
+                      id="imap-porta"
+                      inputMode="numeric"
+                      value={form.imapPorta}
+                      disabled={!form.host}
+                      placeholder="993"
+                      onChange={(e) => muda("imapPorta", e.target.value.replace(/\D/g, ""))}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {RECIBOS.map((r) => (
+                    <label
+                      key={r.chave}
+                      className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3"
+                    >
+                      <span>
+                        <span className="block text-sm font-medium">{r.rotulo}</span>
+                        <span className="block text-xs text-muted-foreground">{r.detalhe}</span>
+                      </span>
+                      <Switch checked={form[r.chave]} onCheckedChange={(v) => muda(r.chave, v)} />
+                    </label>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={testarLeitura.isPending}
+                  onClick={() => testarLeitura.mutate()}
+                >
+                  {testarLeitura.isPending && <Loader2 className="size-4 animate-spin" />}
+                  Testar leitura
+                </Button>
+                <FieldDescription>Salve antes de testar: o teste usa o que está gravado.</FieldDescription>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">

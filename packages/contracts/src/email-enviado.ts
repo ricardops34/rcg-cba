@@ -17,12 +17,27 @@ export const EMAIL_ENVIADO_TIPO_LABEL: Record<EmailEnviadoTipo, string> = {
   metas: "Acompanhamento de metas",
 };
 
-/** `enviado` = o servidor de e-mail aceitou; não quer dizer lido nem entregue. */
-export const EMAIL_ENVIADO_STATUS = ["enviando", "enviado", "falhou", "sem_email"] as const;
+/**
+ * `enviado` = o servidor de e-mail aceitou; não quer dizer lido nem entregue.
+ * `lido`, `respondido` e `devolvido` vêm da leitura da caixa de envio, quando
+ * ligada em Administração > E-mail.
+ */
+export const EMAIL_ENVIADO_STATUS = [
+  "enviando",
+  "enviado",
+  "lido",
+  "respondido",
+  "devolvido",
+  "falhou",
+  "sem_email",
+] as const;
 export type EmailEnviadoStatus = (typeof EMAIL_ENVIADO_STATUS)[number];
 export const EMAIL_ENVIADO_STATUS_LABEL: Record<EmailEnviadoStatus, string> = {
   enviando: "Enviando",
   enviado: "Enviado",
+  lido: "Lido",
+  respondido: "Respondido",
+  devolvido: "Devolvido",
   falhou: "Falhou",
   sem_email: "Sem e-mail",
 };
@@ -44,6 +59,8 @@ export interface EmailEnviado {
   id: string;
   tipo: EmailEnviadoTipo;
   status: EmailEnviadoStatus;
+  /** Quando foi lido, respondido ou devolvido. */
+  statusEm: string | null;
   erro: string | null;
   assunto: string;
   destino: string | null;

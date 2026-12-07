@@ -38,6 +38,7 @@ export const TITULO_PUSH: Record<NotificacaoTipo, string | null> = {
   lead_passo_vencido: 'Próximo passo de lead vencido',
   lead_nao_assumido: 'Lead ainda não assumido',
   lead_parado: 'Lead sem contato',
+  email_devolvido: 'Um e-mail enviado ao cliente foi devolvido',
   // Resumo não é urgente: fica no sino, sem push.
   lead_resumo_semanal: null,
 };

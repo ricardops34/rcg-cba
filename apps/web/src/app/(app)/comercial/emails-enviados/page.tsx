@@ -44,9 +44,15 @@ const PARA: [Para, string][] = [
   ["equipe", "Equipe"],
 ];
 
-const COR_STATUS: Record<EmailEnviadoStatus, "secondary" | "outline" | "destructive"> = {
+const COR_STATUS: Record<
+  EmailEnviadoStatus,
+  "default" | "secondary" | "outline" | "destructive"
+> = {
   enviando: "outline",
   enviado: "secondary",
+  lido: "default",
+  respondido: "default",
+  devolvido: "destructive",
   falhou: "destructive",
   sem_email: "outline",
 };
@@ -58,6 +64,7 @@ const recebedor = (e: EmailEnviado) => e.cliente?.razaoSocial ?? e.usuarioNome ?
 const Situacao = ({ e }: { e: EmailEnviado }) => (
   <div className="space-y-1">
     <Badge variant={COR_STATUS[e.status]}>{EMAIL_ENVIADO_STATUS_LABEL[e.status]}</Badge>
+    {e.statusEm && <p className="text-xs text-muted-foreground">{dataHora(e.statusEm)}</p>}
     {e.erro && (
       <p className="max-w-64 text-xs whitespace-normal text-muted-foreground">{e.erro}</p>
     )}
@@ -260,7 +267,9 @@ export default function EmailsEnviadosPage() {
 
       <p className="text-xs text-muted-foreground">
         Enviado quer dizer que o servidor de e-mail aceitou a mensagem; não confirma a entrega nem a
-        leitura.
+        leitura. Lido, Respondido e Devolvido aparecem com a leitura da caixa ligada em
+        Administração &gt; E-mail. O recibo de leitura depende de a pessoa aceitar: sem ele, o
+        e-mail pode ter sido lido.
       </p>
       <PosicaoClienteSheet
         clienteId={posicaoId}

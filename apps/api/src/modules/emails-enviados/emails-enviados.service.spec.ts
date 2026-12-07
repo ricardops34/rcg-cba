@@ -1,11 +1,12 @@
 import { emailEnviadoQuerySchema } from '@plataforma/contracts';
 import type { MailService } from '../../common/mail/mail.service';
 import type { PrismaService } from '../../common/prisma/prisma.service';
+import type { ParametrosService } from '../parametros/parametros.service';
 import { EmailsEnviadosService } from './emails-enviados.service';
 
 // docs/planos/2026-12-07-acompanhamento-emails.md
 describe('EmailsEnviadosService', () => {
-  function montar(arvore: string[] = ['v1']) {
+  function montar(arvore: string[] = ['v1'], ligados: string[] = []) {
     const tx = {
       emailEnviado: {
         createMany: jest.fn().mockResolvedValue({}),
@@ -24,6 +25,10 @@ describe('EmailsEnviadosService', () => {
     const service = new EmailsEnviadosService(
       prisma as unknown as PrismaService,
       mail as unknown as MailService,
+      {
+        obterBoolean: (_: string, p: string) =>
+          Promise.resolve(ligados.includes(p)),
+      } as unknown as ParametrosService,
     );
     return { service, tx, mail };
   }
@@ -54,6 +59,33 @@ describe('EmailsEnviadosService', () => {
       [[criado.data[0].id], 'enviado'],
       [[criado.data[1].id], 'falhou'],
     ]);
+  });
+
+  it('leitura da caixa ligada: recibo e respostas também para a caixa', async () => {
+    const smtp = {
+      host: 'mail.x',
+      porta: 465,
+      seguro: true,
+      usuario: 'plataforma@x.com',
+      senha: 's',
+    };
+    const envio = { ...mensagem, smtp, replyTo: ['vend@x.com'] };
+    const ligado = montar([], ['EMAIL_LEITURA_ATIVA', 'EMAIL_RECIBO_CLIENTE']);
+    ligado.mail.enviar.mockResolvedValue({ messageId: '<1>', recusados: [] });
+    await ligado.service.enviar('e', registro, envio);
+    expect(ligado.mail.enviar).toHaveBeenCalledWith({
+      ...envio,
+      reciboPara: 'plataforma@x.com',
+      replyTo: ['vend@x.com', 'plataforma@x.com'],
+    });
+
+    const desligado = montar([], ['EMAIL_RECIBO_CLIENTE']);
+    desligado.mail.enviar.mockResolvedValue({
+      messageId: '<1>',
+      recusados: [],
+    });
+    await desligado.service.enviar('e', registro, envio);
+    expect(desligado.mail.enviar).toHaveBeenCalledWith(envio);
   });
 
   it('servidor recusou: registra a falha e propaga o erro', async () => {

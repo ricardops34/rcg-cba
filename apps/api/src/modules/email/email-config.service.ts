@@ -113,6 +113,41 @@ export const EMAIL_PARAMETROS = {
     padrao: 'true',
     descricao: 'Envia a senha provisória do vendedor por e-mail',
   },
+  leituraAtiva: {
+    parametro: 'EMAIL_LEITURA_ATIVA',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'false',
+    descricao: 'Lê a caixa de envio: e-mails lidos, respondidos e devolvidos',
+  },
+  imapHost: {
+    parametro: 'EMAIL_IMAP_HOST',
+    tipo: 'texto',
+    tamanho: 120,
+    padrao: null,
+    descricao: 'Servidor de leitura da caixa (IMAP); vazio usa o de envio',
+  },
+  imapPorta: {
+    parametro: 'EMAIL_IMAP_PORTA',
+    tipo: 'numero',
+    tamanho: 5,
+    padrao: null,
+    descricao: 'Porta do servidor de leitura (padrão 993)',
+  },
+  reciboCliente: {
+    parametro: 'EMAIL_RECIBO_CLIENTE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'true',
+    descricao: 'Pede recibo de leitura nos e-mails ao cliente',
+  },
+  reciboEquipe: {
+    parametro: 'EMAIL_RECIBO_EQUIPE',
+    tipo: 'booleano',
+    tamanho: null,
+    padrao: 'false',
+    descricao: 'Pede recibo de leitura no resumo e nas metas da equipe',
+  },
 } as const;
 
 export const EMAIL_MODELOS_PARAMETROS = {
@@ -251,6 +286,16 @@ export class EmailConfigService {
       boleto: await this.bool(empresaId, P.boleto),
       cobranca: await this.bool(empresaId, P.cobranca),
       senhaProvisoria: await this.bool(empresaId, P.senhaProvisoria),
+      leituraAtiva: await this.bool(empresaId, P.leituraAtiva),
+      imapHost: await texto(P.imapHost),
+      imapPorta:
+        (await this.parametros.obterNumero(
+          empresaId,
+          P.imapPorta.parametro,
+          0,
+        )) || null,
+      reciboCliente: await this.bool(empresaId, P.reciboCliente),
+      reciboEquipe: await this.bool(empresaId, P.reciboEquipe),
       usaServidorDoAmbiente: !host && smtpConfigurado,
       smtpConfigurado,
       habilitado: ativo && smtpConfigurado,
@@ -302,6 +347,11 @@ export class EmailConfigService {
       [P.boleto, String(dados.boleto)],
       [P.cobranca, String(dados.cobranca)],
       [P.senhaProvisoria, String(dados.senhaProvisoria)],
+      [P.leituraAtiva, String(dados.leituraAtiva)],
+      [P.imapHost, dados.imapHost || null],
+      [P.imapPorta, dados.imapPorta ? String(dados.imapPorta) : null],
+      [P.reciboCliente, String(dados.reciboCliente)],
+      [P.reciboEquipe, String(dados.reciboEquipe)],
     ];
     // Vai cifrada (PARAMETROS_CRYPTO_KEY); cifrar antes da transação faz uma
     // chave ausente recusar o salvamento inteiro, sem gravar a metade.

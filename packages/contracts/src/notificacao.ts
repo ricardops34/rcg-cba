@@ -46,6 +46,8 @@ export const NOTIFICACAO_TIPOS = [
   "lead_nao_assumido",
   "lead_parado",
   "lead_resumo_semanal",
+  /** O e-mail mandado ao cliente voltou (07/12/2026). */
+  "email_devolvido",
 ] as const;
 export const notificacaoTipoSchema = z.enum(NOTIFICACAO_TIPOS);
 export type NotificacaoTipo = z.infer<typeof notificacaoTipoSchema>;
@@ -173,6 +175,11 @@ export const NOTIFICACAO_TIPO_INFO: Record<
     grupo: "clientes",
     nome: "Título vencido",
     descricao: "Cliente da sua carteira com título em atraso.",
+  },
+  email_devolvido: {
+    grupo: "clientes",
+    nome: "E-mail devolvido",
+    descricao: "DANFE, boleto ou cobrança enviada por e-mail não chegou ao cliente.",
   },
   sugestao_compra_calculada: {
     grupo: "processos",

@@ -451,10 +451,13 @@ function Publicacao({
             key={e.destino}
             className={cn(
               "mt-0.5 text-xs break-all",
-              e.status === "falhou" ? "text-destructive" : "text-muted-foreground",
+              e.status === "falhou" || e.status === "devolvido"
+                ? "text-destructive"
+                : "text-muted-foreground",
             )}
           >
             {e.destino}: {EMAIL_ENVIADO_STATUS_LABEL[e.status]}
+            {e.statusEm && ` em ${new Date(e.statusEm).toLocaleString("pt-BR")}`}
           </p>
         ))}
       </div>

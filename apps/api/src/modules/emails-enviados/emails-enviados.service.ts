@@ -23,6 +23,8 @@ import {
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { ParametrosService } from '../parametros/parametros.service';
+import { leituraAtiva, montarConta } from './leitura-caixa';
 
 /** De quem é o e-mail: o que a tela mostra e o que recorta pela hierarquia. */
 export interface RegistroEmail {
@@ -49,6 +51,7 @@ export class EmailsEnviadosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
+    private readonly parametros: ParametrosService,
   ) {}
 
   /**
@@ -77,7 +80,10 @@ export class EmailsEnviadosService {
     );
     const ids = linhas.map((l) => l.id);
     try {
-      const r = await this.mail.enviar(mensagem);
+      const r = await this.mail.enviar({
+        ...mensagem,
+        ...(await this.retorno(empresaId, registro.tipo, mensagem)),
+      });
       if (!r) {
         await this.atualizar(empresaId, ids, {
           status: 'falhou',
@@ -107,6 +113,34 @@ export class EmailsEnviadosService {
       });
       throw e;
     }
+  }
+
+  /**
+   * Com a leitura da caixa ligada, ela recebe o recibo de leitura e uma cópia
+   * das respostas, que é como a situação do envio se atualiza.
+   */
+  private async retorno(
+    empresaId: string,
+    tipo: EmailEnviadoTipo,
+    mensagem: MensagemEmail,
+  ): Promise<Partial<MensagemEmail>> {
+    if (!(await leituraAtiva(this.parametros, empresaId))) return {};
+    const caixa = montarConta(mensagem.smtp ?? null, {})?.endereco;
+    if (!caixa) return {};
+    const equipe = TIPOS_EQUIPE.includes(tipo);
+    const recibo = await this.parametros.obterBoolean(
+      empresaId,
+      equipe ? 'EMAIL_RECIBO_EQUIPE' : 'EMAIL_RECIBO_CLIENTE',
+      !equipe,
+    );
+    const respostas = [mensagem.replyTo ?? []].flat();
+    return {
+      reciboPara: recibo ? caixa : null,
+      // Sem Reply-To a resposta já volta para o remetente.
+      ...(respostas.length
+        ? { replyTo: [...new Set([...respostas, caixa])] }
+        : {}),
+    };
   }
 
   /** Liga o envio ao registro dele no histórico de atendimento. */
@@ -233,6 +267,7 @@ export class EmailsEnviadosService {
         id: l.id,
         tipo: l.tipo as EmailEnviadoTipo,
         status: l.status as EmailEnviadoStatus,
+        statusEm: l.statusEm?.toISOString() ?? null,
         erro: l.erro,
         assunto: l.assunto,
         destino: l.destino,

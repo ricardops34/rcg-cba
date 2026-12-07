@@ -5659,6 +5659,8 @@ enum NotificacaoTipo {
   lead_nao_assumido
   lead_parado
   lead_resumo_semanal
+  /// O e-mail mandado ao cliente voltou (leitura da caixa de envio).
+  email_devolvido
 }
 
 /// Em que ponto o lead está. Deliberadamente curto: um funil de lead com sete
@@ -6537,8 +6539,10 @@ model EmailEnviado {
   empresaId   String
   /// nota | boleto | cobranca | resumo | metas
   tipo        String
-  /// enviando | enviado | falhou | sem_email
+  /// enviando | enviado | lido | respondido | devolvido | falhou | sem_email
   status      String
+  /// Quando foi lido, respondido ou devolvido.
+  statusEm    DateTime?
   erro        String?
   assunto     String
   destino     String?

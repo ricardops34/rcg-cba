@@ -11,6 +11,7 @@ import {
   CircleCheck,
   CircleX,
   ListChecks,
+  MailX,
   MessageCircle,
   Receipt,
   UserPlus,
@@ -65,6 +66,7 @@ const ICONE: Record<NotificacaoTipo, typeof Bell> = {
   lead_nao_assumido: UserPlus,
   lead_parado: AlarmClockOff,
   lead_resumo_semanal: ListChecks,
+  email_devolvido: MailX,
 };
 
 /** O que aparece em vermelho: prazo estourado ou algo que falhou. */
@@ -97,6 +99,7 @@ const URGENTE: Record<NotificacaoTipo, boolean> = {
   lead_nao_assumido: true,
   lead_parado: false,
   lead_resumo_semanal: false,
+  email_devolvido: true,
 };
 
 /**

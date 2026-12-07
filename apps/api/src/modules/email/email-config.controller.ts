@@ -10,6 +10,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
   EmailConfiguracao,
+  EmailLeituraTesteResultado,
   EmailModelosConfiguracao,
   EmailTesteResultado,
 } from '@plataforma/contracts';
@@ -20,6 +21,7 @@ import {
   CurrentUser,
   type AuthenticatedUser,
 } from '../../common/decorators/current-user.decorator';
+import { CaixaEmailService } from '../emails-enviados/caixa-email.service';
 import { EmailConfigService } from './email-config.service';
 import {
   EmailConfiguracaoUpdateDto,
@@ -36,7 +38,10 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('email')
 export class EmailConfigController {
-  constructor(private readonly service: EmailConfigService) {}
+  constructor(
+    private readonly service: EmailConfigService,
+    private readonly caixa: CaixaEmailService,
+  ) {}
 
   @ApiOperation({
     summary: 'Configuração do e-mail (parâmetros SMTP_* e EMAIL_*)',
@@ -76,6 +81,20 @@ export class EmailConfigController {
   @Post('teste')
   teste(@CurrentUser() user: AuthenticatedUser) {
     return this.service.enviarTeste(user.empresaAtivaId, user.email);
+  }
+
+  @ApiOperation({
+    summary: 'Testar a leitura da caixa da conta de envio (IMAP)',
+    description:
+      'Usa a configuração gravada e só abre a caixa, sem alterar nada. Requer email.editar.',
+  })
+  @RequirePermission('email', 'editar')
+  @HttpCode(200)
+  @Post('teste-leitura')
+  testeLeitura(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<EmailLeituraTesteResultado> {
+    return this.caixa.testar(user.empresaAtivaId);
   }
 
   @ApiOperation({

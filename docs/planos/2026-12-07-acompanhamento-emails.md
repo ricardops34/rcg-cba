@@ -1,8 +1,10 @@
 # Plano: acompanhamento dos e-mails enviados
 
-> **Status (07/12/2026): fase 1 implementada** (migration
-> `20261207180000_emails_enviados`), com testes automáticos; migration e telas
-> ainda não conferidas em dev. Fases 2 e 3 aguardam decisões.
+> **Status (07/12/2026): fases 1 e 3 implementadas** (migrations
+> `20261207180000_emails_enviados` e `20261207220000_email_retorno_caixa`), com
+> testes automáticos. Falta aplicar as migrations em dev, conferir as telas e
+> testar a leitura numa caixa real. A fase 2 (imagem de abertura) não foi feita:
+> o "lido" vem do recibo de leitura.
 
 ## Pedido (usuário, 07/12/2026)
 
@@ -31,7 +33,7 @@
   cliente só quando o envio dá certo. Falha aparece na tela e se perde.
 - "Enviado" quer dizer que o servidor SMTP aceitou; devolução posterior
   (endereço inexistente, caixa cheia) cai na caixa do remetente e ninguém vê.
-- Nada lê caixa de entrada.
+- Nada lia caixa de entrada até a fase 3.
 
 ## O que dá para saber
 
@@ -65,17 +67,35 @@
 - Cliente: só se o usuário decidir (LGPD: rastrear leitura de pessoa exige
   informar no aviso de privacidade). Precisa de endereço público da API.
 
-### Fase 3 — devoluções e respostas
+### Fase 3 — lido, respondido e devolvido (implementada)
 
-- Leitura IMAP da caixa do remetente da empresa: devolução muda a situação do
-  envio e avisa o vendedor no sino; resposta do cliente entra no histórico.
-- Só mensagens ligadas a um envio da plataforma; o resto da caixa não é gravado.
-- Hoje a resposta pode ir direto ao e-mail do vendedor (`replyToUsuario`);
-  essas não passam pela caixa da empresa.
+Cenário do usuário: hospedagem cPanel e uma conta só da plataforma.
 
-## Decisões pendentes
+- Liga em **Administração > E-mail > Retorno dos E-mails**; nasce desligada.
+  Usa o usuário e a senha do envio. Servidor vazio = o de envio; porta 993
+  (TLS direto), e qualquer outra exige STARTTLS. Botão "Testar leitura".
+- Com a conta do ambiente, o servidor informado pela empresa é ignorado: senão
+  a senha da plataforma iria para o servidor que a empresa digitasse.
+- A cada 5 minutos, só a caixa de entrada e só leitura: nada é apagado nem
+  marcado como lido. Ao subir a API, relê 15 dias. Só grava o que casa com o
+  Message-ID de um envio da empresa, e nunca o texto da resposta.
+- **Lido**: recibo de leitura. Pedido ao cliente vem ligado e à equipe,
+  desligado; os dois só valem com a leitura ativa. A pessoa pode recusar, e
+  celular e Gmail costumam ignorar: sem recibo não quer dizer "não leu".
+- **Respondido**: resposta de pessoa. Automática e colega do mesmo domínio não
+  contam. A caixa entra no Reply-To, depois do vendedor e de quem enviou.
+- **Devolvido**: com o motivo, e aviso no sino (`email_devolvido`) ao vendedor
+  da carteira e a quem enviou, só nos e-mails a clientes. Aviso de atraso não
+  conta. Leitura ou resposta posterior corrige a devolução.
+- A devolução volta para o **remetente**: ele precisa ser a mesma conta da
+  leitura. O teste avisa quando são diferentes.
+- Devolução ou recibo que o servidor jogar no spam não é visto.
 
-1. Indicador de lido do cliente (pedido pelo usuário): imagem de abertura ou
-   recibo de leitura, que depende da fase 3.
-2. Respostas: só as ligadas a um envio (proposta) ou caixa de e-mail completa.
-3. Que serviço de e-mail a empresa usa no envio (define o acesso da fase 3).
+## Conferir no cPanel
+
+- "Email Deliverability" (SPF e DKIM) sem pendência.
+- Limite de envios por hora da hospedagem.
+
+## Em aberto
+
+- Imagem de abertura (fase 2): só se o recibo se mostrar insuficiente.

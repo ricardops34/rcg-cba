@@ -120,7 +120,12 @@ export const atendimentoItemSchema = z.object({
   concluida: z.boolean(),
   /** Situação de cada e-mail deste envio (07/12/2026); vazio nos demais. */
   emails: z.array(
-    z.object({ destino: z.string().nullable(), status: z.enum(EMAIL_ENVIADO_STATUS) }),
+    z.object({
+      destino: z.string().nullable(),
+      status: z.enum(EMAIL_ENVIADO_STATUS),
+      /** Quando foi lido, respondido ou devolvido. */
+      statusEm: z.string().datetime().nullable(),
+    }),
   ),
 });
 export type AtendimentoItem = z.infer<typeof atendimentoItemSchema>;

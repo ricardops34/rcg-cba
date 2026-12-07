@@ -21,6 +21,11 @@ export const emailConfiguracaoUpdateSchema = z.object({
   boleto: z.boolean().describe("EMAIL_BOLETO"),
   cobranca: z.boolean().describe("EMAIL_COBRANCA"),
   senhaProvisoria: z.boolean().describe("EMAIL_SENHA_PROVISORIA"),
+  leituraAtiva: z.boolean().describe("EMAIL_LEITURA_ATIVA — lê a caixa da conta de envio"),
+  imapHost: z.string().trim().max(120).describe("EMAIL_IMAP_HOST — vazio usa o servidor de envio"),
+  imapPorta: z.coerce.number().int().min(1).max(65535).nullable().describe("EMAIL_IMAP_PORTA"),
+  reciboCliente: z.boolean().describe("EMAIL_RECIBO_CLIENTE — pede recibo de leitura ao cliente"),
+  reciboEquipe: z.boolean().describe("EMAIL_RECIBO_EQUIPE — pede recibo no resumo e nas metas"),
 });
 export type EmailConfiguracaoUpdate = z.infer<typeof emailConfiguracaoUpdateSchema>;
 
@@ -44,6 +49,13 @@ export type EmailDisponibilidade = {
 };
 
 export type EmailTesteResultado = { enviadoPara: string };
+
+export type EmailLeituraTesteResultado = {
+  caixa: string;
+  mensagens: number;
+  /** Remetente de outra caixa: as devoluções voltam para ela, não para a lida. */
+  remetenteDiferente: string | null;
+};
 
 /**
  * Modelos de e-mail e identidade visual editáveis por empresa (Administração > E-mail).

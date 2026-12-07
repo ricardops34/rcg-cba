@@ -141,7 +141,7 @@ export class MeusAtendimentosService {
             cliente: { select: { razaoSocial: true, nomeFantasia: true } },
             vendedor: { select: { nomeReduzido: true, nome: true } },
             emailsEnviados: {
-              select: { destino: true, status: true },
+              select: { destino: true, status: true, statusEm: true },
               orderBy: { destino: 'asc' },
             },
           },
@@ -177,6 +177,7 @@ export class MeusAtendimentosService {
       emails: a.emailsEnviados.map((e) => ({
         destino: e.destino,
         status: e.status as EmailEnviadoStatus,
+        statusEm: e.statusEm?.toISOString() ?? null,
       })),
     }));
 

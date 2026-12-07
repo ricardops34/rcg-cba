@@ -29,6 +29,8 @@ export interface MensagemEmail {
   replyTo?: string | string[] | null;
   /** Marca de alta prioridade (a exclamação do Outlook). Usar pouco. */
   prioritario?: boolean;
+  /** Caixa que recebe o recibo de leitura, se a pessoa aceitar mandar. */
+  reciboPara?: string | null;
 }
 
 /** O que o servidor respondeu: o id da mensagem e os endereços que recusou. */
@@ -37,30 +39,36 @@ export interface ResultadoEnvio {
   recusados: string[];
 }
 
+/**
+ * Configuração do ambiente (SMTP_HOST etc.), usada quando a empresa não tem
+ * os parâmetros preenchidos. Sem host não há para onde enviar: o nodemailer
+ * tentaria resolver um host vazio e só falharia depois do timeout.
+ */
+function smtpDoAmbiente(): ConfiguracaoSmtp | null {
+  const host = process.env.SMTP_HOST?.trim();
+  return host
+    ? {
+        host,
+        porta: Number(process.env.SMTP_PORT ?? 587),
+        seguro: process.env.SMTP_SECURE === 'true',
+        usuario: process.env.SMTP_USER,
+        senha: process.env.SMTP_PASSWORD,
+        remetente: process.env.MAIL_FROM,
+      }
+    : null;
+}
+
+/** A conta por onde os e-mails saem: a da empresa ou a do ambiente. */
+export const contaDeEnvio = (daEmpresa?: ConfiguracaoSmtp | null) =>
+  daEmpresa?.host?.trim() ? daEmpresa : smtpDoAmbiente();
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  /**
-   * Configuração do ambiente (SMTP_HOST etc.), usada quando a empresa não tem
-   * os parâmetros preenchidos. Sem host não há para onde enviar: o nodemailer
-   * tentaria resolver um host vazio e só falharia depois do timeout.
-   */
-  private readonly doAmbiente: ConfiguracaoSmtp | null =
-    process.env.SMTP_HOST?.trim()
-      ? {
-          host: process.env.SMTP_HOST.trim(),
-          porta: Number(process.env.SMTP_PORT ?? 587),
-          seguro: process.env.SMTP_SECURE === 'true',
-          usuario: process.env.SMTP_USER,
-          senha: process.env.SMTP_PASSWORD,
-          remetente: process.env.MAIL_FROM,
-        }
-      : null;
-
   /** Há como enviar? Considera a configuração da empresa, se informada. */
   configurado(daEmpresa?: ConfiguracaoSmtp | null): boolean {
-    return !!(daEmpresa?.host?.trim() || this.doAmbiente);
+    return !!contaDeEnvio(daEmpresa);
   }
 
   /**
@@ -92,7 +100,7 @@ export class MailService {
    * se não houver ou se for um endereço que não recebe (no-reply).
    */
   caixaDoRemetente(daEmpresa?: ConfiguracaoSmtp | null): string | null {
-    const cfg = daEmpresa?.host?.trim() ? daEmpresa : this.doAmbiente;
+    const cfg = contaDeEnvio(daEmpresa);
     const email = /[^\s<>"]+@[^\s<>"]+/.exec(cfg?.remetente ?? '')?.[0];
     return email && !/^(no|nao|não)[-_.]?(reply|respond)/i.test(email)
       ? email.toLowerCase()
@@ -102,7 +110,7 @@ export class MailService {
   /** Como o `send`, com a resposta do servidor; `null` sem SMTP configurado. */
   async enviar(m: MensagemEmail): Promise<ResultadoEnvio | null> {
     const { para: to, assunto: subject, html, anexos = [] } = m;
-    const cfg = m.smtp?.host?.trim() ? m.smtp : this.doAmbiente;
+    const cfg = contaDeEnvio(m.smtp);
     if (!cfg) {
       this.logger.warn(
         `SMTP não configurado (nem parâmetro da empresa, nem SMTP_HOST) — e-mail para ${String(to)} não enviado: ${subject}`,
@@ -124,6 +132,9 @@ export class MailService {
       replyTo: m.replyTo?.length ? m.replyTo : undefined,
       subject,
       priority: m.prioritario ? 'high' : undefined,
+      headers: m.reciboPara
+        ? { 'Disposition-Notification-To': `<${m.reciboPara}>` }
+        : undefined,
       html,
       attachments: anexos.map((a) => ({
         filename: a.nome,
