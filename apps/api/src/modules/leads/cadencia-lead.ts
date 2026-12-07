@@ -17,6 +17,10 @@ import { HORARIO_TIMEZONE } from '../../common/horario/horario-trabalho';
 
 /** Hora do dia em que o passo da cadência fica marcado. */
 const HORA_DO_PASSO = 9;
+/** Até quando fazer o passo de hoje, se a hora dele já passou. */
+const HORA_LIMITE_HOJE = 18;
+const UMA_HORA_MS = 3_600_000;
+const DIA_MS = 86_400_000;
 
 function offsetLocal(d: Date) {
   return (
@@ -33,16 +37,40 @@ function offsetLocal(d: Date) {
 /**
  * Quando cai o passo: o dia `dia` contado do início, às 9h no fuso da
  * operação. Se isso já passou (passo do dia 0 aplicado à tarde, ou cadência
- * atrasada), é agora — o passo está para ser feito.
+ * atrasada), fica para hoje até as 18h; com menos de uma hora até lá, ou no fim
+ * de semana, para as 9h do próximo dia útil. Marcado para "agora", o passo já
+ * nascia atrasado (07/12/2026).
  */
 export function dataDoPasso(inicio: Date, dia: number, agora = new Date()) {
-  const base = new Date(inicio.getTime() + dia * 86_400_000);
+  const quando = noDia(
+    new Date(inicio.getTime() + dia * DIA_MS),
+    HORA_DO_PASSO,
+  );
+  if (quando >= agora) return quando;
+  const limite = noDia(agora, HORA_LIMITE_HOJE);
+  if (!fimDeSemana(agora) && limite.getTime() - agora.getTime() >= UMA_HORA_MS)
+    return limite;
+  let proximo = new Date(agora.getTime() + DIA_MS);
+  while (fimDeSemana(proximo)) proximo = new Date(proximo.getTime() + DIA_MS);
+  return noDia(proximo, HORA_DO_PASSO);
+}
+
+/** A hora cheia `hora` no dia local de `d`. */
+function noDia(d: Date, hora: number) {
   const ymd = new Intl.DateTimeFormat('en-CA', {
     timeZone: HORARIO_TIMEZONE,
-  }).format(base);
-  const hora = String(HORA_DO_PASSO).padStart(2, '0');
-  const quando = new Date(`${ymd}T${hora}:00:00${offsetLocal(base)}`);
-  return quando < agora ? agora : quando;
+  }).format(d);
+  return new Date(
+    `${ymd}T${String(hora).padStart(2, '0')}:00:00${offsetLocal(d)}`,
+  );
+}
+
+function fimDeSemana(d: Date) {
+  const dia = new Intl.DateTimeFormat('en-US', {
+    timeZone: HORARIO_TIMEZONE,
+    weekday: 'short',
+  }).format(d);
+  return dia === 'Sat' || dia === 'Sun';
 }
 
 export function lerPassos(json: Prisma.JsonValue): LeadCadenciaPasso[] {

@@ -147,14 +147,45 @@ export class LeadsCadenciasService {
       throw new ConflictException('Lead encerrado não recebe cadência.');
     if (!cadencia) {
       if (!lead.cadenciaId) return false;
-      await tx.lead.update({ where: { id: lead.id }, data: SEM_CADENCIA });
+      // O passo que a cadência marcou sai com ela; o que a pessoa marcou à mão
+      // fica (07/12/2026: o aviso da cadência continuava na ficha).
+      const atual = await tx.leadCadencia.findFirst({
+        where: { id: lead.cadenciaId, empresaId },
+        select: { passos: true },
+      });
+      const marcado = lerPassos(atual?.passos ?? null)[lead.cadenciaPasso ?? 0];
+      const tiraPasso =
+        !!lead.proximoPassoEm &&
+        !!marcado &&
+        marcado.tipo === lead.proximoPassoTipo &&
+        (marcado.descricao ?? null) === lead.proximoPassoDescricao;
+      await tx.lead.update({
+        where: { id: lead.id },
+        data: {
+          ...SEM_CADENCIA,
+          ...(tiraPasso
+            ? {
+                proximoPassoEm: null,
+                proximoPassoTipo: null,
+                proximoPassoDescricao: null,
+                proximoPassoPor: null,
+              }
+            : {}),
+        },
+      });
       await registrarEventoLead(tx, {
         empresaId,
         leadId: lead.id,
         tipo: 'cadencia',
         usuarioId: user.id,
         vendedorId: lead.vendedorId,
-        descricao: `${user.nome} retirou a cadência (o próximo passo marcado continua)`,
+        descricao: `${user.nome} retirou a cadência${
+          tiraPasso
+            ? ' e o próximo passo dela'
+            : lead.proximoPassoEm
+              ? ' (o próximo passo marcado continua)'
+              : ''
+        }`,
         detalhe: { acao: 'retirou' },
       });
       return true;

@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { cadenciaAposContato, dataDoPasso } from './cadencia-lead';
+import { LeadsCadenciasService } from './leads-cadencias.service';
 import { segundaDaSemana } from './leads-avisos.service';
 import { LeadsRelatoriosService } from './leads-relatorios.service';
 import { LeadsService } from './leads.service';
@@ -32,9 +33,51 @@ describe('Cadência do lead', () => {
     );
   });
 
-  it('passo cuja hora já passou fica para agora', () => {
-    const agora = new Date('2026-12-01T15:00:00Z');
-    expect(dataDoPasso(inicio, 0, agora)).toEqual(agora);
+  it.each([
+    // [agora, marcado] — Campo Grande é UTC-4.
+    ['terça 11h → hoje 18h', '2026-12-01T15:00:00Z', '2026-12-01T22:00:00Z'],
+    ['terça 17h38 → quarta 9h', '2026-12-01T21:38:00Z', '2026-12-02T13:00:00Z'],
+    ['sexta 20h → segunda 9h', '2026-12-05T00:00:00Z', '2026-12-07T13:00:00Z'],
+    ['sábado 10h → segunda 9h', '2026-12-05T14:00:00Z', '2026-12-07T13:00:00Z'],
+  ])('passo cuja hora já passou não nasce atrasado: %s', (_, agora, quando) => {
+    const d = new Date(agora);
+    expect(dataDoPasso(d, 0, d)).toEqual(new Date(quando));
+  });
+
+  it.each([
+    ['sai o passo que a cadência marcou', 'Apresentação', null],
+    ['fica o passo marcado à mão', 'Falar com a Maria', undefined],
+  ])('retirar a cadência: %s', async (_, descricao, esperado) => {
+    const update = jest.fn().mockResolvedValue({});
+    const lead = {
+      id: 'l',
+      situacao: 'novo',
+      cadenciaId: 'c',
+      cadenciaPasso: 0,
+      proximoPassoEm: inicio,
+      proximoPassoTipo: 'retorno_whatsapp',
+      proximoPassoDescricao: descricao,
+    };
+    const tx = {
+      lead: { update },
+      leadCadencia: { findFirst: jest.fn().mockResolvedValue({ passos }) },
+      leadEvento: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const service = new LeadsCadenciasService(
+      {
+        withTenant: (_e: string, fn: (t: unknown) => unknown) => fn(tx),
+      } as never,
+      {
+        leadVisivel: () => Promise.resolve(lead),
+        obter: () => Promise.resolve(lead),
+      } as never,
+    );
+    await service.aplicar('emp', usuario, 'l', null);
+    const [[{ data }]] = update.mock.calls as [
+      [{ data: { cadenciaId: null; proximoPassoEm?: null } }],
+    ];
+    expect(data.cadenciaId).toBeNull();
+    expect(data.proximoPassoEm).toBe(esperado);
   });
 
   it('contato avança, o último conclui, e falar com o responsável encerra', () => {

@@ -61,6 +61,17 @@ export function CadenciaDoLead({ lead, podeEditar }: { lead: Lead; podeEditar: b
   const aberto = lead.situacao === "novo" || lead.situacao === "em_atendimento";
   const atual = cadencias.data?.find((c) => c.id === lead.cadenciaId);
   const ativas = (cadencias.data ?? []).filter((c) => c.ativo);
+  // Pergunta antes: aplicar já marca o próximo passo no lead.
+  const pedirParaAplicar = async (id: string) => {
+    const c = ativas.find((x) => x.id === id);
+    if (!c) return;
+    const ok = await confirmar({
+      titulo: `Aplicar a cadência "${c.nome}"?`,
+      descricao: `Marca o próximo passo do lead${lead.proximoPassoEm ? ", no lugar do atual" : ""}. Sequência: ${resumoPassos(c.passos)}.`,
+      acao: "Aplicar",
+    });
+    if (ok) aplicar.mutate(id);
+  };
   if (!atual && (!podeEditar || !aberto || !ativas.length)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -84,7 +95,7 @@ export function CadenciaDoLead({ lead, podeEditar }: { lead: Lead; podeEditar: b
           )}
         </>
       ) : (
-        <Select value="" disabled={aplicar.isPending} onValueChange={(v) => aplicar.mutate(v)}>
+        <Select value="" disabled={aplicar.isPending} onValueChange={(v) => void pedirParaAplicar(v)}>
           <SelectTrigger className="h-8 w-64">
             <SelectValue placeholder="Aplicar uma cadência…" />
           </SelectTrigger>

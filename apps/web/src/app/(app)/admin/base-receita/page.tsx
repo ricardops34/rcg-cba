@@ -530,7 +530,7 @@ function Configuracao({ cfg }: { cfg: ReceitaBaseConfig }) {
                       id={`receita-${campo}`}
                       inputMode="numeric"
                       value={form[campo]}
-                      onChange={(ev) => muda(campo, ev.target.value.replace(/D/g, ""))}
+                      onChange={(ev) => muda(campo, ev.target.value.replace(/\D/g, ""))}
                       disabled={!podeEditar}
                     />
                     <FieldDescription>{ajuda}</FieldDescription>

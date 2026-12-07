@@ -62,6 +62,17 @@ const CAMPOS_ENDERECO_LEAD = [
   'longitude',
 ] as const;
 
+/** Identificação e contato que o PATCH ajusta (07/12/2026). */
+const CAMPOS_CADASTRO_LEAD = [
+  'nome',
+  'empresaInformada',
+  'interesse',
+  'telefone',
+  'telefone2',
+  'email',
+  'temperatura',
+] as const;
+
 /** "a, b ,c" → ["a","b","c"]. */
 const lista = (v?: string) =>
   (v ?? '')
@@ -208,8 +219,7 @@ const cnpjFormatado = (d: string) =>
 
 /** Campos que, preenchidos ou corrigidos, contam como "dados completados" (o CNPJ tem evento próprio). */
 const CAMPOS_DADOS_LEAD = [
-  'email',
-  'telefone',
+  ...CAMPOS_CADASTRO_LEAD,
   'endereco',
   'bairro',
   'municipio',
@@ -218,8 +228,13 @@ const CAMPOS_DADOS_LEAD = [
 ] as const;
 
 const ROTULO_CAMPO_LEAD: Record<(typeof CAMPOS_DADOS_LEAD)[number], string> = {
-  email: 'e-mail',
+  nome: 'nome',
+  empresaInformada: 'empresa',
+  interesse: 'interesse',
   telefone: 'telefone',
+  telefone2: 'telefone 2',
+  email: 'e-mail',
+  temperatura: 'temperatura',
   endereco: 'endereço',
   bairro: 'bairro',
   municipio: 'município',
@@ -460,6 +475,13 @@ export class LeadsService {
         ]),
       );
 
+      const cadastro = Object.fromEntries(
+        CAMPOS_CADASTRO_LEAD.filter((c) => input[c] !== undefined).map((c) => [
+          c,
+          input[c],
+        ]),
+      );
+
       const direcionou =
         input.vendedorId !== undefined && input.vendedorId !== lead.vendedorId;
 
@@ -472,6 +494,7 @@ export class LeadsService {
         where: { id },
         data: {
           ...endereco,
+          ...cadastro,
           ...(input.cnpj !== undefined ? { cnpj: input.cnpj } : {}),
           ...(cliente
             ? {
@@ -664,19 +687,30 @@ export class LeadsService {
           ...(motivo ? { detalhe: { motivo } } : {}),
         });
     }
-    const completados = CAMPOS_DADOS_LEAD.filter(
-      (c) =>
-        String(antes[c] ?? '') !== String(depois[c] ?? '') &&
-        depois[c] !== null &&
-        depois[c] !== '',
+    // Completar é preencher o que estava vazio; o resto é alteração.
+    const mudados = CAMPOS_DADOS_LEAD.filter(
+      (c) => String(antes[c] ?? '') !== String(depois[c] ?? ''),
     );
-    if (completados.length)
+    const frase = (verbo: string, campos: typeof mudados) =>
+      campos.length
+        ? [`${verbo}: ${campos.map((c) => ROTULO_CAMPO_LEAD[c]).join(', ')}`]
+        : [];
+    if (mudados.length)
       await registrarEventoLead(tx, {
         ...base,
         tipo: 'dados_completados',
         vendedorId: depois.vendedorId,
-        descricao: `${user.nome} completou: ${completados.map((c) => ROTULO_CAMPO_LEAD[c]).join(', ')}`,
-        detalhe: { campos: completados },
+        descricao: `${user.nome} ${[
+          ...frase(
+            'completou',
+            mudados.filter((c) => !antes[c]),
+          ),
+          ...frase(
+            'alterou',
+            mudados.filter((c) => !!antes[c]),
+          ),
+        ].join('; ')}`,
+        detalhe: { campos: mudados },
       });
   }
 

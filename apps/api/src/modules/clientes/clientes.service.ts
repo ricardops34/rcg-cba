@@ -458,7 +458,7 @@ export class ClientesService {
     user: AuthenticatedUser,
     cnpjBruto: string,
   ) {
-    const cnpj = (cnpjBruto ?? '').replace(/D/g, '');
+    const cnpj = (cnpjBruto ?? '').replace(/\D/g, '');
     if (cnpj.length !== 14) {
       throw new BadRequestException('Informe um CNPJ de 14 dígitos.');
     }

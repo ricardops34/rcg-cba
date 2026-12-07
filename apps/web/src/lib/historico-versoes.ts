@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "CRM",
+        texto:
+          "Leads: o botão Dados agora permite ajustar empresa, nome do contato, telefones, e-mail, interesse e temperatura, além do CNPJ e do endereço. O histórico mostra o que foi completado e o que foi alterado.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "CRM",
+        texto:
+          "Leads: ao aplicar uma cadência, o primeiro passo não aparece mais como atrasado, e o sistema pergunta antes de aplicar. Retirar a cadência tira também o passo que ela marcou. No cadastro de novo lead, o CNPJ pode ser digitado com pontos e barra.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.07-1727",
     notas: [
       {

@@ -210,3 +210,13 @@ conferência visual antes de publicar.
   orçamento feito para o lead.
 - Testado em dev com CNAEs simulados (transação desfeita): 0,6 s. Falta conferência
   visual e publicar.
+
+## Ajustar os dados e cadência (pedido de 07/12)
+
+- Botão **Dados**: edita também empresa, nome do contato, telefones, e-mail, interesse
+  e temperatura. O histórico separa "completou" (estava vazio) de "alterou".
+- Passo de cadência com a hora já passada não nasce mais atrasado: fica para hoje às
+  18h; com menos de 1 h até lá, ou no fim de semana, para as 9h do próximo dia útil.
+- Aplicar cadência pergunta antes. Retirar tira também o passo que ela marcou; o
+  marcado à mão fica.
+- Sugerido e ainda não aprovado: lista de orçamentos na ficha, anexos e ficha em abas.

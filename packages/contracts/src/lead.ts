@@ -301,7 +301,47 @@ export const leadQuerySchema = paginationQuerySchema.extend({
 });
 export type LeadQuery = z.infer<typeof leadQuerySchema>;
 
+/** Campo de texto do lead no PATCH: vazio apaga. */
+const textoLead = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullable()
+    .optional();
+
+/** Telefone do lead no PATCH: guarda só dígitos, sem o DDI 55; vazio apaga. */
+const telefoneLead = z
+  .string()
+  .trim()
+  .max(30)
+  .transform((v) => {
+    const d = v.replace(/\D/g, "");
+    return d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+  })
+  .refine((d) => d === "" || d.length === 10 || d.length === 11, "Telefone com DDD")
+  .transform((d) => d || null)
+  .nullable()
+  .optional();
+
 export const leadAtualizarSchema = z.object({
+  /** Dados do lead ajustados na ficha (07/12/2026). */
+  nome: textoLead(120),
+  empresaInformada: textoLead(160),
+  interesse: textoLead(2000),
+  telefone: telefoneLead,
+  telefone2: telefoneLead,
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(160)
+    .refine((v) => v === "" || z.string().email().safeParse(v).success, "E-mail inválido")
+    .transform((v) => v || null)
+    .nullable()
+    .optional(),
+  temperatura: leadTemperaturaSchema.optional(),
   situacao: leadSituacaoSchema.optional(),
   /** Troca à mão (Kanban). Vira evento com o tempo na etapa anterior. */
   etapa: leadEtapaSchema.optional(),
@@ -611,7 +651,7 @@ export const leadCriarSchema = z
     cnpj: z
       .string()
       .trim()
-      .transform((v) => v.replace(/D/g, ""))
+      .transform((v) => v.replace(/\D/g, ""))
       .refine((v) => v === "" || v.length === 14, "CNPJ com 14 dígitos")
       .transform((v) => v || undefined)
       .optional(),

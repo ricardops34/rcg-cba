@@ -231,6 +231,24 @@ describe('LeadsService — dono do lead', () => {
     ]);
   });
 
+  it('ajustar os dados: separa o que completou do que alterou', async () => {
+    (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]);
+    const { service, gravados, lead } = montar(
+      leadBase({ vendedorId: RUBENS, nome: 'Jose', email: null }),
+      { vendedorDoUsuario: RUBENS, subordinados: 0 },
+    );
+    await service.atualizar(EMPRESA, usuario('u-rubens', 'Rubens'), 'lead-1', {
+      nome: 'José Silva',
+      email: 'jose@x.com',
+    });
+    expect(lead).toMatchObject({ nome: 'José Silva' });
+    expect(gravados.eventos).toEqual([
+      expect.objectContaining({
+        descricao: 'Rubens completou: e-mail; alterou: nome',
+      }),
+    ]);
+  });
+
   describe('CNPJ informado', () => {
     beforeEach(() =>
       (resolverEscopoVendedores as jest.Mock).mockResolvedValue([RUBENS]),
