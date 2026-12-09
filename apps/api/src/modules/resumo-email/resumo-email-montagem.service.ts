@@ -253,7 +253,10 @@ interface Contexto {
   empresaId: string;
   user: AuthenticatedUser;
   equipe: boolean;
+  /** Vendedores do recorte de quem recebe — os mesmos das telas. */
   vendedorIds: string[];
+  /** Quem recebe vê a empresa inteira (sem recorte): as vendas não filtram vendedor, como no Dashboard Gerencial. */
+  semRecorte: boolean;
   periodo: PeriodoResumo;
   coberturaDias: number;
   agora: Date;
@@ -323,31 +326,39 @@ export class ResumoEmailMontagemService {
         : undefined;
     const periodo = periodoDoResumo(envio.periodicidade, referencia, desde);
 
-    const vendedorIds = await this.prisma.withTenant(empresaId, async (tx) => {
-      const escopo = await resolverEscopoDoUsuario(tx, empresaId, {
-        usuarioId: dest.usuarioId,
-        isAdmin: dest.publico === 'diretoria',
-      });
-      const vs = await tx.vendedor.findMany({
-        where: {
-          empresaId,
-          deletedAt: null,
-          ativo: true,
-          desligado: false,
-          // Vínculo vazio é a maioria: `NOT sistema` sozinho os descartaria (NULL).
-          OR: [{ vinculo: null }, { vinculo: { not: 'sistema' } }],
-          ...(escopo ? { id: { in: escopo } } : {}),
-        },
-        select: { id: true },
-      });
-      return vs.map((v) => v.id);
-    });
+    // O recorte é o mesmo das telas (Dashboard Gerencial, Oportunidades da
+    // Carteira): todo vendedor que quem recebe alcança. Até 09/12/2026 saíam
+    // os inativos, desligados e de vínculo "sistema" (Escritório, Peças...),
+    // e a venda do e-mail ficava abaixo da do Dashboard — R$ 487,2 mil contra
+    // R$ 578 mil em 11/2026 (relato do usuário).
+    const { vendedorIds, semRecorte } = await this.prisma.withTenant(
+      empresaId,
+      async (tx) => {
+        const escopo = await resolverEscopoDoUsuario(tx, empresaId, {
+          usuarioId: dest.usuarioId,
+          isAdmin: dest.publico === 'diretoria',
+        });
+        const vs = await tx.vendedor.findMany({
+          where: {
+            empresaId,
+            deletedAt: null,
+            ...(escopo ? { id: { in: escopo } } : {}),
+          },
+          select: { id: true },
+        });
+        return {
+          vendedorIds: vs.map((v) => v.id),
+          semRecorte: escopo === null,
+        };
+      },
+    );
 
     const c: Contexto = {
       empresaId,
       user,
       equipe,
       vendedorIds,
+      semRecorte,
       periodo,
       coberturaDias,
       agora,
@@ -647,7 +658,7 @@ export class ResumoEmailMontagemService {
       vendasPorMes(
         tx,
         c.empresaId,
-        c.vendedorIds,
+        c.semRecorte ? null : c.vendedorIds,
         new Date(Date.UTC(ini.ano, ini.mes - 1, 1)),
       ),
     );

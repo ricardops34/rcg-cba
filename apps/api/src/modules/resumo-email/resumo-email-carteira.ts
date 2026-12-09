@@ -25,14 +25,18 @@ async function condicoesDeVenda(tx: TenantTx, empresaId: string) {
   return Prisma.join([...corte.notaSql, ...corte.itemSql], ' AND ');
 }
 
-/** Venda líquida por vendedor e mês, de `desde` em diante. */
+/**
+ * Venda líquida por vendedor e mês, de `desde` em diante. `vendedorIds` nulo =
+ * a empresa inteira (quem não tem recorte), como no Dashboard Gerencial, que
+ * soma todo item com vendedor.
+ */
 export async function vendasPorMes(
   tx: TenantTx,
   empresaId: string,
-  vendedorIds: string[],
+  vendedorIds: string[] | null,
   desde: Date,
 ) {
-  if (!vendedorIds.length) return [];
+  if (vendedorIds && !vendedorIds.length) return [];
   const venda = await condicoesDeVenda(tx, empresaId);
   const linhas = await tx.$queryRaw<
     { vendedorId: string; ano: number; mes: number; valor: number }[]
@@ -43,7 +47,11 @@ export async function vendasPorMes(
       JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
       ${JOIN_CATEGORIA_DO_ITEM_SQL}
      WHERE i."empresaId" = ${empresaId}
-       AND i."vendedorId" IN (${Prisma.join(vendedorIds)})
+       AND ${
+         vendedorIds
+           ? Prisma.sql`i."vendedorId" IN (${Prisma.join(vendedorIds)})`
+           : Prisma.sql`i."vendedorId" IS NOT NULL`
+       }
        AND i."dtEmissao" >= ${desde}::date
        AND ${venda}
      GROUP BY 1, 2, 3

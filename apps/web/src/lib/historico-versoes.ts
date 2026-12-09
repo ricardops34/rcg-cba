@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "correcao",
+        modulo: "Administração",
+        texto:
+          "Resumo por e-mail: as vendas, as oportunidades, o risco, os leads e a agenda passam a considerar os mesmos vendedores das telas, inclusive os de uso interno, como Escritório e Peças. Assim o valor do mês bate com o Dashboard Gerencial.",
+      },
+      {
         tipo: "novidade",
         modulo: "Comercial",
         texto:
