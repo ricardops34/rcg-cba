@@ -92,6 +92,10 @@ const CAMPOS_ACOMPANHADOS = [
   'observacaoBloqueio',
   'dataReativacao',
   'observacaoReativacao',
+  // Concorrência (2026-12-09): fica no histórico, mas não vai ao ERP (fora de
+  // CAMPOS_ENVIO_ERP) e o ClientesService grava sempre direto.
+  'atendidoConcorrente',
+  'concorrenteId',
 ] as const;
 
 /**
@@ -628,14 +632,33 @@ export class ClienteAlteracoesService {
   ) {
     const { empresaId, clienteId, alteracaoId, diff, origem, autor } = params;
     if (Object.keys(diff).length === 0) return;
+    // Concorrente pelo nome: o id não diz nada a quem lê o histórico.
+    const nomes = new Map<string, string>();
+    const idsConcorrente = [
+      diff.concorrenteId?.de,
+      diff.concorrenteId?.para,
+    ].filter((v): v is string => typeof v === 'string');
+    if (idsConcorrente.length > 0) {
+      const concorrentes = await tx.concorrente.findMany({
+        where: { empresaId, id: { in: idsConcorrente } },
+        select: { id: true, nome: true },
+      });
+      for (const c of concorrentes) nomes.set(c.id, c.nome);
+    }
+    const texto = (campo: string, v: ValorSerializado) =>
+      v == null
+        ? null
+        : campo === 'concorrenteId'
+          ? (nomes.get(String(v)) ?? String(v))
+          : String(v);
     await tx.clienteHistorico.createMany({
       data: Object.entries(diff).map(([campo, { de, para }]) => ({
         empresaId,
         clienteId,
         alteracaoId,
         campo,
-        valorAnterior: de == null ? null : String(de),
-        valorNovo: para == null ? null : String(para),
+        valorAnterior: texto(campo, de),
+        valorNovo: texto(campo, para),
         status: params.status ?? 'aplicado',
         origem,
         autor,

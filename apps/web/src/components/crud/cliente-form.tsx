@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   campoClienteTravado,
+  contatoVazioNoCadastro,
   clienteCreateSchema,
   clienteUpdateSchema,
   type Cliente,
@@ -22,6 +23,7 @@ import {
   type TabelaPreco,
 } from "@plataforma/contracts";
 import { useResourceMutations } from "@/hooks/use-resource";
+import { ConcorrenciaCampos } from "@/components/comercial/concorrencia-campos";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import {
   dataCivilBr,
@@ -161,13 +163,16 @@ export function ClienteFormContent({
   });
   // "Permitir se vazio" olha o que o cadastro tem ao abrir (`cliente`), não o
   // que se digita: senão o campo travaria no primeiro caractere.
+  // Contato vazio no cadastro se preenche mesmo com o campo bloqueado, e sem
+  // aprovação (decisão do usuário, 2026-12-09).
   const desabilitado = (campo: string) =>
     readOnly ||
-    campoClienteTravado(
-      camposConfigQuery.data,
-      campo,
-      (cliente as Record<string, unknown> | undefined)?.[campo],
-    );
+    (!contatoVazioNoCadastro(cliente as Record<string, unknown> | undefined, campo) &&
+      campoClienteTravado(
+        camposConfigQuery.data,
+        campo,
+        (cliente as Record<string, unknown> | undefined)?.[campo],
+      ));
 
   const schema = cliente ? clienteUpdateSchema : clienteCreateSchema;
   const empty: ClienteCreate = {
@@ -206,6 +211,8 @@ export function ClienteFormContent({
     observacaoBloqueio: "",
     dataReativacao: null,
     observacaoReativacao: "",
+    atendidoConcorrente: false,
+    concorrenteId: null,
     ...contatosDoCliente(),
   };
   const form = useForm<ClienteCreate>({
@@ -247,6 +254,8 @@ export function ClienteFormContent({
           observacaoBloqueio: cliente.observacaoBloqueio ?? "",
           dataReativacao: cliente.dataReativacao ?? null,
           observacaoReativacao: cliente.observacaoReativacao ?? "",
+          atendidoConcorrente: cliente.atendidoConcorrente ?? false,
+          concorrenteId: cliente.concorrenteId ?? null,
           ...contatosDoCliente(cliente),
         }
       : empty,
@@ -408,8 +417,14 @@ export function ClienteFormContent({
         })) as unknown as ClienteUpdateResultado;
         if (resultado?.aplicado === false) {
           toast.success(
-            "Alteração enviada para aprovação — o cadastro só muda depois de liberada.",
+            resultado.preenchidosDireto?.length
+              ? "Contatos e concorrência gravados. O restante foi enviado para aprovação."
+              : "Alteração enviada para aprovação — o cadastro só muda depois de liberada.",
           );
+          if (resultado.preenchidosDireto?.length) {
+            void queryClient.invalidateQueries({ queryKey: ["clientes"] });
+            void queryClient.invalidateQueries({ queryKey: ["posicao-cliente"] });
+          }
         } else {
           toast.success("Cliente atualizado");
         }
@@ -866,6 +881,24 @@ export function ClienteFormContent({
         />
         Cliente ativo
       </label>
+      <div className="rounded-lg border p-3">
+        <ConcorrenciaCampos
+          valor={{
+            atendidoConcorrente: form.watch("atendidoConcorrente") ?? false,
+            concorrenteId: form.watch("concorrenteId") ?? null,
+          }}
+          onChange={(v) => {
+            form.setValue("atendidoConcorrente", v.atendidoConcorrente, { shouldDirty: true });
+            form.setValue("concorrenteId", v.concorrenteId, { shouldDirty: true });
+          }}
+          atual={cliente?.concorrente ?? null}
+          disabled={readOnly}
+          podeCadastrar={!readOnly}
+        />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Gravado na hora, sem aprovação. Não vai ao ERP.
+        </p>
+      </div>
     </FieldGroup>
   );
 
@@ -875,7 +908,7 @@ export function ClienteFormContent({
   const camposContatos = (
     <FieldGroup>
       <p className="text-sm text-muted-foreground">
-        Até quatro pessoas de contato deste cliente. Quem pode alterar é definido em Administração, Campos do Cliente. Ao salvar, a mudança pode precisar de aprovação.
+        Até quatro pessoas de contato deste cliente. Campo vazio pode ser preenchido por quem edita o cliente e é gravado sem aprovação. Para alterar o que já está preenchido vale o que estiver definido em Administração, Campos do Cliente, e a mudança pode precisar de aprovação.
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {POSICOES_CONTATO.map((p) => {

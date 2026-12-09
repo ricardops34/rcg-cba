@@ -133,7 +133,13 @@ export type ClienteAlteracaoRecusa = z.infer<typeof clienteAlteracaoRecusaSchema
  */
 export const clienteUpdateResultadoSchema = z.discriminatedUnion("aplicado", [
   z.object({ aplicado: z.literal(true), cliente: z.unknown() }),
-  z.object({ aplicado: z.literal(false), solicitacao: clienteAlteracaoSchema }),
+  z.object({
+    aplicado: z.literal(false),
+    solicitacao: clienteAlteracaoSchema,
+    // Gravados na hora, fora da aprovação: contato vazio preenchido e
+    // concorrência (2026-12-09).
+    preenchidosDireto: z.array(z.string()).optional(),
+  }),
 ]);
 export type ClienteUpdateResultado = z.infer<typeof clienteUpdateResultadoSchema>;
 
@@ -231,6 +237,8 @@ export const CAMPO_CLIENTE_LABEL: Record<string, string> = {
   observacaoBloqueio: "Observação do bloqueio",
   dataReativacao: "Data de reativação",
   observacaoReativacao: "Observação da reativação",
+  atendidoConcorrente: "Atendido por concorrente",
+  concorrenteId: "Concorrente",
 };
 
 export const CLIENTE_ALTERACAO_EXAMPLE: ClienteAlteracao = {

@@ -33,6 +33,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Gerencial",
+        texto:
+          "Concorrentes: novo cadastro no Gerencial. No cliente, o campo Atendido por concorrente indica qual concorrente atende o cliente, e o vendedor pode cadastrar um concorrente novo na hora. Dá para alterar no cadastro do cliente e na Posição de Cliente, sem aprovação.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Clientes: telefone, e-mail e os contatos que estiverem vazios podem ser preenchidos pelo vendedor sem aprovação, no cadastro e pelo botão Completar contatos da Posição de Cliente. Alterar o que já está preenchido continua passando pela aprovação.",
+      },
+      {
         tipo: "correcao",
         modulo: "Comercial",
         texto:

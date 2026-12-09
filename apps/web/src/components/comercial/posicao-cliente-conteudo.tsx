@@ -51,7 +51,12 @@ import {
   usePaginaLocal,
 } from "@/components/comercial/posicao-cliente-ano";
 import { useAtendimentoJanelaStore } from "@/stores/atendimento-janela-store";
-import { ArrowLeft, Eye, Loader2, Mail, MessageCircle, MessageSquareText, Search, Wrench } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, Mail, MessageCircle, MessageSquareText, Pencil, Search, UserPlus, Wrench } from "lucide-react";
+import {
+  CompletarContatosDialog,
+  ConcorrenciaDialog,
+  temContatoVazio,
+} from "@/components/comercial/posicao-cliente-edicao-rapida";
 import { ClienteSheet } from "@/components/crud/cliente-form";
 import { moeda } from "@/lib/formato";
 
@@ -571,6 +576,10 @@ export function PosicaoClienteConteudo({
   // Aba E-mails: quem só monta orçamento abre a Posição sem ter a rotina. O
   // aviso de devolução do sino chega com ?aba=emails.
   const podeVerPosicao = useAuthStore((s) => s.hasPermission)("posicao-cliente", "visualizar");
+  // Concorrência e contatos vazios se editam daqui, sem aprovação (2026-12-09).
+  const podeEditarCliente = useAuthStore((s) => s.hasPermission)("clientes", "editar");
+  const [concorrenciaAberta, setConcorrenciaAberta] = useState(false);
+  const [contatosAbertos, setContatosAbertos] = useState(false);
   // Liberação de desconto: só quem aprova orçamento vê a aba, e o aviso do
   // sino chega com ?aba=liberacoes.
   const podeLiberarDesconto = useAuthStore((s) => s.hasPermission)("orcamentos", "aprovar");
@@ -878,10 +887,40 @@ export function PosicaoClienteConteudo({
               label="Município/UF"
               value={[cliente.municipio, cliente.uf].filter(Boolean).join("/") || "—"}
             />
-            <div className={compacto ? "col-span-2" : "col-span-2 sm:col-span-4"}>
-              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Contatos
+            <div className="space-y-1">
+              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                Concorrente
               </p>
+              <div className="flex items-center gap-1">
+                <p className="text-sm font-medium">
+                  {cliente.atendidoConcorrente
+                    ? (cliente.concorrente?.nome ?? "Sim, não informado")
+                    : "Não"}
+                </p>
+                {podeEditarCliente && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Alterar concorrência"
+                    onClick={() => setConcorrenciaAberta(true)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className={compacto ? "col-span-2" : "col-span-2 sm:col-span-4"}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Contatos
+                </p>
+                {podeEditarCliente && temContatoVazio(cliente as unknown as Record<string, unknown> & { id: string }) && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setContatosAbertos(true)}>
+                    <UserPlus className="size-4" /> Completar contatos
+                  </Button>
+                )}
+              </div>
               <div className="overflow-hidden rounded-lg border">
                 <div className="hidden grid-cols-[1.2fr_1fr_1fr_1.4fr_auto] gap-3 bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
                   <span>Nome</span>
@@ -948,6 +987,21 @@ export function PosicaoClienteConteudo({
                 </p>
               )}
             </div>
+            {podeEditarCliente && (
+              <>
+                <ConcorrenciaDialog
+                  cliente={cliente as unknown as Record<string, unknown> & { id: string }}
+                  concorrenteAtual={cliente.concorrente}
+                  aberto={concorrenciaAberta}
+                  onAbertoChange={setConcorrenciaAberta}
+                />
+                <CompletarContatosDialog
+                  cliente={cliente as unknown as Record<string, unknown> & { id: string }}
+                  aberto={contatosAbertos}
+                  onAbertoChange={setContatosAbertos}
+                />
+              </>
+            )}
             <Info label="Primeira compra" value={dataBr(cliente.primeiraCompra)} />
             <Info label="Última compra" value={dataBr(cliente.ultimaCompra)} />
           </CardContent>

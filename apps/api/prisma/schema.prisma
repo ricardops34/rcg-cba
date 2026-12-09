@@ -148,6 +148,7 @@ model Empresa {
   titulosReceber             TituloReceber[]
   titulosReceberBaixas       TituloReceberBaixa[]
   contasBancarias            ContaBancaria[]
+  concorrentes               Concorrente[]
   oportunidades              Oportunidade[]
   atividades                 Atividade[]
   objetivosVendedorMes       ObjetivoVendedorMes[]
@@ -1994,6 +1995,13 @@ model Cliente {
   // Receita e cálculo da sugestão de compra (ClientesNovosErpService).
   preparoErpPendente Boolean @default(false)
 
+  // Concorrência (2026-12-09, docs/planos/2026-12-09-concorrentes-contatos-vendedor.md).
+  // Da plataforma: não vão ao ERP. Mudam pela fila de alterações, sempre
+  // aplicadas direto (ficam no histórico, sem aprovação).
+  atendidoConcorrente Boolean      @default(false)
+  concorrenteId       String?
+  concorrente         Concorrente? @relation(fields: [concorrenteId], references: [id])
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -2034,7 +2042,31 @@ model Cliente {
   @@index([empresaId, vendedorId])
   @@index([empresaId, tabelaPrecoId])
   @@index([empresaId, condicaoPagamentoId])
+  @@index([empresaId, concorrenteId])
   @@map("clientes")
+}
+
+/// Concorrente que atende clientes da empresa (Gerencial > Concorrentes).
+model Concorrente {
+  id         String  @id @default(uuid())
+  empresaId  String
+  nome       String
+  cnpj       String?
+  observacao String?
+  ativo      Boolean @default(true)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id])
+  clientes Cliente[]
+
+  @@index([empresaId, ativo])
+  @@map("concorrentes")
 }
 
 model ClienteContato {

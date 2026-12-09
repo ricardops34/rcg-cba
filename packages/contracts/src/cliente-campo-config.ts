@@ -72,3 +72,54 @@ export const CLIENTE_CAMPOS_CONFIG_UPDATE_EXAMPLE: ClienteCamposConfigUpdate = {
     { campo: "observacao", modo: "permitir" },
   ],
 };
+
+/**
+ * Contatos que o vendedor preenche **sem aprovação** quando estão vazios no
+ * cadastro (decisão do usuário, 2026-12-09 — docs/planos/
+ * 2026-12-09-concorrentes-contatos-vendedor.md): telefone e e-mail principais
+ * e os campos dos 4 contatos do ERP. Vale mesmo com o campo bloqueado em
+ * Admin > Campos do Cliente. A API usa a mesma função para decidir.
+ */
+export const CAMPOS_CONTATO_LIVRES: readonly string[] = [
+  "telefone",
+  "email",
+  ...[1, 2, 3, 4].flatMap((p) => [
+    `contato${p}Tipo`,
+    `contato${p}Nome`,
+    `contato${p}Telefone`,
+    `contato${p}Whatsapp`,
+    `contato${p}Email`,
+  ]),
+];
+
+function valorVazio(v: unknown): boolean {
+  return v == null || (typeof v === "string" && v.trim() === "");
+}
+
+/**
+ * O campo de contato está vazio no cadastro. Tipo e "é WhatsApp" de um
+ * contato contam como vazios quando o contato inteiro (nome, telefone e
+ * e-mail) está vazio — é o contato sendo criado.
+ */
+export function contatoVazioNoCadastro(
+  cliente: Record<string, unknown> | undefined,
+  campo: string,
+): boolean {
+  if (!cliente || !CAMPOS_CONTATO_LIVRES.includes(campo)) return false;
+  const m = /^contato([1-4])(Tipo|Whatsapp)$/.exec(campo);
+  if (m) {
+    const p = m[1];
+    return (
+      valorVazio(cliente[`contato${p}Nome`]) &&
+      valorVazio(cliente[`contato${p}Telefone`]) &&
+      valorVazio(cliente[`contato${p}Email`])
+    );
+  }
+  return valorVazio(cliente[campo]);
+}
+
+/** O valor enviado preenche de fato (o "é WhatsApp" desmarcado não conta). */
+export function contatoPreenchido(campo: string, valor: unknown): boolean {
+  if (/Whatsapp$/.test(campo)) return valor === true;
+  return !valorVazio(valor);
+}

@@ -77,6 +77,11 @@ export const clienteCreateSchema = z.object({
   observacaoBloqueio: opt(500),
   dataReativacao: dataCoagida().nullable().optional(),
   observacaoReativacao: opt(500),
+
+  // Concorrência (2026-12-09): da plataforma, não vão ao ERP; sempre gravados
+  // sem aprovação. Desmarcar "atendido" limpa o concorrente (no servidor).
+  atendidoConcorrente: z.boolean().optional().describe("Cliente atendido por concorrente"),
+  concorrenteId: z.string().uuid().nullable().optional().describe("Concorrente que atende o cliente"),
 });
 export type ClienteCreate = z.infer<typeof clienteCreateSchema>;
 
@@ -131,6 +136,7 @@ export const clienteSchema = clienteCreateSchema.extend({
   vendedor: vendedorVinculoSchema.nullable().optional(),
   tabelaPreco: vinculoSchema.nullable().optional(),
   condicaoPagamento: condicaoPagamentoVinculoSchema.nullable().optional(),
+  concorrente: z.object({ id: z.string().uuid(), nome: z.string() }).nullable().optional(),
   // Chave de integração (FILIAL-COD), gravada pela carga do ERP. Só leitura:
   // com ela (ou com código ERP) o cliente é do ERP e não pode ser excluído.
   chave: z.string().nullable().optional(),

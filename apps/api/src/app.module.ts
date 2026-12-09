@@ -34,6 +34,7 @@ import { VendedorRegioesModule } from './modules/vendedor-regioes/vendedor-regio
 import { RotasVisitaModule } from './modules/rotas-visita/rotas-visita.module';
 import { EmailConfigModule } from './modules/email/email-config.module';
 import { ContasBancariasModule } from './modules/contas-bancarias/contas-bancarias.module';
+import { ConcorrentesModule } from './modules/concorrentes/concorrentes.module';
 import { FeriadosModule } from './modules/feriados/feriados.module';
 import { PoliticaSenhaModule } from './modules/politica-senha/politica-senha.module';
 import { ObjetivosModule } from './modules/objetivos/objetivos.module';
@@ -151,6 +152,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     RotasVisitaModule,
     EmailConfigModule,
     ContasBancariasModule,
+    ConcorrentesModule,
     FeriadosModule,
     PoliticaSenhaModule,
     ObjetivosModule,

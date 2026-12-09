@@ -68,6 +68,10 @@ import {
   nomesDeUsuarios,
 } from './comodato-sql';
 import { converterLeadsDoCliente } from '../leads/converter-leads-do-cliente';
+import {
+  contatoVazioNoCadastro,
+  separarPreenchimentoLivre,
+} from './preenchimento-livre';
 
 /**
  * O que conta como venda na Posição de Cliente — a mesma definição das
@@ -180,6 +184,7 @@ const DETALHE_INCLUDE = {
   vendedor: VENDEDOR_SELECT,
   tabelaPreco: TABELA_PRECO_SELECT,
   condicaoPagamento: CONDICAO_PAGAMENTO_SELECT,
+  concorrente: { select: { id: true, nome: true } },
 };
 
 // A resolução de escopo hierárquico mora em common/escopo/escopo-vendedores
@@ -258,6 +263,40 @@ export class ClientesService {
       solicitacaoId: aplicacao.solicitacaoId,
       camposPendentes: aplicacao.camposPendentes,
     };
+  }
+
+  /**
+   * "Atendido por concorrente" e qual andam juntos: desmarcar limpa o
+   * concorrente, e escolher um concorrente marca o cliente como atendido. O
+   * concorrente precisa existir na empresa e estar ativo (o atual continua
+   * valendo, mesmo que tenha sido desativado depois).
+   */
+  private async normalizarConcorrencia(
+    tx: TenantTx,
+    empresaId: string,
+    cliente: { concorrenteId: string | null },
+    input: ClienteUpdate,
+  ) {
+    if (input.atendidoConcorrente === false) {
+      input.concorrenteId = null;
+      return;
+    }
+    if (!input.concorrenteId) return;
+    if (input.concorrenteId !== cliente.concorrenteId) {
+      const existe = await tx.concorrente.findFirst({
+        where: {
+          id: input.concorrenteId,
+          empresaId,
+          deletedAt: null,
+          ativo: true,
+        },
+        select: { id: true },
+      });
+      if (!existe) {
+        throw new BadRequestException('Concorrente não encontrado ou inativo.');
+      }
+    }
+    input.atendidoConcorrente = true;
   }
 
   private limpar<T extends Record<string, unknown>>(input: T) {
@@ -772,6 +811,12 @@ export class ClientesService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
       this.validarVendedorNoEscopo(escopo, input.vendedorId ?? null);
+      await this.normalizarConcorrencia(
+        tx,
+        empresaId,
+        { concorrenteId: null },
+        input,
+      );
       const criado = await tx.cliente.create({
         data: {
           ...(this.limpar(input) as object),
@@ -867,17 +912,18 @@ export class ClientesService {
         },
       });
       if (!cliente) throw new NotFoundException('Cliente não encontrado');
+      const atualCampos = cliente as Record<string, unknown>;
+      // Contato vazio se preenche mesmo que a configuração bloqueie o campo
+      // (decisão do usuário, 2026-12-09 — ver preenchimento-livre.ts).
       const inputPermitido = Object.fromEntries(
         Object.entries(input).filter(
           ([campo]) =>
-            !campoClienteTravado(
-              config,
-              campo,
-              (cliente as Record<string, unknown>)[campo],
-            ),
+            contatoVazioNoCadastro(atualCampos, campo) ||
+            !campoClienteTravado(config, campo, atualCampos[campo]),
         ),
       ) as ClienteUpdate;
       this.validarVendedorNoEscopo(escopo, inputPermitido.vendedorId);
+      await this.normalizarConcorrencia(tx, empresaId, cliente, inputPermitido);
 
       // Coordenada do Google (decisão de 16/11/2026):
       // - estava vazia → preenchimento, aplicado direto (sem aprovação), em
@@ -902,12 +948,31 @@ export class ClientesService {
         delete limpo.latitude;
         delete limpo.longitude;
       }
+      // Contato vazio e concorrência gravam direto, em registro próprio, para
+      // quem não aprova; o resto segue para a aprovação (2026-12-09).
+      const { livres, resto } = aplicarDireto
+        ? { livres: {}, resto: limpo }
+        : separarPreenchimentoLivre(atualCampos, limpo);
+      if (Object.keys(livres).length > 0) {
+        await this.alteracoes.registrar(tx, {
+          empresaId,
+          clienteId: id,
+          atual: cliente,
+          input: livres,
+          origem: 'manual',
+          autorId: user.id,
+          aplicarDireto: true,
+          justificativa:
+            'Contato vazio preenchido ou concorrência (sem aprovação)',
+          registrarNaAgenda: false,
+        });
+      }
       const registro = await this.alteracoes.registrar(tx, {
         empresaId,
         clienteId: id,
         atual: cliente,
         input: {
-          ...limpo,
+          ...resto,
           ...(vazia ? {} : (geo.coordenadas ?? {})),
         },
         origem: 'manual',
@@ -954,7 +1019,12 @@ export class ClientesService {
             cliente: { select: { razaoSocial: true, codigoErp: true } },
           },
         });
-        return { aplicado: false as const, solicitacao };
+        return {
+          aplicado: false as const,
+          solicitacao,
+          // Gravados na hora, fora da aprovação (contato vazio, concorrência).
+          preenchidosDireto: Object.keys(livres),
+        };
       }
 
       // 'aplicado' e 'sem-mudanca' devolvem o cliente — no segundo caso, o
@@ -1168,6 +1238,7 @@ export class ClientesService {
         include: {
           vendedor: VENDEDOR_SELECT,
           tabelaPreco: TABELA_PRECO_SELECT,
+          concorrente: { select: { id: true, nome: true } },
         },
       });
       if (!cliente) throw new NotFoundException('Cliente não encontrado');

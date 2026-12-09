@@ -572,6 +572,18 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'equipamentos-comodato',
     moduloId: MODULO.gerencial,
   },
+  // Concorrente que atende o cliente (2026-12-09, docs/planos/
+  // 2026-12-09-concorrentes-contatos-vendedor.md). O vendedor não recebe a
+  // tela: cadastra o concorrente na hora, de dentro do cliente, com
+  // `clientes.editar`. Espelha a migration 20261209120000_concorrentes.
+  {
+    id: 'seed-menu-concorrentes',
+    nome: 'Concorrentes',
+    rota: '/gerencial/concorrentes',
+    icone: 'swords',
+    codigo: 'concorrentes',
+    moduloId: MODULO.gerencial,
+  },
   // Criada originalmente pela migration 20260814192300_sugestao_compra e
   // ausente daqui até 2026-08-25 — base nova nascia sem a rotina, e a
   // ferramenta `sugerir_compras` do agente ficava fora do catálogo do
@@ -1031,6 +1043,9 @@ export const SUPERVISAO_PERMISSOES: Record<string, Acao[]> = {
     'excluir',
     'importar',
   ],
+  // Cadastro de concorrentes (2026-12-09): mesmo critério de Equipamentos de
+  // Comodato. Espelha a migration 20261209120000_concorrentes.
+  concorrentes: ['visualizar', 'cadastrar', 'editar', 'excluir'],
 };
 
 /**
