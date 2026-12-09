@@ -46,3 +46,8 @@ com IA.
 3. **SSH da VPS:** listar as chaves autorizadas e trocar as ECDSA P-256 por Ed25519.
 4. **Acompanhar:** quando os detalhes saírem, rever esta lista, inclusive o
    certificado digital A1 do ERP, que fica fora da plataforma.
+
+## Situação
+
+- 09/12/2026: o usuário decidiu deixar no planejamento. Nada foi executado. Retomar
+  quando ele pedir ou quando os detalhes técnicos forem publicados.
