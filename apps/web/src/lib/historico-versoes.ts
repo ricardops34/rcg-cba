@@ -38,6 +38,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Posição de Cliente: a coluna Comodato mostra Sim só para quem ainda está com equipamento em comodato. Quem já devolveu ou teve todos os equipamentos baixados passa a aparecer como Não.",
       },
+      {
+        tipo: "correcao",
+        modulo: "Comercial",
+        texto:
+          "Posição de Cliente: o número da aba Equipamentos passa a ser a quantidade de equipamentos que ainda estão no cliente. A lista da aba continua igual.",
+      },
     ],
   },
   {
