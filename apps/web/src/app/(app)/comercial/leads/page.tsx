@@ -75,6 +75,8 @@ import {
 } from "@/components/comercial/lead-cadencias";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
+import { VendedorSelect } from "@/components/crud/vendedor-select";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 
 /**
  * Leads: quem ainda não é cliente. Vêm de três origens:
@@ -94,12 +96,6 @@ import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select
  * Quem vê o quê é decidido pela API (`LeadsService.listar`): quem tem equipe
  * abaixo vê a fila inteira, quem não tem vê só o que lhe foi entregue.
  */
-
-interface VendedorEscopo {
-  id: string;
-  nome: string;
-  nomeReduzido: string | null;
-}
 
 const ICONE_TEMPERATURA: Record<LeadTemperatura, typeof Flame> = {
   quente: Flame,
@@ -286,17 +282,10 @@ export default function LeadsPage() {
     },
   );
 
-  // A mesma lista de vendedores que o usuário já enxerga no resto do sistema —
-  // não há como direcionar um lead para fora da própria equipe.
-  const escopoQuery = useQuery({
-    queryKey: ["escopo", "vendedores"],
-    queryFn: () =>
-      apiFetch<{ data: VendedorEscopo[]; restrito: boolean }>(
-        "/escopo/vendedores",
-      ),
-    enabled: podeDistribuir,
-  });
-  const vendedores = escopoQuery.data?.data ?? [];
+  // A lista padrão de vendedores do sistema (useVendedoresEscopo): só ativos,
+  // em ordem de nome, dentro da equipe — não há como direcionar um lead para
+  // fora dela.
+  const vendedores = useVendedoresEscopo().data?.data ?? [];
   const queryClient = useQueryClient();
   const etiquetas = useEtiquetas().data ?? [];
   const cadencias = (useCadencias().data ?? []).filter((c) => c.ativo);
@@ -689,20 +678,16 @@ export default function LeadsPage() {
           {marcados.size > 0 && (
             <>
               <span className="text-sm font-medium">{marcados.size} selecionado(s)</span>
-              <Select value={destino} onValueChange={setDestino}>
-                <SelectTrigger className="h-8 w-56">
-                  <SelectValue placeholder="Distribuir para…" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="fila">Devolver à fila</SelectItem>
-                  <SelectItem value="rodizio">Rodízio entre vendedores…</SelectItem>
-                  {vendedores.map((v) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {v.nomeReduzido || v.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <VendedorSelect
+                value={destino || null}
+                onChange={setDestino}
+                placeholder="Distribuir para…"
+                className="h-8"
+                extras={[
+                  { id: "fila", rotulo: "Devolver à fila" },
+                  { id: "rodizio", rotulo: "Rodízio entre vendedores…" },
+                ]}
+              />
               {destino === "rodizio" && (
                 <Popover>
                   <PopoverTrigger asChild>
@@ -957,30 +942,18 @@ export default function LeadsPage() {
                   {podeEditar && (
                     <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                       {podeDistribuir && (
-                        <Select
+                        <VendedorSelect
                           value={lead.vendedorId ?? "fila"}
+                          nomeAtual={lead.vendedorNome}
                           disabled={salvando}
-                          onValueChange={(v) =>
+                          extras={[{ id: "fila", rotulo: "Sem vendedor (na fila)" }]}
+                          onChange={(v) =>
                             update.mutate({
                               id: lead.id,
                               input: { vendedorId: v === "fila" ? null : v },
                             })
                           }
-                        >
-                          <SelectTrigger className="w-56">
-                            <SelectValue placeholder="Entregar a…" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="fila">
-                              Sem vendedor (na fila)
-                            </SelectItem>
-                            {vendedores.map((v) => (
-                              <SelectItem key={v.id} value={v.id}>
-                                {v.nomeReduzido || v.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        />
                       )}
                       <LeadAcoes
                         lead={{
@@ -1048,7 +1021,7 @@ export default function LeadsPage() {
       <NovoLeadDialog
         aberto={novoAberto}
         onOpenChange={setNovoAberto}
-        vendedores={podeDistribuir ? vendedores : null}
+        podeEntregar={podeDistribuir}
         onCriado={setFichaId}
       />
       <LeadFicha

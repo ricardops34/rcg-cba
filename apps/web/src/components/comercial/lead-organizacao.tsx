@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { PosicaoClienteSheet } from "@/components/comercial/posicao-cliente-sheet";
 import { confirmar } from "@/components/ui/confirmar";
+import { VendedorSelect } from "@/components/crud/vendedor-select";
 
 /**
  * Organização dos leads (Fase 2 de docs/planos/2026-12-03-trabalhar-o-lead.md):
@@ -620,13 +621,13 @@ export function DuplicadosAviso({
 export function NovoLeadDialog({
   aberto,
   onOpenChange,
-  vendedores,
+  podeEntregar,
   onCriado,
 }: {
   aberto: boolean;
   onOpenChange: (a: boolean) => void;
   /** Só para quem distribui: escolher o vendedor (vazio = fila). */
-  vendedores: { id: string; nome: string; nomeReduzido: string | null }[] | null;
+  podeEntregar: boolean;
   onCriado: (id: string) => void;
 }) {
   const invalidar = useInvalidarLeads();
@@ -659,7 +660,7 @@ export function NovoLeadDialog({
               .filter(([, v]) => v),
           ),
           temperatura,
-          ...(vendedores ? { vendedorId: vendedorId === "fila" ? null : vendedorId } : {}),
+          ...(podeEntregar ? { vendedorId: vendedorId === "fila" ? null : vendedorId } : {}),
         },
       }),
     onSuccess: (lead) => {
@@ -739,26 +740,18 @@ export function NovoLeadDialog({
                 </SelectContent>
               </Select>
             </div>
-            {vendedores && (
+            {podeEntregar && (
               <div className="space-y-1">
                 <FieldLabel>Entregar a</FieldLabel>
-                <Select value={vendedorId} onValueChange={setVendedorId}>
-                  <SelectTrigger className="w-56">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="fila">Sem vendedor (na fila)</SelectItem>
-                    {vendedores.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.nomeReduzido || v.nome}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <VendedorSelect
+                  value={vendedorId}
+                  onChange={setVendedorId}
+                  extras={[{ id: "fila", rotulo: "Sem vendedor (na fila)" }]}
+                />
               </div>
             )}
           </div>
-          {!vendedores && <p className="text-xs text-muted-foreground">O lead fica com você.</p>}
+          {!podeEntregar && <p className="text-xs text-muted-foreground">O lead fica com você.</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar

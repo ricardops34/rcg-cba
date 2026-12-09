@@ -214,14 +214,32 @@ export function LeadAcoes({
           WhatsApp
         </Button>
       )}
-      {pode("orcamentos", "cadastrar") && lead.vendedorId && (
-        <Button variant="outline" size={tamanho} asChild>
-          <a href={`/crm/orcamentos/novo?lead=${lead.id}`}>
+      {/* Sempre à vista (09/12/2026): sem vendedor, apagado e dizendo o que
+          falta — escondido, ninguém achava onde lançar o orçamento. */}
+      {pode("orcamentos", "cadastrar") &&
+        (lead.vendedorId ? (
+          <Button variant="outline" size={tamanho} asChild>
+            <a href={`/crm/orcamentos/novo?lead=${lead.id}`}>
+              <FileText className="size-4" />
+              Orçamento
+            </a>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size={tamanho}
+            onClick={() =>
+              toast.info(
+                "Escolha o vendedor do lead primeiro, no seletor do cartão na lista de leads. O orçamento fica na carteira dele.",
+              )
+            }
+            className="opacity-60"
+            title="Escolha o vendedor do lead primeiro"
+          >
             <FileText className="size-4" />
             Orçamento
-          </a>
-        </Button>
-      )}
+          </Button>
+        ))}
       {pode("clientes", "cadastrar") && (
         <Button variant="outline" size={tamanho} asChild>
           <a href={`/cadastros/clientes/novo?lead=${lead.id}`}>

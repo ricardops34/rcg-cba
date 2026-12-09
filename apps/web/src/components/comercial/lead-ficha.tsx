@@ -11,8 +11,10 @@ import {
   LEAD_ORIGEM_LABEL,
   LEAD_SITUACAO_LABEL,
   LEAD_TEMPERATURA_LABEL,
+  leadTemperaturaSchema,
   type Lead,
   type LeadEtapa,
+  type LeadTemperatura,
   type LeadEvento,
   type LeadEventoTipo,
 } from "@plataforma/contracts";
@@ -164,6 +166,18 @@ function FichaCorpo({
     },
     onError: erro("Não foi possível trocar a etapa."),
   });
+  // Temperatura à vista na ficha, ao lado da etapa (09/12/2026): antes só
+  // dentro de "Dados".
+  const mudarTemperatura = useMutation({
+    mutationFn: (temperatura: LeadTemperatura) =>
+      apiFetch(`/leads/${leadId}`, { method: "PATCH", body: { temperatura } }),
+    onSuccess: (_, t) => {
+      toast.success(`Temperatura: ${LEAD_TEMPERATURA_LABEL[t]}.`);
+      invalidar();
+      void queryClient.invalidateQueries({ queryKey: ["leads", leadId, "eventos"] });
+    },
+    onError: erro("Não foi possível trocar a temperatura."),
+  });
   const anotar = useMutation({
     mutationFn: () =>
       apiFetch(`/leads/${leadId}/anotacoes`, {
@@ -261,6 +275,24 @@ function FichaCorpo({
                 </Select>
               ) : (
                 <EtapaBadge etapa={lead.etapa} />
+              )}
+              {podeEditar && aberto && (
+                <Select
+                  value={lead.temperatura}
+                  disabled={mudarTemperatura.isPending}
+                  onValueChange={(v) => mudarTemperatura.mutate(v as LeadTemperatura)}
+                >
+                  <SelectTrigger className="h-8 w-32" aria-label="Temperatura">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {leadTemperaturaSchema.options.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {LEAD_TEMPERATURA_LABEL[t]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
               <span className="text-xs text-muted-foreground">
                 {lead.tentativas === 0

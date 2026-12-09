@@ -33,6 +33,7 @@ componente compartilhado juntos — nunca só uma tela.
 | Filtros da listagem | `FiltersPopover` (botão **Filtros**) | `components/crud/filters-popover.tsx` |
 | Filtro rápido de seleção única | `QuickFilterGroup` / `StatusQuickFilter` | `components/crud/` |
 | Filtro de vendedor | `VendedoresMultiSelect` (busca, vários, nº de clientes) | `components/crud/vendedores-multi-select.tsx` |
+| Escolha de um vendedor | `VendedorSelect` (busca, um só, extras) | `components/crud/vendedor-select.tsx` |
 | Filtros na URL (voltar mantém o filtro) | `useFiltrosUrl` | `hooks/use-filtros-url.ts` |
 | Situação ativo/inativo | `StatusDot` | `components/crud/status-dot.tsx` |
 | Selo de status com cor | `Badge` | `components/ui/badge.tsx` |
@@ -99,9 +100,13 @@ e **Novo feriado** no mesmo `CrudHeader`.
 - Busca de cliente pesquisa razão social, nome fantasia e código; a de produto,
   código e descrição.
 - Filtro de **Vendedor** é sempre o `VendedoresMultiSelect`; vazio = toda a
-  carteira. Nunca um `Select` simples com a lista de nomes. Campo de
-  formulário que escolhe **um** vendedor (dono do orçamento, da rota, da
-  região) continua `Select` — não é filtro.
+  carteira. Nunca um `Select` simples com a lista de nomes.
+- Campo que escolhe **um** vendedor (entregar um lead, dono de algo) usa o
+  `VendedorSelect` (`components/crud/vendedor-select.tsx`): busca, só ativos
+  do escopo, em ordem de nome, nome completo ao lado quando o reduzido se
+  repete; `extras` para "Sem vendedor (na fila)" e `nomeAtual` para o
+  vendedor que já não está na lista. Telas antigas com `Select` simples
+  passam a ele quando forem mexidas.
   - `opcoes`: lista própria da tela (vendedores da UF escolhida, os dos pinos
     do mapa); sem ela, o escopo do usuário. Bloqueado aparece marcado.
   - `extras`: opções que não são vendedor, no topo ("Sem vendedor (fila)").
