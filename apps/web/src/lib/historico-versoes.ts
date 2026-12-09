@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Comercial",
+        texto:
+          "Posição de Cliente: na aba Histórico de atendimento, o botão Registrar atendimento grava uma observação do tipo Reclamação, Observação, Não atendimento ou Outros. Ela fica no histórico do cliente com data, hora e quem registrou.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Gerencial",
         texto:
           "Concorrentes: novo cadastro no Gerencial. No cliente, o campo Atendido por concorrente indica qual concorrente atende o cliente, e o vendedor pode cadastrar um concorrente novo na hora. Dá para alterar no cadastro do cliente e na Posição de Cliente, sem aprovação.",

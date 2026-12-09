@@ -46,6 +46,7 @@ export const ROTULO_EVENTO_UNITARIO: Record<CategoriaEvento, string> = {
   email: "E-mail",
   tarefa: "Tarefa",
   retorno_whatsapp: "Retorno de WhatsApp",
+  historico: "Histórico de atendimento",
 };
 
 export type EventoDaAgenda =

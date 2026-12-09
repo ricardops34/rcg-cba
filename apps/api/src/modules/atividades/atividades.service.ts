@@ -13,11 +13,14 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import type {
-  AtividadeCreate,
-  AtividadeQuery,
-  AtividadeUpdate,
+import {
+  CLASSIFICACAO_HISTORICO_LABEL,
+  type AtividadeCreate,
+  type AtividadeQuery,
+  type AtividadeUpdate,
+  type HistoricoAtendimentoCreate,
 } from '@plataforma/contracts';
+import { nomesDeUsuarios } from '../clientes/comodato-sql';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { registrarAtendimentoLead } from '../leads/registrar-evento-lead';
 
@@ -194,7 +197,73 @@ export class AtividadesService {
         }),
         tx.atividade.count({ where }),
       ]);
-      return buildPaginatedResult(data, total, query);
+      // Quem registrou: o histórico do cliente diz "quem fez" (2026-12-09).
+      const autores = await nomesDeUsuarios(
+        tx,
+        data.map((a) => a.createdBy),
+      );
+      const comAutor = data.map((a) => ({
+        ...a,
+        autorNome: a.createdBy ? (autores.get(a.createdBy) ?? null) : null,
+      }));
+      return buildPaginatedResult(comAutor, total, query);
+    });
+  }
+
+  /**
+   * "Histórico de atendimento" registrado pelo vendedor na Posição de Cliente
+   * (2026-12-09, docs/planos/2026-12-09-historico-atendimento.md): uma
+   * observação classificada, guardada como atividade **já concluída** do tipo
+   * `historico` — aparece na mesma aba e em CRM › Atividades, com data, hora e
+   * quem registrou.
+   *
+   * Fica na agenda do dono da carteira (`vendedorId`), como o resto do
+   * histórico do cliente; quem registrou, se for outro vendedor, vai em
+   * `vendedorAtendimentoId`. Cliente sem vendedor fica na agenda de quem
+   * registrou.
+   */
+  registrarHistorico(
+    empresaId: string,
+    user: AuthenticatedUser,
+    input: HistoricoAtendimentoCreate,
+  ) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      await this.garantirClienteNoEscopo(tx, empresaId, escopo, input.clienteId);
+      const cliente = await tx.cliente.findFirstOrThrow({
+        where: { id: input.clienteId, empresaId },
+        select: { vendedorId: true },
+      });
+      const proprio = await tx.vendedor.findFirst({
+        where: { usuarioId: user.id, empresaId, deletedAt: null },
+        select: { id: true },
+      });
+      const vendedorId = cliente.vendedorId ?? proprio?.id;
+      if (!vendedorId) {
+        throw new NotFoundException(
+          'O cliente não tem vendedor e seu usuário não está vinculado a um vendedor. ' +
+            'Peça o vínculo em Cadastros > Vendedores.',
+        );
+      }
+      const agora = new Date();
+      return tx.atividade.create({
+        data: {
+          empresaId,
+          clienteId: input.clienteId,
+          vendedorId,
+          vendedorAtendimentoId:
+            proprio && proprio.id !== vendedorId ? proprio.id : null,
+          tipo: 'historico',
+          classificacao: input.classificacao,
+          titulo: CLASSIFICACAO_HISTORICO_LABEL[input.classificacao],
+          descricao: input.observacao,
+          concluida: true,
+          dataConclusao: agora,
+          createdBy: user.id,
+          updatedBy: user.id,
+        },
+        include: INCLUDE,
+      });
     });
   }
 

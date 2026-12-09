@@ -4190,6 +4190,17 @@ enum TipoAtividade {
   visita
   tarefa
   retorno_whatsapp
+  /// Registro do vendedor na Posição de Cliente (2026-12-09): já nasce
+  /// concluído, com a classificação em `Atividade.classificacao`.
+  historico
+}
+
+/// Classificação do "Histórico de atendimento" (2026-12-09).
+enum ClassificacaoHistorico {
+  reclamacao
+  observacao
+  nao_atendimento
+  outros
 }
 
 model Oportunidade {
@@ -4256,6 +4267,8 @@ model Atividade {
   /// Item de roteiro semanal que esta atividade representa na agenda.
   roteiroItemId  String?
   tipo           TipoAtividade @default(tarefa)
+  /// Só no tipo `historico`: Reclamação, Observação, Não atendimento, Outros.
+  classificacao  ClassificacaoHistorico?
   titulo         String
   descricao      String?
   dataVencimento DateTime?

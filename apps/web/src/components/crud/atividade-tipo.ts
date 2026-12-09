@@ -7,6 +7,8 @@ export const TIPOS: { value: TipoAtividade; label: string }[] = [
   { value: "visita", label: "Visita" },
   { value: "tarefa", label: "Tarefa" },
   { value: "retorno_whatsapp", label: "Retorno WhatsApp" },
+  // Registrado na Posição de Cliente (2026-12-09); não se cria pelo formulário de atividade.
+  { value: "historico", label: "Histórico de atendimento" },
 ];
 
 export const TIPO_LABEL = Object.fromEntries(TIPOS.map((t) => [t.value, t.label])) as Record<
@@ -22,4 +24,5 @@ export const TIPO_COR: Record<TipoAtividade, string> = {
   visita: "bg-emerald-500",
   tarefa: "bg-slate-500",
   retorno_whatsapp: "bg-green-500",
+  historico: "bg-rose-500",
 };

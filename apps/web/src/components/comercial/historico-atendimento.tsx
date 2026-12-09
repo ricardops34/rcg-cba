@@ -2,9 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Loader2, MessageSquareText } from "lucide-react";
-import { SMS_MENSAGEM_MAX, type Atividade } from "@plataforma/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Loader2, MessageSquareText, NotebookPen } from "lucide-react";
+import {
+  CLASSIFICACAO_HISTORICO_LABEL,
+  SMS_MENSAGEM_MAX,
+  classificacaoHistoricoSchema,
+  type Atividade,
+  type ClassificacaoHistorico,
+} from "@plataforma/contracts";
+import { Badge } from "@/components/ui/badge";
+import { FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuthStore } from "@/stores/auth-store";
 import { useEnvioPorSms, useSmsDisponivel } from "@/components/comercial/segunda-via";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import { TIPO_COR, TIPO_LABEL } from "@/components/crud/atividade-tipo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,8 +114,116 @@ function EnviarSmsCliente({ clienteId }: { clienteId: string }) {
   );
 }
 
+const OBSERVACAO_MAX = 1000;
+
+/**
+ * "Registrar atendimento" (2026-12-09): o vendedor escolhe o tipo
+ * (Reclamação, Observação, Não atendimento, Outros) e escreve a observação.
+ * Vira uma atividade concluída do tipo `historico`, com data, hora e quem
+ * registrou — aparece nesta lista e em CRM › Atividades.
+ */
+function RegistrarHistorico({ clienteId }: { clienteId: string }) {
+  const queryClient = useQueryClient();
+  const [aberto, setAberto] = useState(false);
+  const [classificacao, setClassificacao] = useState<ClassificacaoHistorico>("observacao");
+  const [observacao, setObservacao] = useState("");
+
+  const salvar = useMutation({
+    mutationFn: () =>
+      apiFetch<Atividade>("/atividades/historico", {
+        method: "POST",
+        body: { clienteId, classificacao, observacao: observacao.trim() },
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["atividades"] });
+      toast.success("Atendimento registrado");
+      setAberto(false);
+    },
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : "Erro ao registrar o atendimento"),
+  });
+
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        className="w-full gap-1.5 sm:w-auto"
+        onClick={() => {
+          setClassificacao("observacao");
+          setObservacao("");
+          setAberto(true);
+        }}
+      >
+        <NotebookPen className="size-4" />
+        Registrar atendimento
+      </Button>
+      <Dialog open={aberto} onOpenChange={(v) => !salvar.isPending && setAberto(v)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Registrar atendimento</DialogTitle>
+            <DialogDescription>
+              Fica no histórico do cliente com a data, a hora e o seu nome.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (observacao.trim() && !salvar.isPending) salvar.mutate();
+            }}
+          >
+            <div className="space-y-2">
+              <FieldLabel>Tipo</FieldLabel>
+              <Select
+                value={classificacao}
+                onValueChange={(v) => setClassificacao(v as ClassificacaoHistorico)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {classificacaoHistoricoSchema.options.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {CLASSIFICACAO_HISTORICO_LABEL[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <FieldLabel htmlFor="historico-observacao">Observação</FieldLabel>
+              <Textarea
+                id="historico-observacao"
+                value={observacao}
+                maxLength={OBSERVACAO_MAX}
+                rows={5}
+                placeholder="O que aconteceu neste atendimento"
+                onChange={(e) => setObservacao(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {observacao.length}/{OBSERVACAO_MAX} caracteres
+              </p>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAberto(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={!observacao.trim() || salvar.isPending}>
+                {salvar.isPending && <Loader2 className="size-4 animate-spin" />}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function HistoricoAtendimento({ clienteId }: { clienteId: string }) {
   const smsLivre = useSmsDisponivel()?.mensagemLivre ?? false;
+  const podeRegistrar = useAuthStore((s) => s.hasPermission)("atividades", "cadastrar");
   const { data, isLoading, isError } = useQuery({
     queryKey: ["atividades", "cliente", clienteId, "historico"],
     queryFn: () =>
@@ -124,9 +243,10 @@ export function HistoricoAtendimento({ clienteId }: { clienteId: string }) {
   return (
     <Card>
       <CardContent className="space-y-3">
-        {smsLivre && (
-          <div className="flex justify-end">
-            <EnviarSmsCliente clienteId={clienteId} />
+        {(smsLivre || podeRegistrar) && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {smsLivre && <EnviarSmsCliente clienteId={clienteId} />}
+            {podeRegistrar && <RegistrarHistorico clienteId={clienteId} />}
           </div>
         )}
         {isLoading ? (
@@ -169,16 +289,38 @@ export function HistoricoAtendimento({ clienteId }: { clienteId: string }) {
                           {dataHora(quando)}
                         </span>
                       </div>
-                      {a.descricao && (
-                        <p className="text-xs break-words text-muted-foreground">{a.descricao}</p>
+                      {a.tipo === "historico" ? (
+                        <>
+                          {a.descricao && (
+                            <p className="text-sm break-words whitespace-pre-line">{a.descricao}</p>
+                          )}
+                          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            {a.classificacao && (
+                              <Badge
+                                variant={a.classificacao === "reclamacao" ? "destructive" : "secondary"}
+                              >
+                                {CLASSIFICACAO_HISTORICO_LABEL[a.classificacao]}
+                              </Badge>
+                            )}
+                            {TIPO_LABEL[a.tipo]}
+                            {" · por "}
+                            {a.autorNome || a.vendedor.nomeReduzido || a.vendedor.nome}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          {a.descricao && (
+                            <p className="text-xs break-words text-muted-foreground">{a.descricao}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {TIPO_LABEL[a.tipo]}
+                            {" · "}
+                            {a.concluida ? "Concluída" : "Pendente"}
+                            {" · "}
+                            {a.vendedor.nomeReduzido || a.vendedor.nome}
+                          </p>
+                        </>
                       )}
-                      <p className="text-xs text-muted-foreground">
-                        {TIPO_LABEL[a.tipo]}
-                        {" · "}
-                        {a.concluida ? "Concluída" : "Pendente"}
-                        {" · "}
-                        {a.vendedor.nomeReduzido || a.vendedor.nome}
-                      </p>
                     </div>
                   </li>
                 );

@@ -8,8 +8,36 @@ import {
   dataCoagida,
 } from "./common";
 
-export const tipoAtividadeSchema = z.enum(["ligacao", "reuniao", "email", "visita", "tarefa", "retorno_whatsapp"]);
+export const tipoAtividadeSchema = z.enum([
+  "ligacao",
+  "reuniao",
+  "email",
+  "visita",
+  "tarefa",
+  "retorno_whatsapp",
+  // Registro do vendedor na Posição de Cliente (2026-12-09): nasce concluído.
+  "historico",
+]);
 export type TipoAtividade = z.infer<typeof tipoAtividadeSchema>;
+
+/** Classificação do "Histórico de atendimento" (2026-12-09). */
+export const classificacaoHistoricoSchema = z.enum(["reclamacao", "observacao", "nao_atendimento", "outros"]);
+export type ClassificacaoHistorico = z.infer<typeof classificacaoHistoricoSchema>;
+
+export const CLASSIFICACAO_HISTORICO_LABEL: Record<ClassificacaoHistorico, string> = {
+  reclamacao: "Reclamação",
+  observacao: "Observação",
+  nao_atendimento: "Não atendimento",
+  outros: "Outros",
+};
+
+/** POST /atividades/historico: o que o vendedor registra na Posição de Cliente. */
+export const historicoAtendimentoCreateSchema = z.object({
+  clienteId: z.string().uuid(),
+  classificacao: classificacaoHistoricoSchema,
+  observacao: z.string().trim().min(1, "Escreva a observação").max(1000),
+});
+export type HistoricoAtendimentoCreate = z.infer<typeof historicoAtendimentoCreateSchema>;
 
 export const atividadeCreateSchema = z.object({
   clienteId: z.string().uuid().nullable().optional(),
@@ -53,6 +81,10 @@ export const atividadeSchema = z.object({
   roteiroItemId: z.string().nullable().optional(),
   vendedorId: z.string().uuid(),
   tipo: tipoAtividadeSchema,
+  /** Só no tipo `historico`. */
+  classificacao: classificacaoHistoricoSchema.nullable().optional(),
+  /** Quem registrou (nome do usuário de `createdBy`), na listagem. */
+  autorNome: z.string().nullable().optional(),
   titulo: z.string(),
   descricao: z.string().nullable(),
   dataVencimento: z.string().datetime().nullable(),

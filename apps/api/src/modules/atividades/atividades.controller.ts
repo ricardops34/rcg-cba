@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AtividadesService } from './atividades.service';
 import {
   AtividadeCreateDto,
+  HistoricoAtendimentoCreateDto,
   AtividadeQueryDto,
   AtividadeUpdateDto,
 } from './dto/atividade.dto';
@@ -61,6 +62,22 @@ export class AtividadesController {
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findOne(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Registrar histórico de atendimento do cliente',
+    description:
+      'Observação classificada (Reclamação, Observação, Não atendimento, Outros), gravada como ' +
+      'atividade concluída do tipo historico, com data, hora e quem registrou. Cliente dentro ' +
+      'da carteira de quem registra. Requer atividades.cadastrar.',
+  })
+  @RequirePermission('atividades', 'cadastrar')
+  @Post('historico')
+  registrarHistorico(
+    @Body() dto: HistoricoAtendimentoCreateDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.registrarHistorico(user.empresaAtivaId, user, dto);
   }
 
   @ApiOperation({ summary: 'Cadastrar atividade', description: 'Requer atividades.cadastrar.' })
