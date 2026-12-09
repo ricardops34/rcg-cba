@@ -42,7 +42,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "correcao",
         modulo: "Comercial",
         texto:
-          "Posição de Cliente: o número da aba Equipamentos passa a ser a quantidade de equipamentos que ainda estão no cliente. A lista da aba continua igual.",
+          "Posição de Cliente: o número da aba Equipamentos passa a contar só os equipamentos diferentes que ainda estão no cliente. A lista da aba continua igual.",
       },
     ],
   },

@@ -679,11 +679,11 @@ export function PosicaoClienteConteudo({
   const titulos = useMemo(() => posicao?.titulos ?? [], [posicao]);
   const mix = useMemo(() => posicao?.mix ?? [], [posicao]);
   const equipamentos = useMemo(() => posicao?.equipamentos ?? [], [posicao]);
-  // Contador da aba: unidades ainda no cliente (saldo positivo de cada
-  // equipamento), não o número de linhas — a lista mostra também o que já
-  // voltou. Saldo negativo (retorno sem remessa na base) não desconta.
+  // Contador da aba: quantos equipamentos diferentes ainda estão no cliente
+  // (saldo > 0), não o número de linhas — a lista mostra também o que já
+  // voltou. Decisão do usuário, 2026-12-09.
   const equipamentosNoCliente = useMemo(
-    () => equipamentos.reduce((soma, e) => soma + Math.max(e.saldo, 0), 0),
+    () => equipamentos.filter((e) => e.saldo > 0).length,
     [equipamentos],
   );
   const devolucoes = useMemo(() => posicao?.devolucoes ?? [], [posicao]);
@@ -1039,7 +1039,7 @@ export function PosicaoClienteConteudo({
                   aria-label="Equipamento sem consumo de aplicáveis em 30 dias"
                 />
               )}
-              Equipamentos ({equipamentosNoCliente.toLocaleString("pt-BR")})
+              Equipamentos ({equipamentosNoCliente})
             </TabsTrigger>
             <TabsTrigger value="mix">Mix de produtos ({mix.length})</TabsTrigger>
             <TabsTrigger value="sugestao">Sugestão ({sugestaoCalculada?.itens.length ?? 0})</TabsTrigger>
