@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "CRM",
+        texto:
+          "Leads: a temperatura pode ser trocada direto na ficha, ao lado da etapa. O botão Orçamento aparece sempre; se o lead ainda não tem vendedor, o sistema avisa para escolher o vendedor primeiro.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "CRM",
+        texto:
+          "Leads: a escolha do vendedor (no cartão, na distribuição em lote e no novo lead) tem busca, mostra só vendedores ativos em ordem de nome e indica o nome completo quando dois têm o mesmo nome.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.09-1728",
     notas: [
       {
