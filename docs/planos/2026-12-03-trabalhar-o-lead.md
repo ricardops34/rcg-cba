@@ -220,3 +220,17 @@ conferência visual antes de publicar.
 - Aplicar cadência pergunta antes. Retirar tira também o passo que ela marcou; o
   marcado à mão fica.
 - Sugerido e ainda não aprovado: lista de orçamentos na ficha, anexos e ficha em abas.
+
+## Temperatura, orçamento e escolha do vendedor (pedido de 09/12)
+
+- Ficha do lead: seletor de **temperatura** ao lado da etapa (quem edita, lead aberto).
+- Botão **Orçamento** sempre visível para quem cadastra orçamento; lead sem vendedor
+  avisa para escolher o vendedor primeiro, porque o orçamento fica na carteira dele.
+- O aviso "Atrasado: WhatsApp — 07/12 17:35" não era defeito: a cadência foi aplicada
+  antes da correção de f8888c16. Some com Retirar, Registrar contato ou Trocar passo.
+- Escolha de **um** vendedor virou componente padrão, o `VendedorSelect`
+  (`components/crud/vendedor-select.tsx`). Ele tem busca, lista só os ativos do escopo
+  em ordem de nome e mostra o nome completo quando dois FABIO se repetem. Já está no
+  cartão, na distribuição em lote e no "Entregar a" do novo lead. A tela de leads
+  passou a usar `useVendedoresEscopo` no lugar de `/escopo/vendedores`.
+- Commits dc35c873 + f21295ef (notas). Falta conferência visual e publicar.
