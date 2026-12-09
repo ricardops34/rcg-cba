@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Comercial",
+        texto:
+          "Posição de Cliente: a coluna Comodato mostra Sim só para quem ainda está com equipamento em comodato. Quem já devolveu ou teve todos os equipamentos baixados passa a aparecer como Não.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.07-2106",
     notas: [
       {

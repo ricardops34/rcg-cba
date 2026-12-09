@@ -2036,11 +2036,9 @@ export class ClientesService {
           COALESCE(v30.total, 0) AS "vendaUltimos30Dias",
           COALESCE(v90.total, 0) / 3.0 AS "vendaMedia90Dias",
           COALESCE(v30.total, 0) - (COALESCE(v90.total, 0) / 3.0) AS "difMesEMedia",
-          EXISTS (
-            SELECT 1 FROM notas_saida cm
-            WHERE cm."clienteId" = c.id AND cm."empresaId" = c."empresaId"
-              AND cm."comodato" = true AND cm."deletedAt" IS NULL
-          ) AS "comodato",
+          -- "Sim" só com saldo: equipamento ainda no cliente (remessa −
+          -- retorno − baixas), não "já teve remessa um dia".
+          ${comodatoEmPoderSql(empresaId)} AS "comodato",
           ${comodatoSemConsumoSql(empresaId)} AS "comodatoSemConsumo",
           ${comodatoBaixadoSql} AS "comodatoBaixado",
           (c."dataBloqueio" IS NOT NULL AND (c."dataReativacao" IS NULL OR c."dataReativacao" < c."dataBloqueio")) AS "bloqueado",
