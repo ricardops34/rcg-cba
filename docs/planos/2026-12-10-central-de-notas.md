@@ -64,9 +64,29 @@ Em [`docs/integracao/modelo`](../integracao/modelo) (cópia de
 
 O que aproveitar:
 
-- **Arquivo:** o modelo guarda o XML em
-  `<StartPath>\NFE\<CNPJ>\ENTRADA\LIDO\<ano>\<mês>\<chave>.xml` (CT-e em
-  `CTE\...`), com o nome em `DS_ARQUIVO`; recusados em `ENTRADA\ERRO\`.
+- **Arquivo — em disco, no servidor do Protheus, não no banco** (conferido no
+  fonte em 2026-12-10). `DS_ARQUIVO` guarda **só o nome**: `<chave>.xml` (o
+  nome original só quando o XML não tem chave). A pasta é montada pela rotina,
+  não fica gravada na SDS:
+
+  | Documento | Pasta depois de importado |
+  |---|---|
+  | NF-e | `<StartPath>\NFE\<CNPJ>\ENTRADA\LIDO\<ano>\<mês>\` |
+  | CT-e | `<StartPath>\CTE\<CNPJ>\ENTRADA\LIDO\<ano>\<mês>\` |
+  | Recusado | `...\ENTRADA\ERRO\` |
+
+  - `<StartPath>` vem do `appserver.ini` do ambiente
+    (`GetPvProfString(GetEnvServer(), "StartPath", ...)`), relativo ao
+    RootPath — o `MemoRead` do mapeador lê pelo mesmo caminho.
+  - `<CNPJ>` é o `M0_CGC` da filial logada na importação.
+  - `<ano>`/`<mês>` são da **emissão** (`DS_EMISSA`), e o mês vai **sem zero à
+    esquerda** (`Str(Month())` → `1`..`12`).
+  - O mapeador monta o caminho com esses quatro dados + `DS_ARQUIVO`. Se o
+    arquivo não estiver lá (a troca de nome do modelo é frágil: apaga o
+    destino e renomeia antes de copiar), procura em `ENTRADA\` e
+    `ENTRADA\ERRO\` pelo mesmo nome e, se não achar, manda a chave **sem XML**
+    com o motivo — a Central mostra "XML não encontrado no ERP" em vez de
+    silenciar.
 - **Situações do modelo (`DS_STATUS`):** apto a gerar pré-nota, pré-nota
   gerada (`P`), ocorrência (`E` + `DS_DOCLOG`), devolução (`D`),
   beneficiamento (`B`), bonificação (`O`), complemento de preço (`C`),
