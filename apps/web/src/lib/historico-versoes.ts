@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Novas consultas de TES, Naturezas e Centros de Custo, trazidas do ERP. São a base da Central de Notas, que vai receber e lançar os documentos fiscais de entrada.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Produtos: o detalhe mostra a 2ª unidade de medida e o fator de conversão, quando o produto tem.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.10-1444",
     notas: [
       {

@@ -28,6 +28,16 @@ import { IntegracaoNotasSaidaController } from './notas-saida/integracao-notas-s
 import { IntegracaoNotasSaidaService } from './notas-saida/integracao-notas-saida.service';
 import { IntegracaoFornecedoresController } from './fornecedores/integracao-fornecedores.controller';
 import { IntegracaoFornecedoresService } from './fornecedores/integracao-fornecedores.service';
+import {
+  IntegracaoCentrosCustoController,
+  IntegracaoNaturezasController,
+  IntegracaoTesController,
+} from './cadastros-fiscais/integracao-cadastros-fiscais.controller';
+import {
+  IntegracaoCentrosCustoService,
+  IntegracaoNaturezasService,
+  IntegracaoTesService,
+} from './cadastros-fiscais/integracao-cadastros-fiscais.service';
 import { IntegracaoNotasEntradaController } from './notas-entrada/integracao-notas-entrada.controller';
 import { IntegracaoNotasEntradaService } from './notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoTitulosReceberController } from './titulos-receber/integracao-titulos-receber.controller';
@@ -65,6 +75,9 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoObjetivosController,
     IntegracaoNotasSaidaController,
     IntegracaoFornecedoresController,
+    IntegracaoTesController,
+    IntegracaoNaturezasController,
+    IntegracaoCentrosCustoController,
     IntegracaoNotasEntradaController,
     IntegracaoTitulosReceberController,
     IntegracaoOrcamentosController,
@@ -91,6 +104,9 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoObjetivosService,
     IntegracaoNotasSaidaService,
     IntegracaoFornecedoresService,
+    IntegracaoTesService,
+    IntegracaoNaturezasService,
+    IntegracaoCentrosCustoService,
     IntegracaoNotasEntradaService,
     IntegracaoTitulosReceberService,
     IntegracaoOrcamentosService,

@@ -136,6 +136,16 @@ export function ProdutoDetalheContent({
           </Secao>
           <Secao titulo="Embalagem">
             <Info label="Unidade" value={produto.unidade} />
+            {produto.segundaUnidade && (
+              <Info
+                label="2ª unidade"
+                value={`${produto.segundaUnidade}${
+                  produto.fatorConversao
+                    ? ` (${produto.tipoConversao === "M" ? "×" : "÷"} ${produto.fatorConversao.toLocaleString("pt-BR")})`
+                    : ""
+                }`}
+              />
+            )}
             <Info label="Qtd. embalagem" value={numero(produto.qtdEmbalagem)} />
             <Info label="Peso" value={numero(produto.peso)} />
             {/* No ERP a regra vive no item da tabela de preço (DA1_XDESC);

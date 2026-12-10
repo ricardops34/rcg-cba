@@ -42,6 +42,9 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/produtos` | `chave` | `ativo` | — |
 | `/integracao/vendedores` | `chave` | `ativo` | — |
 | `/integracao/fornecedores` | `chave` | `ativo` | — |
+| `/integracao/tes` | `chave` | `ativo` | SF4; sem `PATCH` — Central de Notas |
+| `/integracao/naturezas` | `chave` | `ativo` | SED; sem `PATCH` — Central de Notas |
+| `/integracao/centros-custo` | `chave` | `ativo` | CTT; sem `PATCH` — Central de Notas |
 | `/integracao/clientes` | `chave` | `ativo` | **`PATCH` vai para fila de aprovação** |
 | `/integracao/tabelas-preco` | `chave` | `ativo` | mestre-detalhe (`itens`) |
 | `/integracao/estoque` | `chave` | `chave`, `produtoChave`, `armazemChave` | `B2_FILIAL-B2_COD-B2_LOCAL` |

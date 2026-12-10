@@ -431,6 +431,9 @@ de produto; vendedor antes de cliente; produto antes de estoque.
 | vendedores | SA3 | `U_BJMAPVND` | ✅ |
 | clientes | SA1 | `U_BJMAPCLI` | ✅ |
 | fornecedores | SA2 | `U_BJMAPFOR` | ✅ |
+| tes | SF4 | `U_BJMAPTES` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
+| naturezas | SED | `U_BJMAPNAT` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
+| centros-custo | CTT | `U_BJMAPCCU` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | tabelas-preco | DA0+DA1 | `U_BJMAPTAB` | ✅ |
 | estoque | SB2 | `U_BJMAPEST` | ✅ |
 | objetivos | — | `U_BJMAPOBJ` | ❌ sem origem no Protheus padrão |

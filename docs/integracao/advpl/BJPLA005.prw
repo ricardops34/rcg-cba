@@ -300,7 +300,7 @@ Static Function BJGrupos()
 
 	aAdd(aRet, {"Todos"           , {}})
 	aAdd(aRet, {"Cadastros"       , {"regras-desconto", "categorias", "condicoes-pagto", "armazens", ;
-		"vendedores", "fornecedores", "produtos", "tabelas-preco", "clientes"}})
+		"vendedores", "fornecedores", "tes", "naturezas", "centros-custo", "produtos", "tabelas-preco", "clientes"}})
 	aAdd(aRet, {"Financeiro"      , {"titulos-receber"}})
 	aAdd(aRet, {"Estoque"         , {"estoque"}})
 	aAdd(aRet, {"Notas de Saida"  , {"notas-saida", "notas-saida-xml"}})

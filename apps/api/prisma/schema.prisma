@@ -226,6 +226,9 @@ model Empresa {
   empresaHorarioAtendimentos EmpresaHorarioAtendimento[]
   feriados                   Feriado[]
   fornecedores               Fornecedor[]
+  tes                        Tes[]
+  naturezas                  Natureza[]
+  centrosCusto               CentroCusto[]
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -1243,6 +1246,13 @@ model Produto {
   produtoAllia          Boolean?
   dadosTecnicos       String?
   ncm                 String?
+  /// 2ª unidade de medida e conversão (B1_SEGUM, B1_CONV, B1_TIPCONV). A
+  /// Central de Notas converte a quantidade do XML quando a amarração diz que o
+  /// fornecedor fatura na 2ª unidade (A5_UMNFE = 2). `tipoConversao`: 'M' = 2ª
+  /// unidade = 1ª × fator; 'D' = 2ª unidade = 1ª ÷ fator.
+  segundaUnidade      String?
+  fatorConversao      Float?
+  tipoConversao       String?
   qtdEmbalagem        Float?
   peso                Float?
   ultimoPreco         Float?
@@ -3767,6 +3777,101 @@ model Fornecedor {
   @@index([empresaId, razaoSocial])
   @@index([empresaId, cnpjCpf])
   @@map("fornecedores")
+}
+
+// ------------------------------------------------------------------
+// Cadastros fiscais da Central de Notas (docs/planos/2026-12-10-central-de-notas.md).
+// Espelhos read-only do ERP: entram e saem só pela integração.
+// ------------------------------------------------------------------
+
+/// Tipo de entrada e saída (SF4). A Central usa as de entrada para lançar a
+/// nota; a pré-nota não leva TES (a classificação é do ERP).
+model Tes {
+  id        String  @id @default(uuid())
+  empresaId String
+  chave     String? // chave de integração (X2_UNICO)
+  codigoErp String? // F4_CODIGO
+
+  /// 'E' entrada, 'S' saída (F4_TIPO).
+  tipo            String
+  descricao       String // F4_TEXTO
+  cfop            String? // F4_CF
+  finalidade      String? // F4_FINALID
+  calculaIcms     Boolean? // F4_ICM
+  calculaIpi      Boolean? // F4_IPI
+  creditaIcms     Boolean? // F4_CREDICM
+  creditaIpi      Boolean? // F4_CREDIPI
+  geraDuplicata   Boolean? // F4_DUPLIC
+  atualizaEstoque Boolean? // F4_ESTOQUE
+  /// Poder de terceiros (F4_PODER3): 'R' remessa, 'D' devolução, 'N' não.
+  poderTerceiros  String?
+  ativo           Boolean  @default(true) // F4_MSBLQL
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, codigoErp])
+  @@index([empresaId, tipo])
+  @@map("tes")
+}
+
+/// Natureza financeira (SED).
+model Natureza {
+  id        String  @id @default(uuid())
+  empresaId String
+  chave     String? // chave de integração (X2_UNICO)
+  codigoErp String? // ED_CODIGO
+
+  descricao String // ED_DESCRIC
+  /// 'R' receita, 'D' despesa (ED_COND).
+  tipo      String?
+  ativo     Boolean @default(true) // ED_MSBLQL
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, codigoErp])
+  @@map("naturezas")
+}
+
+/// Centro de custo (CTT). Opcional na pré-nota (decisão de 2026-12-10).
+model CentroCusto {
+  id        String  @id @default(uuid())
+  empresaId String
+  chave     String? // chave de integração (X2_UNICO)
+  codigoErp String? // CTT_CUSTO
+
+  descricao String // CTT_DESC01
+  /// '1' sintético, '2' analítico (CTT_CLASSE) — só o analítico recebe lançamento.
+  classe    String?
+  ativo     Boolean @default(true) // CTT_BLOQ
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, codigoErp])
+  @@map("centros_custo")
 }
 
 /**

@@ -3,10 +3,12 @@ import type { ZodType } from 'zod';
 import {
   integracaoArmazemLoteItemSchema,
   integracaoCategoriaLoteItemSchema,
+  integracaoCentroCustoLoteItemSchema,
   integracaoClienteLoteItemSchema,
   integracaoCondicaoPagamentoLoteItemSchema,
   integracaoEstoqueLoteItemSchema,
   integracaoFornecedorLoteItemSchema,
+  integracaoNaturezaLoteItemSchema,
   integracaoNotaEntradaLoteItemSchema,
   integracaoNotaSaidaLoteItemSchema,
   integracaoObjetivoLoteItemSchema,
@@ -15,6 +17,7 @@ import {
   integracaoProdutoLoteItemSchema,
   integracaoRegraDescontoLoteItemSchema,
   integracaoTabelaPrecoLoteItemSchema,
+  integracaoTesLoteItemSchema,
   integracaoTituloReceberLoteItemSchema,
   integracaoVendedorLoteItemSchema,
   type IntegracaoCargaEntidade,
@@ -26,6 +29,11 @@ import { IntegracaoClientesService } from '../clientes/integracao-clientes.servi
 import { IntegracaoCondicoesPagamentoService } from '../condicoes-pagamento/integracao-condicoes-pagamento.service';
 import { IntegracaoEstoqueService } from '../estoque/integracao-estoque.service';
 import { IntegracaoFornecedoresService } from '../fornecedores/integracao-fornecedores.service';
+import {
+  IntegracaoCentrosCustoService,
+  IntegracaoNaturezasService,
+  IntegracaoTesService,
+} from '../cadastros-fiscais/integracao-cadastros-fiscais.service';
 import { IntegracaoNotasEntradaService } from '../notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoNotasSaidaService } from '../notas-saida/integracao-notas-saida.service';
 import { IntegracaoObjetivosService } from '../objetivos/integracao-objetivos.service';
@@ -72,6 +80,9 @@ export class EntidadesCarga {
     notasEntrada: IntegracaoNotasEntradaService,
     orcamentos: IntegracaoOrcamentosService,
     pedidos: IntegracaoPedidosService,
+    tes: IntegracaoTesService,
+    naturezas: IntegracaoNaturezasService,
+    centrosCusto: IntegracaoCentrosCustoService,
   ) {
     // O cast em `registros` é seguro porque cada item passou pelo `schema` da
     // mesma linha antes de chegar aqui (ver CargasProcessador).
@@ -100,6 +111,18 @@ export class EntidadesCarga {
       fornecedores: {
         schema: integracaoFornecedorLoteItemSchema,
         aplicar: (e, k, r) => fornecedores.upsertLote(e, k, r as any),
+      },
+      tes: {
+        schema: integracaoTesLoteItemSchema,
+        aplicar: (e, k, r) => tes.upsertLote(e, k, r as any),
+      },
+      naturezas: {
+        schema: integracaoNaturezaLoteItemSchema,
+        aplicar: (e, k, r) => naturezas.upsertLote(e, k, r as any),
+      },
+      'centros-custo': {
+        schema: integracaoCentroCustoLoteItemSchema,
+        aplicar: (e, k, r) => centrosCusto.upsertLote(e, k, r as any),
       },
       produtos: {
         schema: integracaoProdutoLoteItemSchema,

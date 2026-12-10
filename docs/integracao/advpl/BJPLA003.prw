@@ -1320,6 +1320,374 @@ User Function BJMAPCND(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
+/*/{Protheus.doc} BJMAPTES
+Tipos de entrada e saida - SF4 (Central de Notas, 10/12/2026).
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Codigo unico a reprocessar
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPTES(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local cCod    := ""
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lFinal  := .F.
+	Local lBloq   := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	// Campos que variam de dicionario entram so quando existem - mesmo
+	// criterio do BJMAPCND.
+	DbSelectArea("SF4")
+	lFinal := SF4->(FieldPos("F4_FINALID")) > 0
+	lBloq  := SF4->(FieldPos("F4_MSBLQL"))  > 0
+
+	cQuery := "SELECT F4_FILIAL, F4_CODIGO, F4_TIPO, F4_TEXTO, F4_CF, F4_ICM, F4_IPI, "
+	cQuery += "       F4_CREDICM, F4_CREDIPI, F4_DUPLIC, F4_ESTOQUE, F4_PODER3, "
+
+	If lFinal
+		cQuery += "F4_FINALID, "
+	Else
+		cQuery += "' ' AS F4_FINALID, "
+	EndIf
+
+	If lBloq
+		cQuery += "F4_MSBLQL, "
+	Else
+		cQuery += "' ' AS F4_MSBLQL, "
+	EndIf
+
+	cQuery += "SF4.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("SF4") + " SF4 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SF4.F4_FILIAL = ? "
+
+	// Carga inicial (sem marca e sem chave): o excluido nunca chegou a
+	// plataforma, entao nao vira DELETE.
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SF4.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	If !Empty(cChave)
+		cQuery += "   AND SF4.F4_CODIGO = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SF4.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SF4.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SF4.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SF4"))
+
+	If !Empty(cChave)
+		// cChave e a chave de integracao, prefixada pela filial.
+		cCod := AllTrim(cChave)
+
+		If At("-", cCod) > 0
+			cCod := SubStr(cCod, At("-", cCod) + 1)
+		EndIf
+
+		oStmt:SetString(3, PadR(cCod, TamSX3("F4_CODIGO")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		// Mapeamento SF4 -> /integracao/tes
+		oJson := JsonObject():New()
+		oJson["chave"]           := (cAlias)->F4_FILIAL + "-" + (cAlias)->F4_CODIGO       // F4_FILIAL-F4_CODIGO
+		oJson["codigoErp"]       := AllTrim((cAlias)->F4_CODIGO)                          // F4_CODIGO
+		oJson["tipo"]            := AllTrim((cAlias)->F4_TIPO)                            // F4_TIPO: E/S
+		oJson["descricao"]       := AllTrim((cAlias)->F4_TEXTO)                           // F4_TEXTO
+		oJson["calculaIcms"]     := AllTrim((cAlias)->F4_ICM) == "S"                      // F4_ICM
+		oJson["calculaIpi"]      := AllTrim((cAlias)->F4_IPI) == "S"                      // F4_IPI
+		oJson["creditaIcms"]     := AllTrim((cAlias)->F4_CREDICM) == "S"                  // F4_CREDICM
+		oJson["creditaIpi"]      := AllTrim((cAlias)->F4_CREDIPI) == "S"                  // F4_CREDIPI
+		oJson["geraDuplicata"]   := AllTrim((cAlias)->F4_DUPLIC) == "S"                   // F4_DUPLIC
+		oJson["atualizaEstoque"] := AllTrim((cAlias)->F4_ESTOQUE) == "S"                  // F4_ESTOQUE
+		oJson["ativo"]           := !(AllTrim(cValToChar((cAlias)->F4_MSBLQL)) == "1")    // F4_MSBLQL
+
+		If Empty((cAlias)->F4_CF)
+			oJson["cfop"] := Nil
+		Else
+			oJson["cfop"] := AllTrim((cAlias)->F4_CF)                                     // F4_CF
+		EndIf
+
+		If Empty((cAlias)->F4_FINALID)
+			oJson["finalidade"] := Nil
+		Else
+			oJson["finalidade"] := AllTrim((cAlias)->F4_FINALID)                          // F4_FINALID
+		EndIf
+
+		// F4_PODER3: R remessa, D devolucao, N nao controla. Vazio vai nulo -
+		// a API recusaria um valor fora dos tres.
+		If AllTrim((cAlias)->F4_PODER3) $ "R|D|N" .And. !Empty((cAlias)->F4_PODER3)
+			oJson["poderTerceiros"] := AllTrim((cAlias)->F4_PODER3)
+		Else
+			oJson["poderTerceiros"] := Nil
+		EndIf
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*"
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {oJson["chave"], oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJMAPNAT
+Naturezas financeiras - SED (Central de Notas, 10/12/2026).
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Codigo unico a reprocessar
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPNAT(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local cCod    := ""
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lCond   := .F.
+	Local lBloq   := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	DbSelectArea("SED")
+	lCond := SED->(FieldPos("ED_COND"))   > 0
+	lBloq := SED->(FieldPos("ED_MSBLQL")) > 0
+
+	cQuery := "SELECT ED_FILIAL, ED_CODIGO, ED_DESCRIC, "
+
+	If lCond
+		cQuery += "ED_COND, "
+	Else
+		cQuery += "' ' AS ED_COND, "
+	EndIf
+
+	If lBloq
+		cQuery += "ED_MSBLQL, "
+	Else
+		cQuery += "' ' AS ED_MSBLQL, "
+	EndIf
+
+	cQuery += "SED.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("SED") + " SED "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SED.ED_FILIAL = ? "
+
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SED.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	If !Empty(cChave)
+		cQuery += "   AND SED.ED_CODIGO = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SED.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SED.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SED.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SED"))
+
+	If !Empty(cChave)
+		cCod := AllTrim(cChave)
+
+		If At("-", cCod) > 0
+			cCod := SubStr(cCod, At("-", cCod) + 1)
+		EndIf
+
+		oStmt:SetString(3, PadR(cCod, TamSX3("ED_CODIGO")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		// Mapeamento SED -> /integracao/naturezas
+		oJson := JsonObject():New()
+		oJson["chave"]     := (cAlias)->ED_FILIAL + "-" + (cAlias)->ED_CODIGO        // ED_FILIAL-ED_CODIGO
+		oJson["codigoErp"] := AllTrim((cAlias)->ED_CODIGO)                           // ED_CODIGO
+		oJson["descricao"] := AllTrim((cAlias)->ED_DESCRIC)                          // ED_DESCRIC
+		oJson["ativo"]     := !(AllTrim(cValToChar((cAlias)->ED_MSBLQL)) == "1")     // ED_MSBLQL
+
+		// ED_COND: R receita, D despesa. Outro valor vai nulo.
+		If AllTrim((cAlias)->ED_COND) $ "R|D" .And. !Empty((cAlias)->ED_COND)
+			oJson["tipo"] := AllTrim((cAlias)->ED_COND)
+		Else
+			oJson["tipo"] := Nil
+		EndIf
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*"
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {oJson["chave"], oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJMAPCCU
+Centros de custo - CTT (Central de Notas, 10/12/2026).
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Codigo unico a reprocessar
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPCCU(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local cCod    := ""
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lClasse := .F.
+	Local lBloq   := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	DbSelectArea("CTT")
+	lClasse := CTT->(FieldPos("CTT_CLASSE")) > 0
+	lBloq   := CTT->(FieldPos("CTT_BLOQ"))   > 0
+
+	cQuery := "SELECT CTT_FILIAL, CTT_CUSTO, CTT_DESC01, "
+
+	If lClasse
+		cQuery += "CTT_CLASSE, "
+	Else
+		cQuery += "' ' AS CTT_CLASSE, "
+	EndIf
+
+	If lBloq
+		cQuery += "CTT_BLOQ, "
+	Else
+		cQuery += "' ' AS CTT_BLOQ, "
+	EndIf
+
+	cQuery += "CTT.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("CTT") + " CTT "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND CTT.CTT_FILIAL = ? "
+
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND CTT.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	If !Empty(cChave)
+		cQuery += "   AND CTT.CTT_CUSTO = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND CTT.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND CTT.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY CTT.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("CTT"))
+
+	If !Empty(cChave)
+		cCod := AllTrim(cChave)
+
+		If At("-", cCod) > 0
+			cCod := SubStr(cCod, At("-", cCod) + 1)
+		EndIf
+
+		oStmt:SetString(3, PadR(cCod, TamSX3("CTT_CUSTO")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		// Mapeamento CTT -> /integracao/centros-custo
+		oJson := JsonObject():New()
+		oJson["chave"]     := (cAlias)->CTT_FILIAL + "-" + (cAlias)->CTT_CUSTO       // CTT_FILIAL-CTT_CUSTO
+		oJson["codigoErp"] := AllTrim((cAlias)->CTT_CUSTO)                           // CTT_CUSTO
+		oJson["descricao"] := AllTrim((cAlias)->CTT_DESC01)                          // CTT_DESC01
+		oJson["ativo"]     := !(AllTrim(cValToChar((cAlias)->CTT_BLOQ)) == "1")      // CTT_BLOQ
+
+		// CTT_CLASSE: 1 sintetico, 2 analitico. Outro valor vai nulo.
+		If AllTrim((cAlias)->CTT_CLASSE) $ "1|2" .And. !Empty((cAlias)->CTT_CLASSE)
+			oJson["classe"] := AllTrim((cAlias)->CTT_CLASSE)
+		Else
+			oJson["classe"] := Nil
+		EndIf
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*"
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {oJson["chave"], oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
 /*/{Protheus.doc} BJMAPARM
 Armazens - NNR.
 @type    User Function
@@ -1451,6 +1819,7 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 	Local lXCod  := SB1->(FieldPos("B1_XCOD"))    > 0
 	Local lXXDes := SB1->(FieldPos("B1_XXDESC"))  > 0
 	Local lXAll  := SB1->(FieldPos("B1_XALLIA"))  > 0
+	Local lSegUm := SB1->(FieldPos("B1_SEGUM"))   > 0 .And. SB1->(FieldPos("B1_CONV")) > 0 .And. SB1->(FieldPos("B1_TIPCONV")) > 0
 
 	Default cMarca    := ""
 	Default cChave    := ""
@@ -1494,6 +1863,12 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 	EndIf
 	If lXAll
 		cQuery += ", B1_XALLIA "
+	EndIf
+	// 2a unidade e conversao (Central de Notas, 10/12/2026): a quantidade do
+	// XML e convertida quando a amarracao (A5_UMNFE = 2) diz que o fornecedor
+	// fatura na 2a unidade.
+	If lSegUm
+		cQuery += ", B1_SEGUM, B1_CONV, B1_TIPCONV "
 	EndIf
 
 	cQuery += "  FROM " + RetSQLName("SB1") + " SB1 "
@@ -1563,6 +1938,23 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 			oJson["ncm"] := Nil
 		Else
 			oJson["ncm"] := AllTrim((cAlias)->B1_POSIPI)
+		EndIf
+
+		// B1_SEGUM, B1_CONV, B1_TIPCONV -> segundaUnidade, fatorConversao,
+		// tipoConversao. Sem 2a unidade, os tres vao nulos: fator sozinho nao
+		// converte nada. B1_TIPCONV fora de M/D tambem vai nulo (a API recusa).
+		If lSegUm .And. !Empty((cAlias)->B1_SEGUM)
+			oJson["segundaUnidade"] := AllTrim((cAlias)->B1_SEGUM)
+			oJson["fatorConversao"] := (cAlias)->B1_CONV
+			If AllTrim((cAlias)->B1_TIPCONV) $ "M|D" .And. !Empty((cAlias)->B1_TIPCONV)
+				oJson["tipoConversao"] := AllTrim((cAlias)->B1_TIPCONV)
+			Else
+				oJson["tipoConversao"] := Nil
+			EndIf
+		Else
+			oJson["segundaUnidade"] := Nil
+			oJson["fatorConversao"] := Nil
+			oJson["tipoConversao"]  := Nil
 		EndIf
 
 		// Tipo e a categoria raiz; grupo e a subcategoria. Produto sem tipo sobe

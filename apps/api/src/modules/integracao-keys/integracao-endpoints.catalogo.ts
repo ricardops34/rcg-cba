@@ -71,6 +71,27 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
     rota: '/api/v1/integracao/fornecedores',
   },
   {
+    endpointKey: 'tes',
+    nome: 'TES',
+    descricao: 'Tipos de entrada e saída (SF4) para a Central de Notas.',
+    metodos: ['GET', 'POST', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/tes',
+  },
+  {
+    endpointKey: 'naturezas',
+    nome: 'Naturezas',
+    descricao: 'Naturezas financeiras (SED) para a Central de Notas.',
+    metodos: ['GET', 'POST', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/naturezas',
+  },
+  {
+    endpointKey: 'centros-custo',
+    nome: 'Centros de Custo',
+    descricao: 'Centros de custo (CTT) para a Central de Notas.',
+    metodos: ['GET', 'POST', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/centros-custo',
+  },
+  {
     endpointKey: 'categorias',
     nome: 'Categorias',
     descricao: 'Hierarquia de categorias e subcategorias de produtos.',

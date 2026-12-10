@@ -728,6 +728,33 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'notas-entrada',
     moduloId: MODULO.cadastros,
   },
+  // Cadastros fiscais da Central de Notas (docs/planos/2026-12-10-central-de-notas.md):
+  // espelhos read-only do ERP, para Administrador, Diretor e Administrativo.
+  // Base existente: migration 20261210120000_central_notas_cadastros_fiscais.
+  {
+    id: 'seed-menu-tes',
+    nome: 'TES',
+    rota: '/cadastros/tes',
+    icone: 'file-cog',
+    codigo: 'tes',
+    moduloId: MODULO.cadastros,
+  },
+  {
+    id: 'seed-menu-naturezas',
+    nome: 'Naturezas',
+    rota: '/cadastros/naturezas',
+    icone: 'wallet',
+    codigo: 'naturezas',
+    moduloId: MODULO.cadastros,
+  },
+  {
+    id: 'seed-menu-centros-custo',
+    nome: 'Centros de Custo',
+    rota: '/cadastros/centros-custo',
+    icone: 'landmark',
+    codigo: 'centros-custo',
+    moduloId: MODULO.cadastros,
+  },
   // Consultas gerenciais: uma rotina por tela, para que a permissão de
   // exportar possa ser dada em uma e não na outra.
   {
@@ -1090,6 +1117,10 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   // motivo do titulos-receber/notas-saida em VENDEDOR_PERMISSOES).
   fornecedores: ['visualizar'],
   'notas-entrada': ['visualizar'],
+  // Central de Notas (2026-12-10): o Administrativo é um dos três perfis dela.
+  tes: ['visualizar'],
+  naturezas: ['visualizar'],
+  'centros-custo': ['visualizar'],
   'notas-saida': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'dashboard-comercial': ['visualizar'],
@@ -1228,7 +1259,10 @@ export async function corrigirPermissoesDoDiretor(prisma: PrismaClient) {
   if (alvo.length === 0) return 0;
 
   const { count } = await prisma.perfilPermissao.deleteMany({
-    where: { perfilId: { in: diretores.map((d) => d.id) }, rotinaId: { in: alvo } },
+    where: {
+      perfilId: { in: diretores.map((d) => d.id) },
+      rotinaId: { in: alvo },
+    },
   });
   return count;
 }

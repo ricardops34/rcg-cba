@@ -86,6 +86,10 @@ export const produtoSchema = produtoCreateSchema.extend({
   codigoNoFabricante: z.string().nullable().optional(),
   descricaoNoFabricante: z.string().nullable().optional(),
   produtoAllia: z.boolean().nullable().optional(),
+  // 2ª unidade e conversão (B1_SEGUM, B1_CONV, B1_TIPCONV) — só leitura, do ERP.
+  segundaUnidade: z.string().nullable().optional(),
+  fatorConversao: z.number().nullable().optional(),
+  tipoConversao: z.string().nullable().optional(),
   dadosTecnicos: z.string().nullable().optional(),
   fabricante: z
     .object({

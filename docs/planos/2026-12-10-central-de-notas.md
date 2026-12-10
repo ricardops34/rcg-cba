@@ -280,6 +280,25 @@ a confirmar ao implementar.
 O perfil nasce por migration, com as permissões nela, e entra no seed de
 perfis — permissão que só vive em migration some no próximo seed.
 
+## Andamento
+
+- **Fase 1a — commitada em 2026-12-10, falta aplicar e testar.** 2ª unidade
+  no produto (`segundaUnidade`, `fatorConversao`, `tipoConversao` ←
+  `B1_SEGUM`, `B1_CONV`, `B1_TIPCONV`); espelhos de **TES** (SF4),
+  **naturezas** (SED) e **centros de custo** (CTT): tabelas com RLS,
+  `/integracao/tes|naturezas|centros-custo` (GET, POST, PUT em lote, DELETE —
+  sem PATCH), carga por arquivo, telas de consulta em Cadastros, permissão
+  `visualizar` para Administrador, Diretor e Administrativo. Mapeadores
+  `U_BJMAPTES`, `U_BJMAPNAT`, `U_BJMAPCCU` no BJPLA003 e no catálogo
+  (BJPLA002, grupo Cadastros no BJPLA005). Migration
+  `20261210120000_central_notas_cadastros_fiscais` não aplicada em dev (os
+  containers estavam parados).
+- **O perfil Administrativo já existia** (migration
+  `20260909120000_perfis_admin_plataforma`): não foi criado de novo; recebe as
+  rotinas novas.
+- **Fase 1b — amarrações SA5/SA7:** a fazer.
+- **Fase 1c — pedido de compra (SC7):** a fazer.
+
 ## Fases (proposta)
 
 1. **Cadastros:** TES, SA5/SA7, natureza e os acessórios confirmados — espelho

@@ -287,6 +287,24 @@ export const integracaoProdutoCreateSchema = z.object({
   codigoBarras: z.string().trim().max(30).nullable().optional(),
   codigoFornecedor: z.string().trim().max(60).nullable().optional(),
   ncm: z.string().trim().max(20).nullable().optional(),
+  segundaUnidade: z
+    .string()
+    .trim()
+    .max(4)
+    .nullable()
+    .optional()
+    .describe("2ª unidade de medida (B1_SEGUM)"),
+  fatorConversao: z.coerce
+    .number()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe("Fator de conversão entre as unidades (B1_CONV)"),
+  tipoConversao: z
+    .enum(["M", "D"])
+    .nullable()
+    .optional()
+    .describe("B1_TIPCONV: M = 2ª unidade é a 1ª multiplicada pelo fator; D = dividida"),
   qtdEmbalagem: z.coerce.number().min(0).nullable().optional(),
   peso: z.coerce.number().min(0).nullable().optional(),
   ultimoPreco: z.coerce.number().min(0).nullable().optional(),
@@ -367,6 +385,9 @@ export const INTEGRACAO_PRODUTO_CREATE_EXAMPLE: IntegracaoProdutoCreate = {
   codigoBarras: "7898920071234",
   codigoFornecedor: "AUD-5000-N",
   ncm: "34022000",
+  segundaUnidade: "CX",
+  fatorConversao: 4,
+  tipoConversao: "D",
   qtdEmbalagem: 4,
   peso: 5.2,
   ultimoPreco: 28.9,
@@ -2716,3 +2737,115 @@ export type IntegracaoRegraDescontoLoteItem = z.infer<
 export const integracaoRegraDescontoLoteSchema = integracaoLoteSchema(
   integracaoRegraDescontoLoteItemSchema,
 );
+
+// ------------------------------------------------------------------
+// Cadastros fiscais da Central de Notas — TES (SF4), natureza (SED) e centro
+// de custo (CTT). Espelhos do ERP, identificados pela chave (X2_UNICO).
+// Ver docs/planos/2026-12-10-central-de-notas.md.
+// ------------------------------------------------------------------
+
+export const integracaoTesCreateSchema = z.object({
+  chave: z.string().trim().min(1).max(30).describe("Chave natural do registro (F4_FILIAL-F4_CODIGO)"),
+  codigoErp: codigoErpSchema,
+  tipo: z.enum(["E", "S"]).describe("F4_TIPO: E entrada, S saída"),
+  descricao: z.string().trim().min(1).max(120).describe("F4_TEXTO"),
+  cfop: z.string().trim().max(10).nullable().optional().describe("F4_CF"),
+  finalidade: z.string().trim().max(250).nullable().optional().describe("F4_FINALID"),
+  calculaIcms: z.boolean().nullable().optional().describe("F4_ICM = S"),
+  calculaIpi: z.boolean().nullable().optional().describe("F4_IPI = S"),
+  creditaIcms: z.boolean().nullable().optional().describe("F4_CREDICM = S"),
+  creditaIpi: z.boolean().nullable().optional().describe("F4_CREDIPI = S"),
+  geraDuplicata: z.boolean().nullable().optional().describe("F4_DUPLIC = S"),
+  atualizaEstoque: z.boolean().nullable().optional().describe("F4_ESTOQUE = S"),
+  poderTerceiros: z
+    .enum(["R", "D", "N"])
+    .nullable()
+    .optional()
+    .describe("F4_PODER3: R remessa, D devolução, N não controla"),
+  ativo: z.boolean().default(true).describe("F4_MSBLQL <> 1"),
+});
+export type IntegracaoTesCreate = z.infer<typeof integracaoTesCreateSchema>;
+export const integracaoTesSchema = integracaoTesCreateSchema.extend({
+  id: z.string().uuid(),
+  ...auditFieldsSchema.shape,
+});
+export type IntegracaoTes = z.infer<typeof integracaoTesSchema>;
+
+export const integracaoNaturezaCreateSchema = z.object({
+  chave: z.string().trim().min(1).max(30).describe("Chave natural do registro (ED_FILIAL-ED_CODIGO)"),
+  codigoErp: codigoErpSchema,
+  descricao: z.string().trim().min(1).max(120).describe("ED_DESCRIC"),
+  tipo: z.enum(["R", "D"]).nullable().optional().describe("ED_COND: R receita, D despesa"),
+  ativo: z.boolean().default(true).describe("ED_MSBLQL <> 1"),
+});
+export type IntegracaoNaturezaCreate = z.infer<typeof integracaoNaturezaCreateSchema>;
+export const integracaoNaturezaSchema = integracaoNaturezaCreateSchema.extend({
+  id: z.string().uuid(),
+  ...auditFieldsSchema.shape,
+});
+export type IntegracaoNatureza = z.infer<typeof integracaoNaturezaSchema>;
+
+export const integracaoCentroCustoCreateSchema = z.object({
+  chave: z.string().trim().min(1).max(30).describe("Chave natural do registro (CTT_FILIAL-CTT_CUSTO)"),
+  codigoErp: codigoErpSchema,
+  descricao: z.string().trim().min(1).max(120).describe("CTT_DESC01"),
+  classe: z.enum(["1", "2"]).nullable().optional().describe("CTT_CLASSE: 1 sintético, 2 analítico"),
+  ativo: z.boolean().default(true).describe("CTT_BLOQ <> 1"),
+});
+export type IntegracaoCentroCustoCreate = z.infer<typeof integracaoCentroCustoCreateSchema>;
+export const integracaoCentroCustoSchema = integracaoCentroCustoCreateSchema.extend({
+  id: z.string().uuid(),
+  ...auditFieldsSchema.shape,
+});
+export type IntegracaoCentroCusto = z.infer<typeof integracaoCentroCustoSchema>;
+
+/** Consulta das três rotas: paginada, com filtro de ativo. */
+export const integracaoCadastroFiscalQuerySchema = paginationQuerySchema.extend({
+  ativo: booleanQueryParam,
+});
+export type IntegracaoCadastroFiscalQuery = z.infer<
+  typeof integracaoCadastroFiscalQuerySchema
+>;
+
+export const integracaoTesLoteItemSchema = integracaoLoteItemSchema(integracaoTesCreateSchema);
+export type IntegracaoTesLoteItem = z.infer<typeof integracaoTesLoteItemSchema>;
+export const integracaoTesLoteSchema = integracaoLoteSchema(integracaoTesLoteItemSchema);
+
+export const integracaoNaturezaLoteItemSchema = integracaoLoteItemSchema(integracaoNaturezaCreateSchema);
+export type IntegracaoNaturezaLoteItem = z.infer<typeof integracaoNaturezaLoteItemSchema>;
+export const integracaoNaturezaLoteSchema = integracaoLoteSchema(integracaoNaturezaLoteItemSchema);
+
+export const integracaoCentroCustoLoteItemSchema = integracaoLoteItemSchema(integracaoCentroCustoCreateSchema);
+export type IntegracaoCentroCustoLoteItem = z.infer<typeof integracaoCentroCustoLoteItemSchema>;
+export const integracaoCentroCustoLoteSchema = integracaoLoteSchema(integracaoCentroCustoLoteItemSchema);
+
+export const INTEGRACAO_TES_CREATE_EXAMPLE: IntegracaoTesCreate = {
+  chave: "01-101",
+  codigoErp: "101",
+  tipo: "E",
+  descricao: "COMPRA PARA REVENDA",
+  cfop: "1102",
+  finalidade: "Compra de mercadoria para revenda com crédito de ICMS",
+  calculaIcms: true,
+  calculaIpi: false,
+  creditaIcms: true,
+  creditaIpi: false,
+  geraDuplicata: true,
+  atualizaEstoque: true,
+  poderTerceiros: "N",
+  ativo: true,
+};
+export const INTEGRACAO_NATUREZA_CREATE_EXAMPLE: IntegracaoNaturezaCreate = {
+  chave: "-2010001",
+  codigoErp: "2010001",
+  descricao: "COMPRA DE MERCADORIAS",
+  tipo: "D",
+  ativo: true,
+};
+export const INTEGRACAO_CENTRO_CUSTO_CREATE_EXAMPLE: IntegracaoCentroCustoCreate = {
+  chave: "-110",
+  codigoErp: "110",
+  descricao: "ADMINISTRATIVO",
+  classe: "2",
+  ativo: true,
+};

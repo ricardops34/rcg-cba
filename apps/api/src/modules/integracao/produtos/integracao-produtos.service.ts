@@ -72,6 +72,9 @@ export class IntegracaoProdutosService {
       codigoBarras: row.codigoBarras,
       codigoFornecedor: row.codigoFornecedor,
       ncm: row.ncm,
+      segundaUnidade: row.segundaUnidade ?? null,
+      fatorConversao: row.fatorConversao ?? null,
+      tipoConversao: (row.tipoConversao as 'M' | 'D' | null) ?? null,
       qtdEmbalagem: row.qtdEmbalagem,
       peso: row.peso,
       ultimoPreco: row.ultimoPreco,
@@ -194,6 +197,9 @@ export class IntegracaoProdutosService {
         codigoNoFabricante: input.codigoNoFabricante ?? null,
         descricaoNoFabricante: input.descricaoNoFabricante ?? null,
         produtoAllia: input.produtoAllia ?? null,
+        segundaUnidade: input.segundaUnidade ?? null,
+        fatorConversao: input.fatorConversao ?? null,
+        tipoConversao: input.tipoConversao ?? null,
         dadosTecnicos: input.dadosTecnicos ?? null,
         marca: input.marca ?? null,
         codigoBarras: input.codigoBarras ?? null,
@@ -321,6 +327,15 @@ export class IntegracaoProdutosService {
             : {}),
           ...(input.produtoAllia !== undefined
             ? { produtoAllia: input.produtoAllia }
+            : {}),
+          ...(input.segundaUnidade !== undefined
+            ? { segundaUnidade: input.segundaUnidade }
+            : {}),
+          ...(input.fatorConversao !== undefined
+            ? { fatorConversao: input.fatorConversao }
+            : {}),
+          ...(input.tipoConversao !== undefined
+            ? { tipoConversao: input.tipoConversao }
             : {}),
           ...(input.dadosTecnicos !== undefined
             ? { dadosTecnicos: input.dadosTecnicos }
