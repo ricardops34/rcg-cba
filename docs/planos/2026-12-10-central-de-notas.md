@@ -198,8 +198,8 @@ Mesmo molde do orçamento: `GET /integracao/.../pendentes` lista o que foi
 lançado, com cabeçalho, itens já com nosso código, a operação (pré-nota ou
 nota) e o XML; rotina BJ nova executa e responde com `PATCH
 .../pendentes/{id}` (chave da SF1) ou `.../erro`. Passa pela SZY/SZZ como as
-outras entradas. A amarração ligada na tela vai pelo mesmo caminho (`MATA060`
-para SA5; SA7 pelo equivalente).
+outras entradas. A amarração ligada na tela vai pelo mesmo caminho (`MATA061`
+para SA5; SA7 por `RecLock`).
 
 ### Unidade (decisão do usuário, 2026-12-10: como está na SA5)
 
@@ -310,12 +310,18 @@ perfis — permissão que só vive em migration some no próximo seed.
   um parceiro tem uma amarração por produto; a varredura que chega com
   amarração pendente só grava a chave (não desfaz o usuário) e adota a criada
   na tela com o mesmo parceiro + produto. ERP: `U_BJMAPSA5`/`U_BJMAPSA7`
-  (BJPLA003, catálogo BJPLA002, grupo Cadastros BJPLA005) — sem
-  `A5_CODPRF`/`A7_CODCLI` sai DELETE; volta no `U_BJRETORNO` (BJPLA004,
-  `BJLeAmarr`/`BJAplAmar`): SA5 por `MATA060` como no COMMI010, SA7 por
-  `RecLock`. Migration `20261210130000_central_notas_amarracoes`.
-  **A confirmar no ERP:** o X2_UNICO da SA5 (pode incluir `A5_FABR`/
-  `A5_FALOJA`) e se a SA7 tem rotina automática que o usuário prefira ao
+  (BJPLA003, catálogo BJPLA002, grupo Cadastros BJPLA005); volta no
+  `U_BJRETORNO` (BJPLA004, `BJLeAmarr`/`BJAplAmar`): SA5 pelo `MATA061` (MVC,
+  como o `U_SDTSA5` do COMXI010), SA7 por `RecLock`. Migration
+  `20261210130000_central_notas_amarracoes`.
+  **Chave da SA5 confirmada em 2026-12-10:** X2_UNICO =
+  `A5_FILIAL+A5_FORNECE+A5_LOJA+A5_PRODUTO+A5_FABR+A5_FALOJA+A5_REFGRD+A5_CODPRF`
+  — o código do fornecedor está na chave. Ajustado: vários códigos por
+  produto no mesmo fornecedor (a regra "uma por produto" ficou só na SA7);
+  código fixo na tela depois de ir ao ERP; linha excluída na SA5 vem como POST
+  `ativo=false` (a chave passa dos 60 da `ZZ_CHVORI`); a tela lista só as
+  ativas. SA5, SA7 e SC7 têm `S_T_A_M_P_`.
+  **Ainda aberto:** se a SA7 tem rotina automática que o usuário prefira ao
   `RecLock`.
 - **Fase 1c — pedido de compra (SC7) — commitada em 2026-12-10, falta aplicar
   e testar.** `pedidos_compra` + `pedidos_compra_itens` com RLS;
@@ -327,7 +333,8 @@ perfis — permissão que só vive em migration some no próximo seed.
   Administrativo. ERP: `U_BJMAPSC7` (agrupa por `C7_NUM`; qualquer linha
   alterada traz o pedido inteiro) no BJPLA003, catálogo e grupo Notas de
   Entrada. Migration `20261210140000_central_notas_pedidos_compra`.
-  **A confirmar:** se a SC7 desta base usa `C7_SEQUEN` na chave única.
+  **Chave confirmada em 2026-12-10:** X2_UNICO =
+  `C7_FILIAL+C7_NUM+C7_ITEM+C7_SEQUEN+C7_ITEMGRD` — é a chave do item.
 - **Fase 1 completa no código.** Falta aplicar as três migrations em dev,
   `sincronizar-catalogo`, compilar os fontes no ERP, carga inicial e
   conferência visual.

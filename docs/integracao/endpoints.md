@@ -232,7 +232,7 @@ cliente): é por elas que o código do produto no XML (`cProd`) vira o nosso.
 
 | Campo | SA5 | SA7 |
 |---|---|---|
-| `chave` | `A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO` | `A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO` |
+| `chave` | `A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO-A5_FABR-A5_FALOJA-A5_REFGRD-A5_CODPRF` (até 120) | `A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO` |
 | parceiro | `fornecedorChave` (SA2) | `clienteChave` (SA1) |
 | `produtoChave` | SB1 | SB1 |
 | código no parceiro | `codigoFornecedor` (`A5_CODPRF`) | `codigoCliente` (`A7_CODCLI`) |
@@ -258,6 +258,18 @@ trazido o mesmo registro como outra linha, ela é absorvida.
 Enquanto está pendente, o `POST` da varredura com o mesmo parceiro e produto
 só grava a chave — não desfaz o que o usuário fez. Excluir pela tela só a que
 nunca chegou ao ERP; a que já está na SA5/SA7 se exclui lá.
+
+**SA5: o código do fornecedor faz parte da chave** (X2_UNICO confirmado em
+2026-12-10). Consequências:
+
+- um produto pode ter **vários códigos** do mesmo fornecedor — cada um é uma
+  amarração; a regra "uma amarração por produto" vale só para a SA7;
+- depois de ir ao ERP o código não se altera na tela (seria outra chave):
+  inclui-se uma amarração nova. Antes de ir, ainda pode;
+- a linha excluída da SA5 chega como `POST` com `ativo: false`, não `DELETE`
+  — a chave longa não cabe na `ZZ_CHVORI` (60) de onde sai a URL do `DELETE`;
+- se alguém trocar o `A5_CODPRF` no próprio registro do ERP, o código antigo
+  continua ativo aqui. É inócuo: aponta para o mesmo produto.
 
 ## Clientes — `/integracao/clientes`
 
@@ -447,7 +459,7 @@ plataforma não a reimprime.
 
 Central de Notas (2026-12-10). A SC7 tem cabeçalho e item na mesma linha; o
 mapeador (`U_BJMAPSC7`) agrupa por `C7_NUM`. Chave `C7_FILIAL-C7_NUM`; item
-`C7_FILIAL-C7_NUM-C7_ITEM`, casado pela chave como nas notas (item com
+`C7_FILIAL-C7_NUM-C7_ITEM-C7_SEQUEN-C7_ITEMGRD` (X2_UNICO confirmado em 2026-12-10), casado pela chave como nas notas (item com
 `delete: true` sai; ausente não muda). Por item: `quantidade` (`C7_QUANT`),
 `quantidadeEntregue` (`C7_QUJE`), `precoUnitario`, `vlrTotal`, `dtEntrega`
 (`C7_DATPRF`), `residuo` (`C7_RESIDUO = 'S'`), `encerrado` (`C7_ENCER = 'E'`),

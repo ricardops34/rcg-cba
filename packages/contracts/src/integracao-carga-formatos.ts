@@ -129,7 +129,7 @@ export const INTEGRACAO_CARGA_FORMATOS: Record<
     exemplo: INTEGRACAO_CLIENTE_CREATE_EXAMPLE,
   },  "produtos-fornecedor": {
     nome: "Produto x fornecedor",
-    chave: "A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO",
+    chave: "A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO-A5_FABR-A5_FALOJA-A5_REFGRD-A5_CODPRF",
     dependeDe: ["fornecedores", "produtos"],
     exemplo: INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE,
   },
@@ -171,7 +171,7 @@ export const INTEGRACAO_CARGA_FORMATOS: Record<
     exemplo: INTEGRACAO_NOTA_ENTRADA_CREATE_EXAMPLE,
   },  "pedidos-compra": {
     nome: "Pedidos de compra",
-    chave: "C7_FILIAL-C7_NUM; item: C7_FILIAL-C7_NUM-C7_ITEM",
+    chave: "C7_FILIAL-C7_NUM; item: C7_FILIAL-C7_NUM-C7_ITEM-C7_SEQUEN-C7_ITEMGRD",
     dependeDe: ["fornecedores", "condicoes-pagamento", "produtos", "armazens", "centros-custo"],
     exemplo: INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE,
   },

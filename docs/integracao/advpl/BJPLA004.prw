@@ -2229,8 +2229,8 @@ Static Function BJLeAmarr(aTotal, cSeqMae, cTipo)
 Return Nil
 
 /*/{Protheus.doc} BJAplAmar
-Grava uma amarracao da plataforma na SA5 (MATA060, como a importacao de XML
-do modelo COMMI010) ou na SA7, e confirma la com a chave do registro. Fluxo:
+Grava uma amarracao da plataforma na SA5 (MATA061 em MVC, como o U_SDTSA5
+do modelo COMXI010) ou na SA7, e confirma la com a chave do registro. Fluxo:
 1. valida o item e poe a mensagem na SZZ (REQ-001);
 2. confere parceiro e produto no ERP;
 3. grava e marca a mensagem como executada na mesma transacao (CON-001);
@@ -2266,8 +2266,15 @@ Static Function BJAplAmar(oItem, cTipo, aTotal, cSeqMae)
 	Local nOpc      := 3
 	Local lOk       := .F.
 	Local lAchou    := .F.
-	Local aSA5      := {}
+	Local nRecSA5   := 0
+	Local nLinha    := 0
+	Local nX        := 0
+	Local aErroMVC  := {}
 	Local oBody     := Nil
+	Local oModel    := Nil
+	Local oGrid     := Nil
+	Local oErrExec  := Nil
+	Local bErro     := Nil
 
 	Private lMsErroAuto    := .F.
 	Private lMsHelpAuto    := .T.
@@ -2361,41 +2368,132 @@ Static Function BJAplAmar(oItem, cTipo, aTotal, cSeqMae)
 
 			If cTipo == "fornecedor"
 
-				dbSelectArea("SA5")
-				SA5->(dbSetOrder(1))   // A5_FILIAL + A5_FORNECE + A5_LOJA + A5_PRODUTO
-				lAchou := SA5->(dbSeek(xFilial("SA5") + cParc + cLoja + cProd))
+				// SA5 pelo MATA061 (MVC), como o U_SDTSA5 do modelo COMXI010: o
+				// cabecalho e o produto e a grade sao os fornecedores. A chave
+				// unica inclui A5_CODPRF (decisao confirmada em 10/12/2026), entao
+				// a linha so e reaproveitada quando fornecedor, loja e codigo batem;
+				// codigo novo para o mesmo produto vira linha nova.
+				nRecSA5 := BJRecSA5(cProd, "", "", "")
 
-				If lAchou
-					nOpc := 4
+				If nRecSA5 > 0
+					SA5->(dbGoTo(nRecSA5))
+					nOpc := 4   // MODEL_OPERATION_UPDATE
 				Else
-					nOpc := 3
+					nOpc := 3   // MODEL_OPERATION_INSERT
 				EndIf
 
-				// Mesmos campos da gravacao do modelo (U_SDTSA5 no COMMI010).
-				aAdd(aSA5, {"A5_FILIAL" , xFilial("SA5")              , Nil})
-				aAdd(aSA5, {"A5_FORNECE", cParc                       , Nil})
-				aAdd(aSA5, {"A5_LOJA"   , cLoja                       , Nil})
-				aAdd(aSA5, {"A5_NOMEFOR", SA2->A2_NOME                , Nil})
-				aAdd(aSA5, {"A5_PRODUTO", cProd                       , Nil})
-				aAdd(aSA5, {"A5_CODPRF" , cCodPar                     , Nil})
+				bErro := ErrorBlock({|e| Break(e)})
 
-				If SA5->(FieldPos("A5_NOMPROD")) > 0 .And. !Empty(cDesc)
-					aAdd(aSA5, {"A5_NOMPROD", cDesc                   , Nil})
+				Begin Sequence
+
+					oModel := FWLoadModel("MATA061")
+
+					If oModel == Nil
+						cErro := "Nao foi possivel carregar o modelo MATA061."
+						Break
+					EndIf
+
+					oModel:SetOperation(nOpc)
+					oModel:Activate()
+
+					If nOpc == 3
+						oModel:SetValue("MdFieldSA5", "A5_PRODUTO", cProd)                       // produtoCodigo -> A5_PRODUTO
+					EndIf
+
+					oGrid := oModel:GetModel("MdGridSA5")
+
+					// Procura a linha deste fornecedor/loja/codigo; sem Exit, para
+					// nao sair do laco no meio (PAT do projeto).
+					nLinha := 0
+					nX     := 1
+					While nLinha == 0 .And. nX <= oGrid:Length()
+						oGrid:GoLine(nX)
+						If !oGrid:IsDeleted() .And. ;
+							oGrid:GetValue("A5_FORNECE") == cParc .And. ;
+							oGrid:GetValue("A5_LOJA") == cLoja .And. ;
+							AllTrim(oGrid:GetValue("A5_CODPRF")) == cCodPar
+							nLinha := nX
+						EndIf
+						nX += 1
+					End
+
+					If nLinha == 0
+						// Grade vazia na inclusao ja traz a linha 1 em branco
+						oGrid:GoLine(1)
+						If nOpc == 4 .Or. !Empty(oGrid:GetValue("A5_FORNECE"))
+							oGrid:AddLine()
+						EndIf
+						oGrid:SetValue("A5_FORNECE", cParc)                                      // parceiroCodigo -> A5_FORNECE
+						oGrid:SetValue("A5_LOJA"   , cLoja)                                      // parceiroLoja   -> A5_LOJA
+						oGrid:SetValue("A5_CODPRF" , cCodPar)                                    // codigoParceiro -> A5_CODPRF
+					EndIf
+
+					If !Empty(cDesc)
+						If oGrid:GetStruct():HasField("A5_NOMPROD")
+							oGrid:SetValue("A5_NOMPROD", cDesc)                                  // descricao -> A5_NOMPROD
+						ElseIf oModel:GetModel("MdFieldSA5"):GetStruct():HasField("A5_NOMPROD")
+							oModel:SetValue("MdFieldSA5", "A5_NOMPROD", cDesc)
+						EndIf
+					EndIf
+
+					If (cUmNfe == "1" .Or. cUmNfe == "2") .And. oGrid:GetStruct():HasField("A5_UMNFE")
+						oGrid:SetValue("A5_UMNFE", cUmNfe)                                       // unidadeNfe -> A5_UMNFE
+					EndIf
+
+					If oModel:VldData() .And. oModel:CommitData()
+						lOk := .T.
+					Else
+						// A recusa fica no modelo; ler antes do DeActivate().
+						// [4] campo, [6] mensagem, [7] solucao.
+						aErroMVC := oModel:GetErrorMessage()
+						If ValType(aErroMVC) == "A" .And. Len(aErroMVC) >= 6 .And. !Empty(aErroMVC[6])
+							If !Empty(aErroMVC[4])
+								cErro += "Campo " + AllTrim(cValToChar(aErroMVC[4])) + ": "
+							EndIf
+							cErro += AllTrim(cValToChar(aErroMVC[6]))
+							If Len(aErroMVC) >= 7 .And. !Empty(aErroMVC[7])
+								cErro += " Solucao: " + AllTrim(cValToChar(aErroMVC[7]))
+							EndIf
+						EndIf
+						If Empty(cErro)
+							cErro := "MATA061 recusou a amarracao sem detalhamento."
+						EndIf
+					EndIf
+
+				Recover Using oErrExec
+
+					lOk := .F.
+
+					// O Break() manual do modelo nao carregado chega sem oErrExec
+					If Empty(cErro)
+						cErro := "Erro nao tratado ao gravar a amarracao pelo MATA061."
+						If ValType(oErrExec) == "O"
+							cErro += " " + AllTrim(oErrExec:Description)
+						EndIf
+					EndIf
+
+				End Sequence
+
+				ErrorBlock(bErro)
+
+				If oModel != Nil
+					oModel:DeActivate()
+					oModel:Destroy()
+					oModel := Nil
 				EndIf
 
-				If SA5->(FieldPos("A5_UMNFE")) > 0 .And. (cUmNfe == "1" .Or. cUmNfe == "2")
-					aAdd(aSA5, {"A5_UMNFE", cUmNfe                    , Nil})
+				// A chave devolvida e a do registro gravado (X2_UNICO completo)
+				If lOk
+					nRecSA5 := BJRecSA5(cProd, cParc, cLoja, cCodPar)
+					If nRecSA5 > 0
+						SA5->(dbGoTo(nRecSA5))
+						cChave := U_BJCHVSA5(SA5->A5_FILIAL, SA5->A5_FORNECE, SA5->A5_LOJA, SA5->A5_PRODUTO, ;
+							SA5->A5_FABR, SA5->A5_FALOJA, SA5->A5_REFGRD, SA5->A5_CODPRF)
+					Else
+						lOk   := .F.
+						cErro := "MATA061 confirmou, mas a amarracao nao foi encontrada na SA5."
+					EndIf
 				EndIf
-
-				MSExecAuto({|x, y| MATA060(x, y)}, aSA5, nOpc)
-
-				If lMsErroAuto
-					cErro := BJLogAuto()
-				Else
-					lOk := .T.
-				EndIf
-
-				cChave := xFilial("SA5") + "-" + cParc + "-" + cLoja + "-" + cProd
 
 			Else
 
@@ -2484,6 +2582,62 @@ Static Function BJAplAmar(oItem, cTipo, aTotal, cSeqMae)
 	EndIf
 
 Return Nil
+
+/*/{Protheus.doc} BJRecSA5
+Localiza a amarracao produto x fornecedor na SA5 da filial corrente. Sem
+fornecedor, devolve a primeira linha do produto (diz se o MATA061 entra em
+inclusao ou alteracao); com fornecedor, a linha exata de fornecedor, loja e
+codigo do fornecedor (A5_CODPRF faz parte da chave unica).
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cProd  , character, A5_PRODUTO (com o tamanho do campo)
+@param   cParc  , character, A5_FORNECE; vazio = qualquer fornecedor
+@param   cLoja  , character, A5_LOJA
+@param   cCodPar, character, A5_CODPRF
+@return  numeric, R_E_C_N_O_ da SA5, ou 0 quando nao ha
+/*/
+Static Function BJRecSA5(cProd, cParc, cLoja, cCodPar)
+
+	Local nRec   := 0
+	Local cQuery := ""
+	Local cAlias := ""
+	Local oStmt  := Nil
+
+	cQuery := "SELECT R_E_C_N_O_ REC "
+	cQuery += "  FROM " + RetSqlName("SA5") + " SA5 "
+	cQuery += " WHERE SA5.D_E_L_E_T_ = ' ' "
+	cQuery += "   AND SA5.A5_FILIAL  = ? "
+	cQuery += "   AND SA5.A5_PRODUTO = ? "
+
+	If !Empty(cParc)
+		cQuery += "   AND SA5.A5_FORNECE = ? "
+		cQuery += "   AND SA5.A5_LOJA    = ? "
+		cQuery += "   AND SA5.A5_CODPRF  = ? "
+	EndIf
+
+	cQuery += " ORDER BY R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, xFilial("SA5"))
+	oStmt:SetString(2, cProd)
+
+	If !Empty(cParc)
+		oStmt:SetString(3, cParc)
+		oStmt:SetString(4, cLoja)
+		oStmt:SetString(5, PadR(cCodPar, TamSX3("A5_CODPRF")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	If (cAlias)->(!Eof())
+		nRec := (cAlias)->REC
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return nRec
 
 // ===========================================================================
 // DRENAGEM

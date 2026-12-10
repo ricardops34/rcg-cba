@@ -241,6 +241,8 @@ export class IntegracaoAmarracoesService {
       });
       // A amarração feita na tela ainda não tem chave: a varredura que traz o
       // mesmo parceiro + produto é ela voltando do ERP — adota, não duplica.
+      // Na SA5 o código do fornecedor faz parte da chave (um produto pode ter
+      // vários códigos no mesmo fornecedor), então ele entra na comparação.
       const alvo =
         existente ??
         (await tx.amarracaoProduto.findFirst({
@@ -251,6 +253,7 @@ export class IntegracaoAmarracoesService {
             deletedAt: null,
             [campoParceiro]: parceiroId,
             produtoId: produto.id,
+            ...(tipo === 'fornecedor' ? { codigoParceiro: input.codigo } : {}),
           },
         }));
 

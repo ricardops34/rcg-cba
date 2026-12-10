@@ -2862,8 +2862,10 @@ export const integracaoProdutoFornecedorCreateSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(60)
-    .describe("Chave natural do registro (A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO)"),
+    .max(120)
+    .describe(
+      "Chave natural (X2_UNICO): A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO-A5_FABR-A5_FALOJA-A5_REFGRD-A5_CODPRF, cada parte sem espaços",
+    ),
   fornecedorChave: z.string().trim().min(1).max(30).describe("Chave do fornecedor (SA2)"),
   produtoChave: z.string().trim().min(1).max(30).describe("Chave do produto (SB1)"),
   codigoFornecedor: z
@@ -2944,7 +2946,7 @@ export const integracaoProdutoClienteLoteSchema = integracaoLoteSchema(
  */
 export const integracaoAmarracaoConfirmadaSchema = z.object({
   alteradoEm: z.string().datetime(),
-  chave: z.string().trim().min(1).max(60),
+  chave: z.string().trim().min(1).max(120),
 });
 export type IntegracaoAmarracaoConfirmada = z.infer<
   typeof integracaoAmarracaoConfirmadaSchema
@@ -2963,7 +2965,7 @@ export const integracaoAmarracaoErroSchema = z.object({
 export type IntegracaoAmarracaoErro = z.infer<typeof integracaoAmarracaoErroSchema>;
 
 export const INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE: IntegracaoProdutoFornecedorCreate = {
-  chave: "-000123-01-000000000000456",
+  chave: "-000123-01-000000000000456----ABC-1020",
   fornecedorChave: "-000123-01",
   produtoChave: "-000000000000456",
   codigoFornecedor: "ABC-1020",
@@ -2993,7 +2995,7 @@ export const integracaoPedidoCompraItemSchema = z.object({
     .trim()
     .min(1)
     .max(60)
-    .describe("Chave do item (C7_FILIAL-C7_NUM-C7_ITEM)"),
+    .describe("Chave do item (C7_FILIAL-C7_NUM-C7_ITEM-C7_SEQUEN-C7_ITEMGRD)"),
   item: z.string().trim().max(10).nullable().optional().describe("C7_ITEM"),
   produtoChave: chaveOpcionalSchema().describe("Chave do produto (SB1)"),
   armazemChave: chaveOpcionalSchema().describe("Chave do armazém (C7_LOCAL)"),
@@ -3065,7 +3067,7 @@ export const INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE: IntegracaoPedidoCompraCrea
   itens: [
     {
       delete: false,
-      chave: "01-000815-0001",
+      chave: "01-000815-0001-0001-",
       item: "0001",
       produtoChave: "-000000000000456",
       armazemChave: "01-01",

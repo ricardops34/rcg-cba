@@ -167,9 +167,11 @@ export class AmarracoesProdutoService {
   }
 
   /**
-   * As duas unicidades da SA5/SA7: um parceiro tem uma amarração por produto
-   * (é a chave no ERP) e um código dele aponta para um produto só (é o que a
-   * Central usa para achar o produto no XML).
+   * Um código do parceiro aponta para um produto só — é o que a Central usa
+   * para achar o produto no XML. Na SA7 (chave sem o código) o cliente tem
+   * ainda uma amarração por produto; na SA5 o código está na chave única
+   * (X2_UNICO, confirmado pelo usuário em 10/12/2026) e o mesmo produto pode
+   * ter vários códigos no fornecedor.
    */
   private async conferirDuplicidade(
     tx: Tx,
@@ -184,14 +186,18 @@ export class AmarracoesProdutoService {
       empresaId,
       tipo,
       deletedAt: null,
+      ativo: true,
       fornecedorId: parceiro.fornecedorId,
       clienteId: parceiro.clienteId,
       ...(ignorarId ? { id: { not: ignorarId } } : {}),
     };
-    const mesmoProduto = await tx.amarracaoProduto.findFirst({
-      where: { ...base, produtoId },
-      select: { codigoParceiro: true },
-    });
+    const mesmoProduto =
+      tipo === 'cliente'
+        ? await tx.amarracaoProduto.findFirst({
+            where: { ...base, produtoId },
+            select: { codigoParceiro: true },
+          })
+        : null;
     if (mesmoProduto) {
       throw new ConflictException(
         `Este produto já está amarrado a este parceiro (código ${mesmoProduto.codigoParceiro}).`,
@@ -282,6 +288,17 @@ export class AmarracoesProdutoService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const atual = await this.buscar(tx, empresaId, id);
       const codigo = dto.codigoParceiro ?? atual.codigoParceiro;
+      // Na SA5 o código está na chave: trocar o de uma amarração que já está
+      // no ERP seria outra amarração. Antes de ir ao ERP, pode.
+      if (
+        atual.tipo === 'fornecedor' &&
+        atual.chave &&
+        codigo !== atual.codigoParceiro
+      ) {
+        throw new BadRequestException(
+          'O código do fornecedor faz parte da chave no ERP. Para usar outro código, inclua uma amarração nova.',
+        );
+      }
       if (atual.tipo !== 'fornecedor' && dto.unidadeNfe) {
         throw new BadRequestException(
           'Unidade da NF-e só vale para amarração com fornecedor',
@@ -298,6 +315,7 @@ export class AmarracoesProdutoService {
             empresaId,
             tipo: atual.tipo,
             deletedAt: null,
+            ativo: true,
             id: { not: id },
             fornecedorId: atual.fornecedorId,
             clienteId: atual.clienteId,

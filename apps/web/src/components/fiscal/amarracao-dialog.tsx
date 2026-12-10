@@ -109,6 +109,9 @@ function AmarracaoForm({
   });
 
   const parceiroFixo = amarracao?.fornecedor ?? amarracao?.cliente;
+  // Na SA5 o código do fornecedor está na chave única: depois de gravada no
+  // ERP, trocar o código seria outra amarração.
+  const codigoFixo = !!amarracao?.chave && amarracao.tipo === "fornecedor";
   const temSegunda = !!produto?.segundaUnidade;
 
   return (
@@ -187,7 +190,13 @@ function AmarracaoForm({
                 maxLength={60}
                 onChange={(e) => setCodigo(e.target.value)}
                 className="font-mono"
+                disabled={codigoFixo}
               />
+              {codigoFixo && (
+                <p className="text-xs text-muted-foreground">
+                  Faz parte da chave no ERP. Para outro código, inclua uma amarração nova.
+                </p>
+              )}
             </div>
             {tipo === "fornecedor" && (
               <div className="space-y-2">

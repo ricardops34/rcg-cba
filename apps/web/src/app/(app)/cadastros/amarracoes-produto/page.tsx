@@ -58,6 +58,7 @@ export default function AmarracoesProdutoPage() {
     tipo,
     search,
     page,
+    ativo: "true",
     pageSize,
     ...(sortBy ? { sortBy, sortOrder } : {}),
     ...(situacao ? { situacaoErp: situacao } : {}),

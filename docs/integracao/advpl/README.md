@@ -778,7 +778,8 @@ mensagem executada na SZZ responde que o pedido já existe, com o número dele e
 `ZZ_CHVDES`. Vale o mesmo para alteração de cliente, com o `PATCH .../aplicada`.
 
 A amarração (SA5/SA7) dispensa a reaplicação pela SZZ: a gravação inclui ou
-altera pela chave única, então gravar de novo o mesmo item é inócuo. Se a
+altera pela chave única (SA5 pelo `MATA061` em MVC, procurando a linha de
+fornecedor + loja + `A5_CODPRF`; SA7 por `RecLock`), então gravar de novo o mesmo item é inócuo. Se a
 confirmação se perder, o item volta no `GET .../pendentes` e é gravado outra vez.
 
 ### Exclusões
