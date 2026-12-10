@@ -29,6 +29,37 @@ registrar a nota a partir do XML.
 Isso muda a decisão 4 de `compras-notas-entrada.md`, que passa a apontar para
 este documento.
 
+## O que o Protheus já tem (lido em 2026-12-10)
+
+O usuário entregou as rotinas de importação de XML em uso, em
+[`docs/integracao/modelo`](../integracao/modelo) (só referência, não fazem parte
+da integração BJ):
+
+| Fonte | O que faz |
+|---|---|
+| `COMMI010.PRW` | Tela do importador (`U_COMMI010`). Importa XML manual ou em lote (`SDSIMP` → `U_ReadXML`), grava cabeçalho na **SDS** e itens na **SDT**, edita, consulta a SEFAZ pelo TSS (`U_COMXCHV`, `MV_CMXML13`) e **gera a pré-nota** (`SDTGRAVA` → `MATA140`). Tem modo automático (`nOpc 6`) |
+| `COMXI010.PRW` | Funções de apoio: `U_BUSCSB1` acha nosso produto pela **SA5** (`A5_CODPRF`, compra) ou **SA7** (`A7_CODCLI`, devolução); `U_SDTSA5` grava a amarração pelo `MATA060`; `U_SDSINCSA2` cadastra o fornecedor; `U_SDSINCSB1` cadastra produto; parâmetros `MV_CMXML*` |
+| `COMXCTE.prw` / `ImpConhFrete.prw` | O mesmo para CT-e (frete), na mesma SDS com `DS_XMOD = 2` |
+
+O que importa para a plataforma:
+
+- **O XML não fica no banco, fica em arquivo no servidor do Protheus:**
+  `<StartPath>\NFE\<CNPJ da empresa>\ENTRADA\LIDO\<ano>\<mês>\<chave>.xml`
+  (ano/mês da emissão; o nome está em `DS_ARQUIVO`; os recusados vão para
+  `ENTRADA\ERRO\`). A SDS tem `DS_CHAVENF`, `DS_STATUS`, `DS_EMISSA`. O
+  mapeador do BJPLA003 pode ler o arquivo pela SDS, como o da saída lê do TSS.
+- **Situação na SDS (`DS_STATUS`):** branco = apto a gerar pré-nota; `P` =
+  pré-nota gerada; `E` = ocorrência (`DS_DOCLOG`); `D` devolução, `B`
+  beneficiamento, `O` bonificação, `C` complemento de preço; `X` cancelada e
+  `Z` não autorizada na SEFAZ.
+- **Item sem amarração** fica com `DT_COD` vazio na SDT, e a pré-nota não sai
+  até alguém ligar o produto (que grava a SA5 pelo `MATA060`).
+- **A devolução usa a SA7** (produto × cliente), não a SA5.
+
+Consequência: o fluxo "XML → amarração → pré-nota" **já existe no ERP**. A
+plataforma não precisa refazê-lo; a decisão aberta é quanto dele passa a ser
+operado pela plataforma (ver Perguntas abertas).
+
 ## Desenho
 
 ### O XML existe antes da nota
@@ -105,9 +136,15 @@ intervalo da consulta tem que respeitar isso.
 
 ## Perguntas abertas
 
-- **Onde o Protheus guarda o XML de entrada hoje?** TOTVS Colaboração
-  (`CKO`), importador de XML (`SDS`/`SDT`) ou outro. Sem isso não dá para
-  escrever o mapeador da fase 2.
+- ~~**Onde o Protheus guarda o XML de entrada hoje?**~~ **Respondida em
+  2026-12-10:** importador próprio (`COMMI010`), SDS/SDT + arquivo no servidor.
+- **Quem opera a conferência:** o COMMI010 continua sendo a tela de
+  conferência e pré-nota, e a plataforma só alimenta (XML da SEFAZ/upload vai
+  para a pasta `ENTRADA` do ERP) e espelha a SDS; ou a conferência passa para a
+  plataforma, e o ERP executa a amarração e a pré-nota pelas funções do
+  COMMI010 em modo automático?
+- **SA7 (produto × cliente):** a devolução usa a SA7. Entra no espelho junto
+  com a SA5?
 - **A pré-nota ainda vale se o ERP já tiver a nota?** Se o pessoal do
   recebimento já digitou a nota no Protheus, o XML que chega depois só se liga
   a ela, sem gerar pré-nota.
