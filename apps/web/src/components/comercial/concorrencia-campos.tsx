@@ -22,7 +22,7 @@ const SEM_CONCORRENTE = "__nenhum__";
 /**
  * "Atendido por concorrente" e qual (2026-12-09), no cadastro do cliente e na
  * Posição de Cliente. "Novo" cadastra o concorrente na hora, só com o nome
- * (POST /concorrentes/rapido, liberado para quem edita o cliente).
+ * (POST /concorrentes/rapido, liberado para quem edita o cliente ou vê a Posição).
  *
  * `atual`: o concorrente que o cliente já tem — continua na lista mesmo se
  * tiver sido desativado depois.

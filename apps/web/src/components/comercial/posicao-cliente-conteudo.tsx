@@ -578,6 +578,9 @@ export function PosicaoClienteConteudo({
   const podeVerPosicao = useAuthStore((s) => s.hasPermission)("posicao-cliente", "visualizar");
   // Concorrência e contatos vazios se editam daqui, sem aprovação (2026-12-09).
   const podeEditarCliente = useAuthStore((s) => s.hasPermission)("clientes", "editar");
+  // Concorrência e contatos vazios: quem vê a Posição grava, sem precisar
+  // editar o cliente (decisão do usuário, 2026-12-10).
+  const podeComplementar = podeVerPosicao || podeEditarCliente;
   const [concorrenciaAberta, setConcorrenciaAberta] = useState(false);
   const [contatosAbertos, setContatosAbertos] = useState(false);
   // Liberação de desconto: só quem aprova orçamento vê a aba, e o aviso do
@@ -897,7 +900,7 @@ export function PosicaoClienteConteudo({
                     ? (cliente.concorrente?.nome ?? "Sim, não informado")
                     : "Não"}
                 </p>
-                {podeEditarCliente && (
+                {podeComplementar && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -915,7 +918,7 @@ export function PosicaoClienteConteudo({
                 <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   Contatos
                 </p>
-                {podeEditarCliente && temContatoVazio(cliente as unknown as Record<string, unknown> & { id: string }) && (
+                {podeComplementar && temContatoVazio(cliente as unknown as Record<string, unknown> & { id: string }) && (
                   <Button type="button" variant="outline" size="sm" onClick={() => setContatosAbertos(true)}>
                     <UserPlus className="size-4" /> Completar contatos
                   </Button>
@@ -987,7 +990,7 @@ export function PosicaoClienteConteudo({
                 </p>
               )}
             </div>
-            {podeEditarCliente && (
+            {podeComplementar && (
               <>
                 <ConcorrenciaDialog
                   cliente={cliente as unknown as Record<string, unknown> & { id: string }}

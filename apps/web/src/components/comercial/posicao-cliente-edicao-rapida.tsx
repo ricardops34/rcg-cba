@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { contatoVazioNoCadastro, type ClienteUpdateResultado } from "@plataforma/contracts";
+import { contatoVazioNoCadastro } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,9 +15,10 @@ import { ConcorrenciaCampos, type ConcorrenciaValor } from "./concorrencia-campo
 
 /**
  * Edição rápida na Posição de Cliente (2026-12-09): concorrência e contatos
- * vazios. Os dois gravam sem aprovação (o servidor decide — ver
- * preenchimento-livre.ts na API); quem não tem `clientes.editar` não vê os
- * botões.
+ * vazios. Os dois gravam sem aprovação, pelo PATCH /clientes/:id/complemento,
+ * que aceita só esses campos e recusa contato já preenchido. Liberado para
+ * quem vê a Posição (`posicao-cliente.visualizar`) ou edita o cliente —
+ * decisão do usuário, 2026-12-10: o vendedor faz isso sem editar o cliente.
  */
 
 type ClienteCampos = Record<string, unknown> & { id: string };
@@ -26,7 +27,7 @@ function useSalvarCliente(clienteId: string, aoSalvar: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<ClienteUpdateResultado>(`/clientes/${clienteId}`, { method: "PATCH", body: input }),
+      apiFetch(`/clientes/${clienteId}/complemento`, { method: "PATCH", body: input }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["clientes"] });
       void queryClient.invalidateQueries({ queryKey: ["posicao-cliente"] });

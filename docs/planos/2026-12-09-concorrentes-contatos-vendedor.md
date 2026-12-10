@@ -60,6 +60,23 @@ Pedido do usuário (2026-12-09):
 - **Não verificado:** o fluxo com um usuário vendedor de verdade (salvar e ver
   o contato gravado sem cair na fila de aprovação).
 
+## Mudança de 2026-12-10: liberado pela Posição, não por editar cliente
+O usuário não quer dar `clientes.editar` ao vendedor. Decisão: **quem tem acesso
+à Posição de Cliente** (`posicao-cliente.visualizar`) grava a concorrência e
+completa contatos vazios — sem permissão nova.
+- Rota própria `PATCH /clientes/:id/complemento` (posicao-cliente.visualizar
+  ou clientes.editar). Contrato `clienteComplementoSchema` (estrito: só
+  concorrência + campos de `CAMPOS_CONTATO_LIVRES`). Contato que já tem valor é
+  recusado (400); mesma carteira da Posição (`resolverEscopoVendedores`).
+- `POST /concorrentes/rapido` aceita também posicao-cliente.visualizar.
+- Tela: o lápis do Concorrente e o "Completar contatos" usam a rota nova e
+  aparecem para quem vê a Posição (ou edita o cliente).
+- Verificado na API de dev com token de vendedor só com posicao-cliente:
+  contato preenchido → 400; campo fora da lista → 400; sem posicao → 403;
+  cliente fora da carteira → 404; `PATCH /clientes/:id` → 403; concorrência
+  sem mudança → 200 sem registro. **Não testado** gravar valor novo (base de
+  dev é cópia da produção) nem a tela.
+
 ## Pendências
 - Conferência visual com login de vendedor e publicar.
 - Ideias não pedidas (não feitas): filtro/coluna de concorrente na Posição de

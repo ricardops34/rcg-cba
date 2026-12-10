@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Comercial",
+        texto:
+          "Posição de Cliente: quem tem acesso à Posição pode informar o concorrente que atende o cliente e completar contatos vazios, sem precisar da permissão de editar clientes. Trocar um contato já preenchido continua pelo cadastro do cliente, com aprovação.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.09-1748",
     notas: [
       {

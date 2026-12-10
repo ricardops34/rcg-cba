@@ -23,6 +23,7 @@ import { EnriquecimentoService } from './enriquecimento.service';
 import { ClienteAlteracoesService } from './cliente-alteracoes.service';
 import { ClientesReceitaLoteService } from './clientes-receita-lote.service';
 import {
+  ClienteComplementoDto,
   ClienteContatoCreateDto,
   ClienteCreateDto,
   ClientesReceitaLoteBodyDto,
@@ -401,6 +402,25 @@ export class ClientesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.update(user.empresaAtivaId, user, id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Complementar cliente pela Posição de Cliente',
+    description:
+      'Concorrência (atendidoConcorrente, concorrenteId) e contatos vazios ' +
+      '(telefone, e-mail e os 4 contatos). Grava na hora, sem aprovação, e ' +
+      'recusa contato que já tem valor — trocar é pelo PATCH /clientes/:id. ' +
+      'Requer posicao-cliente.visualizar ou clientes.editar (decisão do ' +
+      'usuário, 2026-12-10: o vendedor faz isso sem poder editar o cliente).',
+  })
+  @RequirePermission('posicao-cliente', 'visualizar', ['clientes', 'editar'])
+  @Patch(':id/complemento')
+  complementar(
+    @Param('id') id: string,
+    @Body() dto: ClienteComplementoDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.complementar(user.empresaAtivaId, user, id, dto);
   }
 
   @ApiOperation({

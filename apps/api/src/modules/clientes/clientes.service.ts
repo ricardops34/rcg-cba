@@ -23,11 +23,12 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import { campoClienteTravado } from '@plataforma/contracts';
+import { campoClienteTravado, contatoPreenchido } from '@plataforma/contracts';
 import type {
   ClienteContatoCreate,
   ClienteCreate,
   ClienteQuery,
+  ClienteComplemento,
   ClienteUpdate,
   PosicaoClienteListQuery,
   PosicaoClienteMapa,
@@ -1034,6 +1035,69 @@ export class ClientesService {
         include: DETALHE_INCLUDE,
       });
       return { aplicado: true as const, cliente: atualizado };
+    });
+  }
+
+  /**
+   * Complemento pela Posição de Cliente (decisão do usuário, 2026-12-10):
+   * quem vê a Posição grava a concorrência e preenche contato vazio, sem
+   * `clientes.editar` e sem aprovação. Só esses campos (o contrato recusa o
+   * resto) e só no que está vazio: contato que já tem valor é recusado aqui —
+   * trocar continua no cadastro, pela aprovação. Mesma carteira da Posição.
+   */
+  async complementar(
+    empresaId: string,
+    user: AuthenticatedUser,
+    id: string,
+    input: ClienteComplemento,
+  ) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const cliente = await tx.cliente.findFirst({
+        where: {
+          id,
+          empresaId,
+          deletedAt: null,
+          ...(escopo ? { vendedorId: { in: escopo } } : {}),
+        },
+      });
+      if (!cliente) throw new NotFoundException('Cliente não encontrado');
+      const atualCampos = cliente as Record<string, unknown>;
+      const entrada = { ...input } as ClienteUpdate;
+      await this.normalizarConcorrencia(tx, empresaId, cliente, entrada);
+      const limpo = this.limpar(entrada);
+      const { livres, resto } = separarPreenchimentoLivre(atualCampos, limpo);
+      // Em `resto` sobra contato vazio→vazio (nada a fazer) ou contato que já
+      // tem valor no cadastro (não é complemento).
+      const jaPreenchidos = Object.keys(resto).filter(
+        (campo) =>
+          !contatoVazioNoCadastro(atualCampos, campo) &&
+          contatoPreenchido(campo, resto[campo]),
+      );
+      if (jaPreenchidos.length > 0) {
+        throw new BadRequestException(
+          `Campo já preenchido no cadastro: ${jaPreenchidos.join(', ')}. ` +
+            'Para trocar, peça a alteração pelo cadastro do cliente.',
+        );
+      }
+      if (Object.keys(livres).length > 0) {
+        await this.alteracoes.registrar(tx, {
+          empresaId,
+          clienteId: id,
+          atual: cliente,
+          input: livres,
+          origem: 'manual',
+          autorId: user.id,
+          aplicarDireto: true,
+          justificativa:
+            'Contato vazio preenchido ou concorrência (Posição de Cliente)',
+          registrarNaAgenda: false,
+        });
+      }
+      return tx.cliente.findUniqueOrThrow({
+        where: { id },
+        include: DETALHE_INCLUDE,
+      });
     });
   }
 

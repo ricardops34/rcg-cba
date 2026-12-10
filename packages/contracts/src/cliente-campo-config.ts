@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { clienteCreateSchema } from "./cliente";
+import { parcial } from "./common";
 
 // Lista canônica derivada do schema de criação/edição de Cliente — evita
 // duplicar os nomes de campo à mão e ficar fora de sincronia se um campo
@@ -123,3 +124,39 @@ export function contatoPreenchido(campo: string, valor: unknown): boolean {
   if (/Whatsapp$/.test(campo)) return valor === true;
   return !valorVazio(valor);
 }
+
+/**
+ * Complemento pela Posição de Cliente (2026-12-10): concorrência e contatos
+ * vazios, para quem tem `posicao-cliente.visualizar` — sem precisar de
+ * `clientes.editar`. Só estes campos: o servidor recusa contato que já tem
+ * valor (trocar continua no cadastro, com aprovação).
+ */
+export const clienteComplementoSchema = parcial(
+  clienteCreateSchema.pick({
+    atendidoConcorrente: true,
+    concorrenteId: true,
+    telefone: true,
+    email: true,
+    contato1Tipo: true,
+    contato1Nome: true,
+    contato1Telefone: true,
+    contato1Whatsapp: true,
+    contato1Email: true,
+    contato2Tipo: true,
+    contato2Nome: true,
+    contato2Telefone: true,
+    contato2Whatsapp: true,
+    contato2Email: true,
+    contato3Tipo: true,
+    contato3Nome: true,
+    contato3Telefone: true,
+    contato3Whatsapp: true,
+    contato3Email: true,
+    contato4Tipo: true,
+    contato4Nome: true,
+    contato4Telefone: true,
+    contato4Whatsapp: true,
+    contato4Email: true,
+  }),
+).strict();
+export type ClienteComplemento = z.infer<typeof clienteComplementoSchema>;

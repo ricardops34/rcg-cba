@@ -67,10 +67,16 @@ export class ConcorrentesController {
   @ApiOperation({
     summary: 'Cadastrar concorrente na hora, de dentro do cliente',
     description:
-      'Só o nome. Nome já cadastrado devolve o existente. Requer clientes.editar ' +
-      '(decisão do usuário, 2026-12-09) ou concorrentes.cadastrar.',
+      'Só o nome. Nome já cadastrado devolve o existente. Requer clientes.editar, ' +
+      'posicao-cliente.visualizar (decisões do usuário, 2026-12-09 e 2026-12-10) ' +
+      'ou concorrentes.cadastrar.',
   })
-  @RequirePermission('clientes', 'editar', ['concorrentes', 'cadastrar'])
+  @RequirePermission(
+    'clientes',
+    'editar',
+    ['posicao-cliente', 'visualizar'],
+    ['concorrentes', 'cadastrar'],
+  )
   @Post('rapido')
   criarRapido(
     @Body() dto: ConcorrenteRapidoDto,

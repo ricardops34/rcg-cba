@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  clienteComplementoSchema,
   clienteCreateSchema,
   clientesReceitaLoteBodySchema,
   clienteContatoCreateSchema,
@@ -15,6 +16,9 @@ import {
 
 export class ClienteCreateDto extends createZodDto(clienteCreateSchema) {}
 export class ClienteUpdateDto extends createZodDto(clienteUpdateSchema) {}
+export class ClienteComplementoDto extends createZodDto(
+  clienteComplementoSchema,
+) {}
 export class ClienteQueryDto extends createZodDto(clienteQuerySchema) {}
 export class PosicaoClienteListQueryDto extends createZodDto(
   posicaoClienteListQuerySchema,
@@ -29,9 +33,7 @@ export class MunicipiosEscopoQueryDto extends createZodDto(
   municipiosEscopoQuerySchema,
 ) {}
 export class UfsEscopoQueryDto extends createZodDto(ufsEscopoQuerySchema) {}
-export class CnaesEscopoQueryDto extends createZodDto(
-  cnaesEscopoQuerySchema,
-) {}
+export class CnaesEscopoQueryDto extends createZodDto(cnaesEscopoQuerySchema) {}
 export class ClienteContatoCreateDto extends createZodDto(
   clienteContatoCreateSchema,
 ) {}
