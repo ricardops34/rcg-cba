@@ -1,6 +1,6 @@
 # Central de Notas — documentos fiscais recebidos, pré-nota e classificação
 
-> **Planejado em 2026-12-10.** Nada implementado ainda. Este documento é
+> **Planejado em 2026-12-10.** Perguntas respondidas em 2026-12-10; nada implementado ainda. Este documento é
 > atualizado a cada decisão. Nasceu como "XML das notas de entrada" e virou a
 > Central de Notas no mesmo dia.
 
@@ -158,9 +158,9 @@ impostos por item. A Central casa pela chave e mostra a nota como
 | TES | SF4 | novo |
 | Produto × fornecedor / × cliente | SA5 / SA7 | novo, editável (volta ao ERP) |
 | Natureza financeira | SED | novo |
-| Centro de custo | CTT | novo — a confirmar se a pré-nota usa |
+| Centro de custo | CTT | novo — opcional na pré-nota |
 | Transportadora | SA4 | novo — para o CT-e |
-| Pedido de compra | SC7 | novo — a confirmar se a nota liga ao pedido |
+| Pedido de compra | SC7 | novo — opcional, liga o item ao pedido |
 | Unidade de medida | SAH | a confirmar |
 
 ### Pré-nota e nota (decisão do usuário, 2026-12-10)
@@ -228,8 +228,11 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
   certificado vencido para a coleta da SEFAZ sem erro visível.
 - Quem mexe: só o administrador da empresa. O A1 assina em nome da empresa —
   vazar o arquivo com a senha é entregar a identidade fiscal dela.
-- Empresa com mais de um CNPJ (filiais) precisa de um certificado por CNPJ, ou
-  de um certificado da matriz aceito para as filiais — a confirmar.
+- **Um certificado, o da matriz, serve às filiais** (decisão do usuário,
+  2026-12-10). A SEFAZ aceita consultar pelo CNPJ da filial com o certificado
+  de mesma raiz (8 primeiros dígitos); a conferência do upload compara a
+  **raiz** do CNPJ, e a coleta roda uma vez por CNPJ (filial) com o mesmo
+  certificado.
 
 ### SEFAZ
 
@@ -237,9 +240,9 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
   empresa. A NF-e vem primeiro como resumo; o XML completo só
   depois da manifestação (Ciência da Operação). Consultar de novo sem documento
   novo bloqueia por 1 hora (cStat 137).
-- **NFS-e:** depende da prefeitura. O padrão nacional tem distribuição própria;
-  prefeitura fora dele não tem uma fonte única — a confirmar quais municípios
-  emitem contra a empresa.
+- **NFS-e: portal nacional** (decisão do usuário, 2026-12-10). Coleta pela
+  API de distribuição do Ambiente de Dados Nacional (ADN), por NSU, com o
+  mesmo certificado. Prefeitura fora do padrão nacional fica de fora.
 
 ## Acesso (decisão do usuário, 2026-12-10)
 
@@ -278,18 +281,22 @@ perfis — permissão que só vive em migration some no próximo seed.
 - ~~**Quem usa a Central**~~ **Respondida em 2026-12-10:** Administrador,
   Diretor e **Administrativo**, perfil novo. Ver *Acesso*.
 - ~~**Manifestação**~~ **Respondida em 2026-12-10:** a plataforma manifesta
-  Ciência da Operação sozinha em toda NF-e nova. Ainda aberto: Confirmação,
-  Desconhecimento e Operação não realizada ficam na Central ou no ERP?
+  Ciência da Operação sozinha em toda NF-e nova. Confirmação, Desconhecimento
+  e Operação não realizada ficam **no ERP**.
 - ~~**O que a pré-nota precisa**~~ **Respondida em 2026-12-10:** grava como
   pré-nota e pode virar nota; integra nos dois casos. Ver *Pré-nota e nota*.
-  Ainda aberto: pedido de compra obrigatório? Centro de custo?
+  Pedido de compra e centro de custo: **opcionais** (respondida em
+  2026-12-10) — espelhos de SC7 e CTT entram para escolher, sem obrigar.
 - ~~**Unidade e fator**~~ **Respondida em 2026-12-10:** como está na SA5.
   Ver *Unidade*.
 - ~~**CT-e**~~ **Respondida em 2026-12-10:** ver *CT-e*.
-- **NFS-e:** quais municípios, e se estão no padrão nacional.
-- **Filiais:** um certificado por CNPJ, ou o da matriz serve para as filiais?
+- ~~**NFS-e**~~ **Respondida em 2026-12-10:** do **portal nacional** (ADN).
+- ~~**Filiais**~~ **Respondida em 2026-12-10:** certificado **da matriz**
+  serve às filiais.
 - **Nota já digitada no ERP:** o XML que chega depois só se liga a ela, sem
   pré-nota (proposta).
-- **Divergência:** quais campos contam (proposta em *Acompanhamento
-  completo*) e qual tolerância de valor.
-- **Prazo do aviso:** quantos dias sem lançar até avisar, e para quem.
+- ~~**Divergência**~~ **Respondida em 2026-12-10:** a proposta vale —
+  emitente, número/série, emissão, valor total, impostos e, item a item,
+  quantidade e valor, com tolerância de centavos.
+- ~~**Prazo do aviso**~~ **Respondida em 2026-12-10:** **parâmetro** da
+  empresa (dias e quem recebe).
