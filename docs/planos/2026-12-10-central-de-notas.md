@@ -163,13 +163,54 @@ impostos por item. A Central casa pela chave e mostra a nota como
 | Pedido de compra | SC7 | novo — a confirmar se a nota liga ao pedido |
 | Unidade de medida | SAH | a confirmar |
 
-### Pré-nota no ERP
+### Pré-nota e nota (decisão do usuário, 2026-12-10)
 
-Mesmo molde do orçamento: `GET /integracao/.../pendentes` lista os lançados,
-com cabeçalho, itens já com nosso código e o XML; rotina BJ nova gera a
-pré-nota (`MATA140` por MSExecAuto) e responde com `PATCH .../pendentes/{id}`
-ou `.../erro`. Passa pela SZY/SZZ como as outras entradas. A amarração ligada
-na tela vai pelo mesmo caminho (`MATA060` para SA5; SA7 pelo equivalente).
+O lançamento na Central grava como **pré-nota** e pode **virar nota**
+(classificada, com TES). A integração cobre **os dois casos**:
+
+- **Pré-nota:** `MATA140` — sem TES; a classificação acontece no ERP, e a
+  Central recebe o resultado pela SF1/SD1.
+- **Nota:** `MATA103` — com TES por item (e o que a classificação exige:
+  natureza, condição). Pode partir de uma pré-nota já gerada (classificar) ou
+  ir direto.
+
+Mesmo molde do orçamento: `GET /integracao/.../pendentes` lista o que foi
+lançado, com cabeçalho, itens já com nosso código, a operação (pré-nota ou
+nota) e o XML; rotina BJ nova executa e responde com `PATCH
+.../pendentes/{id}` (chave da SF1) ou `.../erro`. Passa pela SZY/SZZ como as
+outras entradas. A amarração ligada na tela vai pelo mesmo caminho (`MATA060`
+para SA5; SA7 pelo equivalente).
+
+### Unidade (decisão do usuário, 2026-12-10: como está na SA5)
+
+No modelo, `A5_UMNFE` diz **em qual unidade do nosso produto o fornecedor
+fatura**: `1` = 1ª unidade (`B1_UM`), `2` = 2ª unidade (`B1_SEGUM`). O fator
+vem do produto: `B1_CONV` com `B1_TIPCONV` (`M` multiplica, `D` divide), e o
+modelo grava a quantidade na 2ª unidade em `D1_QTSEGUM`. Logo o espelho
+precisa de `A5_UMNFE` na amarração e de `B1_SEGUM`, `B1_CONV`, `B1_TIPCONV` no
+produto (hoje só há `unidade`).
+
+### CT-e (decisão do usuário, 2026-12-10)
+
+Dois casos, pelo papel da empresa no frete:
+
+- **CT-e de compra** (frete das mercadorias que a empresa comprou): lançado
+  **vinculado ao documento de entrada** que transportou — conhecimento de frete
+  sobre a nota de entrada.
+- **CT-e de venda** (frete da entrega ao cliente): vira **documento de entrada
+  próprio**, como pré-nota que pode virar nota — o mesmo fluxo da NF-e.
+
+A Central distingue os dois pelas chaves das NF-e citadas no CT-e
+(`infDoc/infNFe`): nota emitida **para** a empresa = compra; nota emitida
+**pela** empresa = venda. A rotina do ERP para o conhecimento vinculado
+(`MATA116` ou a que a base usa) — a confirmar ao escrever o AdvPL.
+
+### XML vindo do Protheus
+
+A rotina de importação em uso (modelo COMMI010) grava o cabeçalho na SDS e o
+arquivo no servidor (ver *O modelo do Protheus*). O mapeador novo no BJPLA003
+lê a SDS pela `S_T_A_M_P_` e o arquivo pelo `DS_ARQUIVO`, e manda XML + chave
+para a Central, como o `U_BJMAPXML` faz com o da saída.
 
 ### Certificado A1 (decisão do usuário, 2026-12-10)
 
@@ -231,21 +272,22 @@ perfis — permissão que só vive em migration some no próximo seed.
 
 ## Perguntas abertas
 
-- **O modelo COMMI010 roda nesta base?** Se a SDS tem notas, o XML "do
-  Protheus" sai de lá; se não, o caminho do ERP só serve para nota já
-  escriturada.
+- ~~**O modelo COMMI010 roda nesta base?**~~ **Respondida em 2026-12-10:**
+  sim — é a rotina de importação de XML em uso, e é dela que se sabe onde
+  estão os XML. Ver *XML vindo do Protheus*.
 - ~~**Quem usa a Central**~~ **Respondida em 2026-12-10:** Administrador,
   Diretor e **Administrativo**, perfil novo. Ver *Acesso*.
-- **Manifestação:** a plataforma manifesta Ciência da Operação sozinha em toda
-  NF-e nova? Confirmação, Desconhecimento e Operação não realizada ficam na
-  Central ou no ERP?
-- **O que a pré-nota precisa na plataforma:** TES na pré-nota ou só na
-  classificação? Pedido de compra obrigatório? Centro de custo?
-- **Unidade e fator:** quando o fornecedor vende em caixa, a conversão está na
-  SA5 (`A5_UMNFE`) ou no produto (`B1_SEGUM`/`B1_CONV`)?
-- **CT-e:** vira pré-nota de frete ligada às notas que transportou, ou documento
-  avulso?
+- ~~**Manifestação**~~ **Respondida em 2026-12-10:** a plataforma manifesta
+  Ciência da Operação sozinha em toda NF-e nova. Ainda aberto: Confirmação,
+  Desconhecimento e Operação não realizada ficam na Central ou no ERP?
+- ~~**O que a pré-nota precisa**~~ **Respondida em 2026-12-10:** grava como
+  pré-nota e pode virar nota; integra nos dois casos. Ver *Pré-nota e nota*.
+  Ainda aberto: pedido de compra obrigatório? Centro de custo?
+- ~~**Unidade e fator**~~ **Respondida em 2026-12-10:** como está na SA5.
+  Ver *Unidade*.
+- ~~**CT-e**~~ **Respondida em 2026-12-10:** ver *CT-e*.
 - **NFS-e:** quais municípios, e se estão no padrão nacional.
+- **Filiais:** um certificado por CNPJ, ou o da matriz serve para as filiais?
 - **Nota já digitada no ERP:** o XML que chega depois só se liga a ela, sem
   pré-nota (proposta).
 - **Divergência:** quais campos contam (proposta em *Acompanhamento
