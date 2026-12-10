@@ -56,9 +56,11 @@ O que importa para a plataforma:
   até alguém ligar o produto (que grava a SA5 pelo `MATA060`).
 - **A devolução usa a SA7** (produto × cliente), não a SA5.
 
-Consequência: o fluxo "XML → amarração → pré-nota" **já existe no ERP**. A
-plataforma não precisa refazê-lo; a decisão aberta é quanto dele passa a ser
-operado pela plataforma (ver Perguntas abertas).
+**Papel dessas rotinas (decisão do usuário, 2026-12-10): são modelo, não a
+solução.** Servem de referência para onde guardar o XML, quais campos gravar e
+como montar a pré-nota. A integração BJ ganha rotina própria, API e telas na
+plataforma; a conferência e a amarração são feitas na plataforma, e o ERP
+executa (SA5/SA7 e MATA140) — como nas decisões 2 e 3 acima.
 
 ## Desenho
 
@@ -97,8 +99,9 @@ ex.: duplicada ou recusada).
 
 ### Amarração (SA5)
 
-Tabela `produtos_fornecedor`: fornecedor + produto + código do produto no
-fornecedor (`A5_CODPRF`). Entra por `/integracao/produtos-fornecedor`, como
+Tabela única para as duas amarrações do ERP: **SA5** (fornecedor + produto +
+`A5_CODPRF`, usada na compra) e **SA7** (cliente + produto + `A7_CODCLI`, usada
+na devolução), com a marca de qual é. Entra por `/integracao/produtos-fornecedor`, como
 qualquer cadastro, com um mapeador novo no BJPLA003.
 
 Ligação feita na tela: grava a amarração marcada como pendente de envio ao ERP.
@@ -124,7 +127,7 @@ intervalo da consulta tem que respeitar isso.
 
 ## Fases
 
-1. **Amarração SA5 — espelho.** Tabela, rota de integração, mapeador no
+1. **Amarração SA5 + SA7 — espelho.** Tabela, rota de integração, mapeador no
    BJPLA003, tela de consulta.
 2. **XML vindo do ERP e upload na tela.** Tabela `nfe_entrada` + itens,
    leitura do XML, ligação com fornecedor e com a `NotaEntrada`, lista e
@@ -138,13 +141,15 @@ intervalo da consulta tem que respeitar isso.
 
 - ~~**Onde o Protheus guarda o XML de entrada hoje?**~~ **Respondida em
   2026-12-10:** importador próprio (`COMMI010`), SDS/SDT + arquivo no servidor.
-- **Quem opera a conferência:** o COMMI010 continua sendo a tela de
-  conferência e pré-nota, e a plataforma só alimenta (XML da SEFAZ/upload vai
-  para a pasta `ENTRADA` do ERP) e espelha a SDS; ou a conferência passa para a
-  plataforma, e o ERP executa a amarração e a pré-nota pelas funções do
-  COMMI010 em modo automático?
-- **SA7 (produto × cliente):** a devolução usa a SA7. Entra no espelho junto
-  com a SA5?
+- ~~**Quem opera a conferência**~~ **Respondida em 2026-12-10:** as rotinas
+  do COMMI010 são modelo; a conferência é da plataforma, com rotina BJ própria
+  no ERP.
+- ~~**SA7**~~ **Respondida em 2026-12-10:** espelhar a SA7 junto com a SA5
+  (a devolução amarra produto × cliente).
+- **O COMMI010 roda nesta base?** Os fontes estão em
+  `protheusrcg\Compras\Importacao`. Se a SDS/SDT tem notas, o XML "do
+  Protheus" (fase 2) sai da pasta `LIDO`; se não, o caminho do ERP não tem de
+  onde ler, e o XML vem só da SEFAZ e do upload.
 - **A pré-nota ainda vale se o ERP já tiver a nota?** Se o pessoal do
   recebimento já digitou a nota no Protheus, o XML que chega depois só se liga
   a ela, sem gerar pré-nota.
