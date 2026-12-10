@@ -321,8 +321,7 @@ perfis — permissão que só vive em migration some no próximo seed.
   código fixo na tela depois de ir ao ERP; linha excluída na SA5 vem como POST
   `ativo=false` (a chave passa dos 60 da `ZZ_CHVORI`); a tela lista só as
   ativas. SA5, SA7 e SC7 têm `S_T_A_M_P_`.
-  **Ainda aberto:** se a SA7 tem rotina automática que o usuário prefira ao
-  `RecLock`.
+  **SA7 por `RecLock` — decisão do usuário em 2026-12-10.**
 - **Fase 1c — pedido de compra (SC7) — commitada em 2026-12-10, falta aplicar
   e testar.** `pedidos_compra` + `pedidos_compra_itens` com RLS;
   `/integracao/pedidos-compra` (GET, POST, PUT em lote, DELETE; itens casados
