@@ -142,10 +142,29 @@ pré-nota (`MATA140` por MSExecAuto) e responde com `PATCH .../pendentes/{id}`
 ou `.../erro`. Passa pela SZY/SZZ como as outras entradas. A amarração ligada
 na tela vai pelo mesmo caminho (`MATA060` para SA5; SA7 pelo equivalente).
 
+### Certificado A1 (decisão do usuário, 2026-12-10)
+
+O certificado A1 fica **no cadastro da empresa local** (Admin > Empresas), e é
+ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
+
+- Upload do `.pfx` + senha. A plataforma abre o arquivo na hora, confere se a
+  senha abre, se o CNPJ do certificado é o da empresa e se está na validade —
+  certificado que não passa não é gravado.
+- Arquivo e senha guardados **cifrados** (`PARAMETROS_CRYPTO_KEY`, como a senha
+  do SMTP) no banco, não no MinIO: é segredo, não mídia.
+- A tela mostra titular, CNPJ, emissor e validade; **nunca devolve o arquivo
+  nem a senha**. Trocar = enviar outro; remover = apagar.
+- Aviso antes de vencer (sino para o administrador da empresa), porque
+  certificado vencido para a coleta da SEFAZ sem erro visível.
+- Quem mexe: só o administrador da empresa. O A1 assina em nome da empresa —
+  vazar o arquivo com a senha é entregar a identidade fiscal dela.
+- Empresa com mais de um CNPJ (filiais) precisa de um certificado por CNPJ, ou
+  de um certificado da matriz aceito para as filiais — a confirmar.
+
 ### SEFAZ
 
-- **NF-e e CT-e:** Distribuição DF-e por NSU, com o A1 guardado cifrado
-  (`PARAMETROS_CRYPTO_KEY`). A NF-e vem primeiro como resumo; o XML completo só
+- **NF-e e CT-e:** Distribuição DF-e por NSU, com o A1 do cadastro da
+  empresa. A NF-e vem primeiro como resumo; o XML completo só
   depois da manifestação (Ciência da Operação). Consultar de novo sem documento
   novo bloqueia por 1 hora (cStat 137).
 - **NFS-e:** depende da prefeitura. O padrão nacional tem distribuição própria;
@@ -158,7 +177,7 @@ na tela vai pelo mesmo caminho (`MATA060` para SA5; SA7 pelo equivalente).
    pela integração, telas de consulta.
 2. **Documento recebido + upload:** tabelas, leitura do XML (NF-e e CT-e),
    lista e detalhe.
-3. **SEFAZ NF-e/CT-e:** certificado, NSU, manifestação, baixa do XML. Liga o
+3. **SEFAZ NF-e/CT-e:** certificado A1 no cadastro da empresa, NSU, manifestação, baixa do XML. Liga o
    **mapa de notas não lançadas**.
 4. **Classificação do ERP:** campos novos na SF1/SD1 e ligação pela chave.
 5. **Lançamento da pré-nota:** conferência, amarração, TES, pedido; envio e
