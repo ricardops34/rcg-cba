@@ -69,7 +69,7 @@ Três decisões saíram daí:
   levando 403 na tela de Notas de Entrada. A devolução não carrega custo de
   compra; carrega o preço de venda que voltou, que ele já conhece.
 
-### 4. Sem XML da NF-e de entrada (revisto em 2026-12-10 — ver `2026-12-10-xml-notas-entrada.md`)
+### 4. Sem XML da NF-e de entrada (revisto em 2026-12-10 — ver `2026-12-10-central-de-notas.md`)
 
 A saída guarda o XML porque a plataforma reimprime a 2ª via do DANFE para o
 cliente (ver `segunda-via-danfe-boleto.md`). Na entrada, o documento é do

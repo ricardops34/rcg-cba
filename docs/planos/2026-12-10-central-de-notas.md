@@ -1,0 +1,186 @@
+# Central de Notas — documentos fiscais recebidos, pré-nota e classificação
+
+> **Planejado em 2026-12-10.** Nada implementado ainda. Este documento é
+> atualizado a cada decisão. Nasceu como "XML das notas de entrada" e virou a
+> Central de Notas no mesmo dia.
+
+## O que é
+
+Uma central na plataforma para **todo documento fiscal eletrônico emitido
+contra a empresa**: NF-e, CT-e, NFS-e e os demais. Ela:
+
+1. **recebe o XML** — da SEFAZ, do Protheus ou por upload;
+2. **lança a pré-nota** — confere o documento, liga os produtos do fornecedor
+   aos nossos e escolhe o que a pré-nota precisa;
+3. **envia ao Protheus**, que gera a pré-nota;
+4. **recebe do Protheus os dados da classificação** — TES, CFOP, natureza,
+   impostos, situação — quando a nota é classificada lá;
+5. **mostra o mapa das notas não lançadas no ERP** — tudo que existe contra o
+   CNPJ e ainda não virou documento de entrada.
+
+O ERP continua dono da nota fiscal: a `NotaEntrada` da plataforma continua
+nascendo só da SF1/SD1 que o ERP manda.
+
+## Contexto
+
+Hoje a plataforma recebe do ERP a nota de entrada como **dados** (SF1 + SD1 →
+`notas_entrada` + `notas_entrada_itens`), com a `chaveNfe`, mas **sem o
+arquivo XML**. A decisão 4 de [`compras-notas-entrada.md`](compras-notas-entrada.md)
+(08/09/2026) deixou o XML de fora porque nada o lia. A Central revoga essa
+decisão.
+
+Já existem na plataforma, vindos do ERP: **Fornecedor** (SA2), **Produto**
+(SB1, com `ncm` e `unidade`), **Condição de pagamento** (SE4), **Armazém**
+(NNR), **Cliente** (SA1).
+
+## Decisões do usuário (2026-12-10)
+
+1. **O XML chega pelos três caminhos:** SEFAZ (com o certificado A1 da
+   empresa), Protheus (pelo BJPLA003) e upload na tela.
+2. **A pré-nota é gerada no ERP** (MATA140), a partir do que foi lançado na
+   plataforma.
+3. **Amarração: o ERP manda e a tela edita.** Espelho da **SA5** (produto ×
+   fornecedor, na compra) e da **SA7** (produto × cliente, na devolução).
+   Ligação feita na tela volta ao ERP.
+4. **As rotinas `COMMI010`/`COMXI010`/`COMXCTE`/`ImpConhFrete` são modelo**,
+   não a solução: referência de onde guardar o XML, quais campos gravar e como
+   montar a pré-nota. A integração BJ ganha rotina própria, API e telas.
+5. **Documentos:** NF-e, CT-e, NFS-e e demais documentos eletrônicos.
+6. **Cadastros necessários:** TES, fornecedor, produto, produto × fornecedor e
+   as tabelas acessórias.
+
+## O modelo do Protheus (lido em 2026-12-10)
+
+Em [`docs/integracao/modelo`](../integracao/modelo) (cópia de
+`protheusrcg\Compras\Importacao`):
+
+| Fonte | O que faz |
+|---|---|
+| `COMMI010.PRW` | Tela do importador. Importa XML manual ou em lote (`U_ReadXML`), grava cabeçalho na **SDS** e itens na **SDT**, consulta a SEFAZ pelo TSS (`U_COMXCHV`) e **gera a pré-nota** (`SDTGRAVA` → `MATA140`) |
+| `COMXI010.PRW` | `U_BUSCSB1` acha nosso produto pela SA5 (`A5_CODPRF`) ou SA7 (`A7_CODCLI`); `U_SDTSA5` grava a amarração pelo `MATA060`; `U_SDSINCSA2` cadastra fornecedor; `U_SDSINCSB1` cadastra produto; parâmetros `MV_CMXML*` |
+| `COMXCTE.prw` / `ImpConhFrete.prw` | CT-e: mesma SDS com `DS_XMOD = 2`; o `ImpConhFrete` gera pelo `MATA140`/`MATA103` |
+
+O que aproveitar:
+
+- **Arquivo:** o modelo guarda o XML em
+  `<StartPath>\NFE\<CNPJ>\ENTRADA\LIDO\<ano>\<mês>\<chave>.xml` (CT-e em
+  `CTE\...`), com o nome em `DS_ARQUIVO`; recusados em `ENTRADA\ERRO\`.
+- **Situações do modelo (`DS_STATUS`):** apto a gerar pré-nota, pré-nota
+  gerada (`P`), ocorrência (`E` + `DS_DOCLOG`), devolução (`D`),
+  beneficiamento (`B`), bonificação (`O`), complemento de preço (`C`),
+  cancelada (`X`) e não autorizada (`Z`) na SEFAZ. O tipo da nota sai do CFOP
+  (`MV_CMXML16..19`).
+- **Item sem amarração** fica sem produto e trava a pré-nota.
+- **Devolução** amarra pela SA7, e o participante é cliente.
+
+## Desenho
+
+### Documento recebido
+
+Um documento chega **antes** de existir no ERP, então não é filho de
+`NotaEntrada`. Tabela própria, **uma linha por chave de acesso por empresa**,
+para todos os modelos:
+
+- `modelo`: NF-e (55), CT-e (57), CT-e OS (67), NFS-e e os demais que
+  entrarem;
+- chave, emitente (CNPJ, nome, ligação com `Fornecedor` ou `Cliente`),
+  tomador/destinatário, número, série, emissão, valor total — lidos do XML ao
+  gravar;
+- o XML e o tamanho — ou só o resumo, enquanto a SEFAZ não entregar o completo;
+- `origem`: `sefaz`, `erp` ou `upload` (a primeira; as outras não duplicam);
+- situação na SEFAZ (autorizada, cancelada, denegada) e situação na Central
+  (abaixo);
+- `notaEntradaId`, quando a SF1 com a mesma chave chega.
+
+Itens do XML numa tabela de itens: código e descrição do fornecedor, EAN, NCM,
+CFOP, unidade, quantidade, valores e impostos — e, lançados na Central, o nosso
+produto, a quantidade convertida, a TES e o pedido de compra.
+
+### Situação na Central
+
+`recebido` → `em lançamento` → `lançado` (pronto para enviar) → `enviado` →
+`pré-nota gerada` → `classificado` (a SF1 voltou classificada) — mais `erro`
+(o ERP recusou, com a mensagem), `cancelado na SEFAZ` e `ignorado` (com
+motivo).
+
+### Mapa de notas não lançadas
+
+Tudo que a SEFAZ entregou contra o CNPJ e não tem SF1 com a mesma chave. Por
+emitente, período, modelo, valor e idade (dias desde a emissão), com a
+situação na Central. A fonte que torna o mapa completo é a **SEFAZ**: upload e
+ERP só mostram o que alguém já trouxe.
+
+### Classificação vinda do ERP
+
+A `NotaEntrada` (SF1/SD1) passa a trazer o que a classificação grava: TES
+(`D1_TES`), CFOP, natureza, situação (`F1_STATUS`: pré-nota × classificada),
+impostos por item. A Central casa pela chave e mostra a nota como
+`classificado`.
+
+### Cadastros
+
+| Cadastro | ERP | Situação na plataforma |
+|---|---|---|
+| Fornecedor | SA2 | **existe** |
+| Produto | SB1 | **existe** (falta conferir 2ª unidade e fator) |
+| Condição de pagamento | SE4 | **existe** |
+| Armazém | NNR | **existe** |
+| Cliente | SA1 | **existe** |
+| TES | SF4 | novo |
+| Produto × fornecedor / × cliente | SA5 / SA7 | novo, editável (volta ao ERP) |
+| Natureza financeira | SED | novo |
+| Centro de custo | CTT | novo — a confirmar se a pré-nota usa |
+| Transportadora | SA4 | novo — para o CT-e |
+| Pedido de compra | SC7 | novo — a confirmar se a nota liga ao pedido |
+| Unidade de medida | SAH | a confirmar |
+
+### Pré-nota no ERP
+
+Mesmo molde do orçamento: `GET /integracao/.../pendentes` lista os lançados,
+com cabeçalho, itens já com nosso código e o XML; rotina BJ nova gera a
+pré-nota (`MATA140` por MSExecAuto) e responde com `PATCH .../pendentes/{id}`
+ou `.../erro`. Passa pela SZY/SZZ como as outras entradas. A amarração ligada
+na tela vai pelo mesmo caminho (`MATA060` para SA5; SA7 pelo equivalente).
+
+### SEFAZ
+
+- **NF-e e CT-e:** Distribuição DF-e por NSU, com o A1 guardado cifrado
+  (`PARAMETROS_CRYPTO_KEY`). A NF-e vem primeiro como resumo; o XML completo só
+  depois da manifestação (Ciência da Operação). Consultar de novo sem documento
+  novo bloqueia por 1 hora (cStat 137).
+- **NFS-e:** depende da prefeitura. O padrão nacional tem distribuição própria;
+  prefeitura fora dele não tem uma fonte única — a confirmar quais municípios
+  emitem contra a empresa.
+
+## Fases (proposta)
+
+1. **Cadastros:** TES, SA5/SA7, natureza e os acessórios confirmados — espelho
+   pela integração, telas de consulta.
+2. **Documento recebido + upload:** tabelas, leitura do XML (NF-e e CT-e),
+   lista e detalhe.
+3. **SEFAZ NF-e/CT-e:** certificado, NSU, manifestação, baixa do XML. Liga o
+   **mapa de notas não lançadas**.
+4. **Classificação do ERP:** campos novos na SF1/SD1 e ligação pela chave.
+5. **Lançamento da pré-nota:** conferência, amarração, TES, pedido; envio e
+   retorno do ERP.
+6. **NFS-e** e demais documentos.
+
+## Perguntas abertas
+
+- **O modelo COMMI010 roda nesta base?** Se a SDS tem notas, o XML "do
+  Protheus" sai de lá; se não, o caminho do ERP só serve para nota já
+  escriturada.
+- **Quem usa a Central:** as Notas de Entrada são só de Administrador e
+  Diretor (custo de compra). A Central é de um perfil Compras/Fiscal?
+- **Manifestação:** a plataforma manifesta Ciência da Operação sozinha em toda
+  NF-e nova? Confirmação, Desconhecimento e Operação não realizada ficam na
+  Central ou no ERP?
+- **O que a pré-nota precisa na plataforma:** TES na pré-nota ou só na
+  classificação? Pedido de compra obrigatório? Centro de custo?
+- **Unidade e fator:** quando o fornecedor vende em caixa, a conversão está na
+  SA5 (`A5_UMNFE`) ou no produto (`B1_SEGUM`/`B1_CONV`)?
+- **CT-e:** vira pré-nota de frete ligada às notas que transportou, ou documento
+  avulso?
+- **NFS-e:** quais municípios, e se estão no padrão nacional.
+- **Nota já digitada no ERP:** o XML que chega depois só se liga a ela, sem
+  pré-nota (proposta).
