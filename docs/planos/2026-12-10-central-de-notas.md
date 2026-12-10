@@ -15,7 +15,9 @@ contra a empresa**: NF-e, CT-e, NFS-e e os demais. Ela:
 3. **envia ao Protheus**, que gera a pré-nota;
 4. **recebe do Protheus os dados da classificação** — TES, CFOP, natureza,
    impostos, situação — quando a nota é classificada lá;
-5. **mostra o mapa das notas não lançadas no ERP** — tudo que existe contra o
+5. **acompanha cada documento até o fim** — emitido e não lançado, lançado,
+   lançado com divergência, cancelado — para nenhum ficar sem lançar. Era o
+   "mapa das notas não lançadas"; tudo que existe contra o
    CNPJ e ainda não virou documento de entrada.
 
 O ERP continua dono da nota fiscal: a `NotaEntrada` da plataforma continua
@@ -103,12 +105,39 @@ produto, a quantidade convertida, a TES e o pedido de compra.
 (o ERP recusou, com a mensagem), `cancelado na SEFAZ` e `ignorado` (com
 motivo).
 
-### Mapa de notas não lançadas
+### Acompanhamento completo (decisão do usuário, 2026-12-10)
 
-Tudo que a SEFAZ entregou contra o CNPJ e não tem SF1 com a mesma chave. Por
-emitente, período, modelo, valor e idade (dias desde a emissão), com a
-situação na Central. A fonte que torna o mapa completo é a **SEFAZ**: upload e
-ERP só mostram o que alguém já trouxe.
+Objetivo: **nenhum documento emitido contra a empresa fica sem lançar.** A
+Central cruza o que a SEFAZ diz que existe com o que o ERP tem (SF1/SD1, pela
+chave) e mostra cada documento em um destes grupos:
+
+| Grupo | Regra | Por que importa |
+|---|---|---|
+| **Emitido e não lançado** | Existe na SEFAZ (autorizado) e não tem SF1 com a chave | É o que se perde: crédito de imposto, conta a pagar sem nota, estoque errado |
+| **Lançado** | Tem SF1 com a chave e bate com o XML | Fechado |
+| **Lançado com divergência** | Tem SF1, mas difere do XML (regras abaixo) | Digitado errado ou nota trocada |
+| **Cancelado** | A SEFAZ informa cancelamento (ou denegação) | Separado em dois: **cancelado e não lançado** (só arquivar) e **cancelado e lançado no ERP** (alerta: o ERP tem nota que não vale mais — estornar) |
+| **Lançado sem documento** | Tem SF1 com chave que a SEFAZ/Central não conhece | Chave digitada errada, ou documento que a coleta não trouxe |
+
+Mais as situações do lançamento pela Central (em lançamento, enviado, pré-nota
+gerada, classificado, erro) e **ignorado com motivo** — documento que de fato
+não entra (ex.: remessa que não é da empresa), para não ficar eternamente na
+lista de não lançados.
+
+**Divergência** — o que se compara entre XML e SF1/SD1 (proposta, a
+confirmar): emitente (CNPJ), número/série, emissão, valor total, valor dos
+impostos destacados (ICMS, ICMS-ST, IPI) e, item a item, quantidade e valor
+(já convertidos pela amarração). Tolerância de centavos por arredondamento.
+
+**Na tela:** contadores por grupo no topo (com valor somado), filtros por
+emitente, período, modelo e idade, e **idade em dias desde a emissão** em
+destaque — quanto mais velho e não lançado, mais grave. Aviso (sino/resumo)
+quando um documento passa de N dias sem lançar, e imediatamente para
+**cancelado e lançado**.
+
+A fonte que torna o acompanhamento completo é a **SEFAZ**: upload e ERP só
+mostram o que alguém já trouxe. A SEFAZ também é quem avisa o cancelamento
+(evento de cancelamento na Distribuição DF-e), inclusive de nota já lançada.
 
 ### Classificação vinda do ERP
 
@@ -203,3 +232,6 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
 - **NFS-e:** quais municípios, e se estão no padrão nacional.
 - **Nota já digitada no ERP:** o XML que chega depois só se liga a ela, sem
   pré-nota (proposta).
+- **Divergência:** quais campos contam (proposta em *Acompanhamento
+  completo*) e qual tolerância de valor.
+- **Prazo do aviso:** quantos dias sem lançar até avisar, e para quem.
