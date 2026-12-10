@@ -2796,6 +2796,280 @@ User Function BJMAPFOR(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
+/*/{Protheus.doc} BJMAPSA5
+Amarracao produto x fornecedor - SA5 (Central de Notas, 10/12/2026). E por
+ela que a plataforma troca o codigo do produto no XML (cProd) pelo nosso.
+Amarracao sem A5_CODPRF nao serve a Central: sai como DELETE.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Chave de integracao a reprocessar
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPSA5(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local aChave  := {}
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local cChvAux := ""
+	Local cCodigo := ""
+	Local cForn   := ""
+	Local cLoja   := ""
+	Local cProd   := ""
+	Local nParte  := 0
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lUmNfe  := .F.
+	Local lNomPrd := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	// Campos que variam de dicionario entram so quando existem.
+	DbSelectArea("SA5")
+	lUmNfe  := SA5->(FieldPos("A5_UMNFE"))  > 0
+	lNomPrd := SA5->(FieldPos("A5_NOMPROD")) > 0
+
+	cQuery := "SELECT A5_FILIAL, A5_FORNECE, A5_LOJA, A5_PRODUTO, A5_CODPRF, "
+
+	If lUmNfe
+		cQuery += "A5_UMNFE, "
+	Else
+		cQuery += "' ' AS A5_UMNFE, "
+	EndIf
+
+	If lNomPrd
+		cQuery += "A5_NOMPROD, "
+	Else
+		cQuery += "' ' AS A5_NOMPROD, "
+	EndIf
+
+	cQuery += "SA5.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("SA5") + " SA5 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SA5.A5_FILIAL = ? "
+
+	// Carga inicial (sem marca e sem chave): o excluido nunca chegou a
+	// plataforma, entao nao vira DELETE - nem a amarracao sem codigo.
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SA5.D_E_L_E_T_ = ' ' "
+		cQuery += "   AND SA5.A5_CODPRF <> ' ' "
+	EndIf
+
+	// Chave = filial-fornecedor-loja-produto. O produto e o que sobra depois
+	// do terceiro hifen: um codigo de produto com hifen continua inteiro.
+	If !Empty(cChave)
+		cChvAux := AllTrim(cChave)
+		aChave  := U_BJPARTES(cChvAux)
+
+		If Len(aChave) >= 4
+			cForn := aChave[2]
+			cLoja := aChave[3]
+			cProd := aChave[4]
+			For nParte := 5 To Len(aChave)
+				cProd += "-" + aChave[nParte]
+			Next nParte
+		EndIf
+
+		cQuery += "   AND SA5.A5_FORNECE = ? "
+		cQuery += "   AND SA5.A5_LOJA    = ? "
+		cQuery += "   AND SA5.A5_PRODUTO = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SA5.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SA5.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SA5.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SA5"))
+
+	If !Empty(cChave)
+		oStmt:SetString(3, PadR(cForn, TamSX3("A5_FORNECE")[1]))
+		oStmt:SetString(4, PadR(cLoja, TamSX3("A5_LOJA")[1]))
+		oStmt:SetString(5, PadR(cProd, TamSX3("A5_PRODUTO")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		cCodigo := (cAlias)->A5_FILIAL + "-" + (cAlias)->A5_FORNECE + "-" + (cAlias)->A5_LOJA + "-" + (cAlias)->A5_PRODUTO
+
+		// Mapeamento SA5 -> /integracao/produtos-fornecedor
+		oJson := JsonObject():New()
+		oJson["chave"]            := cCodigo                                                          // A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO
+		oJson["fornecedorChave"]  := FWxFilial("SA2") + "-" + (cAlias)->A5_FORNECE + "-" + (cAlias)->A5_LOJA  // chave da SA2
+		oJson["produtoChave"]     := FWxFilial("SB1") + "-" + (cAlias)->A5_PRODUTO                    // chave da SB1
+		oJson["codigoFornecedor"] := AllTrim((cAlias)->A5_CODPRF)                                     // A5_CODPRF
+		oJson["ativo"]            := .T.
+
+		If Empty((cAlias)->A5_NOMPROD)
+			oJson["descricao"] := Nil
+		Else
+			oJson["descricao"] := AllTrim((cAlias)->A5_NOMPROD)                                       // A5_NOMPROD
+		EndIf
+
+		// A5_UMNFE: 1 = 1a unidade, 2 = 2a. Fora disso vai nulo - a API
+		// recusaria outro valor.
+		If AllTrim((cAlias)->A5_UMNFE) == "1" .Or. AllTrim((cAlias)->A5_UMNFE) == "2"
+			oJson["unidadeNfe"] := AllTrim((cAlias)->A5_UMNFE)                                        // A5_UMNFE
+		Else
+			oJson["unidadeNfe"] := Nil
+		EndIf
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*" .Or. Empty((cAlias)->A5_CODPRF)
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {cCodigo, oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJMAPSA7
+Amarracao produto x cliente - SA7 (Central de Notas, 10/12/2026). Usada na
+nota de devolucao, em que o XML traz o codigo do produto no cliente.
+Amarracao sem A7_CODCLI nao serve a Central: sai como DELETE.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Chave de integracao a reprocessar
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPSA7(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local aChave  := {}
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local cCodigo := ""
+	Local cCli    := ""
+	Local cLoja   := ""
+	Local cProd   := ""
+	Local nParte  := 0
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lDesc   := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	DbSelectArea("SA7")
+	lDesc := SA7->(FieldPos("A7_DESCCLI")) > 0
+
+	cQuery := "SELECT A7_FILIAL, A7_CLIENTE, A7_LOJA, A7_PRODUTO, A7_CODCLI, "
+
+	If lDesc
+		cQuery += "A7_DESCCLI, "
+	Else
+		cQuery += "' ' AS A7_DESCCLI, "
+	EndIf
+
+	cQuery += "SA7.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("SA7") + " SA7 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SA7.A7_FILIAL = ? "
+
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SA7.D_E_L_E_T_ = ' ' "
+		cQuery += "   AND SA7.A7_CODCLI <> ' ' "
+	EndIf
+
+	// Chave = filial-cliente-loja-produto; mesmo criterio do BJMAPSA5.
+	If !Empty(cChave)
+		aChave := U_BJPARTES(AllTrim(cChave))
+
+		If Len(aChave) >= 4
+			cCli  := aChave[2]
+			cLoja := aChave[3]
+			cProd := aChave[4]
+			For nParte := 5 To Len(aChave)
+				cProd += "-" + aChave[nParte]
+			Next nParte
+		EndIf
+
+		cQuery += "   AND SA7.A7_CLIENTE = ? "
+		cQuery += "   AND SA7.A7_LOJA    = ? "
+		cQuery += "   AND SA7.A7_PRODUTO = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SA7.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SA7.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SA7.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SA7"))
+
+	If !Empty(cChave)
+		oStmt:SetString(3, PadR(cCli, TamSX3("A7_CLIENTE")[1]))
+		oStmt:SetString(4, PadR(cLoja, TamSX3("A7_LOJA")[1]))
+		oStmt:SetString(5, PadR(cProd, TamSX3("A7_PRODUTO")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		cCodigo := (cAlias)->A7_FILIAL + "-" + (cAlias)->A7_CLIENTE + "-" + (cAlias)->A7_LOJA + "-" + (cAlias)->A7_PRODUTO
+
+		// Mapeamento SA7 -> /integracao/produtos-cliente
+		oJson := JsonObject():New()
+		oJson["chave"]         := cCodigo                                                          // A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO
+		oJson["clienteChave"]  := FWxFilial("SA1") + "-" + (cAlias)->A7_CLIENTE + "-" + (cAlias)->A7_LOJA  // chave da SA1
+		oJson["produtoChave"]  := FWxFilial("SB1") + "-" + (cAlias)->A7_PRODUTO                    // chave da SB1
+		oJson["codigoCliente"] := AllTrim((cAlias)->A7_CODCLI)                                     // A7_CODCLI
+		oJson["ativo"]         := .T.
+
+		If Empty((cAlias)->A7_DESCCLI)
+			oJson["descricao"] := Nil
+		Else
+			oJson["descricao"] := AllTrim((cAlias)->A7_DESCCLI)                                    // A7_DESCCLI
+		EndIf
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*" .Or. Empty((cAlias)->A7_CODCLI)
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {cCodigo, oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
 /*/{Protheus.doc} BJMAPTAB
 Tabelas de preco - DA0 (cabecalho) e DA1 (itens).
 @type    User Function

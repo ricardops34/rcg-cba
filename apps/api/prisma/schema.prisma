@@ -229,6 +229,7 @@ model Empresa {
   tes                        Tes[]
   naturezas                  Natureza[]
   centrosCusto               CentroCusto[]
+  amarracoesProduto          AmarracaoProduto[]
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -1296,6 +1297,7 @@ model Produto {
   comodatoEnviosErp   ComodatoEnvioErp[]
   comodatoBaixas      ComodatoBaixa[]
   fichas        ProdutoFicha[]
+  amarracoes    AmarracaoProduto[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -2045,6 +2047,7 @@ model Cliente {
   contatosPortal    ClienteContato[]
   emailsEnviados    EmailEnviado[]
   portalHabilitacao PortalClienteHabilitacao?
+  amarracoes        AmarracaoProduto[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3771,6 +3774,7 @@ model Fornecedor {
   notasEntradaItens NotaEntradaItem[]
   notasSaida        NotaSaida[]
   produtos          Produto[]
+  amarracoes        AmarracaoProduto[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3872,6 +3876,65 @@ model CentroCusto {
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
   @@map("centros_custo")
+}
+
+/// Amarração produto × parceiro (Central de Notas, 2026-12-10): **SA5** (produto
+/// × fornecedor, na compra) e **SA7** (produto × cliente, na devolução) numa
+/// tabela só, separadas por `tipo`. É por ela que a Central troca o código do
+/// produto no XML (`cProd`) pelo nosso.
+///
+/// O ERP manda e a tela edita: amarração feita ou alterada na tela fica
+/// `situacaoErp = pendente` até o ERP gravar na SA5/SA7 e confirmar
+/// (`/integracao/produtos-fornecedor/pendentes`). `alteradoEm` é a versão que
+/// o ERP devolve na confirmação — mudou depois da leitura, 409.
+model AmarracaoProduto {
+  id        String  @id @default(uuid())
+  empresaId String
+  /// 'fornecedor' (SA5) ou 'cliente' (SA7).
+  tipo      String
+  /// Chave de integração (X2_UNICO). Nula na amarração criada na tela, até o
+  /// ERP gravar e devolver a chave.
+  chave     String?
+
+  fornecedorId String?
+  clienteId    String?
+  produtoId    String
+
+  /// Código do produto no parceiro (A5_CODPRF / A7_CODCLI) — o `cProd` do XML.
+  codigoParceiro    String
+  /// Descrição no parceiro (A5_NOMPROD / A7_DESCCLI).
+  descricaoParceiro String?
+  /// Em qual unidade do nosso produto o fornecedor fatura (A5_UMNFE): '1' = 1ª
+  /// unidade, '2' = 2ª. Só SA5.
+  unidadeNfe        String?
+  ativo             Boolean @default(true)
+
+  /// 'erp' (veio da varredura) ou 'plataforma' (criada na tela).
+  origem      String    @default("erp")
+  /// 'sincronizada', 'pendente' (aguarda o ERP) ou 'erro' (o ERP recusou).
+  situacaoErp String    @default("sincronizada")
+  erroErp     String?
+  alteradoEm  DateTime  @default(now())
+  enviadoEm   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id])
+  fornecedor Fornecedor? @relation(fields: [fornecedorId], references: [id])
+  cliente    Cliente?    @relation(fields: [clienteId], references: [id])
+  produto    Produto     @relation(fields: [produtoId], references: [id])
+
+  @@unique([empresaId, tipo, chave])
+  @@index([empresaId, tipo, fornecedorId, codigoParceiro])
+  @@index([empresaId, tipo, clienteId, codigoParceiro])
+  @@index([empresaId, produtoId])
+  @@index([empresaId, situacaoErp])
+  @@map("amarracoes_produto")
 }
 
 /**

@@ -55,6 +55,10 @@ User Function BJCATALO()
 	aAdd(aRet, {"estoque"        , "Saldo em estoque"       , "/integracao/estoque"            , "U_BJMAPEST", .T., "SB2", "B2_FILIAL" , 90, 50})
 	aAdd(aRet, {"tabelas-preco"  , "Tabelas de preco"       , "/integracao/tabelas-preco"      , "U_BJMAPTAB", .T., "DA0", "DA0_FILIAL", 90, 50})
 	aAdd(aRet, {"clientes"       , "Clientes"               , "/integracao/clientes"           , "U_BJMAPCLI", .T., "SA1", "A1_FILIAL" , 90, 50})
+	// Amarracoes da Central de Notas (10/12/2026): depois de fornecedor,
+	// produto e cliente, que elas referenciam.
+	aAdd(aRet, {"produtos-fornecedor", "Produto x fornecedor", "/integracao/produtos-fornecedor", "U_BJMAPSA5", .T., "SA5", "A5_FILIAL", 90, 50})
+	aAdd(aRet, {"produtos-cliente", "Produto x cliente"     , "/integracao/produtos-cliente"   , "U_BJMAPSA7", .T., "SA7", "A7_FILIAL" , 90, 50})
 	aAdd(aRet, {"objetivos"      , "Objetivos de venda"     , "/integracao/objetivos"          , "U_BJMAPOBJ", .F., ""   , ""          , 40, 10})
 	aAdd(aRet, {"notas-saida"    , "Notas de saida"         , "/integracao/notas-saida"        , "U_BJMAPNFS", .T., "SF2", "F2_FILIAL" , 40, 10})
 	aAdd(aRet, {"notas-saida-xml", "XML das notas de saida", "/integracao/notas-saida/{chave}/xml", "U_BJMAPXML", .T., "SF2", "F2_FILIAL", 40, 10})

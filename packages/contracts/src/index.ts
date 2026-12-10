@@ -36,6 +36,7 @@ export * from "./agente-provedor";
 export * from "./nota-saida";
 export * from "./fornecedor";
 export * from "./cadastros-fiscais";
+export * from "./amarracao-produto";
 export * from "./nota-entrada";
 export * from "./titulo-receber";
 export * from "./conta-bancaria";

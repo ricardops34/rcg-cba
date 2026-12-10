@@ -755,6 +755,16 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'centros-custo',
     moduloId: MODULO.cadastros,
   },
+  {
+    // Central de Notas 1b: SA5 (produto x fornecedor) e SA7 (produto x
+    // cliente). Editável — a alteração volta ao ERP pela fila de pendentes.
+    id: 'seed-menu-amarracoes-produto',
+    nome: 'Amarração de Produtos',
+    rota: '/cadastros/amarracoes-produto',
+    icone: 'link',
+    codigo: 'amarracoes-produto',
+    moduloId: MODULO.cadastros,
+  },
   // Consultas gerenciais: uma rotina por tela, para que a permissão de
   // exportar possa ser dada em uma e não na outra.
   {
@@ -1121,6 +1131,7 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   tes: ['visualizar'],
   naturezas: ['visualizar'],
   'centros-custo': ['visualizar'],
+  'amarracoes-produto': ['visualizar', 'cadastrar', 'editar', 'excluir'],
   'notas-saida': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'dashboard-comercial': ['visualizar'],

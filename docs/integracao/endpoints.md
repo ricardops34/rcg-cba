@@ -45,6 +45,8 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/tes` | `chave` | `ativo` | SF4; sem `PATCH` — Central de Notas |
 | `/integracao/naturezas` | `chave` | `ativo` | SED; sem `PATCH` — Central de Notas |
 | `/integracao/centros-custo` | `chave` | `ativo` | CTT; sem `PATCH` — Central de Notas |
+| `/integracao/produtos-fornecedor` | `chave` | `ativo`, `parceiroChave` | SA5 + fila de pendentes (tela → ERP) — Central de Notas |
+| `/integracao/produtos-cliente` | `chave` | `ativo`, `parceiroChave` | SA7 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/clientes` | `chave` | `ativo` | **`PATCH` vai para fila de aprovação** |
 | `/integracao/tabelas-preco` | `chave` | `ativo` | mestre-detalhe (`itens`) |
 | `/integracao/estoque` | `chave` | `chave`, `produtoChave`, `armazemChave` | `B2_FILIAL-B2_COD-B2_LOCAL` |
@@ -221,6 +223,40 @@ o instante UTC em que o ERP coletou aquele saldo para envio; ela não deve ser
 confundida com `updatedAt`, que é a hora em que a API gravou o registro.
 
 ---
+
+### Amarração de produtos — `/integracao/produtos-fornecedor` e `/integracao/produtos-cliente`
+
+Central de Notas (2026-12-10). SA5 (produto × fornecedor) e SA7 (produto ×
+cliente): é por elas que o código do produto no XML (`cProd`) vira o nosso.
+
+| Campo | SA5 | SA7 |
+|---|---|---|
+| `chave` | `A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO` | `A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO` |
+| parceiro | `fornecedorChave` (SA2) | `clienteChave` (SA1) |
+| `produtoChave` | SB1 | SB1 |
+| código no parceiro | `codigoFornecedor` (`A5_CODPRF`) | `codigoCliente` (`A7_CODCLI`) |
+| `descricao` | `A5_NOMPROD` | `A7_DESCCLI` |
+| `unidadeNfe` | `A5_UMNFE` (`1`/`2`) | — |
+
+`POST`/`PUT`/`DELETE` como os demais espelhos. A diferença é a **volta**: a
+tela inclui e altera amarração, e a mudança fica *Aguardando ERP*.
+
+```
+GET   /integracao/produtos-fornecedor/pendentes
+PATCH /integracao/produtos-fornecedor/pendentes/{id}        { alteradoEm, chave }
+PATCH /integracao/produtos-fornecedor/pendentes/{id}/erro   { alteradoEm, mensagem }
+```
+
+(o mesmo em `/produtos-cliente`). O item traz `operacao` (`incluir` sem chave,
+`alterar` com chave), `parceiroCodigo`/`parceiroLoja`/`produtoCodigo` já
+separados, `codigoParceiro`, `descricao`, `unidadeNfe` e o `alteradoEm` — a
+versão. Mudou na tela depois da leitura: **409**, e o item volta com o valor
+novo. Confirmado, passa a usar a `chave` do ERP; se a varredura já tinha
+trazido o mesmo registro como outra linha, ela é absorvida.
+
+Enquanto está pendente, o `POST` da varredura com o mesmo parceiro e produto
+só grava a chave — não desfaz o que o usuário fez. Excluir pela tela só a que
+nunca chegou ao ERP; a que já está na SA5/SA7 se exclui lá.
 
 ## Clientes — `/integracao/clientes`
 

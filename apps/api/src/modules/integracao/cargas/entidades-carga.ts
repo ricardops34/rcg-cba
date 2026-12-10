@@ -14,6 +14,8 @@ import {
   integracaoObjetivoLoteItemSchema,
   integracaoOrcamentoLoteItemSchema,
   integracaoPedidoLoteItemSchema,
+  integracaoProdutoClienteLoteItemSchema,
+  integracaoProdutoFornecedorLoteItemSchema,
   integracaoProdutoLoteItemSchema,
   integracaoRegraDescontoLoteItemSchema,
   integracaoTabelaPrecoLoteItemSchema,
@@ -34,6 +36,7 @@ import {
   IntegracaoNaturezasService,
   IntegracaoTesService,
 } from '../cadastros-fiscais/integracao-cadastros-fiscais.service';
+import { IntegracaoAmarracoesService } from '../amarracoes/integracao-amarracoes.service';
 import { IntegracaoNotasEntradaService } from '../notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoNotasSaidaService } from '../notas-saida/integracao-notas-saida.service';
 import { IntegracaoObjetivosService } from '../objetivos/integracao-objetivos.service';
@@ -83,6 +86,7 @@ export class EntidadesCarga {
     tes: IntegracaoTesService,
     naturezas: IntegracaoNaturezasService,
     centrosCusto: IntegracaoCentrosCustoService,
+    amarracoes: IntegracaoAmarracoesService,
   ) {
     // O cast em `registros` é seguro porque cada item passou pelo `schema` da
     // mesma linha antes de chegar aqui (ver CargasProcessador).
@@ -140,6 +144,29 @@ export class EntidadesCarga {
         schema: integracaoClienteLoteItemSchema,
         aplicar: (e, k, r) => clientes.upsertLote(e, k, r as any),
       },
+      'produtos-fornecedor': {
+        schema: integracaoProdutoFornecedorLoteItemSchema,
+        aplicar: (e, k, r) =>
+          amarracoes.upsertLote(
+            'fornecedor',
+            e,
+            k,
+            r as any,
+            IntegracaoAmarracoesService.deFornecedor,
+          ),
+      },
+      'produtos-cliente': {
+        schema: integracaoProdutoClienteLoteItemSchema,
+        aplicar: (e, k, r) =>
+          amarracoes.upsertLote(
+            'cliente',
+            e,
+            k,
+            r as any,
+            IntegracaoAmarracoesService.deCliente,
+          ),
+      },
+
       'titulos-receber': {
         schema: integracaoTituloReceberLoteItemSchema,
         aplicar: (e, k, r) => titulosReceber.upsertLote(e, k, r as any),

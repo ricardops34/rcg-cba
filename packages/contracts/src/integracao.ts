@@ -2849,3 +2849,133 @@ export const INTEGRACAO_CENTRO_CUSTO_CREATE_EXAMPLE: IntegracaoCentroCustoCreate
   classe: "2",
   ativo: true,
 };
+
+// ------------------------------------------------------------------
+// Amarração de produtos da Central de Notas — SA5 (produto × fornecedor) e
+// SA7 (produto × cliente). O ERP manda pela varredura; a tela edita, e o que
+// ela muda volta ao ERP pela fila `.../pendentes`.
+// Ver docs/planos/2026-12-10-central-de-notas.md.
+// ------------------------------------------------------------------
+
+export const integracaoProdutoFornecedorCreateSchema = z.object({
+  chave: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .describe("Chave natural do registro (A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO)"),
+  fornecedorChave: z.string().trim().min(1).max(30).describe("Chave do fornecedor (SA2)"),
+  produtoChave: z.string().trim().min(1).max(30).describe("Chave do produto (SB1)"),
+  codigoFornecedor: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .describe("A5_CODPRF — o código do produto no fornecedor (cProd do XML)"),
+  descricao: z.string().trim().max(250).nullable().optional().describe("A5_NOMPROD"),
+  unidadeNfe: z
+    .enum(["1", "2"])
+    .nullable()
+    .optional()
+    .describe("A5_UMNFE: em qual unidade do produto o fornecedor fatura (1 = 1ª, 2 = 2ª)"),
+  ativo: z.boolean().default(true),
+});
+export type IntegracaoProdutoFornecedorCreate = z.infer<
+  typeof integracaoProdutoFornecedorCreateSchema
+>;
+
+export const integracaoProdutoClienteCreateSchema = z.object({
+  chave: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .describe("Chave natural do registro (A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO)"),
+  clienteChave: z.string().trim().min(1).max(30).describe("Chave do cliente (SA1)"),
+  produtoChave: z.string().trim().min(1).max(30).describe("Chave do produto (SB1)"),
+  codigoCliente: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .describe("A7_CODCLI — o código do produto no cliente (cProd do XML de devolução)"),
+  descricao: z.string().trim().max(250).nullable().optional().describe("A7_DESCCLI"),
+  ativo: z.boolean().default(true),
+});
+export type IntegracaoProdutoClienteCreate = z.infer<
+  typeof integracaoProdutoClienteCreateSchema
+>;
+
+/** Consulta das duas rotas: paginada, com filtro de ativo e de parceiro. */
+export const integracaoAmarracaoQuerySchema = paginationQuerySchema.extend({
+  ativo: booleanQueryParam,
+  parceiroChave: z
+    .string()
+    .trim()
+    .optional()
+    .describe("Chave do fornecedor (produtos-fornecedor) ou do cliente (produtos-cliente)"),
+});
+export type IntegracaoAmarracaoQuery = z.infer<typeof integracaoAmarracaoQuerySchema>;
+
+export const integracaoProdutoFornecedorLoteItemSchema = integracaoLoteItemSchema(
+  integracaoProdutoFornecedorCreateSchema,
+);
+export type IntegracaoProdutoFornecedorLoteItem = z.infer<
+  typeof integracaoProdutoFornecedorLoteItemSchema
+>;
+export const integracaoProdutoFornecedorLoteSchema = integracaoLoteSchema(
+  integracaoProdutoFornecedorLoteItemSchema,
+);
+
+export const integracaoProdutoClienteLoteItemSchema = integracaoLoteItemSchema(
+  integracaoProdutoClienteCreateSchema,
+);
+export type IntegracaoProdutoClienteLoteItem = z.infer<
+  typeof integracaoProdutoClienteLoteItemSchema
+>;
+export const integracaoProdutoClienteLoteSchema = integracaoLoteSchema(
+  integracaoProdutoClienteLoteItemSchema,
+);
+
+/**
+ * Corpo de `PATCH .../pendentes/{id}`: o ERP gravou a amarração na SA5/SA7.
+ * `alteradoEm` é a versão lida no GET (mudou depois, 409); `chave` é a chave
+ * do registro no ERP, que a plataforma passa a usar.
+ */
+export const integracaoAmarracaoConfirmadaSchema = z.object({
+  alteradoEm: z.string().datetime(),
+  chave: z.string().trim().min(1).max(60),
+});
+export type IntegracaoAmarracaoConfirmada = z.infer<
+  typeof integracaoAmarracaoConfirmadaSchema
+>;
+
+/** Corpo de `PATCH .../pendentes/{id}/erro`: o ERP recusou a gravação. */
+export const integracaoAmarracaoErroSchema = z.object({
+  alteradoEm: z.string().datetime(),
+  mensagem: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .describe("Motivo da recusa no ERP (log do ExecAuto)"),
+});
+export type IntegracaoAmarracaoErro = z.infer<typeof integracaoAmarracaoErroSchema>;
+
+export const INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE: IntegracaoProdutoFornecedorCreate = {
+  chave: "-000123-01-000000000000456",
+  fornecedorChave: "-000123-01",
+  produtoChave: "-000000000000456",
+  codigoFornecedor: "ABC-1020",
+  descricao: "DETERGENTE NEUTRO 5L CX 4",
+  unidadeNfe: "2",
+  ativo: true,
+};
+export const INTEGRACAO_PRODUTO_CLIENTE_CREATE_EXAMPLE: IntegracaoProdutoClienteCreate = {
+  chave: "-001953-01-000000000000456",
+  clienteChave: "-001953-01",
+  produtoChave: "-000000000000456",
+  codigoCliente: "7788",
+  descricao: "DETERGENTE NEUTRO 5L",
+  ativo: true,
+};

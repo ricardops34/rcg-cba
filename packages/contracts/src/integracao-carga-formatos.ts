@@ -17,6 +17,8 @@ import {
   INTEGRACAO_REGRA_DESCONTO_CREATE_EXAMPLE,
   INTEGRACAO_TABELA_PRECO_CREATE_EXAMPLE,
   INTEGRACAO_TES_CREATE_EXAMPLE,
+  INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE,
+  INTEGRACAO_PRODUTO_CLIENTE_CREATE_EXAMPLE,
   INTEGRACAO_TITULO_RECEBER_CREATE_EXAMPLE,
   INTEGRACAO_VENDEDOR_CREATE_EXAMPLE,
 } from "./integracao";
@@ -124,7 +126,19 @@ export const INTEGRACAO_CARGA_FORMATOS: Record<
     chave: "A1_FILIAL-A1_COD-A1_LOJA",
     dependeDe: ["vendedores", "tabelas-preco", "condicoes-pagamento"],
     exemplo: INTEGRACAO_CLIENTE_CREATE_EXAMPLE,
+  },  "produtos-fornecedor": {
+    nome: "Produto x fornecedor",
+    chave: "A5_FILIAL-A5_FORNECE-A5_LOJA-A5_PRODUTO",
+    dependeDe: ["fornecedores", "produtos"],
+    exemplo: INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE,
   },
+  "produtos-cliente": {
+    nome: "Produto x cliente",
+    chave: "A7_FILIAL-A7_CLIENTE-A7_LOJA-A7_PRODUTO",
+    dependeDe: ["clientes", "produtos"],
+    exemplo: INTEGRACAO_PRODUTO_CLIENTE_CREATE_EXAMPLE,
+  },
+
   "titulos-receber": {
     nome: "Títulos a receber",
     chave: "E1_FILIAL-E1_PREFIXO-E1_NUM-E1_PARCELA-E1_TIPO",

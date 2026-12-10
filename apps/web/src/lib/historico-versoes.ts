@@ -44,6 +44,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Produtos: o detalhe mostra a 2ª unidade de medida e o fator de conversão, quando o produto tem.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Amarração de Produtos: o código que cada fornecedor (e cada cliente, na devolução) usa para os nossos produtos. Dá para incluir e alterar pela tela — a mudança vai para o ERP e a situação mostra quando foi gravada lá.",
+      },
     ],
   },
   {

@@ -91,6 +91,14 @@ User Function BJRETORNO(aJob)
 	BJLeAltCli(@aTotal, cLote)
 	BJFechaRet(cLote, aTotal, aAntes)
 
+	// 2b. Amarracoes produto x fornecedor (SA5) e produto x cliente (SA7)
+	// feitas ou alteradas na tela (Central de Notas, 10/12/2026).
+	aAntes := aClone(aTotal)
+	cLote  := U_BJABRELT(98)
+	BJLeAmarr(@aTotal, cLote, "fornecedor")
+	BJLeAmarr(@aTotal, cLote, "cliente")
+	BJFechaRet(cLote, aTotal, aAntes)
+
 	// 3. Orcamento que chegou durante as alteracoes. Ate tres voltas: aVistos
 	// impede tratar de novo, nesta execucao, o orcamento que ja falhou - ele
 	// volta no proximo ciclo.
@@ -2149,6 +2157,328 @@ Static Function BJInclCli(oAlt, aTotal, cSeqMae)
 		aTotal[2] += 1
 	Else
 		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao confirmar a inclusao " + cIdPlat + ;
+			" na plataforma (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		aTotal[4] += 1
+	EndIf
+
+Return Nil
+
+// ===========================================================================
+// AMARRACOES PRODUTO X FORNECEDOR (SA5) E PRODUTO X CLIENTE (SA7)
+// ===========================================================================
+
+/*/{Protheus.doc} BJLeAmarr
+Le na plataforma as amarracoes feitas ou alteradas na tela (Central de Notas,
+10/12/2026) e grava cada uma na SA5 ou na SA7.
+A plataforma mantem o item na fila dela ate a confirmacao ou o erro, entao o
+GET e a fonte de cada ciclo. A gravacao e idempotente (inclui se nao existe,
+altera se existe): um item gravado aqui cuja confirmacao se perdeu volta no
+ciclo seguinte e e gravado de novo com o mesmo valor - por isso nao ha a
+reaplicacao a partir da SZZ que o BJLeAltCli faz.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   aTotal , array    , [Referencia] Totalizadores
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@param   cTipo  , character, "fornecedor" (SA5) ou "cliente" (SA7)
+@return  Nil
+/*/
+Static Function BJLeAmarr(aTotal, cSeqMae, cTipo)
+
+	Local cRota  := "/integracao/produtos-" + cTipo
+	Local cResp  := ""
+	Local cErro  := ""
+	Local nHttp  := 0
+	Local nX     := 0
+	Local oJson  := Nil
+	Local aDados := {}
+
+	If !U_BJHTTP("GET", cRota + "/pendentes?pageSize=100&page=1", "", @cResp, @nHttp, @cErro)
+
+		If nHttp == 404
+			FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Rota " + cRota + "/pendentes ainda nao existe na API. " + ;
+				"Retorno de amarracao ignorado neste ciclo.", 0, 0, {})
+		Else
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao listar amarracoes pendentes (" + cTipo + "): " + cErro, 0, 0, {})
+			aTotal[4] += 1
+		EndIf
+
+		Return Nil
+
+	EndIf
+
+	oJson := JsonObject():New()
+
+	If oJson:FromJson(cResp) != Nil
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Resposta invalida ao listar amarracoes pendentes (" + cTipo + ").", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	aDados := oJson:GetJsonObject("data")
+
+	If ValType(aDados) != "A"
+		aDados := {}
+	EndIf
+
+	For nX := 1 To Len(aDados)
+		aTotal[1] += 1
+		BJAplAmar(aDados[nX], cTipo, @aTotal, cSeqMae)
+	Next nX
+
+Return Nil
+
+/*/{Protheus.doc} BJAplAmar
+Grava uma amarracao da plataforma na SA5 (MATA060, como a importacao de XML
+do modelo COMMI010) ou na SA7, e confirma la com a chave do registro. Fluxo:
+1. valida o item e poe a mensagem na SZZ (REQ-001);
+2. confere parceiro e produto no ERP;
+3. grava e marca a mensagem como executada na mesma transacao (CON-001);
+4. confirma na plataforma (PATCH .../pendentes/{id}) ou devolve o erro
+   (PATCH .../pendentes/{id}/erro), sempre com o alteradoEm lido.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   oItem  , object   , Item de .../pendentes
+@param   cTipo  , character, "fornecedor" (SA5) ou "cliente" (SA7)
+@param   aTotal , array    , [Referencia] Totalizadores: [1] lidos [2] aplicados [3] ignorados [4] erros
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJAplAmar(oItem, cTipo, aTotal, cSeqMae)
+
+	Local cEntid    := "produtos-" + cTipo
+	Local cRota     := "/integracao/produtos-" + cTipo + "/pendentes/"
+	Local cIdPlat   := ""
+	Local cAltEm    := ""
+	Local cParc     := ""
+	Local cLoja     := ""
+	Local cProd     := ""
+	Local cCodPar   := ""
+	Local cDesc     := ""
+	Local cUmNfe    := ""
+	Local cChave    := ""
+	Local cSeq      := ""
+	Local cErro     := ""
+	Local cResp     := ""
+	Local cErroHttp := ""
+	Local nHttp     := 0
+	Local nOpc      := 3
+	Local lOk       := .F.
+	Local lAchou    := .F.
+	Local aSA5      := {}
+	Local oBody     := Nil
+
+	Private lMsErroAuto    := .F.
+	Private lMsHelpAuto    := .T.
+	Private lAutoErrNoFile := .T.
+
+	// Item de array lido de um JsonObject e "J", nao "O"
+	If ValType(oItem) != "J"
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Amarracao com formato invalido na resposta. Registro ignorado.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	// Mapeamento do item da fila -> SA5/SA7. Os codigos ja vem separados da
+	// chave pela plataforma; aqui so completam o tamanho do campo.
+	cIdPlat := AllTrim(cValToChar(oItem:GetJsonObject("id")))                // id na plataforma
+	cAltEm  := AllTrim(cValToChar(oItem:GetJsonObject("alteradoEm")))        // versao lida
+	cParc   := AllTrim(cValToChar(oItem:GetJsonObject("parceiroCodigo")))    // A5_FORNECE / A7_CLIENTE
+	cLoja   := AllTrim(cValToChar(oItem:GetJsonObject("parceiroLoja")))      // A5_LOJA / A7_LOJA
+	cProd   := AllTrim(cValToChar(oItem:GetJsonObject("produtoCodigo")))     // A5_PRODUTO / A7_PRODUTO
+	cCodPar := AllTrim(cValToChar(oItem:GetJsonObject("codigoParceiro")))    // A5_CODPRF / A7_CODCLI
+
+	If ValType(oItem:GetJsonObject("descricao")) == "C"
+		cDesc := AllTrim(oItem:GetJsonObject("descricao"))                    // A5_NOMPROD / A7_DESCCLI
+	EndIf
+
+	If ValType(oItem:GetJsonObject("unidadeNfe")) == "C"
+		cUmNfe := AllTrim(oItem:GetJsonObject("unidadeNfe"))                  // A5_UMNFE
+	EndIf
+
+	If Empty(cIdPlat) .Or. Empty(cAltEm)
+		FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Amarracao sem id ou sem versao. Ignorada.", 0, 0, {})
+		aTotal[3] += 1
+		Return Nil
+	EndIf
+
+	cSeq := U_BJENFILA("E", cEntid, cIdPlat, "GET", oItem:ToJson(), cSeqMae)
+
+	If Empty(cSeq)
+		cErro := "Nao foi possivel gravar a mensagem na fila (SZZ)."
+	EndIf
+
+	If Empty(cErro) .And. (Empty(cParc) .Or. Empty(cProd) .Or. Empty(cCodPar))
+		cErro := "Amarracao sem parceiro, produto ou codigo do parceiro."
+	EndIf
+
+	// Parceiro e produto precisam existir no ERP
+	If Empty(cErro)
+
+		If cTipo == "fornecedor"
+			cParc := PadR(cParc, TamSX3("A5_FORNECE")[1])
+			cLoja := PadR(cLoja, TamSX3("A5_LOJA")[1])
+			cProd := PadR(cProd, TamSX3("A5_PRODUTO")[1])
+
+			dbSelectArea("SA2")
+			SA2->(dbSetOrder(1))   // A2_FILIAL + A2_COD + A2_LOJA
+
+			If !SA2->(dbSeek(xFilial("SA2") + cParc + cLoja))
+				cErro := "Fornecedor " + AllTrim(cParc) + "/" + AllTrim(cLoja) + " nao encontrado na SA2."
+			EndIf
+		Else
+			cParc := PadR(cParc, TamSX3("A7_CLIENTE")[1])
+			cLoja := PadR(cLoja, TamSX3("A7_LOJA")[1])
+			cProd := PadR(cProd, TamSX3("A7_PRODUTO")[1])
+
+			dbSelectArea("SA1")
+			SA1->(dbSetOrder(1))   // A1_FILIAL + A1_COD + A1_LOJA
+
+			If !SA1->(dbSeek(xFilial("SA1") + cParc + cLoja))
+				cErro := "Cliente " + AllTrim(cParc) + "/" + AllTrim(cLoja) + " nao encontrado na SA1."
+			EndIf
+		EndIf
+
+	EndIf
+
+	If Empty(cErro)
+
+		dbSelectArea("SB1")
+		SB1->(dbSetOrder(1))   // B1_FILIAL + B1_COD
+
+		If !SB1->(dbSeek(xFilial("SB1") + cProd))
+			cErro := "Produto " + AllTrim(cProd) + " nao encontrado na SB1."
+		EndIf
+
+	EndIf
+
+	// Gravacao e marcacao da mensagem andam juntas: se uma falha, a outra volta.
+	// Nenhuma saida por Return/Exit de dentro da transacao.
+	If Empty(cErro)
+
+		Begin Transaction
+
+			If cTipo == "fornecedor"
+
+				dbSelectArea("SA5")
+				SA5->(dbSetOrder(1))   // A5_FILIAL + A5_FORNECE + A5_LOJA + A5_PRODUTO
+				lAchou := SA5->(dbSeek(xFilial("SA5") + cParc + cLoja + cProd))
+
+				If lAchou
+					nOpc := 4
+				Else
+					nOpc := 3
+				EndIf
+
+				// Mesmos campos da gravacao do modelo (U_SDTSA5 no COMMI010).
+				aAdd(aSA5, {"A5_FILIAL" , xFilial("SA5")              , Nil})
+				aAdd(aSA5, {"A5_FORNECE", cParc                       , Nil})
+				aAdd(aSA5, {"A5_LOJA"   , cLoja                       , Nil})
+				aAdd(aSA5, {"A5_NOMEFOR", SA2->A2_NOME                , Nil})
+				aAdd(aSA5, {"A5_PRODUTO", cProd                       , Nil})
+				aAdd(aSA5, {"A5_CODPRF" , cCodPar                     , Nil})
+
+				If SA5->(FieldPos("A5_NOMPROD")) > 0 .And. !Empty(cDesc)
+					aAdd(aSA5, {"A5_NOMPROD", cDesc                   , Nil})
+				EndIf
+
+				If SA5->(FieldPos("A5_UMNFE")) > 0 .And. (cUmNfe == "1" .Or. cUmNfe == "2")
+					aAdd(aSA5, {"A5_UMNFE", cUmNfe                    , Nil})
+				EndIf
+
+				MSExecAuto({|x, y| MATA060(x, y)}, aSA5, nOpc)
+
+				If lMsErroAuto
+					cErro := BJLogAuto()
+				Else
+					lOk := .T.
+				EndIf
+
+				cChave := xFilial("SA5") + "-" + cParc + "-" + cLoja + "-" + cProd
+
+			Else
+
+				// SA7 por RecLock: a gravacao e de um registro so, sem rotina
+				// automatica conferida nesta base para a amarracao com cliente.
+				dbSelectArea("SA7")
+				SA7->(dbSetOrder(1))   // A7_FILIAL + A7_CLIENTE + A7_LOJA + A7_PRODUTO
+				lAchou := SA7->(dbSeek(xFilial("SA7") + cParc + cLoja + cProd))
+
+				If RecLock("SA7", !lAchou)
+					SA7->A7_FILIAL  := xFilial("SA7")
+					SA7->A7_CLIENTE := cParc
+					SA7->A7_LOJA    := cLoja
+					SA7->A7_PRODUTO := cProd
+					SA7->A7_CODCLI  := cCodPar
+
+					If SA7->(FieldPos("A7_DESCCLI")) > 0
+						SA7->A7_DESCCLI := cDesc
+					EndIf
+
+					SA7->(MsUnlock())
+					lOk := .T.
+				Else
+					cErro := "Nao foi possivel travar a SA7 para gravar a amarracao."
+				EndIf
+
+				cChave := xFilial("SA7") + "-" + cParc + "-" + cLoja + "-" + cProd
+
+			EndIf
+
+			If lOk
+				If !U_BJGRAVA(cSeqMae, cSeq, "2", 0, "Amarracao " + cChave + " gravada.", cChave)
+					lOk   := .F.
+					cErro := "Amarracao gravada, mas a mensagem " + cSeq + " nao pode ser marcada."
+				EndIf
+			EndIf
+
+			If !lOk
+				DisarmTransaction()
+			EndIf
+
+		End Transaction
+
+	EndIf
+
+	oBody := JsonObject():New()
+	oBody["alteradoEm"] := cAltEm
+
+	// Recusa: a mensagem fica com erro na SZZ e a plataforma mostra o motivo na
+	// tela - o item sai da fila la ate o usuario corrigir.
+	If !Empty(cErro)
+
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Amarracao " + cIdPlat + ": " + cErro, 0, 0, {})
+
+		If !Empty(cSeq)
+			U_BJGRAVA(cSeqMae, cSeq, "3", 0, cErro, "")
+		EndIf
+
+		oBody["mensagem"] := SubStr(cErro, 1, 2000)
+
+		If !U_BJHTTP("PATCH", cRota + cIdPlat + "/erro", oBody:ToJson(), @cResp, @nHttp, @cErroHttp) .And. nHttp != 409
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao devolver o erro da amarracao " + cIdPlat + ;
+				" (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		EndIf
+
+		aTotal[4] += 1
+		Return Nil
+
+	EndIf
+
+	// Gravada: a plataforma tira o item da fila e passa a usar a chave daqui.
+	// 409 = a amarracao mudou na tela depois da leitura: volta no proximo
+	// ciclo com o valor novo, e a gravacao de agora e sobrescrita.
+	oBody["chave"] := cChave
+
+	If U_BJHTTP("PATCH", cRota + cIdPlat, oBody:ToJson(), @cResp, @nHttp, @cErroHttp)
+		aTotal[2] += 1
+	ElseIf nHttp == 409
+		FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Amarracao " + cIdPlat + " mudou na plataforma depois da leitura. " + ;
+			"Volta no proximo ciclo.", 0, 0, {})
+		aTotal[3] += 1
+	Else
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao confirmar a amarracao " + cIdPlat + ;
 			" na plataforma (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
 		aTotal[4] += 1
 	EndIf

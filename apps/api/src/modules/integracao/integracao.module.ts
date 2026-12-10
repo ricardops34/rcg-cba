@@ -38,6 +38,11 @@ import {
   IntegracaoNaturezasService,
   IntegracaoTesService,
 } from './cadastros-fiscais/integracao-cadastros-fiscais.service';
+import {
+  IntegracaoProdutosClienteController,
+  IntegracaoProdutosFornecedorController,
+} from './amarracoes/integracao-amarracoes.controller';
+import { IntegracaoAmarracoesService } from './amarracoes/integracao-amarracoes.service';
 import { IntegracaoNotasEntradaController } from './notas-entrada/integracao-notas-entrada.controller';
 import { IntegracaoNotasEntradaService } from './notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoTitulosReceberController } from './titulos-receber/integracao-titulos-receber.controller';
@@ -78,6 +83,8 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoTesController,
     IntegracaoNaturezasController,
     IntegracaoCentrosCustoController,
+    IntegracaoProdutosFornecedorController,
+    IntegracaoProdutosClienteController,
     IntegracaoNotasEntradaController,
     IntegracaoTitulosReceberController,
     IntegracaoOrcamentosController,
@@ -107,6 +114,7 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoTesService,
     IntegracaoNaturezasService,
     IntegracaoCentrosCustoService,
+    IntegracaoAmarracoesService,
     IntegracaoNotasEntradaService,
     IntegracaoTitulosReceberService,
     IntegracaoOrcamentosService,

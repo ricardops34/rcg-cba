@@ -75,6 +75,8 @@ export const ORDEM_CARGA = [
   "estoque",
   "tabelas-preco",
   "clientes",
+  "produtos-fornecedor",
+  "produtos-cliente",
   "objetivos",
   "notas-saida",
   "notas-entrada",

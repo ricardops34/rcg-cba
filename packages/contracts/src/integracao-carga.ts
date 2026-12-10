@@ -32,6 +32,8 @@ export const INTEGRACAO_CARGA_ENTIDADES = [
   "estoque",
   "tabelas-preco",
   "clientes",
+  "produtos-fornecedor",
+  "produtos-cliente",
   "titulos-receber",
   "objetivos",
   "notas-saida",

@@ -26,6 +26,7 @@ import { EstoqueModule } from './modules/estoque/estoque.module';
 import { NotasSaidaModule } from './modules/notas-saida/notas-saida.module';
 import { FornecedoresModule } from './modules/fornecedores/fornecedores.module';
 import { CadastrosFiscaisModule } from './modules/cadastros-fiscais/cadastros-fiscais.module';
+import { AmarracoesProdutoModule } from './modules/amarracoes-produto/amarracoes-produto.module';
 import { NotasEntradaModule } from './modules/notas-entrada/notas-entrada.module';
 import { TitulosReceberModule } from './modules/titulos-receber/titulos-receber.module';
 import { DocumentosEmailModule } from './modules/documentos-email/documentos-email.module';
@@ -145,6 +146,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     NotasSaidaModule,
     FornecedoresModule,
     CadastrosFiscaisModule,
+    AmarracoesProdutoModule,
     NotasEntradaModule,
     TitulosReceberModule,
     DocumentosEmailModule,

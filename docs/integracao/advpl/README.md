@@ -65,7 +65,7 @@ O que os outros três usam. Não depende de nenhum deles.
 | `U_BJDRENA` | **Agendável.** Drena lote a lote: pega na SZY os lotes `1` e `3`, manda as mensagens de cada um e grava o resultado do envio no lote |
 | `U_BJLOTE` | Envio em bloco por `PUT`, agrupado por entidade — caminho da carga inicial |
 | `U_BJCARGARQ` | **Carga inicial por arquivo** (28/09/2026): um arquivo JSON Lines por entidade, gzip se a build tiver, `POST /integracao/cargas`. Não passa pela SZZ; grava só a marca d'água no fim. Ver *Carga por arquivo* |
-| `U_BJRETORNO` | **Agendável.** Lê da plataforma o que está aprovado, grava no ERP e confirma lá: orçamento aprovado → Pedido de Venda (SC5/SC6) por `MATA410`; alteração de cliente → SA1 por `CRMA980` |
+| `U_BJRETORNO` | **Agendável.** Lê da plataforma o que está aprovado, grava no ERP e confirma lá: orçamento aprovado → Pedido de Venda (SC5/SC6) por `MATA410`; alteração de cliente → SA1 por `CRMA980`; amarração feita na tela → SA5 por `MATA060` e SA7 por `RecLock` (Central de Notas, 10/12/2026) |
 | `U_BJEXPTOARQ` | Exporta as mensagens da SZZ de um lote em arquivo TXT e marca como executadas |
 | `U_BJIMPDOARQ` | Importa um arquivo TXT da Plataforma BJ, grava lote SZY/SZZ de Entrada e executa a aplicação no ERP |
 
@@ -434,6 +434,8 @@ de produto; vendedor antes de cliente; produto antes de estoque.
 | tes | SF4 | `U_BJMAPTES` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | naturezas | SED | `U_BJMAPNAT` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | centros-custo | CTT | `U_BJMAPCCU` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
+| produtos-fornecedor | SA5 | `U_BJMAPSA5` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
+| produtos-cliente | SA7 | `U_BJMAPSA7` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | tabelas-preco | DA0+DA1 | `U_BJMAPTAB` | ✅ |
 | estoque | SB2 | `U_BJMAPEST` | ✅ |
 | objetivos | — | `U_BJMAPOBJ` | ❌ sem origem no Protheus padrão |
@@ -773,6 +775,10 @@ não tem `codigoLegado`, e o PATCH de vínculo o tira da lista. Se a rede cair
 entre gravar o pedido e o PATCH, o orçamento volta na próxima leitura — e aí a
 mensagem executada na SZZ responde que o pedido já existe, com o número dele em
 `ZZ_CHVDES`. Vale o mesmo para alteração de cliente, com o `PATCH .../aplicada`.
+
+A amarração (SA5/SA7) dispensa a reaplicação pela SZZ: a gravação inclui ou
+altera pela chave única, então gravar de novo o mesmo item é inócuo. Se a
+confirmação se perder, o item volta no `GET .../pendentes` e é gravado outra vez.
 
 ### Exclusões
 

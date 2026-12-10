@@ -92,6 +92,22 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
     rota: '/api/v1/integracao/centros-custo',
   },
   {
+    endpointKey: 'produtos-fornecedor',
+    nome: 'Produto x Fornecedor',
+    descricao:
+      'Amarração produto x fornecedor (SA5) da Central de Notas; inclui a fila do que a tela alterou.',
+    metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/produtos-fornecedor',
+  },
+  {
+    endpointKey: 'produtos-cliente',
+    nome: 'Produto x Cliente',
+    descricao:
+      'Amarração produto x cliente (SA7) da Central de Notas; inclui a fila do que a tela alterou.',
+    metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/produtos-cliente',
+  },
+  {
     endpointKey: 'categorias',
     nome: 'Categorias',
     descricao: 'Hierarquia de categorias e subcategorias de produtos.',

@@ -296,7 +296,27 @@ perfis — permissão que só vive em migration some no próximo seed.
 - **O perfil Administrativo já existia** (migration
   `20260909120000_perfis_admin_plataforma`): não foi criado de novo; recebe as
   rotinas novas.
-- **Fase 1b — amarrações SA5/SA7:** a fazer.
+- **Fase 1b — amarrações SA5/SA7 — commitada em 2026-12-10, falta aplicar e
+  testar.** Tabela única `amarracoes_produto` (`tipo` fornecedor/cliente) com
+  RLS; `/integracao/produtos-fornecedor` e `/integracao/produtos-cliente`
+  (GET, POST, PUT em lote, DELETE, carga por arquivo) e a **fila de volta**
+  `.../pendentes` (GET; PATCH `{id}` com `alteradoEm` + `chave`; PATCH
+  `{id}/erro`). Tela Cadastros > Amarração de Produtos: incluir e alterar
+  (código, descrição e unidade da NF-e no parceiro; parceiro e produto fixos
+  depois de criada), excluir só a que nunca foi ao ERP; situação No ERP /
+  Aguardando ERP / Recusada pelo ERP. Rotina `amarracoes-produto` com
+  visualizar/cadastrar/editar/excluir para Administrador, Diretor e
+  Administrativo. Regras: um código do parceiro aponta para um produto só, e
+  um parceiro tem uma amarração por produto; a varredura que chega com
+  amarração pendente só grava a chave (não desfaz o usuário) e adota a criada
+  na tela com o mesmo parceiro + produto. ERP: `U_BJMAPSA5`/`U_BJMAPSA7`
+  (BJPLA003, catálogo BJPLA002, grupo Cadastros BJPLA005) — sem
+  `A5_CODPRF`/`A7_CODCLI` sai DELETE; volta no `U_BJRETORNO` (BJPLA004,
+  `BJLeAmarr`/`BJAplAmar`): SA5 por `MATA060` como no COMMI010, SA7 por
+  `RecLock`. Migration `20261210130000_central_notas_amarracoes`.
+  **A confirmar no ERP:** o X2_UNICO da SA5 (pode incluir `A5_FABR`/
+  `A5_FALOJA`) e se a SA7 tem rotina automática que o usuário prefira ao
+  `RecLock`.
 - **Fase 1c — pedido de compra (SC7):** a fazer.
 
 ## Fases (proposta)
