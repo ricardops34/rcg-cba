@@ -207,7 +207,7 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
 2. **Documento recebido + upload:** tabelas, leitura do XML (NF-e e CT-e),
    lista e detalhe.
 3. **SEFAZ NF-e/CT-e:** certificado A1 no cadastro da empresa, NSU, manifestação, baixa do XML. Liga o
-   **mapa de notas não lançadas**.
+   **acompanhamento** (não lançados, lançados, divergentes, cancelados).
 4. **Classificação do ERP:** campos novos na SF1/SD1 e ligação pela chave.
 5. **Lançamento da pré-nota:** conferência, amarração, TES, pedido; envio e
    retorno do ERP.
