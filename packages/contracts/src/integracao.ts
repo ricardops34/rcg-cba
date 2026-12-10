@@ -2979,3 +2979,105 @@ export const INTEGRACAO_PRODUTO_CLIENTE_CREATE_EXAMPLE: IntegracaoProdutoCliente
   descricao: "DETERGENTE NEUTRO 5L",
   ativo: true,
 };
+
+// ------------------------------------------------------------------
+// Pedido de compra (SC7) — Central de Notas, fase 1c. Espelho do ERP,
+// mestre-detalhe: a SC7 tem cabeçalho e item na mesma linha, e o mapeador
+// agrupa por C7_NUM. Ver docs/planos/2026-12-10-central-de-notas.md.
+// ------------------------------------------------------------------
+
+export const integracaoPedidoCompraItemSchema = z.object({
+  delete: z.boolean().default(false).describe("true exclui só este item"),
+  chave: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .describe("Chave do item (C7_FILIAL-C7_NUM-C7_ITEM)"),
+  item: z.string().trim().max(10).nullable().optional().describe("C7_ITEM"),
+  produtoChave: chaveOpcionalSchema().describe("Chave do produto (SB1)"),
+  armazemChave: chaveOpcionalSchema().describe("Chave do armazém (C7_LOCAL)"),
+  centroCustoChave: chaveOpcionalSchema().describe("Chave do centro de custo (C7_CC)"),
+  quantidade: z.coerce.number().default(0).describe("C7_QUANT"),
+  quantidadeEntregue: z.coerce.number().default(0).describe("C7_QUJE — já entregue por nota"),
+  precoUnitario: z.coerce.number().default(0).describe("C7_PRECO"),
+  vlrTotal: z.coerce.number().default(0).describe("C7_TOTAL"),
+  dtEntrega: dataCivilSchema.nullable().optional().describe("C7_DATPRF"),
+  residuo: z.boolean().default(false).describe("C7_RESIDUO = 'S'"),
+  encerrado: z.boolean().default(false).describe("C7_ENCER = 'E'"),
+  ativo: z.boolean().default(true),
+});
+export type IntegracaoPedidoCompraItem = z.infer<typeof integracaoPedidoCompraItemSchema>;
+
+export const integracaoPedidoCompraCreateSchema = z.object({
+  chave: z.string().trim().min(1).max(60).describe("Chave do pedido (C7_FILIAL-C7_NUM)"),
+  codigoErp: codigoErpSchema,
+  numero: z.string().trim().min(1).max(20).describe("C7_NUM"),
+  fornecedorChave: chaveOpcionalSchema().describe("Chave do fornecedor (SA2)"),
+  condicaoChave: chaveOpcionalSchema().describe("Chave da condição de pagamento (C7_COND)"),
+  dtEmissao: dataCivilSchema.nullable().optional().describe("C7_EMISSAO"),
+  liberado: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe("C7_CONAPRO: true liberado, false bloqueado; null sem controle de alçada"),
+  observacao: z.string().trim().max(2000).nullable().optional().describe("C7_OBS do primeiro item"),
+  ativo: z.boolean().default(true),
+  itens: z
+    .array(integracaoPedidoCompraItemSchema)
+    .default([])
+    .describe("Sincroniza itens; delete=true exclui somente a linha informada"),
+});
+export type IntegracaoPedidoCompraCreate = z.infer<typeof integracaoPedidoCompraCreateSchema>;
+
+export const integracaoPedidoCompraSchema = integracaoPedidoCompraCreateSchema.extend({
+  id: z.string().uuid(),
+  situacao: z.enum(["aberto", "parcial", "atendido"]),
+  vlrTotal: z.number(),
+  ...auditFieldsSchema.shape,
+});
+export type IntegracaoPedidoCompra = z.infer<typeof integracaoPedidoCompraSchema>;
+
+export const integracaoPedidoCompraQuerySchema = paginationQuerySchema.extend({
+  ativo: booleanQueryParam,
+  fornecedorChave: chaveOpcionalSchema().describe("Filtra pela chave do fornecedor"),
+});
+export type IntegracaoPedidoCompraQuery = z.infer<typeof integracaoPedidoCompraQuerySchema>;
+
+export const integracaoPedidoCompraLoteItemSchema = integracaoLoteItemSchema(
+  integracaoPedidoCompraCreateSchema,
+);
+export type IntegracaoPedidoCompraLoteItem = z.infer<typeof integracaoPedidoCompraLoteItemSchema>;
+export const integracaoPedidoCompraLoteSchema = integracaoLoteSchema(
+  integracaoPedidoCompraLoteItemSchema,
+);
+
+export const INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE: IntegracaoPedidoCompraCreate = {
+  chave: "01-000815",
+  codigoErp: "000815",
+  numero: "000815",
+  fornecedorChave: "-000123-01",
+  condicaoChave: "-001",
+  dtEmissao: new Date("2026-12-02T00:00:00.000Z"),
+  liberado: true,
+  observacao: null,
+  ativo: true,
+  itens: [
+    {
+      delete: false,
+      chave: "01-000815-0001",
+      item: "0001",
+      produtoChave: "-000000000000456",
+      armazemChave: "01-01",
+      centroCustoChave: null,
+      quantidade: 40,
+      quantidadeEntregue: 16,
+      precoUnitario: 52.3,
+      vlrTotal: 2092,
+      dtEntrega: new Date("2026-12-15T00:00:00.000Z"),
+      residuo: false,
+      encerrado: false,
+      ativo: true,
+    },
+  ],
+};

@@ -3070,6 +3070,253 @@ User Function BJMAPSA7(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
+/*/{Protheus.doc} BJMAPSC7
+Pedidos de compra - SC7 (Central de Notas, 10/12/2026). A SC7 guarda
+cabecalho e item na mesma linha: aqui as linhas sao agrupadas por C7_NUM e
+sobem como um pedido com os itens. O cabecalho sai da primeira linha ativa.
+Item excluido vai com delete no proprio item; pedido sem nenhuma linha ativa
+vira DELETE.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Chave de integracao a reprocessar (filial-numero)
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPSC7(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local aItens  := {}
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cChvPed := ""
+	Local cChvAnt := ""
+	Local cNumero := ""
+	Local nAtivos := 0
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local oItem   := Nil
+	Local lCabec  := .F.
+	Local lCc     := .F.
+	Local lEncer  := .F.
+	Local lConApr := .F.
+	Local lObs    := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	// Campos que variam de dicionario entram so quando existem.
+	DbSelectArea("SC7")
+	lCc     := SC7->(FieldPos("C7_CC"))      > 0
+	lEncer  := SC7->(FieldPos("C7_ENCER"))   > 0
+	lConApr := SC7->(FieldPos("C7_CONAPRO")) > 0
+	lObs    := SC7->(FieldPos("C7_OBS"))     > 0
+
+	cQuery := "SELECT C7_FILIAL, C7_NUM, C7_ITEM, C7_FORNECE, C7_LOJA, C7_COND, C7_EMISSAO, "
+	cQuery += "       C7_PRODUTO, C7_LOCAL, C7_QUANT, C7_QUJE, C7_PRECO, C7_TOTAL, C7_DATPRF, "
+	cQuery += "       C7_RESIDUO, SC7.D_E_L_E_T_ AS DELETADO "
+
+	If lCc
+		cQuery += ", C7_CC "
+	EndIf
+	If lEncer
+		cQuery += ", C7_ENCER "
+	EndIf
+	If lConApr
+		cQuery += ", C7_CONAPRO "
+	EndIf
+	If lObs
+		cQuery += ", C7_OBS "
+	EndIf
+
+	cQuery += "  FROM " + RetSQLName("SC7") + " SC7 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SC7.C7_FILIAL = ? "
+
+	// Carga inicial (sem marca e sem chave): o excluido nunca chegou a
+	// plataforma, entao nem sai da origem.
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SC7.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	If !Empty(cChave)
+		cQuery += "   AND SC7.C7_NUM = ? "
+	ElseIf !Empty(cMarca)
+		// Qualquer linha alterada traz o pedido inteiro: o payload vai sempre
+		// com todos os itens, nao um pedaco. A marca vale para a linha; o
+		// numero e que seleciona o pedido.
+		cQuery += "   AND SC7.C7_NUM IN (SELECT ALT.C7_NUM FROM " + RetSQLName("SC7") + " ALT "
+		cQuery += "        WHERE ALT.C7_FILIAL = SC7.C7_FILIAL "
+		cQuery += "          AND ALT.S_T_A_M_P_ >= '" + cMarca + "' "
+
+		If !Empty(cMarcaFim)
+			cQuery += "          AND ALT.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+		EndIf
+
+		cQuery += "       ) "
+	EndIf
+
+	cQuery += " ORDER BY SC7.C7_NUM, SC7.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SC7"))
+
+	If !Empty(cChave)
+		// cChave e a chave de integracao, prefixada pela filial.
+		cNumero := AllTrim(cChave)
+
+		If At("-", cNumero) > 0
+			cNumero := SubStr(cNumero, At("-", cNumero) + 1)
+		EndIf
+
+		oStmt:SetString(3, PadR(cNumero, TamSX3("C7_NUM")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		cChvPed := (cAlias)->C7_FILIAL + "-" + (cAlias)->C7_NUM   // C7_FILIAL-C7_NUM
+
+		// Fecha o pedido anterior antes de comecar o proximo.
+		If cChvPed != cChvAnt
+
+			If !Empty(cChvAnt)
+				BJFechaSC7(@aRet, cChvAnt, oJson, aItens, nAtivos)
+			EndIf
+
+			aItens  := {}
+			nAtivos := 0
+			lCabec  := .F.
+			cChvAnt := cChvPed
+			oJson   := JsonObject():New()
+		EndIf
+
+		// Cabecalho: da primeira linha ativa; sem nenhuma, da primeira que vier.
+		If !lCabec .And. ((cAlias)->DELETADO != "*" .Or. Len(aItens) == 0)
+
+			// Mapeamento SC7 -> /integracao/pedidos-compra (cabecalho)
+			oJson["chave"]           := cChvPed                                                       // C7_FILIAL-C7_NUM
+			oJson["codigoErp"]       := AllTrim((cAlias)->C7_NUM)                                     // C7_NUM
+			oJson["numero"]          := AllTrim((cAlias)->C7_NUM)                                     // C7_NUM
+			oJson["fornecedorChave"] := FWxFilial("SA2") + "-" + (cAlias)->C7_FORNECE + "-" + (cAlias)->C7_LOJA  // SA2
+			oJson["ativo"]           := .T.
+
+			If Empty((cAlias)->C7_COND)
+				oJson["condicaoChave"] := Nil
+			Else
+				oJson["condicaoChave"] := FWxFilial("SE4") + "-" + (cAlias)->C7_COND                   // C7_COND
+			EndIf
+
+			If Empty((cAlias)->C7_EMISSAO)
+				oJson["dtEmissao"] := Nil
+			Else
+				oJson["dtEmissao"] := FWDateTo8601(SToD((cAlias)->C7_EMISSAO))                         // C7_EMISSAO
+			EndIf
+
+			// C7_CONAPRO: L liberado, B bloqueado na alcada; outro valor (ou sem
+			// o campo) = sem controle, nulo.
+			oJson["liberado"] := Nil
+			If lConApr
+				If AllTrim((cAlias)->C7_CONAPRO) == "L"
+					oJson["liberado"] := .T.
+				ElseIf AllTrim((cAlias)->C7_CONAPRO) == "B"
+					oJson["liberado"] := .F.
+				EndIf
+			EndIf
+
+			oJson["observacao"] := Nil
+			If lObs .And. !Empty((cAlias)->C7_OBS)
+				oJson["observacao"] := AllTrim((cAlias)->C7_OBS)                                      // C7_OBS
+			EndIf
+
+			// A linha excluida so serve de cabecalho ate aparecer uma ativa.
+			lCabec := (cAlias)->DELETADO != "*"
+		EndIf
+
+		// Mapeamento SC7 -> /integracao/pedidos-compra (item)
+		oItem := JsonObject():New()
+		oItem["chave"]              := cChvPed + "-" + (cAlias)->C7_ITEM                              // C7_FILIAL-C7_NUM-C7_ITEM
+		oItem["item"]               := AllTrim((cAlias)->C7_ITEM)                                     // C7_ITEM
+		oItem["produtoChave"]       := FWxFilial("SB1") + "-" + (cAlias)->C7_PRODUTO                  // C7_PRODUTO
+		oItem["quantidade"]         := (cAlias)->C7_QUANT                                             // C7_QUANT
+		oItem["quantidadeEntregue"] := (cAlias)->C7_QUJE                                              // C7_QUJE
+		oItem["precoUnitario"]      := (cAlias)->C7_PRECO                                             // C7_PRECO
+		oItem["vlrTotal"]           := (cAlias)->C7_TOTAL                                             // C7_TOTAL
+		oItem["residuo"]            := AllTrim((cAlias)->C7_RESIDUO) == "S"                           // C7_RESIDUO
+		oItem["ativo"]              := .T.
+		oItem["delete"]             := (cAlias)->DELETADO == "*"
+
+		If Empty((cAlias)->C7_LOCAL)
+			oItem["armazemChave"] := Nil
+		Else
+			oItem["armazemChave"] := FWxFilial("NNR") + "-" + (cAlias)->C7_LOCAL                      // C7_LOCAL
+		EndIf
+
+		If Empty((cAlias)->C7_DATPRF)
+			oItem["dtEntrega"] := Nil
+		Else
+			oItem["dtEntrega"] := FWDateTo8601(SToD((cAlias)->C7_DATPRF))                             // C7_DATPRF
+		EndIf
+
+		oItem["centroCustoChave"] := Nil
+		If lCc .And. !Empty((cAlias)->C7_CC)
+			oItem["centroCustoChave"] := FWxFilial("CTT") + "-" + (cAlias)->C7_CC                     // C7_CC
+		EndIf
+
+		oItem["encerrado"] := .F.
+		If lEncer
+			oItem["encerrado"] := AllTrim((cAlias)->C7_ENCER) == "E"                                  // C7_ENCER
+		EndIf
+
+		If (cAlias)->DELETADO != "*"
+			nAtivos += 1
+		EndIf
+
+		aAdd(aItens, oItem)
+
+		(cAlias)->(dbSkip())
+	End
+
+	If !Empty(cChvAnt)
+		BJFechaSC7(@aRet, cChvAnt, oJson, aItens, nAtivos)
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJFechaSC7
+Fecha um pedido de compra montado pelo BJMAPSC7: poe os itens no JSON e
+decide o verbo - sem nenhuma linha ativa, o pedido foi excluido.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   10/12/2026
+@param   aRet   , array    , [Referencia] Retorno do mapeador
+@param   cChave , character, Chave do pedido
+@param   oJson  , object   , Cabecalho montado
+@param   aItens , array    , Itens montados
+@param   nAtivos, numeric  , Linhas ativas do pedido
+@return  Nil
+/*/
+Static Function BJFechaSC7(aRet, cChave, oJson, aItens, nAtivos)
+
+	Local cVerbo := "POST"
+
+	If nAtivos == 0
+		cVerbo := "DELETE"
+	EndIf
+
+	oJson["itens"] := aItens
+
+	aAdd(aRet, {cChave, oJson, cVerbo})
+
+Return Nil
+
 /*/{Protheus.doc} BJMAPTAB
 Tabelas de preco - DA0 (cabecalho) e DA1 (itens).
 @type    User Function

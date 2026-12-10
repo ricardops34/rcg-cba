@@ -38,6 +38,7 @@ export const INTEGRACAO_CARGA_ENTIDADES = [
   "objetivos",
   "notas-saida",
   "notas-entrada",
+  "pedidos-compra",
   "orcamentos",
   "pedidos",
 ] as const;

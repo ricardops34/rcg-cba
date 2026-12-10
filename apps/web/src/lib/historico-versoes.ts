@@ -50,6 +50,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Amarração de Produtos: o código que cada fornecedor (e cada cliente, na devolução) usa para os nossos produtos. Dá para incluir e alterar pela tela — a mudança vai para o ERP e a situação mostra quando foi gravada lá.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Pedidos de Compra: consulta dos pedidos trazidos do ERP, com a situação (em aberto, atendido parcialmente, atendido) e, ao clicar, os itens com o que já foi entregue e o saldo.",
+      },
     ],
   },
   {

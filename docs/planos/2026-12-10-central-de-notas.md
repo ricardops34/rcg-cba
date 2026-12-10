@@ -317,7 +317,20 @@ perfis — permissão que só vive em migration some no próximo seed.
   **A confirmar no ERP:** o X2_UNICO da SA5 (pode incluir `A5_FABR`/
   `A5_FALOJA`) e se a SA7 tem rotina automática que o usuário prefira ao
   `RecLock`.
-- **Fase 1c — pedido de compra (SC7):** a fazer.
+- **Fase 1c — pedido de compra (SC7) — commitada em 2026-12-10, falta aplicar
+  e testar.** `pedidos_compra` + `pedidos_compra_itens` com RLS;
+  `/integracao/pedidos-compra` (GET, POST, PUT em lote, DELETE; itens casados
+  pela chave), carga por arquivo. A plataforma calcula saldo por item e a
+  situação do pedido (aberto/parcial/atendido). Tela Cadastros > Pedidos de
+  Compra (filtros situação e fornecedor; cortina com os itens), rotina
+  `pedidos-compra` com visualizar para Administrador, Diretor e
+  Administrativo. ERP: `U_BJMAPSC7` (agrupa por `C7_NUM`; qualquer linha
+  alterada traz o pedido inteiro) no BJPLA003, catálogo e grupo Notas de
+  Entrada. Migration `20261210140000_central_notas_pedidos_compra`.
+  **A confirmar:** se a SC7 desta base usa `C7_SEQUEN` na chave única.
+- **Fase 1 completa no código.** Falta aplicar as três migrations em dev,
+  `sincronizar-catalogo`, compilar os fontes no ERP, carga inicial e
+  conferência visual.
 
 ## Fases (proposta)
 

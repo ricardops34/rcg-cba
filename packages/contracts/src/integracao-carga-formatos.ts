@@ -19,6 +19,7 @@ import {
   INTEGRACAO_TES_CREATE_EXAMPLE,
   INTEGRACAO_PRODUTO_FORNECEDOR_CREATE_EXAMPLE,
   INTEGRACAO_PRODUTO_CLIENTE_CREATE_EXAMPLE,
+  INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE,
   INTEGRACAO_TITULO_RECEBER_CREATE_EXAMPLE,
   INTEGRACAO_VENDEDOR_CREATE_EXAMPLE,
 } from "./integracao";
@@ -168,7 +169,13 @@ export const INTEGRACAO_CARGA_FORMATOS: Record<
     dependeDe: ["fornecedores", "clientes", "condicoes-pagamento", "produtos", "armazens"],
     observacao: "Compra (tipo N) aponta para fornecedor; devolução de venda (tipo D), para cliente.",
     exemplo: INTEGRACAO_NOTA_ENTRADA_CREATE_EXAMPLE,
+  },  "pedidos-compra": {
+    nome: "Pedidos de compra",
+    chave: "C7_FILIAL-C7_NUM; item: C7_FILIAL-C7_NUM-C7_ITEM",
+    dependeDe: ["fornecedores", "condicoes-pagamento", "produtos", "armazens", "centros-custo"],
+    exemplo: INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE,
   },
+
   orcamentos: {
     nome: "Orçamentos",
     chave: "FILIAL-número do orçamento",

@@ -80,6 +80,7 @@ export const ORDEM_CARGA = [
   "objetivos",
   "notas-saida",
   "notas-entrada",
+  "pedidos-compra",
   "titulos-receber",
   "orcamentos",
 ] as const satisfies readonly (typeof INTEGRACAO_CARGA_ENTIDADES)[number][];

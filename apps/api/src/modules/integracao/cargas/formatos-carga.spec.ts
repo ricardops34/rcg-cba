@@ -13,6 +13,7 @@ import {
   integracaoNotaSaidaLoteItemSchema,
   integracaoObjetivoLoteItemSchema,
   integracaoOrcamentoLoteItemSchema,
+  integracaoPedidoCompraLoteItemSchema,
   integracaoPedidoLoteItemSchema,
   integracaoProdutoClienteLoteItemSchema,
   integracaoProdutoFornecedorLoteItemSchema,
@@ -52,6 +53,7 @@ const SCHEMA_DA_CARGA: Record<IntegracaoCargaEntidade, ZodType> = {
   objetivos: integracaoObjetivoLoteItemSchema,
   'notas-saida': integracaoNotaSaidaLoteItemSchema,
   'notas-entrada': integracaoNotaEntradaLoteItemSchema,
+  'pedidos-compra': integracaoPedidoCompraLoteItemSchema,
   orcamentos: integracaoOrcamentoLoteItemSchema,
   pedidos: integracaoPedidoLoteItemSchema,
 };

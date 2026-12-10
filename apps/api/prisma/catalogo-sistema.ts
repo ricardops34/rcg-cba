@@ -765,6 +765,15 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'amarracoes-produto',
     moduloId: MODULO.cadastros,
   },
+  {
+    // Central de Notas 1c: espelho da SC7, read-only.
+    id: 'seed-menu-pedidos-compra',
+    nome: 'Pedidos de Compra',
+    rota: '/cadastros/pedidos-compra',
+    icone: 'shopping-cart',
+    codigo: 'pedidos-compra',
+    moduloId: MODULO.cadastros,
+  },
   // Consultas gerenciais: uma rotina por tela, para que a permissão de
   // exportar possa ser dada em uma e não na outra.
   {
@@ -1132,6 +1141,7 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   naturezas: ['visualizar'],
   'centros-custo': ['visualizar'],
   'amarracoes-produto': ['visualizar', 'cadastrar', 'editar', 'excluir'],
+  'pedidos-compra': ['visualizar'],
   'notas-saida': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'dashboard-comercial': ['visualizar'],

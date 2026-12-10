@@ -436,6 +436,7 @@ de produto; vendedor antes de cliente; produto antes de estoque.
 | centros-custo | CTT | `U_BJMAPCCU` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | produtos-fornecedor | SA5 | `U_BJMAPSA5` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | produtos-cliente | SA7 | `U_BJMAPSA7` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
+| pedidos-compra | SC7 | `U_BJMAPSC7` | ✍️ 10/12/2026, falta compilar e testar — Central de Notas |
 | tabelas-preco | DA0+DA1 | `U_BJMAPTAB` | ✅ |
 | estoque | SB2 | `U_BJMAPEST` | ✅ |
 | objetivos | — | `U_BJMAPOBJ` | ❌ sem origem no Protheus padrão |

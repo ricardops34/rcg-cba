@@ -230,6 +230,8 @@ model Empresa {
   naturezas                  Natureza[]
   centrosCusto               CentroCusto[]
   amarracoesProduto          AmarracaoProduto[]
+  pedidosCompra              PedidoCompra[]
+  pedidosCompraItens         PedidoCompraItem[]
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -1298,6 +1300,7 @@ model Produto {
   comodatoBaixas      ComodatoBaixa[]
   fichas        ProdutoFicha[]
   amarracoes    AmarracaoProduto[]
+  pedidosCompraItens PedidoCompraItem[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3295,6 +3298,7 @@ model CondicaoPagamento {
   notasEntrada NotaEntrada[]
   orcamentos   Orcamento[]
   clientes     Cliente[]
+  pedidosCompra PedidoCompra[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3322,6 +3326,7 @@ model Armazem {
   produtos          Produto[]
   estoques          Estoque[]
   notasEntradaItens NotaEntradaItem[]
+  pedidosCompraItens PedidoCompraItem[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3775,6 +3780,7 @@ model Fornecedor {
   notasSaida        NotaSaida[]
   produtos          Produto[]
   amarracoes        AmarracaoProduto[]
+  pedidosCompra     PedidoCompra[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3872,6 +3878,7 @@ model CentroCusto {
   deletedBy String?
 
   empresa Empresa @relation(fields: [empresaId], references: [id])
+  pedidosCompraItens PedidoCompraItem[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -3935,6 +3942,94 @@ model AmarracaoProduto {
   @@index([empresaId, produtoId])
   @@index([empresaId, situacaoErp])
   @@map("amarracoes_produto")
+}
+
+/// Pedido de compra (SC7) — Central de Notas, fase 1c (2026-12-10). Espelho
+/// do ERP: a SC7 guarda cabeçalho e item na mesma linha; o mapeador agrupa por
+/// C7_NUM. É o pedido que a pré-nota amarra ao documento recebido.
+model PedidoCompra {
+  id        String  @id @default(uuid())
+  empresaId String
+  /// Chave de integração C7_FILIAL-C7_NUM.
+  chave     String?
+  codigoErp String?
+
+  fornecedorId        String?
+  condicaoPagamentoId String?
+
+  numero    String
+  dtEmissao DateTime? @db.Date
+  /// C7_CONAPRO: true liberado, false bloqueado na alçada, null sem controle.
+  liberado  Boolean?
+  vlrTotal  Float     @default(0)
+  /// Derivada dos itens na gravação: 'aberto', 'parcial' (algo entregue,
+  /// algo em aberto) ou 'atendido' (nada em aberto — entregue, eliminado por
+  /// resíduo ou encerrado).
+  situacao   String  @default("aberto")
+  observacao String?
+  ativo      Boolean @default(true)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa           Empresa            @relation(fields: [empresaId], references: [id])
+  fornecedor        Fornecedor?        @relation(fields: [fornecedorId], references: [id])
+  condicaoPagamento CondicaoPagamento? @relation(fields: [condicaoPagamentoId], references: [id])
+  itens             PedidoCompraItem[]
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, numero])
+  @@index([empresaId, fornecedorId, situacao])
+  @@index([empresaId, dtEmissao])
+  @@map("pedidos_compra")
+}
+
+model PedidoCompraItem {
+  id             String  @id @default(uuid())
+  empresaId      String
+  pedidoCompraId String
+  /// C7_FILIAL-C7_NUM-C7_ITEM, única dentro do pedido.
+  chave          String?
+  produtoId      String?
+  armazemId      String?
+  centroCustoId  String?
+
+  item               String?
+  quantidade         Float     @default(0)
+  /// C7_QUJE — quanto já entrou por nota.
+  quantidadeEntregue Float     @default(0)
+  precoUnitario      Float     @default(0)
+  vlrTotal           Float     @default(0)
+  dtEntrega          DateTime? @db.Date
+  /// C7_RESIDUO = 'S': o saldo foi eliminado por resíduo.
+  residuo            Boolean   @default(false)
+  /// C7_ENCER = 'E': item encerrado.
+  encerrado          Boolean   @default(false)
+  /// Em aberto: quantidade − entregue, zero se resíduo ou encerrado.
+  saldo              Float     @default(0)
+  ativo              Boolean   @default(true)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id])
+  pedidoCompra PedidoCompra @relation(fields: [pedidoCompraId], references: [id], onDelete: Cascade)
+  produto      Produto?     @relation(fields: [produtoId], references: [id])
+  armazem      Armazem?     @relation(fields: [armazemId], references: [id])
+  centroCusto  CentroCusto? @relation(fields: [centroCustoId], references: [id])
+
+  @@unique([pedidoCompraId, chave])
+  @@index([pedidoCompraId])
+  @@index([empresaId, produtoId])
+  @@map("pedidos_compra_itens")
 }
 
 /**

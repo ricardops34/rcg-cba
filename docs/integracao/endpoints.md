@@ -47,6 +47,7 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/centros-custo` | `chave` | `ativo` | CTT; sem `PATCH` — Central de Notas |
 | `/integracao/produtos-fornecedor` | `chave` | `ativo`, `parceiroChave` | SA5 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/produtos-cliente` | `chave` | `ativo`, `parceiroChave` | SA7 + fila de pendentes (tela → ERP) — Central de Notas |
+| `/integracao/pedidos-compra` | `chave` | `ativo`, `fornecedorChave` | SC7 mestre-detalhe (`itens`); sem `PATCH` — Central de Notas |
 | `/integracao/clientes` | `chave` | `ativo` | **`PATCH` vai para fila de aprovação** |
 | `/integracao/tabelas-preco` | `chave` | `ativo` | mestre-detalhe (`itens`) |
 | `/integracao/estoque` | `chave` | `chave`, `produtoChave`, `armazemChave` | `B2_FILIAL-B2_COD-B2_LOCAL` |
@@ -441,6 +442,20 @@ repeti-lo na linha da nota criaria duas versões do mesmo dado.
 
 Sem rotas de XML: a segunda via do documento de entrada é de quem o emitiu, e a
 plataforma não a reimprime.
+
+### Pedidos de compra — `/integracao/pedidos-compra`
+
+Central de Notas (2026-12-10). A SC7 tem cabeçalho e item na mesma linha; o
+mapeador (`U_BJMAPSC7`) agrupa por `C7_NUM`. Chave `C7_FILIAL-C7_NUM`; item
+`C7_FILIAL-C7_NUM-C7_ITEM`, casado pela chave como nas notas (item com
+`delete: true` sai; ausente não muda). Por item: `quantidade` (`C7_QUANT`),
+`quantidadeEntregue` (`C7_QUJE`), `precoUnitario`, `vlrTotal`, `dtEntrega`
+(`C7_DATPRF`), `residuo` (`C7_RESIDUO = 'S'`), `encerrado` (`C7_ENCER = 'E'`),
+`armazemChave`, `centroCustoChave` (os dois informativos: inexistente, o item
+entra sem). Cabeçalho: `fornecedorChave`, `condicaoChave`, `dtEmissao`,
+`liberado` (`C7_CONAPRO`: `L` true, `B` false, outro nulo), `observacao`.
+A plataforma calcula o **saldo** de cada item (quantidade − entregue; zero com
+resíduo ou encerrado), o total e a **situação**: aberto, parcial ou atendido.
 
 ### Títulos a receber — `/integracao/titulos-receber`
 

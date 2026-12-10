@@ -13,6 +13,7 @@ import {
   integracaoNotaSaidaLoteItemSchema,
   integracaoObjetivoLoteItemSchema,
   integracaoOrcamentoLoteItemSchema,
+  integracaoPedidoCompraLoteItemSchema,
   integracaoPedidoLoteItemSchema,
   integracaoProdutoClienteLoteItemSchema,
   integracaoProdutoFornecedorLoteItemSchema,
@@ -37,6 +38,7 @@ import {
   IntegracaoTesService,
 } from '../cadastros-fiscais/integracao-cadastros-fiscais.service';
 import { IntegracaoAmarracoesService } from '../amarracoes/integracao-amarracoes.service';
+import { IntegracaoPedidosCompraService } from '../pedidos-compra/integracao-pedidos-compra.service';
 import { IntegracaoNotasEntradaService } from '../notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoNotasSaidaService } from '../notas-saida/integracao-notas-saida.service';
 import { IntegracaoObjetivosService } from '../objetivos/integracao-objetivos.service';
@@ -87,6 +89,7 @@ export class EntidadesCarga {
     naturezas: IntegracaoNaturezasService,
     centrosCusto: IntegracaoCentrosCustoService,
     amarracoes: IntegracaoAmarracoesService,
+    pedidosCompra: IntegracaoPedidosCompraService,
   ) {
     // O cast em `registros` é seguro porque cada item passou pelo `schema` da
     // mesma linha antes de chegar aqui (ver CargasProcessador).
@@ -183,6 +186,11 @@ export class EntidadesCarga {
         schema: integracaoNotaEntradaLoteItemSchema,
         aplicar: (e, k, r) => notasEntrada.upsertLote(e, k, r as any),
       },
+      'pedidos-compra': {
+        schema: integracaoPedidoCompraLoteItemSchema,
+        aplicar: (e, k, r) => pedidosCompra.upsertLote(e, k, r as any),
+      },
+
       orcamentos: {
         schema: integracaoOrcamentoLoteItemSchema,
         aplicar: (e, k, r) => orcamentos.upsertLote(e, k, r as any),

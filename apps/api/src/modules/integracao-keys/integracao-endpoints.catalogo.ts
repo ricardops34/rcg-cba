@@ -108,6 +108,13 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
     rota: '/api/v1/integracao/produtos-cliente',
   },
   {
+    endpointKey: 'pedidos-compra',
+    nome: 'Pedidos de Compra',
+    descricao: 'Pedidos de compra (SC7) para a Central de Notas.',
+    metodos: ['GET', 'POST', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/pedidos-compra',
+  },
+  {
     endpointKey: 'categorias',
     nome: 'Categorias',
     descricao: 'Hierarquia de categorias e subcategorias de produtos.',
