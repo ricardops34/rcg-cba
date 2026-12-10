@@ -200,6 +200,22 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
   prefeitura fora dele não tem uma fonte única — a confirmar quais municípios
   emitem contra a empresa.
 
+## Acesso (decisão do usuário, 2026-12-10)
+
+A Central é dos perfis **Administrador**, **Diretor** e **Administrativo** — este
+último é novo. Perfil = rotinas (ver a separação perfil × conteúdo): o
+Administrativo recebe as rotinas da Central e dos cadastros que ela usa (TES,
+amarrações, natureza…), sem as de venda.
+
+O XML mostra o **custo de compra**, que a regra de `docs/regras-de-negocio.md`
+guarda da equipe de venda. O Administrativo não é equipe de venda, então a
+regra continua de pé; o que ele ganha é acesso ao custo pela Central. Se ele
+também deve ver a tela de Notas de Entrada (SF1/SD1) é consequência natural —
+a confirmar ao implementar.
+
+O perfil nasce por migration, com as permissões nela, e entra no seed de
+perfis — permissão que só vive em migration some no próximo seed.
+
 ## Fases (proposta)
 
 1. **Cadastros:** TES, SA5/SA7, natureza e os acessórios confirmados — espelho
@@ -218,8 +234,8 @@ ele que a plataforma usa para falar com a SEFAZ em nome daquela empresa (CNPJ).
 - **O modelo COMMI010 roda nesta base?** Se a SDS tem notas, o XML "do
   Protheus" sai de lá; se não, o caminho do ERP só serve para nota já
   escriturada.
-- **Quem usa a Central:** as Notas de Entrada são só de Administrador e
-  Diretor (custo de compra). A Central é de um perfil Compras/Fiscal?
+- ~~**Quem usa a Central**~~ **Respondida em 2026-12-10:** Administrador,
+  Diretor e **Administrativo**, perfil novo. Ver *Acesso*.
 - **Manifestação:** a plataforma manifesta Ciência da Operação sozinha em toda
   NF-e nova? Confirmação, Desconhecimento e Operação não realizada ficam na
   Central ou no ERP?
