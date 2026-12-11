@@ -334,8 +334,10 @@ perfis — permissão que só vive em migration some no próximo seed.
   Entrada. Migration `20261210140000_central_notas_pedidos_compra`.
   **Chave confirmada em 2026-12-10:** X2_UNICO =
   `C7_FILIAL+C7_NUM+C7_ITEM+C7_SEQUEN+C7_ITEMGRD` — é a chave do item.
-- **Fase 1 completa no código.** Falta aplicar as três migrations em dev,
-  `sincronizar-catalogo`, compilar os fontes no ERP, carga inicial e
+- **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
+  aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
+  no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas
+  novas). Falta compilar os fontes no ERP, carga inicial e
   conferência visual.
 
 ## Fases (proposta)

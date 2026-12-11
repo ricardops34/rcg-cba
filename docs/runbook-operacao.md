@@ -629,7 +629,15 @@ docker exec plataforma-comercial-dev-api-1 sh -c \
 # 3. aplica com a role dona
 docker exec -e DATABASE_URL="postgresql://plataforma:plataforma@postgres:5432/plataforma_comercial?schema=public" \
   plataforma-comercial-dev-api-1 sh -c "cd /app/apps/api && pnpm exec prisma migrate deploy"
+
+# 4. regera o client DENTRO do container e reinicia a API
+docker exec plataforma-comercial-dev-api-1 sh -c "cd /app/apps/api && pnpm exec prisma generate"
+docker restart plataforma-comercial-dev-api-1
 ```
+
+Sem o passo 4 a API não compila (`Property 'xxx' does not exist on type
+'TransactionClient'`): o `node_modules` do container é volume próprio, e o
+client gerado no Windows não chega lá **[verificado em dev, 2026-12-11]**.
 
 Tabela nova com `empresaId` **precisa** de RLS na mesma migration — ver
 `apps/api/prisma/migrations/README.md`.
