@@ -1,10 +1,19 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   DocumentoRecebido,
   DocumentoRecebidoGrupo,
   DocumentoRecebidoQuery,
   DocumentoRecebidoResumo,
   DocumentoRecebidoUploadResultado,
+  IntegracaoDocumentoRecebidoResultado,
+  IntegracaoDocumentoRecebidoResumo,
+  IntegracaoDocumentoRecebidoXml,
 } from '@plataforma/contracts';
 import {
   type Prisma,
@@ -116,6 +125,7 @@ function paraTela(r: Linha): DocumentoRecebido {
     motivoIgnorado: r.motivoIgnorado,
     origem: r.origem as DocumentoRecebido['origem'],
     temXml: r.temXml,
+    motivoSemXml: r.motivoSemXml,
     papelFrete: r.papelFrete as DocumentoRecebido['papelFrete'],
     notaEntrada: r.notaEntrada,
     createdAt: r.createdAt.toISOString(),
@@ -132,6 +142,31 @@ export function decodificarXml(buffer: Buffer): string {
     prologo,
   );
   return buffer.toString(latin ? 'latin1' : 'utf8').replace(/^\uFEFF/, '');
+}
+
+/**
+ * Participante pelo CNPJ do emitente: fornecedor; não havendo, cliente
+ * (devolução de venda). Cadastro em mais de uma loja: a primeira serve para
+ * mostrar — a amarração é por fornecedor.
+ */
+async function participantePorDocumento(
+  tx: TenantTx,
+  empresaId: string,
+  doc: string | null,
+): Promise<{ fornecedorId: string | null; clienteId: string | null }> {
+  if (!doc) return { fornecedorId: null, clienteId: null };
+  const f = await tx.fornecedor.findFirst({
+    where: { empresaId, cnpjCpf: doc, deletedAt: null },
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (f) return { fornecedorId: f.id, clienteId: null };
+  const c = await tx.cliente.findFirst({
+    where: { empresaId, cnpjCpf: doc, deletedAt: null },
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  return { fornecedorId: null, clienteId: c?.id ?? null };
 }
 
 const SORT_FIELDS = new Set([
@@ -470,6 +505,7 @@ export class CentralNotasService {
           data: {
             ...dados,
             temXml: true,
+            motivoSemXml: null,
             deletedAt: null,
             deletedBy: null,
             updatedBy: autor,
@@ -511,28 +547,11 @@ export class CentralNotasService {
     lido: DocumentoLido,
     cnpjEmpresa: string,
   ) {
-    // Participante pelo CNPJ do emitente: fornecedor; não havendo, cliente
-    // (devolução de venda). Cadastro em mais de uma loja: a primeira serve
-    // para mostrar — a amarração é por fornecedor.
-    let fornecedorId: string | null = null;
-    let clienteId: string | null = null;
-    const doc = lido.emitente.documento;
-    if (doc) {
-      const f = await tx.fornecedor.findFirst({
-        where: { empresaId, cnpjCpf: doc, deletedAt: null },
-        select: { id: true },
-        orderBy: { createdAt: 'asc' },
-      });
-      fornecedorId = f?.id ?? null;
-      if (!fornecedorId) {
-        const c = await tx.cliente.findFirst({
-          where: { empresaId, cnpjCpf: doc, deletedAt: null },
-          select: { id: true },
-          orderBy: { createdAt: 'asc' },
-        });
-        clienteId = c?.id ?? null;
-      }
-    }
+    const { fornecedorId, clienteId } = await participantePorDocumento(
+      tx,
+      empresaId,
+      lido.emitente.documento,
+    );
 
     return {
       chave: lido.chave,
@@ -564,6 +583,109 @@ export class CentralNotasService {
       documentosReferenciados: lido.referenciados,
       papelFrete: papelDoFrete(lido, cnpjEmpresa),
     };
+  }
+
+  /**
+   * Entrada pelo ERP (`POST /integracao/documentos-recebidos/{chave}/xml`).
+   * Erro do documento (XML ilegível, chave que não confere, empresa que não
+   * é destinatária/tomadora) vira 409 com o motivo, para a mensagem ficar com
+   * erro na fila do ERP.
+   */
+  async receberDoErp(
+    empresaId: string,
+    autor: string,
+    chave: string,
+    input: IntegracaoDocumentoRecebidoXml,
+  ): Promise<IntegracaoDocumentoRecebidoResultado> {
+    if (!/^\d{44}$/.test(chave)) {
+      throw new BadRequestException('A chave de acesso tem 44 dígitos.');
+    }
+    if (input.resumo) {
+      const r = await this.gravarSemXml(empresaId, chave, input.resumo, autor);
+      return { chave, ...r };
+    }
+    const conteudo =
+      input.xml ?? decodificarXml(Buffer.from(input.xmlBase64 ?? '', 'base64'));
+    let lido: DocumentoLido;
+    try {
+      lido = lerDocumentoFiscal(conteudo);
+    } catch (e) {
+      throw new ConflictException(
+        e instanceof NfeXmlInvalidoError
+          ? e.message
+          : 'Não foi possível ler o XML enviado',
+      );
+    }
+    if (lido.chave !== chave) {
+      throw new ConflictException(
+        `A chave do XML (${lido.chave}) não confere com a da rota.`,
+      );
+    }
+    const r = await this.gravar(empresaId, lido, conteudo, 'erp', autor);
+    if (r.situacao === 'recusado') throw new ConflictException(r.mensagem);
+    return { chave, situacao: r.situacao, mensagem: r.mensagem };
+  }
+
+  /**
+   * O ERP conhece o documento (SDS) mas não achou o arquivo: entra só com a
+   * chave e o resumo, sem XML, para não sumir do acompanhamento. Se o
+   * documento já existe, nada muda — o XML que chegar depois completa.
+   */
+  gravarSemXml(
+    empresaId: string,
+    chave: string,
+    resumo: IntegracaoDocumentoRecebidoResumo,
+    autor: string,
+  ): Promise<{ situacao: 'ja_existia' | 'sem_xml'; mensagem: string }> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const existente = await tx.documentoRecebido.findUnique({
+        where: { empresaId_chave: { empresaId, chave } },
+        select: { id: true, temXml: true },
+      });
+      if (existente) {
+        if (!existente.temXml) {
+          await tx.documentoRecebido.update({
+            where: { id: existente.id },
+            data: { motivoSemXml: resumo.motivo, updatedBy: autor },
+          });
+        }
+        return {
+          situacao: 'ja_existia' as const,
+          mensagem: 'Documento já estava na Central.',
+        };
+      }
+      const { fornecedorId, clienteId } = await participantePorDocumento(
+        tx,
+        empresaId,
+        resumo.emitenteDocumento ?? null,
+      );
+      await tx.documentoRecebido.create({
+        data: {
+          empresaId,
+          chave,
+          modelo: resumo.modelo,
+          numero: resumo.numero ?? null,
+          serie: resumo.serie ?? null,
+          dtEmissao: resumo.dtEmissao
+            ? new Date(`${resumo.dtEmissao}T00:00:00Z`)
+            : null,
+          emitenteDocumento: resumo.emitenteDocumento ?? null,
+          emitenteNome: resumo.emitenteNome ?? null,
+          fornecedorId,
+          clienteId,
+          origem: 'erp',
+          temXml: false,
+          motivoSemXml: resumo.motivo,
+          createdBy: autor,
+          updatedBy: autor,
+        },
+      });
+      await religarNotaEntrada(tx, empresaId, [chave]);
+      return {
+        situacao: 'sem_xml' as const,
+        mensagem: 'Documento incluído sem XML.',
+      };
+    });
   }
 
   ignorar(

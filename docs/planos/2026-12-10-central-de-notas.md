@@ -354,6 +354,22 @@ perfis — permissão que só vive em migration some no próximo seed.
   (visualizar/cadastrar/editar) para os quatro perfis. Migration
   `20261211120000_central_notas_documentos_recebidos`. Divergência fica para
   a fase 3.
+- **Fase 2b — XML do ERP (SDS) — commitada em 2026-12-11; API testada em
+  teste unitário, AdvPL não compilado.** `POST
+  /integracao/documentos-recebidos/{chave}/xml` (chave de acesso; `xml`,
+  `xmlBase64` ou `resumo` quando o arquivo não foi achado — o documento entra
+  sem XML, com `motivoSemXml`, e o XML que chegar depois completa). Mesma
+  gravação do upload (`CentralNotasService.gravar`, origem `erp`); 409 para
+  XML ilegível, chave divergente ou empresa que não é destinatária/tomadora.
+  `U_BJMAPSDS` no BJPLA003 (catálogo `documentos-recebidos` no BJPLA002,
+  grupo Notas de Entrada no BJPLA005): lê a SDS pela `S_T_A_M_P_`, acha o
+  arquivo em `LIDO\<ano>\<mês>` da emissão (conferido no `ReadXML` e no
+  `COMXCTE`: o arquivo vira `<chave>.xml` lá), depois `ENTRADA\` e
+  `ENTRADA\ERRO\`; lê com `FOpen`/`FRead` (bytes como estão) e manda em
+  base64. Linha excluída da SDS não vira DELETE. Migration
+  `20261211150000_central_notas_xml_do_erp`. **Antes de ligar na produção:**
+  a chave de API do ERP precisa de `documentos-recebidos` no escopo; conferir
+  se a SDS tem `S_T_A_M_P_`.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

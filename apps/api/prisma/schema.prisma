@@ -4100,6 +4100,8 @@ model DocumentoRecebido {
   origem String
   // false = só a chave/resumo (SEFAZ antes da manifestação, ERP sem arquivo).
   temXml Boolean @default(true)
+  // Por que o XML não veio (ex.: o ERP não achou o arquivo em disco).
+  motivoSemXml String?
 
   // CT-e: chaves das NF-e transportadas (infDoc/infNFe) e o papel do frete:
   // 'compra' (as notas foram emitidas para a empresa) ou 'venda' (emitidas

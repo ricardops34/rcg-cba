@@ -65,6 +65,9 @@ User Function BJCATALO()
 	aAdd(aRet, {"notas-entrada"  , "Notas de entrada"       , "/integracao/notas-entrada"      , "U_BJMAPNFE", .T., "SF1", "F1_FILIAL" , 40, 10})
 	// Pedido de compra da Central de Notas (10/12/2026)
 	aAdd(aRet, {"pedidos-compra" , "Pedidos de compra"      , "/integracao/pedidos-compra"     , "U_BJMAPSC7", .T., "SC7", "C7_FILIAL" , 40, 10})
+	// XML das notas de entrada importadas no ERP (SDS + arquivo), Central de
+	// Notas 2b (11/12/2026). Rota com {chave}: fica fora da carga por arquivo.
+	aAdd(aRet, {"documentos-recebidos", "XML das notas de entrada", "/integracao/documentos-recebidos/{chave}/xml", "U_BJMAPSDS", .T., "SDS", "DS_FILIAL", 40, 10})
 	aAdd(aRet, {"titulos-receber", "Titulos a receber"      , "/integracao/titulos-receber"    , "U_BJMAPTIT", .T., "SE1", "E1_FILIAL" , 90, 50})
 	// Situacao do pedido que veio de um orcamento da plataforma. Depois de
 	// tudo: o orcamento precisa estar vinculado ao pedido la.

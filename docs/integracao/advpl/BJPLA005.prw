@@ -305,7 +305,7 @@ Static Function BJGrupos()
 	aAdd(aRet, {"Financeiro"      , {"titulos-receber"}})
 	aAdd(aRet, {"Estoque"         , {"estoque"}})
 	aAdd(aRet, {"Notas de Saida"  , {"notas-saida", "notas-saida-xml"}})
-	aAdd(aRet, {"Notas de Entrada", {"notas-entrada", "pedidos-compra"}})
+	aAdd(aRet, {"Notas de Entrada", {"notas-entrada", "pedidos-compra", "documentos-recebidos"}})
 	aAdd(aRet, {"Pedidos de Venda", {"pedidos"}})
 
 Return aRet

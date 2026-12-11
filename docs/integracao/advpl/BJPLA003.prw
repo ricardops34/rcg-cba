@@ -4443,6 +4443,246 @@ User Function BJMAPPED(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
+/*/{Protheus.doc} BJMAPSDS
+XML das notas de entrada (NF-e e CT-e) importadas pela rotina de importacao
+de XML do ERP - cabecalho na SDS, arquivo em disco no servidor. Central de
+Notas, fase 2b (11/12/2026).
+
+A chave de integracao e a chave de acesso (DS_CHAVENF): e por ela que a
+plataforma identifica o documento, venha do ERP, da SEFAZ ou do upload.
+Linha excluida da SDS nao vira DELETE - o documento continua existindo na
+SEFAZ; so a importacao foi desfeita aqui.
+
+Sem o arquivo, manda o "resumo" (o que a SDS sabe) com o motivo: o documento
+entra na Central sem XML, em vez de sumir do acompanhamento.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   11/12/2026
+@param   cMarca   , character, Marca d'agua UTC
+@param   cChave   , character, Chave de acesso a reprocessar
+@param   cMarcaFim, character, Fim da janela (UTC)
+@param   lEnvDel  , logical  , Nao usado: linha excluida nunca sai daqui
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPSDS(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cChvAce := ""
+	Local cModelo := ""
+	Local cArq    := ""
+	Local cXml    := ""
+	Local cEmissa := ""
+	Local lXMod   := .F.
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local oResumo := Nil
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .F.
+
+	// DS_XMOD (1 NF-e, 2 CT-e) so existe com a importacao de CT-e ligada;
+	// sem ele, tudo e NF-e - mesmo criterio do modelo COMMI010.
+	dbSelectArea("SDS")
+	lXMod := SDS->(FieldPos("DS_XMOD")) > 0
+
+	cQuery := "SELECT DS_FILIAL, DS_CHAVENF, DS_ARQUIVO, DS_EMISSA, DS_CNPJ, DS_DOC, DS_SERIE, DS_NOMEFOR "
+
+	If lXMod
+		cQuery += ", DS_XMOD "
+	Else
+		cQuery += ", '1' DS_XMOD "
+	EndIf
+
+	cQuery += "  FROM " + RetSQLName("SDS") + " SDS "
+	cQuery += " WHERE SDS.D_E_L_E_T_ = ' ' "
+	cQuery += "   AND SDS.DS_FILIAL  = ? "
+	cQuery += "   AND SDS.DS_CHAVENF <> ? "
+
+	If !Empty(cChave)
+		cQuery += "   AND SDS.DS_CHAVENF = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SDS.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SDS.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SDS.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, FWxFilial("SDS"))
+	oStmt:SetString(2, " ")
+
+	If !Empty(cChave)
+		oStmt:SetString(3, PadR(AllTrim(cChave), TamSX3("DS_CHAVENF")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		cChvAce := AllTrim((cAlias)->DS_CHAVENF)                               // DS_CHAVENF -> rota {chave}
+
+		If (cAlias)->DS_XMOD == "2"
+			cModelo := "57"                                                     // DS_XMOD 2 -> CT-e
+		Else
+			cModelo := "55"                                                     // DS_XMOD 1 -> NF-e
+		EndIf
+
+		cArq := BJArqSDS(cModelo, cChvAce, AllTrim((cAlias)->DS_ARQUIVO), (cAlias)->DS_EMISSA)
+		cXml := ""
+
+		If !Empty(cArq)
+			cXml := BJLeArq(cArq)
+		EndIf
+
+		oJson := JsonObject():New()
+
+		If !Empty(cXml)
+			// Base64: o arquivo vai como esta no disco (UTF-8 ou ISO-8859-1),
+			// sem o problema de escapar XML dentro de JSON. A plataforma le o
+			// encoding do proprio prologo.
+			oJson["xmlBase64"] := Encode64(cXml)
+		Else
+			cEmissa := (cAlias)->DS_EMISSA
+
+			oResumo := JsonObject():New()
+			oResumo["modelo"] := cModelo                                        // DS_XMOD
+			oResumo["numero"] := AllTrim((cAlias)->DS_DOC)                      // DS_DOC
+			oResumo["serie"]  := AllTrim((cAlias)->DS_SERIE)                    // DS_SERIE
+
+			If !Empty(cEmissa)
+				oResumo["dtEmissao"] := SubStr(cEmissa, 1, 4) + "-" + SubStr(cEmissa, 5, 2) + "-" + SubStr(cEmissa, 7, 2)   // DS_EMISSA
+			EndIf
+
+			If !Empty((cAlias)->DS_CNPJ)
+				oResumo["emitenteDocumento"] := AllTrim((cAlias)->DS_CNPJ)      // DS_CNPJ
+			EndIf
+
+			If !Empty((cAlias)->DS_NOMEFOR)
+				oResumo["emitenteNome"] := AllTrim((cAlias)->DS_NOMEFOR)        // DS_NOMEFOR
+			EndIf
+
+			oResumo["motivo"] := "Arquivo " + AllTrim((cAlias)->DS_ARQUIVO) + " nao encontrado no servidor do ERP."
+			oJson["resumo"]   := oResumo
+
+			FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "XML da chave " + cChvAce + " nao encontrado em disco; vai so o resumo.", 0, 0, {})
+		EndIf
+
+		aAdd(aRet, {cChvAce, oJson, "POST"})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJArqSDS
+Acha no servidor o arquivo XML de um documento importado. A pasta e a da
+rotina de importacao (COMMI010/COMXCTE), relativa ao StartPath do ambiente:
+<StartPath>\NFE|CTE\<CNPJ da filial>\ENTRADA\LIDO\<ano>\<mes>\, com ano e
+mes da EMISSAO e o mes sem zero a esquerda. Depois de importado o arquivo e
+renomeado para <chave>.xml; DS_ARQUIVO pode guardar o nome original.
+
+A troca de nome do modelo e fragil (apaga o destino e renomeia antes de
+copiar), entao procura tambem em ENTRADA\ e ENTRADA\ERRO\.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   11/12/2026
+@param   cModelo, character, "55" NF-e ou "57" CT-e
+@param   cChvAce, character, Chave de acesso
+@param   cNomArq, character, DS_ARQUIVO
+@param   cEmissa, character, DS_EMISSA (AAAAMMDD)
+@return  character, Caminho do arquivo, ou vazio quando nao achou
+/*/
+Static Function BJArqSDS(cModelo, cChvAce, cNomArq, cEmissa)
+
+	Local cRet    := ""
+	Local cBase   := ""
+	Local cPasta  := ""
+	Local aPastas := {}
+	Local aNomes  := {}
+	Local nP      := 0
+	Local nN      := 0
+
+	If cModelo == "57"
+		cPasta := "CTE"
+	Else
+		cPasta := "NFE"
+	EndIf
+
+	cBase := AllTrim(GetPvProfString(GetEnvServer(), "StartPath", "", GetADV97())) + cPasta + "\" + AllTrim(SM0->M0_CGC) + "\ENTRADA\"
+
+	If !Empty(cEmissa)
+		aAdd(aPastas, cBase + "LIDO\" + cValToChar(Year(SToD(cEmissa))) + "\" + cValToChar(Month(SToD(cEmissa))) + "\")
+	EndIf
+
+	aAdd(aPastas, cBase)
+	aAdd(aPastas, cBase + "ERRO\")
+
+	aAdd(aNomes, cChvAce + ".xml")
+
+	If !Empty(cNomArq) .And. !(Lower(cNomArq) == Lower(cChvAce + ".xml"))
+		aAdd(aNomes, cNomArq)
+	EndIf
+
+	// Sem Exit: os lacos param quando acham (PAT do projeto)
+	nP := 1
+	While Empty(cRet) .And. nP <= Len(aPastas)
+		nN := 1
+		While Empty(cRet) .And. nN <= Len(aNomes)
+			If File(aPastas[nP] + aNomes[nN])
+				cRet := aPastas[nP] + aNomes[nN]
+			EndIf
+			nN += 1
+		End
+		nP += 1
+	End
+
+Return cRet
+
+/*/{Protheus.doc} BJLeArq
+Le um arquivo do servidor inteiro, como esta no disco (sem tirar quebras de
+linha nem converter encoding).
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   11/12/2026
+@param   cArq, character, Caminho do arquivo no servidor
+@return  character, Conteudo, ou vazio quando nao abriu
+/*/
+Static Function BJLeArq(cArq)
+
+	Local cRet := ""
+	Local nHdl := -1
+	Local nTam := 0
+
+	nHdl := FOpen(cArq, 0)   // 0 = somente leitura
+
+	If nHdl < 0
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Nao foi possivel abrir " + cArq + " (FError " + cValToChar(FError()) + ").", 0, 0, {})
+	Else
+		nTam := FSeek(nHdl, 0, 2)   // 2 = a partir do fim: devolve o tamanho
+		FSeek(nHdl, 0, 0)           // 0 = volta ao inicio
+
+		If nTam > 0
+			cRet := Space(nTam)
+			FRead(nHdl, @cRet, nTam)
+		EndIf
+
+		FClose(nHdl)
+	EndIf
+
+Return cRet
+
 /*/{Protheus.doc} BJMAPXML
 XML autorizado das notas de saida - SF2 e TSS.
 @type    User Function

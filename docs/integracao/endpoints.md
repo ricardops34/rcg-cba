@@ -48,6 +48,7 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/produtos-fornecedor` | `chave` | `ativo`, `parceiroChave` | SA5 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/produtos-cliente` | `chave` | `ativo`, `parceiroChave` | SA7 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/pedidos-compra` | `chave` | `ativo`, `fornecedorChave` | SC7 mestre-detalhe (`itens`); sem `PATCH` — Central de Notas |
+| `/integracao/documentos-recebidos/{chave}/xml` | chave de acesso | — | só `POST`: XML de NF-e/CT-e de entrada importado no ERP (SDS) — Central de Notas |
 | `/integracao/clientes` | `chave` | `ativo` | **`PATCH` vai para fila de aprovação** |
 | `/integracao/tabelas-preco` | `chave` | `ativo` | mestre-detalhe (`itens`) |
 | `/integracao/estoque` | `chave` | `chave`, `produtoChave`, `armazemChave` | `B2_FILIAL-B2_COD-B2_LOCAL` |
@@ -454,6 +455,36 @@ repeti-lo na linha da nota criaria duas versões do mesmo dado.
 
 Sem rotas de XML: a segunda via do documento de entrada é de quem o emitiu, e a
 plataforma não a reimprime.
+
+### Documentos recebidos — `/integracao/documentos-recebidos/{chave}/xml`
+
+Central de Notas, fase 2b (2026-12-11). O XML de NF-e/CT-e de entrada que a
+rotina de importação do ERP guardou (cabeçalho na SDS, arquivo em disco).
+`{chave}` é a **chave de acesso** (44 dígitos) — é por ela que a Central
+identifica o documento, venha do ERP, da SEFAZ ou do upload.
+
+```
+POST /integracao/documentos-recebidos/{chave}/xml
+     { "xmlBase64": "..." }   ou   { "xml": "..." }
+     ou, sem o arquivo:
+     { "resumo": { "modelo": "55", "numero", "serie", "dtEmissao",
+                   "emitenteDocumento", "emitenteNome", "motivo" } }
+```
+
+Exatamente um dos três. A plataforma lê o próprio XML (encoding pelo
+prólogo — UTF-8 ou ISO-8859-1) e responde `{ chave, situacao, mensagem }`,
+com `situacao` `incluido`, `completado` (já existia sem XML), `ja_existia` ou
+`sem_xml`. **409** quando o arquivo não é NF-e/CT-e, quando a chave do XML não
+confere com a da rota, ou quando a empresa não é a destinatária (NF-e) nem a
+tomadora (CT-e) — pela raiz do CNPJ. Documento que já tem XML não é regravado.
+
+O `resumo` existe para o documento não sumir do acompanhamento quando o ERP
+não acha o arquivo: entra sem XML, com o motivo, e o XML que chegar depois
+(do ERP, da SEFAZ ou do upload) completa.
+
+Não há `DELETE`: excluir a linha da SDS desfaz a importação no ERP, mas o
+documento continua existindo na SEFAZ. A chave de API precisa ter
+`documentos-recebidos` no escopo.
 
 ### Pedidos de compra — `/integracao/pedidos-compra`
 

@@ -45,6 +45,8 @@ import {
 import { IntegracaoAmarracoesService } from './amarracoes/integracao-amarracoes.service';
 import { IntegracaoPedidosCompraController } from './pedidos-compra/integracao-pedidos-compra.controller';
 import { IntegracaoPedidosCompraService } from './pedidos-compra/integracao-pedidos-compra.service';
+import { IntegracaoDocumentosRecebidosController } from './documentos-recebidos/integracao-documentos-recebidos.controller';
+import { CentralNotasModule } from '../central-notas/central-notas.module';
 import { IntegracaoNotasEntradaController } from './notas-entrada/integracao-notas-entrada.controller';
 import { IntegracaoNotasEntradaService } from './notas-entrada/integracao-notas-entrada.service';
 import { IntegracaoTitulosReceberController } from './titulos-receber/integracao-titulos-receber.controller';
@@ -67,7 +69,9 @@ import { ApiKeyGuard } from './guards/api-key.guard';
 @Module({
   // ClientesModule: o upsert de cliente do ERP passa pela mesma fila de
   // aprovação da tela (ClienteAlteracoesService).
-  imports: [ParametrosModule, ClientesModule],
+  // CentralNotasModule: o XML de entrada do ERP grava pelo mesmo serviço
+  // do upload da tela.
+  imports: [ParametrosModule, ClientesModule, CentralNotasModule],
   controllers: [
     IntegracaoCategoriasController,
     IntegracaoRegrasDescontoController,
@@ -88,6 +92,7 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoProdutosFornecedorController,
     IntegracaoProdutosClienteController,
     IntegracaoPedidosCompraController,
+    IntegracaoDocumentosRecebidosController,
     IntegracaoNotasEntradaController,
     IntegracaoTitulosReceberController,
     IntegracaoOrcamentosController,

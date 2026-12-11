@@ -115,6 +115,13 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
     rota: '/api/v1/integracao/pedidos-compra',
   },
   {
+    endpointKey: 'documentos-recebidos',
+    nome: 'Documentos Recebidos',
+    descricao: 'XML de NF-e/CT-e importado no ERP.',
+    metodos: ['POST'],
+    rota: '/api/v1/integracao/documentos-recebidos',
+  },
+  {
     endpointKey: 'categorias',
     nome: 'Categorias',
     descricao: 'Hierarquia de categorias e subcategorias de produtos.',

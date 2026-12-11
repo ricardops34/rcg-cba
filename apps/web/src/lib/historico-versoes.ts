@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Cadastros",
         texto:
-          "Central de Notas: envie o XML das NF-e e CT-e recebidos e acompanhe o que ainda não foi lançado no ERP, o que já foi, o cancelado e o ignorado, com a idade de cada documento. O detalhe mostra os itens com o nosso produto pela amarração e permite baixar o XML.",
+          "Central de Notas: os XML das NF-e e CT-e recebidos chegam do ERP, e também podem ser enviados na tela. Acompanhe o que ainda não foi lançado no ERP, o que já foi, o cancelado e o ignorado, com a idade de cada documento. O detalhe mostra os itens com o nosso produto pela amarração e permite baixar o XML.",
       },
       {
         tipo: "novidade",

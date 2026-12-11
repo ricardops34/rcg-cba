@@ -3083,3 +3083,45 @@ export const INTEGRACAO_PEDIDO_COMPRA_CREATE_EXAMPLE: IntegracaoPedidoCompraCrea
     },
   ],
 };
+
+// ---------------------------------------------------------------------------
+// Documentos recebidos (Central de Notas, fase 2b): o XML de NF-e/CT-e que a
+// rotina de importação do ERP guardou (SDS + arquivo em disco). A chave da
+// rota é a chave de acesso (44 dígitos).
+// ---------------------------------------------------------------------------
+
+/** Quando o ERP não acha o arquivo: o que a SDS sabe do documento. */
+export const integracaoDocumentoRecebidoResumoSchema = z.object({
+  modelo: z.enum(["55", "57", "67"]).describe("DS_XMOD: 1 = NF-e (55), 2 = CT-e (57)"),
+  numero: z.string().trim().max(20).optional().describe("DS_DOC"),
+  serie: z.string().trim().max(5).optional().describe("DS_SERIE"),
+  dtEmissao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("DS_EMISSA (AAAA-MM-DD)"),
+  emitenteDocumento: z.string().regex(/^\d{11,14}$/).optional().describe("DS_CNPJ do emitente"),
+  emitenteNome: z.string().trim().max(200).optional().describe("DS_NOMEFOR"),
+  motivo: z.string().trim().max(500).describe("Por que o XML não foi enviado (ex.: arquivo não encontrado)"),
+});
+export type IntegracaoDocumentoRecebidoResumo = z.infer<typeof integracaoDocumentoRecebidoResumoSchema>;
+
+export const integracaoDocumentoRecebidoXmlSchema = z
+  .object({
+    xml: z.string().min(1).optional().describe("Conteúdo do XML (nfeProc/cteProc), em texto"),
+    xmlBase64: z.string().min(1).optional().describe("O mesmo XML em base64"),
+    resumo: integracaoDocumentoRecebidoResumoSchema
+      .optional()
+      .describe("Sem o arquivo: o documento entra só com a chave e o que a SDS sabe"),
+  })
+  .refine((v) => [v.xml, v.xmlBase64, v.resumo].filter(Boolean).length === 1, {
+    message: "Envie xml, xmlBase64 ou resumo (exatamente um dos três)",
+  });
+export type IntegracaoDocumentoRecebidoXml = z.infer<typeof integracaoDocumentoRecebidoXmlSchema>;
+
+export const INTEGRACAO_DOCUMENTO_RECEBIDO_XML_EXAMPLE: IntegracaoDocumentoRecebidoXml = {
+  xmlBase64: "PD94bWwgdmVyc2lvbj0iMS4wIj8+PG5mZVByb2M+Li4uPC9uZmVQcm9jPg==",
+};
+
+export const integracaoDocumentoRecebidoResultadoSchema = z.object({
+  chave: z.string(),
+  situacao: z.enum(["incluido", "completado", "ja_existia", "sem_xml"]),
+  mensagem: z.string(),
+});
+export type IntegracaoDocumentoRecebidoResultado = z.infer<typeof integracaoDocumentoRecebidoResultadoSchema>;

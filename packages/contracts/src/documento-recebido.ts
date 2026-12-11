@@ -91,6 +91,8 @@ export const documentoRecebidoSchema = z.object({
   motivoIgnorado: z.string().nullable(),
   origem: documentoRecebidoOrigemSchema,
   temXml: z.boolean(),
+  /** Sem XML: o motivo (ex.: o ERP não achou o arquivo). */
+  motivoSemXml: z.string().nullable(),
   papelFrete: z.enum(["compra", "venda"]).nullable(),
   notaEntrada: z.object({ id: z.string().uuid(), numero: z.string(), serie: z.string().nullable() }).nullable(),
   createdAt: z.string(),

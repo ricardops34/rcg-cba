@@ -197,6 +197,7 @@ export function DocumentoRecebidoSheet({
                 {d.grupo === "cancelado" && d.notaEntrada && (
                   <Badge variant="destructive">Lançado no ERP — estornar</Badge>
                 )}
+                {!d.temXml && <Badge variant="outline">Sem XML</Badge>}
               </>
             ) : (
               "Documento recebido"
@@ -277,6 +278,11 @@ export function DocumentoRecebidoSheet({
                   <div className="sm:col-span-2">
                     <Info label="Chave de acesso" value={<span className="font-mono text-xs break-all">{d.chave}</span>} />
                   </div>
+                  {!d.temXml && (
+                    <div className="sm:col-span-4">
+                      <Info label="XML" value={d.motivoSemXml ?? "Ainda não recebido"} />
+                    </div>
+                  )}
                   {d.motivoIgnorado && (
                     <div className="sm:col-span-4">
                       <Info label="Motivo de ignorar" value={d.motivoIgnorado} />
