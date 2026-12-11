@@ -334,6 +334,26 @@ perfis — permissão que só vive em migration some no próximo seed.
   Entrada. Migration `20261210140000_central_notas_pedidos_compra`.
   **Chave confirmada em 2026-12-10:** X2_UNICO =
   `C7_FILIAL+C7_NUM+C7_ITEM+C7_SEQUEN+C7_ITEMGRD` — é a chave do item.
+- **Fase 2a — documento recebido + upload — commitada em 2026-12-11,
+  aplicada e testada em dev.** Tabelas `documentos_recebidos`,
+  `documentos_recebidos_itens` e `documento_recebido_xml` (XML à parte, como
+  `nota_saida_xml`), com RLS. Leitor próprio de NF-e e CT-e/CT-e OS
+  (`central-notas/documento-xml.ts`) sobre o parser seguro do DANFE — CT-e
+  lido antes da NF-e (ele também tem `infNFe`); recusa NFC-e, evento e
+  resumo. Regras: documento **contra a empresa** pela raiz do CNPJ (NF-e:
+  destinatária, ou emitente de nota de entrada própria; CT-e: tomadora);
+  participante pelo CNPJ do emitente (fornecedor, senão cliente); papel do
+  frete pelo CNPJ das NF-e citadas. Ligação com a nota de entrada pela
+  `chaveNfe` dos dois lados (`religarNotaEntrada`, chamado também pela
+  integração da SF1). Grupos derivados: não lançado, lançado, cancelado
+  (com alerta "cancelado e lançado"), ignorado (com motivo, desfazível).
+  Tela Cadastros > Central de Notas: contagem e valor por grupo, idade em
+  dias, filtros (modelo, fornecedor, emissão), envio de até 50 XML com o
+  resultado por arquivo, detalhe com itens e nosso produto pela amarração,
+  partes do CT-e, duplicatas, baixar XML. Rotina `central-notas`
+  (visualizar/cadastrar/editar) para os quatro perfis. Migration
+  `20261211120000_central_notas_documentos_recebidos`. Divergência fica para
+  a fase 3.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

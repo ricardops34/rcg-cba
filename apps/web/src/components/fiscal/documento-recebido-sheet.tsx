@@ -1,0 +1,438 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Download, Loader2, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { documentoRecebidoIgnorarSchema, type DocumentoRecebido } from "@plataforma/contracts";
+import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
+import { dataCivilBr } from "@/lib/data";
+import { moeda, numero } from "@/lib/formato";
+import { useAuthStore } from "@/stores/auth-store";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { confirmar } from "@/components/ui/confirmar";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldLabel } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  GRUPO_DOCUMENTO_LABEL,
+  GRUPO_DOCUMENTO_VARIANT,
+  MODELO_DOCUMENTO_LABEL,
+  ORIGEM_DOCUMENTO_LABEL,
+} from "./documento-recebido-status";
+
+function Info({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-sm">{value || "—"}</p>
+    </div>
+  );
+}
+
+const PAPEL: Record<string, string> = {
+  remetente: "Remetente",
+  expedidor: "Expedidor",
+  recebedor: "Recebedor",
+  destinatario: "Destinatário",
+  tomador: "Tomador",
+};
+
+function documentoFormatado(doc: string | null) {
+  if (!doc) return null;
+  if (doc.length === 14) return doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  return doc;
+}
+
+/** Janela do motivo para ignorar o documento. */
+function IgnorarDialog({
+  open,
+  onOpenChange,
+  onConfirmar,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirmar: (motivo: string) => Promise<void>;
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const valido = documentoRecebidoIgnorarSchema.safeParse({ motivo }).success;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (salvando) return;
+        if (!v) setMotivo("");
+        onOpenChange(v);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ignorar o documento?</DialogTitle>
+          <DialogDescription>
+            Sai da lista de não lançados. Use para o que de fato não entra na empresa — remessa de terceiro, nota
+            emitida por engano. Dá para desfazer depois.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <FieldLabel>Motivo</FieldLabel>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} rows={3} />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={salvando}>
+            Cancelar
+          </Button>
+          <Button
+            disabled={!valido || salvando}
+            onClick={async () => {
+              setSalvando(true);
+              try {
+                await onConfirmar(motivo.trim());
+                setMotivo("");
+              } finally {
+                setSalvando(false);
+              }
+            }}
+          >
+            {salvando && <Loader2 className="size-4 animate-spin" />}
+            Ignorar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Detalhe do documento recebido (Central de Notas), com itens, partes e cobrança. */
+export function DocumentoRecebidoSheet({
+  id,
+  onOpenChange,
+  onAlterado,
+}: {
+  id: string | null;
+  onOpenChange: (open: boolean) => void;
+  onAlterado: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
+  const [ignorando, setIgnorando] = useState(false);
+  const [baixando, setBaixando] = useState(false);
+
+  const { data: d, isLoading, isError } = useQuery({
+    queryKey: ["central-notas", id],
+    queryFn: () => apiFetch<DocumentoRecebido>(`/central-notas/${id}`),
+    enabled: !!id,
+  });
+
+  const atualizar = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["central-notas", id] });
+    onAlterado();
+  };
+
+  const ignorar = async (motivo: string) => {
+    try {
+      await apiFetch(`/central-notas/${id}/ignorar`, { method: "PATCH", body: { motivo } });
+      toast.success("Documento ignorado");
+      setIgnorando(false);
+      await atualizar();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível ignorar o documento");
+    }
+  };
+
+  const reativar = async () => {
+    if (
+      !(await confirmar({
+        titulo: "Voltar o documento para o acompanhamento?",
+        descricao: "Ele sai dos ignorados e volta a contar como lançado ou não lançado.",
+        acao: "Voltar",
+      }))
+    )
+      return;
+    try {
+      await apiFetch(`/central-notas/${id}/reativar`, { method: "PATCH" });
+      toast.success("Documento de volta ao acompanhamento");
+      await atualizar();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível desfazer");
+    }
+  };
+
+  const baixarXml = async () => {
+    if (!d) return;
+    setBaixando(true);
+    try {
+      await apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível baixar o XML");
+    } finally {
+      setBaixando(false);
+    }
+  };
+
+  const ehCte = d?.modelo === "57" || d?.modelo === "67";
+  const participante = d?.fornecedor ?? d?.cliente ?? null;
+  const itens = d?.detalhe?.itens ?? [];
+  const semAmarracao = itens.filter((i) => !i.produto).length;
+
+  return (
+    <Sheet open={!!id} onOpenChange={onOpenChange}>
+      <ResizableSheetContent defaultWidth={1000}>
+        <SheetHeader>
+          <SheetTitle className="flex flex-wrap items-center gap-2">
+            {d ? (
+              <>
+                {MODELO_DOCUMENTO_LABEL[d.modelo]} {d.numero ?? "—"}
+                {d.serie ? `/${d.serie}` : ""}
+                <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
+                {d.grupo === "cancelado" && d.notaEntrada && (
+                  <Badge variant="destructive">Lançado no ERP — estornar</Badge>
+                )}
+              </>
+            ) : (
+              "Documento recebido"
+            )}
+          </SheetTitle>
+        </SheetHeader>
+        <div className="space-y-4 px-4 pb-4">
+          {isLoading && <Skeleton className="h-64 w-full rounded-xl" />}
+          {isError && <p className="text-sm text-muted-foreground">Documento não encontrado.</p>}
+          {d && (
+            <>
+              <div className="flex flex-wrap justify-end gap-2">
+                {d.temXml && (
+                  <Button variant="outline" onClick={baixarXml} disabled={baixando}>
+                    {baixando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+                    Baixar XML
+                  </Button>
+                )}
+                {podeEditar && d.grupo === "ignorado" && (
+                  <Button variant="outline" onClick={reativar}>
+                    <RotateCcw className="size-4" />
+                    Desfazer ignorar
+                  </Button>
+                )}
+                {podeEditar && d.grupo === "nao_lancado" && (
+                  <Button variant="outline" onClick={() => setIgnorando(true)}>
+                    <Ban className="size-4" />
+                    Ignorar
+                  </Button>
+                )}
+              </div>
+
+              <Card>
+                <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <Info
+                    label="Emitente"
+                    value={
+                      <>
+                        {d.emitenteNome}
+                        <span className="block font-mono text-xs text-muted-foreground">
+                          {documentoFormatado(d.emitenteDocumento)} {d.emitenteUf ? `· ${d.emitenteUf}` : ""}
+                        </span>
+                      </>
+                    }
+                  />
+                  <Info
+                    label={d.cliente ? "Cliente (devolução)" : "Fornecedor"}
+                    value={
+                      participante ? (
+                        `${participante.codigoErp ?? ""} — ${participante.nome}`
+                      ) : (
+                        <Badge variant="outline">Sem cadastro com este CNPJ</Badge>
+                      )
+                    }
+                  />
+                  <Info label="Emissão" value={dataCivilBr(d.dtEmissao)} />
+                  <Info label="Vl. Total" value={moeda(d.valorTotal)} />
+                  <Info label={ehCte ? "Tomador" : "Destinatário"} value={d.destinatarioNome} />
+                  <Info label="Natureza da operação" value={d.naturezaOperacao} />
+                  <Info
+                    label="Nota de entrada no ERP"
+                    value={d.notaEntrada ? `${d.notaEntrada.numero}${d.notaEntrada.serie ? `/${d.notaEntrada.serie}` : ""}` : null}
+                  />
+                  <Info label="Origem" value={ORIGEM_DOCUMENTO_LABEL[d.origem]} />
+                  {ehCte && (
+                    <Info
+                      label="Frete"
+                      value={
+                        d.papelFrete === "compra"
+                          ? "De compra (notas emitidas para a empresa)"
+                          : d.papelFrete === "venda"
+                            ? "De venda (notas emitidas pela empresa)"
+                            : null
+                      }
+                    />
+                  )}
+                  <Info label="Protocolo" value={d.protocolo && <span className="font-mono text-xs">{d.protocolo}</span>} />
+                  <div className="sm:col-span-2">
+                    <Info label="Chave de acesso" value={<span className="font-mono text-xs break-all">{d.chave}</span>} />
+                  </div>
+                  {d.motivoIgnorado && (
+                    <div className="sm:col-span-4">
+                      <Info label="Motivo de ignorar" value={d.motivoIgnorado} />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Tabs defaultValue={ehCte ? "partes" : "itens"}>
+                <TabsList>
+                  {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
+                  {ehCte && <TabsTrigger value="partes">Partes e notas</TabsTrigger>}
+                  <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
+                </TabsList>
+
+                {!ehCte && (
+                  <TabsContent value="itens" className="space-y-2">
+                    {semAmarracao > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {semAmarracao} item(ns) sem amarração com o nosso produto — ligue em Cadastros &gt; Amarração de
+                        Produtos.
+                      </p>
+                    )}
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Item</TableHead>
+                          <TableHead>Cód. Fornecedor</TableHead>
+                          <TableHead>Descrição no XML</TableHead>
+                          <TableHead>Nosso produto</TableHead>
+                          <TableHead>CFOP</TableHead>
+                          <TableHead>Un.</TableHead>
+                          <TableHead className="text-right">Qtd.</TableHead>
+                          <TableHead className="text-right">Vl. Unit.</TableHead>
+                          <TableHead className="text-right">Vl. Total</TableHead>
+                          <TableHead>Pedido</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {itens.map((i) => (
+                          <TableRow key={i.id}>
+                            <TableCell className="font-mono text-xs">{i.numeroItem}</TableCell>
+                            <TableCell className="font-mono text-xs">{i.codigo ?? "—"}</TableCell>
+                            <TableCell>
+                              {i.descricao ?? "—"}
+                              {i.ean && <span className="block font-mono text-xs text-muted-foreground">EAN {i.ean}</span>}
+                            </TableCell>
+                            <TableCell>
+                              {i.produto ? (
+                                <>
+                                  <span className="font-mono text-xs">{i.produto.codigoErp ?? ""}</span>{" "}
+                                  {i.produto.descricao}
+                                </>
+                              ) : (
+                                <Badge variant="outline">Sem amarração</Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{i.cfop ?? "—"}</TableCell>
+                            <TableCell>{i.unidade ?? "—"}</TableCell>
+                            <TableCell className="text-right tabular-nums">{numero(i.quantidade)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{moeda(i.valorUnitario)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{moeda(i.valorTotal)}</TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {i.pedidoNumero ? `${i.pedidoNumero}${i.pedidoItem ? `/${i.pedidoItem}` : ""}` : "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TabsContent>
+                )}
+
+                {ehCte && (
+                  <TabsContent value="partes" className="space-y-4">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Papel</TableHead>
+                          <TableHead>CNPJ/CPF</TableHead>
+                          <TableHead>Nome</TableHead>
+                          <TableHead>Município</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {(d.detalhe?.partes ?? []).map((p, i) => (
+                          <TableRow key={`${p.papel}-${i}`}>
+                            <TableCell>{PAPEL[p.papel] ?? p.papel}</TableCell>
+                            <TableCell className="font-mono text-xs">{documentoFormatado(p.documento) ?? "—"}</TableCell>
+                            <TableCell>{p.nome ?? "—"}</TableCell>
+                            <TableCell>{p.municipio ? `${p.municipio}${p.uf ? `/${p.uf}` : ""}` : "—"}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">NF-e transportadas</p>
+                      {(d.detalhe?.documentosReferenciados ?? []).length === 0 ? (
+                        <p className="text-xs text-muted-foreground">O CT-e não cita NF-e.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {d.detalhe?.documentosReferenciados.map((c) => (
+                            <li key={c} className="font-mono text-xs">
+                              {c}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </TabsContent>
+                )}
+
+                <TabsContent value="totais" className="space-y-4">
+                  <Card>
+                    <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                      {!ehCte && <Info label="Produtos" value={moeda(d.detalhe?.valorProdutos ?? 0)} />}
+                      {!ehCte && <Info label="Desconto" value={moeda(d.detalhe?.valorDesconto ?? 0)} />}
+                      <Info label={ehCte ? "Prestação" : "Frete"} value={moeda(d.detalhe?.valorFrete ?? 0)} />
+                      <Info label="ICMS" value={moeda(d.detalhe?.valorIcms ?? 0)} />
+                      {!ehCte && <Info label="ICMS-ST" value={moeda(d.detalhe?.valorIcmsSt ?? 0)} />}
+                      {!ehCte && <Info label="IPI" value={moeda(d.detalhe?.valorIpi ?? 0)} />}
+                      <Info label="Vl. Total" value={moeda(d.valorTotal)} />
+                    </CardContent>
+                  </Card>
+                  {(d.detalhe?.duplicatas ?? []).length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">Duplicatas</p>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Número</TableHead>
+                            <TableHead>Vencimento</TableHead>
+                            <TableHead className="text-right">Valor</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {d.detalhe?.duplicatas.map((dup, i) => (
+                            <TableRow key={`${dup.numero}-${i}`}>
+                              <TableCell className="font-mono text-xs">{dup.numero ?? "—"}</TableCell>
+                              <TableCell className="tabular-nums">{dataCivilBr(dup.vencimento)}</TableCell>
+                              <TableCell className="text-right tabular-nums">{moeda(dup.valor)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                  {d.detalhe?.informacoesComplementares && (
+                    <Info label="Informações complementares" value={d.detalhe.informacoesComplementares} />
+                  )}
+                </TabsContent>
+              </Tabs>
+            </>
+          )}
+        </div>
+      </ResizableSheetContent>
+      <IgnorarDialog open={ignorando} onOpenChange={setIgnorando} onConfirmar={ignorar} />
+    </Sheet>
+  );
+}

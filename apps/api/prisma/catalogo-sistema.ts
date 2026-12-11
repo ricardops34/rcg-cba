@@ -774,6 +774,16 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'pedidos-compra',
     moduloId: MODULO.cadastros,
   },
+  {
+    // Central de Notas 2a: documentos fiscais recebidos (XML de NF-e/CT-e).
+    // Base existente: migration 20261211120000_central_notas_documentos_recebidos.
+    id: 'seed-menu-central-notas',
+    nome: 'Central de Notas',
+    rota: '/cadastros/central-notas',
+    icone: 'inbox',
+    codigo: 'central-notas',
+    moduloId: MODULO.cadastros,
+  },
   // Consultas gerenciais: uma rotina por tela, para que a permissão de
   // exportar possa ser dada em uma e não na outra.
   {
@@ -1142,6 +1152,7 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   'centros-custo': ['visualizar'],
   'amarracoes-produto': ['visualizar', 'cadastrar', 'editar', 'excluir'],
   'pedidos-compra': ['visualizar'],
+  'central-notas': ['visualizar', 'cadastrar', 'editar'],
   'notas-saida': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'dashboard-comercial': ['visualizar'],

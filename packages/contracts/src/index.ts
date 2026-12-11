@@ -38,6 +38,7 @@ export * from "./fornecedor";
 export * from "./cadastros-fiscais";
 export * from "./amarracao-produto";
 export * from "./pedido-compra";
+export * from "./documento-recebido";
 export * from "./nota-entrada";
 export * from "./titulo-receber";
 export * from "./conta-bancaria";

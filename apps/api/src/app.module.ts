@@ -28,6 +28,7 @@ import { FornecedoresModule } from './modules/fornecedores/fornecedores.module';
 import { CadastrosFiscaisModule } from './modules/cadastros-fiscais/cadastros-fiscais.module';
 import { AmarracoesProdutoModule } from './modules/amarracoes-produto/amarracoes-produto.module';
 import { PedidosCompraModule } from './modules/pedidos-compra/pedidos-compra.module';
+import { CentralNotasModule } from './modules/central-notas/central-notas.module';
 import { NotasEntradaModule } from './modules/notas-entrada/notas-entrada.module';
 import { TitulosReceberModule } from './modules/titulos-receber/titulos-receber.module';
 import { DocumentosEmailModule } from './modules/documentos-email/documentos-email.module';
@@ -149,6 +150,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     CadastrosFiscaisModule,
     AmarracoesProdutoModule,
     PedidosCompraModule,
+    CentralNotasModule,
     NotasEntradaModule,
     TitulosReceberModule,
     DocumentosEmailModule,

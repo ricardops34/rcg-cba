@@ -232,6 +232,9 @@ model Empresa {
   amarracoesProduto          AmarracaoProduto[]
   pedidosCompra              PedidoCompra[]
   pedidosCompraItens         PedidoCompraItem[]
+  documentosRecebidos        DocumentoRecebido[]
+  documentosRecebidosItens   DocumentoRecebidoItem[]
+  documentosRecebidosXml     DocumentoRecebidoXml[]
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -2033,6 +2036,8 @@ model Cliente {
   notasSaidaItens   NotaSaidaItem[]
   // Devoluções de venda (SF1 com tipo 'D') — ver NotaEntrada.
   notasEntrada      NotaEntrada[]
+  // Central de Notas: devolução emitida pelo cliente.
+  documentosRecebidos DocumentoRecebido[]
   notasEntradaItens NotaEntradaItem[]
   titulosReceber    TituloReceber[]
   oportunidades     Oportunidade[]
@@ -3777,6 +3782,7 @@ model Fornecedor {
   empresa           Empresa           @relation(fields: [empresaId], references: [id])
   notasEntrada      NotaEntrada[]
   notasEntradaItens NotaEntradaItem[]
+  documentosRecebidos DocumentoRecebido[]
   notasSaida        NotaSaida[]
   produtos          Produto[]
   amarracoes        AmarracaoProduto[]
@@ -4033,6 +4039,159 @@ model PedidoCompraItem {
 }
 
 /**
+ * Central de Notas, fase 2 (docs/planos/2026-12-10-central-de-notas.md):
+ * documento fiscal eletrônico emitido **contra** a empresa — NF-e (55), CT-e
+ * (57) e CT-e OS (67); NFS-e na fase 6. Chega **antes** de existir no ERP,
+ * por isso não é filho de `NotaEntrada`: a ligação (`notaEntradaId`) é feita
+ * pela chave de acesso quando a SF1 com a mesma `chaveNfe` aparece.
+ *
+ * Uma linha por chave por empresa, venha de onde vier (`origem` guarda o
+ * primeiro caminho; os outros não duplicam — só completam o XML que faltava).
+ *
+ * O que a lista e os filtros usam fica em coluna; o resto (partes do CT-e,
+ * duplicatas) a tela de detalhe relê do XML.
+ */
+model DocumentoRecebido {
+  id        String @id @default(uuid())
+  empresaId String
+  // Chave de acesso (44 dígitos).
+  chave     String
+  // '55' NF-e, '57' CT-e, '67' CT-e OS.
+  modelo    String
+  numero    String?
+  serie     String?
+  dtEmissao DateTime? @db.Date
+
+  emitenteDocumento     String?
+  emitenteNome          String?
+  emitenteUf            String?
+  // Participante no cadastro, pelo CNPJ do emitente: fornecedor (compra) ou,
+  // não havendo, cliente (devolução).
+  fornecedorId          String?
+  clienteId             String?
+  // NF-e: o destinatário. CT-e: o tomador do serviço.
+  destinatarioDocumento String?
+  destinatarioNome      String?
+
+  naturezaOperacao String?
+  // NF-e tpNF: '0' entrada, '1' saída (do ponto de vista do emitente).
+  tipoNf           String?
+  cfop             String?
+
+  valorTotal    Float @default(0)
+  valorProdutos Float @default(0)
+  valorDesconto Float @default(0)
+  valorFrete    Float @default(0)
+  valorIcms     Float @default(0)
+  valorIcmsSt   Float @default(0)
+  valorIpi      Float @default(0)
+
+  protocolo     String?
+  // 'autorizada' | 'cancelada' | 'denegada' — null = o XML veio sem protocolo.
+  situacaoSefaz String?
+  // Fluxo na Central: 'recebido' | 'ignorado' (as demais entram com o
+  // lançamento da pré-nota, fase 5).
+  situacao      String    @default("recebido")
+  motivoIgnorado String?
+  ignoradoPor   String?
+  ignoradoEm    DateTime?
+
+  // 'upload' | 'erp' | 'sefaz' — o primeiro caminho por onde chegou.
+  origem String
+  // false = só a chave/resumo (SEFAZ antes da manifestação, ERP sem arquivo).
+  temXml Boolean @default(true)
+
+  // CT-e: chaves das NF-e transportadas (infDoc/infNFe) e o papel do frete:
+  // 'compra' (as notas foram emitidas para a empresa) ou 'venda' (emitidas
+  // por ela) — decisão do usuário, 2026-12-10.
+  documentosReferenciados String[] @default([])
+  papelFrete              String?
+
+  notaEntradaId String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa     Empresa                 @relation(fields: [empresaId], references: [id])
+  fornecedor  Fornecedor?             @relation(fields: [fornecedorId], references: [id])
+  cliente     Cliente?                @relation(fields: [clienteId], references: [id])
+  notaEntrada NotaEntrada?            @relation(fields: [notaEntradaId], references: [id])
+  itens       DocumentoRecebidoItem[]
+  xml         DocumentoRecebidoXml?
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, dtEmissao])
+  @@index([empresaId, fornecedorId])
+  @@index([empresaId, notaEntradaId])
+  @@map("documentos_recebidos")
+}
+
+/**
+ * Item da NF-e recebida, como veio no XML (código e descrição do fornecedor).
+ * O nosso produto sai da amarração (SA5/SA7) na leitura; o que for escolhido
+ * no lançamento (produto, TES, pedido) entra na fase 5.
+ */
+model DocumentoRecebidoItem {
+  id          String @id @default(uuid())
+  empresaId   String
+  documentoId String
+
+  numeroItem    Int
+  codigo        String?
+  descricao     String?
+  ean           String?
+  ncm           String?
+  cfop          String?
+  cst           String?
+  unidade       String?
+  quantidade    Float   @default(0)
+  valorUnitario Float   @default(0)
+  valorTotal    Float   @default(0)
+  valorDesconto Float   @default(0)
+  baseIcms      Float   @default(0)
+  aliquotaIcms  Float   @default(0)
+  valorIcms     Float   @default(0)
+  valorIcmsSt   Float   @default(0)
+  aliquotaIpi   Float   @default(0)
+  valorIpi      Float   @default(0)
+  // xPed / nItemPed: o pedido de compra que o fornecedor citou no item.
+  pedidoNumero  String?
+  pedidoItem    String?
+
+  empresa   Empresa           @relation(fields: [empresaId], references: [id])
+  documento DocumentoRecebido @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@unique([documentoId, numeroItem])
+  @@index([empresaId])
+  @@map("documentos_recebidos_itens")
+}
+
+/**
+ * O XML do documento recebido. Tabela acessória pelo mesmo motivo de
+ * `nota_saida_xml`: a lista nunca arrasta o arquivo.
+ */
+model DocumentoRecebidoXml {
+  id          String @id @default(uuid())
+  empresaId   String
+  documentoId String @unique
+
+  conteudo     String
+  tamanhoBytes Int
+  recebidoEm   DateTime @default(now())
+  recebidoPor  String?
+
+  empresa   Empresa           @relation(fields: [empresaId], references: [id])
+  documento DocumentoRecebido @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@map("documento_recebido_xml")
+}
+
+/**
  * Nota de entrada — espelho da SF1, irmã de `NotaSaida`.
  * Sem XML nem DANFE, ao contrário da saída: o documento de entrada foi
  * emitido por terceiro, e a plataforma não reimprime segunda via dele. Se um
@@ -4113,11 +4272,15 @@ model NotaEntrada {
   cliente           Cliente?           @relation(fields: [clienteId], references: [id])
   condicaoPagamento CondicaoPagamento? @relation(fields: [condicaoPagamentoId], references: [id])
   itens             NotaEntradaItem[]
+  // Central de Notas: o XML recebido que virou esta nota (pela chaveNfe).
+  documentosRecebidos DocumentoRecebido[]
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
   @@index([empresaId, numero])
   @@index([empresaId, fornecedorId])
+  // A Central casa o XML com a nota pela chave de acesso.
+  @@index([empresaId, chaveNfe])
   @@index([empresaId, dtEmissao])
   @@index([empresaId, ano, mes])
   // A aba "Devoluções" da Posição de Cliente entra por aqui: um cliente, as
