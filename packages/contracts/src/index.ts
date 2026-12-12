@@ -64,6 +64,7 @@ export * from "./auth";
 export * from "./politica-senha";
 export * from "./usuario-horario";
 export * from "./empresa-horario";
+export * from "./empresa-certificado";
 export * from "./acesso";
 export * from "./whatsapp";
 export * from "./inicio";

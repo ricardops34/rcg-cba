@@ -30,7 +30,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Building2, FileText, ImageIcon, MapPin, Sparkles, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Building2, FileText, ImageIcon, MapPin, ShieldCheck, Sparkles, Trash2, Upload } from "lucide-react";
+import { EmpresaCertificadoSection } from "@/components/crud/empresa-certificado-section";
 import { EmpresaHorariosSection } from "@/components/crud/empresa-horarios-section";
 import { EmpresaTermosEditor } from "@/components/crud/empresa-termos-editor";
 
@@ -239,7 +240,7 @@ export function EmpresaForm({
         <form id="empresa-form" onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <CardContent className="pt-6">
             <Tabs value={tabAtiva} onValueChange={setTabAtiva} className="w-full">
-              <TabsList className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 mb-6">
+              <TabsList className={`grid grid-cols-2 sm:grid-cols-3 ${empresa ? "md:grid-cols-6" : "md:grid-cols-5"} mb-6`}>
                 <TabsTrigger value="geral" className="gap-2">
                   <Building2 className="w-4 h-4" />
                   Dados Gerais
@@ -260,6 +261,12 @@ export function EmpresaForm({
                   <FileText className="w-4 h-4" />
                   Termos de Uso
                 </TabsTrigger>
+                {empresa && (
+                  <TabsTrigger value="certificado" className="gap-2">
+                    <ShieldCheck className="w-4 h-4" />
+                    Certificado
+                  </TabsTrigger>
+                )}
               </TabsList>
 
               {/* ABA 1: DADOS GERAIS */}
@@ -739,6 +746,13 @@ export function EmpresaForm({
                   empresaCnpj={form.watch("cnpj") || empresa?.cnpj}
                 />
               </TabsContent>
+
+              {/* ABA 6: CERTIFICADO DIGITAL (só empresa já cadastrada) */}
+              {empresa && (
+                <TabsContent value="certificado" className="space-y-4">
+                  <EmpresaCertificadoSection empresaId={empresa.id} />
+                </TabsContent>
+              )}
             </Tabs>
           </CardContent>
 

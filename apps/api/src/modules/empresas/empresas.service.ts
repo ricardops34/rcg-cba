@@ -63,7 +63,7 @@ export class EmpresasService {
    * as empresas da base, porque o service nunca comparou o id recebido com o
    * da sessão.
    */
-  private async garantirEscopo(
+  async garantirEscopo(
     user: AtorEmpresa,
     empresaId: string,
   ) {

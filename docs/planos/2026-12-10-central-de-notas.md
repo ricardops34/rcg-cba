@@ -370,6 +370,18 @@ perfis — permissão que só vive em migration some no próximo seed.
   `20261211150000_central_notas_xml_do_erp`. **Antes de ligar na produção:**
   a chave de API do ERP precisa de `documentos-recebidos` no escopo; conferir
   se a SDS tem `S_T_A_M_P_`.
+- **Fase 3a — certificado A1 — commitada em 2026-12-12; migration aplicada
+  em dev, rotas no ar.** Tabela `empresa_certificados` (uma por empresa, RLS),
+  arquivo e senha cifrados com a `PARAMETROS_CRYPTO_KEY`. Leitura do PFX com
+  `node-forge` (o `crypto` do Node não abre PKCS#12 e o OpenSSL 3 recusa os
+  PFX antigos): confere senha, chave privada RSA, validade e a **raiz** do
+  CNPJ (otherName ICP-Brasil 2.16.76.1.3.3, senão o `:CNPJ` do CN).
+  `GET/POST/DELETE /empresas/:id/certificado` (visualizar/editar de
+  `empresas`, que só os perfis de administrador têm; escopo pelo
+  `garantirEscopo`). Aba Certificado no cadastro da empresa, com situação
+  Válido / Vence em N dias (30) / Vencido. `abrir()` entrega o certificado
+  aberto para o coletor da 3b. **Falta:** aviso de vencimento no sino,
+  teste com um A1 real e conferência visual.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

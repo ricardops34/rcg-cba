@@ -235,6 +235,7 @@ model Empresa {
   documentosRecebidos        DocumentoRecebido[]
   documentosRecebidosItens   DocumentoRecebidoItem[]
   documentosRecebidosXml     DocumentoRecebidoXml[]
+  certificado                EmpresaCertificado?
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -4191,6 +4192,41 @@ model DocumentoRecebidoXml {
 
   @@index([empresaId])
   @@map("documento_recebido_xml")
+}
+
+/**
+ * Certificado digital A1 da empresa (Central de Notas, fase 3 — decisão do
+ * usuário, 2026-12-10): é com ele que a plataforma consulta a SEFAZ em nome
+ * da empresa. Um por empresa; o da matriz serve às filiais (mesma raiz de
+ * CNPJ).
+ *
+ * Arquivo (.pfx em base64) e senha **cifrados** com a PARAMETROS_CRYPTO_KEY,
+ * como a senha do SMTP: é segredo que a API precisa usar, não mídia — por
+ * isso no banco e não no MinIO. Nunca voltam para a tela; o resto (titular,
+ * CNPJ, emissor, validade) é lido do certificado no envio e fica em claro
+ * para a tela e para o aviso de vencimento.
+ */
+model EmpresaCertificado {
+  id        String @id @default(uuid())
+  empresaId String @unique
+
+  arquivoCifrado String
+  senhaCifrada   String
+
+  titular     String
+  cnpj        String
+  emissor     String
+  numeroSerie String
+  validoDe    DateTime
+  validoAte   DateTime
+
+  enviadoPor String?
+  enviadoEm  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@map("empresa_certificados")
 }
 
 /**

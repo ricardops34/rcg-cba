@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Empresas: nova aba Certificado para enviar o certificado digital A1 (.pfx) da empresa. A plataforma confere a senha, a validade e se o certificado é da empresa ou da matriz, e mostra titular, emissor e vencimento. O arquivo e a senha ficam guardados cifrados e não podem ser baixados. É com ele que a Central de Notas vai buscar os documentos na SEFAZ.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.11-1741",
     notas: [
       {
