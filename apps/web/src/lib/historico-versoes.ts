@@ -44,6 +44,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Central de Notas virou painel: cartões com os não lançados por idade (até 7 dias, 8 a 30, acima de 30), Ciência com erro, sem XML, cancelado e lançado e pré-nota a classificar — clicar no cartão filtra a lista. Abas NF-e e CT-e, as etapas de cada documento (XML, Ciência, Lançada, Classificada) e ações nos marcados: baixar os XML num zip, reenviar a Ciência e ignorar.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Parâmetro SEFAZ_DFE_DATA_INICIAL: a busca na SEFAZ só traz NF-e e CT-e emitidos a partir dessa data, e não manda Ciência da Operação para os anteriores — os que já estavam na fila com erro saem dela. A data aparece na linha da SEFAZ da Central de Notas.",
+      },
     ],
   },
   {

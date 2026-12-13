@@ -448,6 +448,17 @@ perfis — permissão que só vive em migration some no próximo seed.
   apareceram **103 Ciências com erro** — causa a investigar com a mensagem
   da SEFAZ. A fase 5a (lançamento da pré-nota) ficou guardada num stash até
   a tela fechar.
+- **Data inicial da busca (decisão do usuário, 2026-12-12).** Parâmetro
+  `SEFAZ_DFE_DATA_INICIAL` (tipo data; vazio = sem limite), para não buscar
+  documento antigo que a SEFAZ já não entrega completo. A Distribuição DF-e
+  anda por NSU, não por data: a coleta lê tudo e **descarta** o resumo/XML
+  emitido antes da data (o evento de cancelamento continua valendo para o
+  que já está na Central). Antes da Ciência, as NF-e anteriores à data em
+  fila (pendente ou erro) saem dela (`manifestacao` = null) com o motivo
+  no lugar do XML; o documento fica na Central, e o XML vem pelo ERP ou
+  pela tela. Linha da SEFAZ mostra "Emitidos a partir de" ou o aviso de
+  sem data. Migration `20261213100000_central_notas_data_inicial`
+  (aplicada em dev). Conferido em dev com documentos de teste (apagados).
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas
