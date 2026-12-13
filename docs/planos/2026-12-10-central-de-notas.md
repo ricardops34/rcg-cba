@@ -380,7 +380,12 @@ perfis — permissão que só vive em migration some no próximo seed.
   `empresas`, que só os perfis de administrador têm; escopo pelo
   `garantirEscopo`). Aba Certificado no cadastro da empresa, com situação
   Válido / Vence em N dias (30) / Vencido. `abrir()` entrega o certificado
-  aberto para o coletor da 3b. **Falta:** aviso de vencimento no sino,
+  aberto para o coletor da 3b. **Aviso de vencimento** (12/12): tipo
+  `certificado_vencendo` no sino, pela varredura de 30 min, para os
+  administradores da empresa (perfil `sistemaBase` sem `administraPlataforma`,
+  vínculo ativo); um aviso a 30 dias e outro ao vencer, cada um uma vez por
+  número de série; certificado trocado ou removido apaga o pendente. Testado
+  em dev com certificado de mentira (as duas etapas) e apagado. **Falta:**
   teste com um A1 real e conferência visual.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
