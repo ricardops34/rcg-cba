@@ -387,6 +387,37 @@ perfis — permissão que só vive em migration some no próximo seed.
   número de série; certificado trocado ou removido apaga o pendente. Testado
   em dev com certificado de mentira (as duas etapas) e apagado. **Falta:**
   teste com um A1 real e conferência visual.
+- **Fase 3a publicada** na versão 2026.12.12-2008.
+- **Fase 3b — coleta na SEFAZ e Ciência da Operação — commitada em
+  2026-12-12; testada em dev sem certificado real.** Parâmetro por empresa
+  `SEFAZ_DFE_AMBIENTE` (`producao`, `homologacao` ou vazio = desligado; nasce
+  desligado). Varredura a cada 5 min (`sefaz/sefaz-coleta.service.ts`): por
+  empresa ligada, Distribuição DF-e da NF-e e do CT-e no Ambiente Nacional,
+  por NSU, com o A1 dela ou de outra empresa do grupo com a mesma raiz
+  (`EmpresaCertificadoService.abrirParaEmpresa`). Controle em
+  `sefaz_dfe_controles` (último NSU, próxima consulta, último cStat, erro);
+  sem documento novo (137) ou consumo indevido (656) espera 1 hora; falha de
+  rede, 15 min; até 20 páginas por passagem. A trava é o próprio
+  `proximaConsultaEm`, empurrado antes de consultar. `resNFe` entra sem XML
+  com `manifestacao = 'pendente'` (cancelada/denegada entra sem); `procNFe` e
+  `procCTe` gravam pelo `gravar` (completa o resumo); evento 110111 marca
+  cancelado (e o XML que chega depois não desfaz). Ciência da Operação em
+  lotes de 20, assinada (XMLDSig C14N + RSA-SHA1, sem biblioteca); 135, 136 e
+  573 = registrada, o resto vira `erro` com o motivo e pode ser reenviado
+  na tela. **Raiz ISRG Root YR embutida** (`sefaz-raizes.ts`): o servidor de
+  eventos usa Let's Encrypt geração 2025, que o Node ainda não traz. Tela:
+  linha de situação acima da lista, selos Sem XML / Ciência com erro,
+  Ciência no detalhe com Reenviar. Testes: unitários (montagem, leitura,
+  assinatura conferida com o crypto do Node) e, fora do repositório, a
+  assinatura validada com o xml-crypto sobre o `envEvento`; em dev, o ciclo
+  sem certificado e com um autoassinado contra a homologação (TLS aceito,
+  certificado recusado com 403, registrado). **Falta:** teste com um A1
+  real, primeiro em `homologacao` (só confirma o acesso: cStat 137) e depois
+  em `producao`; conferência visual. **Limite:** uma consulta por empresa da
+  plataforma (o CNPJ dela); filial que não é empresa própria na plataforma
+  não é coletada. **Atenção ao ligar em produção:** a primeira consulta
+  (NSU 0) traz os últimos 90 dias e manifesta Ciência em todas as NF-e
+  autorizadas que ainda não estão na Central com XML.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

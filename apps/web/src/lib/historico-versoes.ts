@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: a plataforma pode buscar na SEFAZ as NF-e e CT-e emitidos contra a empresa, com o certificado digital dela (ou da matriz). A NF-e chega primeiro como resumo; a plataforma registra a Ciência da Operação sozinha e o XML completo chega na consulta seguinte. Notas canceladas na SEFAZ são marcadas. A tela mostra quando foi a última consulta e quando será a próxima. Nasce desligada: ligue no parâmetro SEFAZ_DFE_AMBIENTE.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.12-2008",
     notas: [
       {
