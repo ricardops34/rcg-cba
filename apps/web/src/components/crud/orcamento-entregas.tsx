@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
+import { EntregaDetalhe, horaDaTransportadora } from "@/components/comercial/entrega-nota";
 
 /** Entrega das notas do orçamento; a trilha do topo e a aba usam a mesma. */
 export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
@@ -23,7 +23,8 @@ export function EntregaDaNota({ nota }: { nota: EntregaNota }) {
     <div className="space-y-2 rounded-lg border px-3 py-2.5">
       <p className="text-xs text-muted-foreground">
         Nota {nota.numero}
-        {nota.serie ? `/${nota.serie}` : ""} · {dataCivilBr(nota.dtEmissao)}
+        {nota.serie ? `/${nota.serie}` : ""} ·{" "}
+        {nota.emitidaEm ? horaDaTransportadora(nota.emitidaEm) : dataCivilBr(nota.dtEmissao)}
       </p>
       <EntregaDetalhe entrega={nota} />
     </div>

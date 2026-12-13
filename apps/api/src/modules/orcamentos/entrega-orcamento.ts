@@ -53,6 +53,27 @@ export function notasDosPedidos(
   `;
 }
 
+/**
+ * Hora da emissão, que só existe no XML (`dhEmi`; o ERP manda só o dia). O
+ * recorte é feito no banco para não trazer o XML inteiro, e o fuso sai: vale a
+ * hora local de quem emitiu.
+ */
+export async function horasDeEmissao(
+  tx: TenantTx,
+  empresaId: string,
+  notaIds: string[],
+): Promise<Map<string, string>> {
+  if (notaIds.length === 0) return new Map();
+  const linhas = await tx.$queryRaw<{ notaId: string; em: string | null }[]>`
+    SELECT x."notaSaidaId" AS "notaId",
+           substring(x."conteudo" from '<dhEmi>([0-9-]{10}T[0-9:]{8})') AS "em"
+      FROM "nota_saida_xml" x
+     WHERE x."empresaId" = ${empresaId}
+       AND x."notaSaidaId" IN (${Prisma.join(notaIds)})
+  `;
+  return new Map(linhas.flatMap((l) => (l.em ? [[l.notaId, l.em]] : [])));
+}
+
 type TransporteDaNota = {
   entregaSituacao: string | null;
   transportadoraNome: string | null;

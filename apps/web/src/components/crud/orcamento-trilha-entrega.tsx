@@ -38,7 +38,12 @@ function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa
     {
       rotulo: registro.situacaoErp === "faturado_parcial" ? "Faturado em parte" : "Faturado",
       feita: !!emissao,
-      data: emissao ? dataCivilBr(emissao) : null,
+      // A hora só existe no XML da nota; sem ele, fica o dia.
+      data: nota?.emitidaEm
+        ? horaDaTransportadora(nota.emitidaEm)
+        : emissao
+          ? dataCivilBr(emissao)
+          : null,
     },
   ];
   const situacao = nota?.entregaSituacao ?? null;

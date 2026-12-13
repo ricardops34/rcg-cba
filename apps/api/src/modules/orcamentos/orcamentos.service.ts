@@ -1,6 +1,7 @@
 import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
 import {
   acompanhaEntrega,
+  horasDeEmissao,
   notasDosPedidos,
   resumirEntrega,
 } from './entrega-orcamento';
@@ -835,11 +836,12 @@ export class OrcamentosService {
     // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
     const orcamento = await this.findOne(empresaId, user, id);
     const notas = await this.prisma.withTenant(empresaId, async (tx) => {
-      const notas = await notasDosPedidos(tx, empresaId, {
-        ids: [orcamento.id],
-      });
-      return tx.notaSaida.findMany({
-        where: { empresaId, id: { in: notas.map((n) => n.notaId) } },
+      const ids = (
+        await notasDosPedidos(tx, empresaId, { ids: [orcamento.id] })
+      ).map((n) => n.notaId);
+      const horas = await horasDeEmissao(tx, empresaId, ids);
+      const encontradas = await tx.notaSaida.findMany({
+        where: { empresaId, id: { in: ids } },
         select: {
           id: true,
           numero: true,
@@ -855,6 +857,10 @@ export class OrcamentosService {
         },
         orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
       });
+      return encontradas.map((n) => ({
+        ...n,
+        emitidaEm: horas.get(n.id) ?? null,
+      }));
     });
     const empresa = await this.prisma.empresa.findUniqueOrThrow({
       where: { id: empresaId },

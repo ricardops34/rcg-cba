@@ -92,6 +92,8 @@ export const entregaNotaSchema = z.object({
   numero: z.string(),
   serie: z.string().nullable(),
   dtEmissao: z.string().datetime().nullable(),
+  /** AAAA-MM-DDTHH:mm:ss do XML, na hora local do emitente; nula sem XML. */
+  emitidaEm: z.string().nullable(),
   ...entregaFields,
 });
 export type EntregaNota = z.infer<typeof entregaNotaSchema>;

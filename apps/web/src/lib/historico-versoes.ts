@@ -33,6 +33,11 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto: "A trilha da entrega mostra também a hora em que o pedido foi faturado.",
+      },
+      {
         tipo: "correcao",
         modulo: "Orçamentos",
         texto:
