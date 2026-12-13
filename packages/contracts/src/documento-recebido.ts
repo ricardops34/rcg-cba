@@ -155,9 +155,31 @@ export const documentoRecebidoAtencaoSchema = z.enum([
 ]);
 export type DocumentoRecebidoAtencao = z.infer<typeof documentoRecebidoAtencaoSchema>;
 
+/**
+ * O documento como trabalho de lançamento (filtro): emitente sem cadastro,
+ * NF-e com item sem amarração, NF-e pronta (emitente cadastrado, XML e todo
+ * item amarrado) e NF-e que cita pedido de compra.
+ */
+export const documentoRecebidoLancamentoFiltroSchema = z.enum([
+  "sem_fornecedor",
+  "falta_amarrar",
+  "pronto",
+  "com_pedido",
+]);
+export type DocumentoRecebidoLancamentoFiltro = z.infer<typeof documentoRecebidoLancamentoFiltroSchema>;
+
 export const documentoRecebidoQuerySchema = paginationQuerySchema.extend({
   grupo: documentoRecebidoGrupoSchema.optional(),
   atencao: documentoRecebidoAtencaoSchema.optional(),
+  lancamento: documentoRecebidoLancamentoFiltroSchema.optional(),
+  origem: documentoRecebidoOrigemSchema.optional(),
+  xml: z.enum(["com", "sem"]).optional(),
+  uf: z.string().trim().length(2).toUpperCase().optional(),
+  valorDe: z.coerce.number().min(0).optional(),
+  valorAte: z.coerce.number().min(0).optional(),
+  /** Quando o documento chegou à Central (AAAA-MM-DD). */
+  recebidoDe: dataIso.optional(),
+  recebidoAte: dataIso.optional(),
   modelo: documentoRecebidoModeloSchema.optional(),
   fornecedorId: z.string().uuid().optional(),
   emissaoDe: dataIso.optional(),

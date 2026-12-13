@@ -62,6 +62,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Central de Notas: o detalhe do documento ganhou as abas DANFE (gerado do XML, para ver na tela, abrir em outra aba ou baixar) e XML (formatado, com copiar e baixar) — em qualquer situação, inclusive já lançado e classificado.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: a busca acha o documento também pelo produto do XML (código, descrição, EAN, NCM) e pela natureza da operação; novos filtros de lançamento (pronto para lançar, falta amarrar item, emitente sem cadastro, cita pedido de compra), data de chegada, valor, UF do emitente, origem e com/sem XML.",
+      },
     ],
   },
   {

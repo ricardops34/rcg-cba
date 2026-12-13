@@ -20,7 +20,7 @@ import type {
   IntegracaoDocumentoRecebidoXml,
 } from '@plataforma/contracts';
 import {
-  type Prisma,
+  Prisma,
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
@@ -261,7 +261,46 @@ export class CentralNotasService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private filtros(
+  /**
+   * NF-e com participante cadastrado, separadas pela amarração dos itens:
+   * `falta` = algum item sem amarração ativa com o nosso produto; `pronto` =
+   * XML completo, ao menos um item e todos amarrados. A amarração é a mesma
+   * do detalhe: SA5 do fornecedor, ou SA7 do cliente na devolução.
+   */
+  private async idsPorAmarracao(
+    tx: TenantTx,
+    empresaId: string,
+    tipo: 'falta' | 'pronto',
+  ): Promise<string[]> {
+    const itemSemAmarracao = Prisma.sql`
+      EXISTS (SELECT 1 FROM "documentos_recebidos_itens" i
+               WHERE i."documentoId" = dr."id"
+                 AND NOT EXISTS (
+                   SELECT 1 FROM "amarracoes_produto" a
+                    WHERE a."empresaId" = dr."empresaId"
+                      AND a."deletedAt" IS NULL
+                      AND a."ativo"
+                      AND a."codigoParceiro" = i."codigo"
+                      AND ((dr."fornecedorId" IS NOT NULL AND a."tipo" = 'fornecedor' AND a."fornecedorId" = dr."fornecedorId")
+                        OR (dr."fornecedorId" IS NULL AND a."tipo" = 'cliente' AND a."clienteId" = dr."clienteId"))))`;
+    const condicao =
+      tipo === 'falta'
+        ? itemSemAmarracao
+        : Prisma.sql`dr."temXml"
+            AND EXISTS (SELECT 1 FROM "documentos_recebidos_itens" i WHERE i."documentoId" = dr."id")
+            AND NOT ${itemSemAmarracao}`;
+    const linhas = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT dr."id" FROM "documentos_recebidos" dr
+       WHERE dr."empresaId" = ${empresaId}
+         AND dr."deletedAt" IS NULL
+         AND dr."modelo" = '55'
+         AND (dr."fornecedorId" IS NOT NULL OR dr."clienteId" IS NOT NULL)
+         AND ${condicao}`);
+    return linhas.map((l) => l.id);
+  }
+
+  private async filtros(
+    tx: TenantTx,
     empresaId: string,
     query: Omit<DocumentoRecebidoQuery, 'page' | 'pageSize' | 'sortOrder'>,
     comModelo = true,
@@ -271,6 +310,46 @@ export class CentralNotasService {
     ];
     if (query.modelo && comModelo) and.push({ modelo: query.modelo });
     if (query.fornecedorId) and.push({ fornecedorId: query.fornecedorId });
+    if (query.origem) and.push({ origem: query.origem });
+    if (query.xml) and.push({ temXml: query.xml === 'com' });
+    if (query.uf) and.push({ emitenteUf: query.uf });
+    if (query.valorDe !== undefined)
+      and.push({ valorTotal: { gte: query.valorDe } });
+    if (query.valorAte !== undefined)
+      and.push({ valorTotal: { lte: query.valorAte } });
+    // Chegada à Central: o dia inteiro no fuso de Brasília (UTC-3).
+    if (query.recebidoDe)
+      and.push({
+        createdAt: { gte: new Date(`${query.recebidoDe}T00:00:00-03:00`) },
+      });
+    if (query.recebidoAte)
+      and.push({
+        createdAt: {
+          lt: new Date(
+            new Date(`${query.recebidoAte}T00:00:00-03:00`).getTime() + UM_DIA,
+          ),
+        },
+      });
+    switch (query.lancamento) {
+      case 'sem_fornecedor':
+        and.push({ fornecedorId: null, clienteId: null });
+        break;
+      case 'com_pedido':
+        and.push({ itens: { some: { pedidoNumero: { not: null } } } });
+        break;
+      case 'falta_amarrar':
+      case 'pronto':
+        and.push({
+          id: {
+            in: await this.idsPorAmarracao(
+              tx,
+              empresaId,
+              query.lancamento === 'pronto' ? 'pronto' : 'falta',
+            ),
+          },
+        });
+        break;
+    }
     if (query.emissaoDe)
       and.push({
         dtEmissao: { gte: new Date(`${query.emissaoDe}T00:00:00Z`) },
@@ -286,6 +365,21 @@ export class CentralNotasService {
         OR: [
           { emitenteNome: { contains: termo, mode: 'insensitive' } },
           { numero: { contains: termo } },
+          { naturezaOperacao: { contains: termo, mode: 'insensitive' } },
+          // Pelos itens do XML: código ou descrição no fornecedor, EAN, NCM.
+          {
+            itens: {
+              some: {
+                OR: [
+                  { codigo: { equals: termo, mode: 'insensitive' } },
+                  { descricao: { contains: termo, mode: 'insensitive' } },
+                  ...(digitos.length >= 4 && digitos === termo
+                    ? [{ ean: digitos }, { ncm: { startsWith: digitos } }]
+                    : []),
+                ],
+              },
+            },
+          },
           ...(digitos.length >= 4
             ? [
                 { chave: { contains: digitos } },
@@ -300,7 +394,7 @@ export class CentralNotasService {
 
   listar(empresaId: string, query: DocumentoRecebidoQuery) {
     return this.prisma.withTenant(empresaId, async (tx) => {
-      const and = this.filtros(empresaId, query);
+      const and = await this.filtros(tx, empresaId, query);
       if (query.grupo) and.push(filtroDoGrupo(query.grupo));
       if (query.atencao) and.push(filtroDaAtencao(query.atencao));
       const where: Prisma.DocumentoRecebidoWhereInput = { AND: and };
@@ -333,7 +427,7 @@ export class CentralNotasService {
     query: DocumentoRecebidoQuery,
   ): Promise<DocumentoRecebidoResumo> {
     return this.prisma.withTenant(empresaId, async (tx) => {
-      const base = this.filtros(empresaId, query);
+      const base = await this.filtros(tx, empresaId, query);
       const somar = (extra: Prisma.DocumentoRecebidoWhereInput) =>
         tx.documentoRecebido.aggregate({
           where: { AND: [...base, extra] },
@@ -376,7 +470,7 @@ export class CentralNotasService {
         contar(filtroDaAtencao('ciencia_erro')),
       ]);
 
-      const semModelo = this.filtros(empresaId, query, false);
+      const semModelo = await this.filtros(tx, empresaId, query, false);
       if (query.grupo) semModelo.push(filtroDoGrupo(query.grupo));
       if (query.atencao) semModelo.push(filtroDaAtencao(query.atencao));
       const porModelo = await tx.documentoRecebido.groupBy({

@@ -8,6 +8,7 @@ import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
   DocumentoRecebidoGrupo,
+  DocumentoRecebidoLancamentoFiltro,
   DocumentoRecebidoLoteResultado,
   DocumentoRecebidoModelo,
   DocumentoRecebidoResumo,
@@ -28,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CentralNotasPainel, type FiltroPainel } from "@/components/fiscal/central-notas-painel";
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
@@ -50,6 +52,69 @@ const ATENCAO_LABEL: Record<DocumentoRecebidoAtencao, string> = {
   cancelado_lancado: "Cancelados e lançados no ERP",
   pre_nota: "Pré-notas a classificar",
 };
+
+const LANCAMENTO_LABEL: Record<DocumentoRecebidoLancamentoFiltro, string> = {
+  pronto: "Pronto para lançar (tudo amarrado)",
+  falta_amarrar: "Falta amarrar item",
+  sem_fornecedor: "Emitente sem cadastro",
+  com_pedido: "Cita pedido de compra",
+};
+
+const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
+
+/** Filtros do botão Filtros; vazio = sem filtro. */
+type FiltrosExtras = {
+  lancamento: string;
+  origem: string;
+  xml: string;
+  uf: string;
+  valorDe: string;
+  valorAte: string;
+  recebidoDe: string;
+  recebidoAte: string;
+};
+const SEM_EXTRAS: FiltrosExtras = {
+  lancamento: "",
+  origem: "",
+  xml: "",
+  uf: "",
+  valorDe: "",
+  valorAte: "",
+  recebidoDe: "",
+  recebidoAte: "",
+};
+
+/** Select do popover de filtros com a opção "Todos" (valor vazio). */
+function SelectFiltro({
+  rotulo,
+  valor,
+  onChange,
+  opcoes,
+}: {
+  rotulo: string;
+  valor: string;
+  onChange: (v: string) => void;
+  opcoes: { valor: string; rotulo: string }[];
+}) {
+  return (
+    <div className="space-y-2">
+      <FieldLabel>{rotulo}</FieldLabel>
+      <Select value={valor || "todos"} onValueChange={(v) => onChange(v === "todos" ? "" : v)}>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Todos" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="todos">Todos</SelectItem>
+          {opcoes.map((o) => (
+            <SelectItem key={o.valor} value={o.valor}>
+              {o.rotulo}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 
 type Etapa = { rotulo: string; estado: "ok" | "erro" | "pendente"; dica: string };
 
@@ -153,6 +218,12 @@ export default function CentralNotasPage() {
   const [fornecedorId, setFornecedorId] = useState<string | null>(null);
   const [emissaoDe, setEmissaoDe] = useState("");
   const [emissaoAte, setEmissaoAte] = useState("");
+  const [extras, setExtras] = useState<FiltrosExtras>(SEM_EXTRAS);
+  const mudarExtra = (campo: keyof FiltrosExtras, valor: string) => {
+    setExtras((e) => ({ ...e, [campo]: valor }));
+    setSelecionados([]);
+    setPage(1);
+  };
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -167,6 +238,7 @@ export default function CentralNotasPage() {
     ...(fornecedorId ? { fornecedorId } : {}),
     ...(emissaoDe ? { emissaoDe } : {}),
     ...(emissaoAte ? { emissaoAte } : {}),
+    ...Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== "")),
   };
 
   const { data, isLoading, isFetching, refetch, error } = useResourceList<DocumentoRecebido>("central-notas", {
@@ -292,7 +364,8 @@ export default function CentralNotasPage() {
     },
   ];
 
-  const filtroAtivo = !!fornecedorId || !!emissaoDe || !!emissaoAte;
+  const filtroAtivo =
+    !!fornecedorId || !!emissaoDe || !!emissaoAte || Object.values(extras).some((v) => v !== "");
 
   return (
     <div className="space-y-4">
@@ -302,7 +375,7 @@ export default function CentralNotasPage() {
           setSearch(v);
           setPage(1);
         }}
-        placeholder="Buscar emitente, número, CNPJ ou chave..."
+        placeholder="Buscar emitente, número, CNPJ, chave ou produto do XML..."
         onRefresh={() => {
           void refetch();
           recarregar();
@@ -316,9 +389,19 @@ export default function CentralNotasPage() {
                 setFornecedorId(null);
                 setEmissaoDe("");
                 setEmissaoAte("");
+                setExtras(SEM_EXTRAS);
                 setPage(1);
               }}
             >
+              <SelectFiltro
+                rotulo="Lançamento"
+                valor={extras.lancamento}
+                onChange={(v) => mudarExtra("lancamento", v)}
+                opcoes={(Object.keys(LANCAMENTO_LABEL) as DocumentoRecebidoLancamentoFiltro[]).map((k) => ({
+                  valor: k,
+                  rotulo: LANCAMENTO_LABEL[k],
+                }))}
+              />
               <div className="space-y-2">
                 <FieldLabel>Fornecedor</FieldLabel>
                 <FornecedorCombobox
@@ -353,6 +436,63 @@ export default function CentralNotasPage() {
                     }}
                   />
                 </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2">
+                  <FieldLabel>Chegou de</FieldLabel>
+                  <Input type="date" value={extras.recebidoDe} onChange={(e) => mudarExtra("recebidoDe", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <FieldLabel>Até</FieldLabel>
+                  <Input type="date" value={extras.recebidoAte} onChange={(e) => mudarExtra("recebidoAte", e.target.value)} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2">
+                  <FieldLabel>Valor de</FieldLabel>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    inputMode="decimal"
+                    value={extras.valorDe}
+                    onChange={(e) => mudarExtra("valorDe", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <FieldLabel>Até</FieldLabel>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    inputMode="decimal"
+                    value={extras.valorAte}
+                    onChange={(e) => mudarExtra("valorAte", e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <SelectFiltro
+                  rotulo="UF"
+                  valor={extras.uf}
+                  onChange={(v) => mudarExtra("uf", v)}
+                  opcoes={UFS.map((u) => ({ valor: u, rotulo: u }))}
+                />
+                <SelectFiltro
+                  rotulo="Origem"
+                  valor={extras.origem}
+                  onChange={(v) => mudarExtra("origem", v)}
+                  opcoes={Object.entries(ORIGEM_DOCUMENTO_LABEL).map(([valor, rotulo]) => ({ valor, rotulo }))}
+                />
+                <SelectFiltro
+                  rotulo="XML"
+                  valor={extras.xml}
+                  onChange={(v) => mudarExtra("xml", v)}
+                  opcoes={[
+                    { valor: "com", rotulo: "Com XML" },
+                    { valor: "sem", rotulo: "Sem XML" },
+                  ]}
+                />
               </div>
             </FiltersPopover>
             {podeEnviar && (
