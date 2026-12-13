@@ -523,6 +523,11 @@ perfis — permissão que só vive em migration some no próximo seed.
     (ignora o `MV_CMXML15`).
   - **Falta compilar e testar no Protheus.** A varredura da SDS
     (`U_BJMAPSDS`) devolve o mesmo documento, que a Central já tem: sem efeito.
+- **Sem duplicar tabelas (decisão do usuário, 2026-12-13).** Funcionalidade
+  nova usa as tabelas que já existem; tabela nova só com justificativa e o ok
+  dele. A fase 5a guardada no stash não cria tabela, mas as colunas
+  `lancamento*` de situação, versão, data e erro repetem as `envioErp*` de
+  13/12: ao retomar, reaproveitar as `envioErp*` e acrescentar só o que falta.
 - **DANFE e XML no detalhe (pedido do usuário, 2026-12-12).** Abas DANFE
   (gerado do XML pelo gerador da nota de saída, sem logo) e XML (formatado)
   em qualquer situação. CT-e só XML (não há DACTE). Commit 8e20745f.
