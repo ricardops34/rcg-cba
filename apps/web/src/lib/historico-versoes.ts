@@ -56,6 +56,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Central de Notas: a nota de entrada digitada no ERP sem a chave de acesso agora também tira o XML de \"Não lançados\" — casa pelo CNPJ do emitente, número e série.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: o detalhe do documento ganhou as abas DANFE (gerado do XML, para ver na tela, abrir em outra aba ou baixar) e XML (formatado, com copiar e baixar) — em qualquer situação, inclusive já lançado e classificado.",
+      },
     ],
   },
   {

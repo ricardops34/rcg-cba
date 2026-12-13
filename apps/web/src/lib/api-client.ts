@@ -369,16 +369,11 @@ export async function apiUpload<T>(
 }
 
 /**
- * Baixa um arquivo gerado pela API (hoje a proposta de orçamento em PDF) e
- * dispara o download no navegador.
- *
- * Não dá para usar um `<a href>` simples: a rota exige o Bearer token, que só
- * existe aqui — daí buscar como blob, com o mesmo refresh e o mesmo tratamento
- * de erro do `apiFetch`. O nome do arquivo vem do Content-Disposition, com o
- * `nomePadrao` como reserva. Com `corpo`, a chamada é POST com o JSON (ex.: os
- * XML marcados na Central de Notas, num zip).
+ * Busca um arquivo da API (PDF, XML, zip) com o token e o mesmo refresh e
+ * tratamento de erro do `apiFetch`. Base do `apiDownload` e de quem mostra o
+ * arquivo na tela (o DANFE e o XML da Central de Notas).
  */
-export async function apiDownload(path: string, nomePadrao: string, corpo?: unknown): Promise<void> {
+export async function apiArquivo(path: string, nomePadrao: string, corpo?: unknown): Promise<{ blob: Blob; nome: string }> {
   const url = `${resolveApiUrl()}${path}`;
 
   const doRequest = async (token: string | null) => {
@@ -419,7 +414,21 @@ export async function apiDownload(path: string, nomePadrao: string, corpo?: unkn
   const disposition = res.headers.get("Content-Disposition") ?? "";
   const nome = /filename="?([^"]+)"?/.exec(disposition)?.[1] ?? nomePadrao;
 
-  const blob = await res.blob();
+  return { blob: await res.blob(), nome };
+}
+
+/**
+ * Baixa um arquivo gerado pela API (hoje a proposta de orçamento em PDF) e
+ * dispara o download no navegador.
+ *
+ * Não dá para usar um `<a href>` simples: a rota exige o Bearer token, que só
+ * existe aqui — daí buscar como blob, com o mesmo refresh e o mesmo tratamento
+ * de erro do `apiFetch`. O nome do arquivo vem do Content-Disposition, com o
+ * `nomePadrao` como reserva. Com `corpo`, a chamada é POST com o JSON (ex.: os
+ * XML marcados na Central de Notas, num zip).
+ */
+export async function apiDownload(path: string, nomePadrao: string, corpo?: unknown): Promise<void> {
+  const { blob, nome } = await apiArquivo(path, nomePadrao, corpo);
   const objectUrl = URL.createObjectURL(blob);
   try {
     const link = document.createElement("a");

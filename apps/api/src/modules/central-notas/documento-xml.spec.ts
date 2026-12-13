@@ -5,6 +5,8 @@ import {
   papelDoFrete,
 } from './documento-xml';
 import { decodificarXml } from './central-notas.service';
+import { montarDanfePdf } from '../notas-saida/danfe-pdf';
+import { extrairNfe } from '../notas-saida/nfe-xml';
 
 const EMPRESA = '11222333000181';
 const CHAVE_NFE = '50261299888777000166550010000045671000045678';
@@ -197,5 +199,12 @@ describe('decodificarXml', () => {
       Buffer.from('<a>é</a>', 'utf8'),
     ]);
     expect(decodificarXml(utf)).toBe('<a>é</a>');
+  });
+});
+
+describe('DANFE do documento recebido', () => {
+  it('gera o PDF a partir do XML da NF-e recebida', () => {
+    const pdf = montarDanfePdf(extrairNfe(NFE));
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
 });

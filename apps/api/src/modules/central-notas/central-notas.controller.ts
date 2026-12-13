@@ -208,6 +208,30 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
+    summary: 'DANFE da NF-e (PDF gerado do XML)',
+    description:
+      'Para ver na tela (inline). Só NF-e com XML. Requer central-notas.visualizar.',
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Get(':id/danfe')
+  async danfe(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { nome, conteudo } = await this.service.danfe(
+      user.empresaAtivaId,
+      id,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="${nome}"`,
+      'Content-Length': String(conteudo.length),
+    });
+    return new StreamableFile(conteudo);
+  }
+
+  @ApiOperation({
     summary: 'Baixar os XML dos documentos marcados (zip)',
     description:
       'Até 200 documentos; os que não têm XML ficam de fora. Requer central-notas.visualizar.',

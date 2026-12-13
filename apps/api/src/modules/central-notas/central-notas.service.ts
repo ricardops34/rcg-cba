@@ -28,7 +28,8 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import { NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
+import { montarDanfePdf } from '../notas-saida/danfe-pdf';
+import { extrairNfe, NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
 import {
   type DocumentoLido,
   ehContraEmpresa,
@@ -508,6 +509,46 @@ export class CentralNotasService {
         throw new NotFoundException('XML não disponível para este documento');
       return { nome: `${r.chave}.xml`, conteudo: r.xml.conteudo };
     });
+  }
+
+  /**
+   * DANFE do XML recebido, para ver na tela — o mesmo gerador da nota de
+   * saída, sem logo (o documento é do fornecedor). Só NF-e: CT-e não tem
+   * DACTE na plataforma.
+   */
+  async danfe(
+    empresaId: string,
+    id: string,
+  ): Promise<{ nome: string; conteudo: Buffer }> {
+    const doc = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findFirst({
+        where: { id, empresaId, deletedAt: null },
+        select: {
+          modelo: true,
+          numero: true,
+          chave: true,
+          xml: { select: { conteudo: true } },
+        },
+      }),
+    );
+    if (!doc) throw new NotFoundException('Documento não encontrado');
+    if (doc.modelo !== '55') {
+      throw new BadRequestException('O DANFE é só da NF-e.');
+    }
+    if (!doc.xml) {
+      throw new NotFoundException('XML não disponível para este documento');
+    }
+    try {
+      const pdf = montarDanfePdf(extrairNfe(doc.xml.conteudo));
+      return { nome: `danfe-${doc.numero ?? doc.chave}.pdf`, conteudo: pdf };
+    } catch (erro) {
+      if (erro instanceof NfeXmlInvalidoError) {
+        throw new ConflictException(
+          `O XML deste documento não pôde ser lido: ${erro.message}`,
+        );
+      }
+      throw erro;
+    }
   }
 
   /** Upload: cada arquivo é tratado sozinho — um XML ruim não derruba os outros. */

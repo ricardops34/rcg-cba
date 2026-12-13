@@ -21,6 +21,7 @@ import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
 import {
   GRUPO_DOCUMENTO_LABEL,
   GRUPO_DOCUMENTO_VARIANT,
@@ -333,6 +334,8 @@ export function DocumentoRecebidoSheet({
                   {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
                   {ehCte && <TabsTrigger value="partes">Partes e notas</TabsTrigger>}
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
+                  {d.temXml && !ehCte && <TabsTrigger value="danfe">DANFE</TabsTrigger>}
+                  {d.temXml && <TabsTrigger value="xml">XML</TabsTrigger>}
                 </TabsList>
 
                 {!ehCte && (
@@ -470,6 +473,19 @@ export function DocumentoRecebidoSheet({
                     <Info label="Informações complementares" value={d.detalhe.informacoesComplementares} />
                   )}
                 </TabsContent>
+
+                {/* O documento e o XML para ver na tela, em qualquer situação —
+                    não lançado, lançado ou classificado (pedido do usuário, 12/12/2026). */}
+                {d.temXml && !ehCte && (
+                  <TabsContent value="danfe">
+                    <DanfeVisualizacao documentoId={d.id} nomePadrao={`danfe-${d.numero ?? d.chave}.pdf`} />
+                  </TabsContent>
+                )}
+                {d.temXml && (
+                  <TabsContent value="xml">
+                    <XmlVisualizacao documentoId={d.id} nomePadrao={`${d.chave}.xml`} />
+                  </TabsContent>
+                )}
               </Tabs>
             </>
           )}
