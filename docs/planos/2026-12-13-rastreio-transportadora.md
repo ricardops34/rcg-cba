@@ -33,8 +33,31 @@ evento só, a entrega não é reconhecida (fica "Informativo").
   192, Expresso Queiroz 97, Carvalima 34, APT 13, demais abaixo de 10.
 - O FL/Tragetta não aparece em nenhuma nota de saída do período.
 
-Das maiores, KM, Carvalima e APT estão na lista do SSW do fonte. MS Fama, Gercadi
-e Queiroz (532 notas) precisam de teste.
+Das maiores, KM, Carvalima e APT estão na lista do SSW do fonte; MS Fama, Gercadi
+e Queiroz (532 notas) não estão, mas respondem (teste abaixo).
+
+## Teste do SSW (2026-12-13, autorizado pelo usuário)
+
+Chaves reais, só de leitura. Detalhe por transportadora na tabela:
+
+| Transportadora | `dominio` | Consultas | Resultado |
+|---|---|---|---|
+| KM | KMT | 3 | linha do tempo completa até a entrega |
+| MS Fama | EM5 | 3 | idem |
+| Expresso Queiroz | EXQ | 2 | idem |
+| Gercadi | GTR | 2 | idem |
+
+- Nota de setembro ainda responde em dezembro: dá para preencher o passado.
+- Sequência: emitido, saída de unidade, chegada em unidade, saída para entrega
+  (nem todas usam) e entregue. O fim é `tipo = Entrega`. **O número entre
+  parênteses na ocorrência muda de transportadora para transportadora** (85 é
+  "saída para entrega" na KM e "emitido" na Gercadi): não usar como código.
+- Nenhuma das 10 teve atraso ou recusa: o formato desses casos ainda não foi
+  visto.
+- Evento traz `data_hora`, `data_hora_efetiva`, `cidade`, `filial`,
+  `ocorrencia`, `descricao`, `codigo_ssw`, e ainda **nome e documento de quem
+  recebeu**. O documento é dado pessoal: não guardar; o nome, só na tela e
+  nunca em e-mail.
 
 ## Proposta
 
@@ -53,7 +76,6 @@ e Queiroz (532 notas) precisam de teste.
 
 ## Pendências
 
-- Autorização para testar o SSW com chaves reais (MS Fama, Gercadi, Queiroz).
 - "CUIABA DISTR. PROD LIMPEZA" é entrega própria?
 - O SSW não tem documentação pública encontrada: limite de uso e tipos de
   ocorrência serão descobertos no teste.
