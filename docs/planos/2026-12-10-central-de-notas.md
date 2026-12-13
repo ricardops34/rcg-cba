@@ -418,6 +418,21 @@ perfis — permissão que só vive em migration some no próximo seed.
   não é coletada. **Atenção ao ligar em produção:** a primeira consulta
   (NSU 0) traz os últimos 90 dias e manifesta Ciência em todas as NF-e
   autorizadas que ainda não estão na Central com XML.
+- **Fase 3b publicada** na versão 2026.12.12-2100.
+- **Fase 4 — classificação vinda do ERP — commitada em 2026-12-12; API
+  testada em unitário, AdvPL não compilado.** O `U_BJMAPNFE` manda
+  `statusErp` (F1_STATUS como está, vazio inclusive), `natureza`
+  (F1_NATUREZ, se o campo existir) e por item `tes` (D1_TES), `centroCusto`
+  (D1_CC), `pedidoCompra`/`itemPedidoCompra` (D1_PEDIDO/D1_ITEMPC), todos
+  com FieldPos. Guardados como código (entram mesmo sem o espelho
+  carregado). A plataforma calcula `notas_entrada.classificacao`:
+  `classificada` (todo item ativo com TES), `pre_nota` (falta TES) ou null
+  (integração que ainda não manda o F1_STATUS) — **pela TES, não pelos
+  códigos do F1_STATUS**, que não aparecem nos fontes-modelo. Central: selos
+  Pré-nota / Classificada no documento lançado e no detalhe. Migration
+  `20261212180000_nota_entrada_classificacao`. **Falta:** compilar o
+  BJPLA003, reenviar as notas de entrada (Gerar com período) para preencher
+  as já existentes, e conferência visual.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

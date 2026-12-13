@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: o documento já lançado no ERP mostra se ficou como pré-nota (ainda sem TES) ou se já foi classificado.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.12-2100",
     notas: [
       {
