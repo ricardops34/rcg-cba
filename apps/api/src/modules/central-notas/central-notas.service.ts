@@ -7,8 +7,11 @@ import {
 } from '@nestjs/common';
 import type {
   DocumentoRecebido,
+  DocumentoRecebidoAtencao,
   DocumentoRecebidoClassificacao,
   DocumentoRecebidoGrupo,
+  DocumentoRecebidoLoteResultado,
+  DocumentoRecebidoModelo,
   DocumentoRecebidoQuery,
   DocumentoRecebidoResumo,
   DocumentoRecebidoUploadResultado,
@@ -80,6 +83,61 @@ function filtroDoGrupo(
           VALIDO,
           { situacao: { not: 'ignorado' } },
           { notaEntradaId: null },
+        ],
+      };
+  }
+}
+
+/** Meia-noite UTC de hoje menos `dias` — a mesma base de `idade()`. */
+function diasAtras(dias: number, hoje = new Date()): Date {
+  return new Date(
+    Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) -
+      dias * UM_DIA,
+  );
+}
+
+/**
+ * Filtro de cada cartão do painel. As faixas de idade seguem `idade()`:
+ * até 7 dias = emissão a partir de hoje − 7; acima de 30 = antes de hoje − 30.
+ */
+function filtroDaAtencao(
+  atencao: DocumentoRecebidoAtencao,
+): Prisma.DocumentoRecebidoWhereInput {
+  switch (atencao) {
+    case 'ate_7':
+      return {
+        AND: [
+          filtroDoGrupo('nao_lancado'),
+          { dtEmissao: { gte: diasAtras(7) } },
+        ],
+      };
+    case 'de_8_a_30':
+      return {
+        AND: [
+          filtroDoGrupo('nao_lancado'),
+          { dtEmissao: { gte: diasAtras(30), lt: diasAtras(7) } },
+        ],
+      };
+    case 'acima_30':
+      return {
+        AND: [
+          filtroDoGrupo('nao_lancado'),
+          { dtEmissao: { lt: diasAtras(30) } },
+        ],
+      };
+    case 'ciencia_erro':
+      return { manifestacao: 'erro' };
+    case 'sem_xml':
+      return { AND: [filtroDoGrupo('nao_lancado'), { temXml: false }] };
+    case 'cancelado_lancado':
+      return {
+        AND: [filtroDoGrupo('cancelado'), { notaEntradaId: { not: null } }],
+      };
+    case 'pre_nota':
+      return {
+        AND: [
+          filtroDoGrupo('lancado'),
+          { notaEntrada: { classificacao: 'pre_nota' } },
         ],
       };
   }
@@ -203,11 +261,12 @@ export class CentralNotasService {
   private filtros(
     empresaId: string,
     query: Omit<DocumentoRecebidoQuery, 'page' | 'pageSize' | 'sortOrder'>,
+    comModelo = true,
   ) {
     const and: Prisma.DocumentoRecebidoWhereInput[] = [
       { empresaId, deletedAt: null },
     ];
-    if (query.modelo) and.push({ modelo: query.modelo });
+    if (query.modelo && comModelo) and.push({ modelo: query.modelo });
     if (query.fornecedorId) and.push({ fornecedorId: query.fornecedorId });
     if (query.emissaoDe)
       and.push({
@@ -240,6 +299,7 @@ export class CentralNotasService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const and = this.filtros(empresaId, query);
       if (query.grupo) and.push(filtroDoGrupo(query.grupo));
+      if (query.atencao) and.push(filtroDaAtencao(query.atencao));
       const where: Prisma.DocumentoRecebidoWhereInput = { AND: and };
       const campo =
         query.sortBy && SORT_FIELDS.has(query.sortBy)
@@ -260,12 +320,30 @@ export class CentralNotasService {
     });
   }
 
+  /**
+   * Contadores e painel. Os cartões respeitam a busca e os filtros (modelo
+   * inclusive); a contagem por modelo — as abas NF-e / CT-e — ignora o
+   * modelo escolhido e segue o grupo pedido.
+   */
   resumo(
     empresaId: string,
     query: DocumentoRecebidoQuery,
   ): Promise<DocumentoRecebidoResumo> {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const base = this.filtros(empresaId, query);
+      const somar = (extra: Prisma.DocumentoRecebidoWhereInput) =>
+        tx.documentoRecebido.aggregate({
+          where: { AND: [...base, extra] },
+          _count: { _all: true },
+          _sum: { valorTotal: true },
+        });
+      const contar = (extra: Prisma.DocumentoRecebidoWhereInput) =>
+        tx.documentoRecebido.count({ where: { AND: [...base, extra] } });
+      const cv = (a: Awaited<ReturnType<typeof somar>>) => ({
+        quantidade: a._count._all,
+        valor: a._sum.valorTotal ?? 0,
+      });
+
       const grupos: DocumentoRecebidoGrupo[] = [
         'nao_lancado',
         'lancado',
@@ -273,30 +351,48 @@ export class CentralNotasService {
         'ignorado',
       ];
       const somas = await Promise.all(
-        grupos.map((grupo) =>
-          tx.documentoRecebido.aggregate({
-            where: { AND: [...base, filtroDoGrupo(grupo)] },
-            _count: { _all: true },
-            _sum: { valorTotal: true },
-          }),
-        ),
+        grupos.map((grupo) => somar(filtroDoGrupo(grupo))),
       );
-      const canceladosLancados = await tx.documentoRecebido.count({
-        where: {
-          AND: [
-            ...base,
-            filtroDoGrupo('cancelado'),
-            { notaEntradaId: { not: null } },
-          ],
-        },
-      });
-      return {
-        grupos: grupos.map((grupo, i) => ({
-          grupo,
-          quantidade: somas[i]._count._all,
-          valor: somas[i]._sum.valorTotal ?? 0,
-        })),
+      const [
         canceladosLancados,
+        ate7,
+        de8a30,
+        acima30,
+        semXml,
+        preNota,
+        cienciaPendentes,
+        cienciaErros,
+      ] = await Promise.all([
+        contar(filtroDaAtencao('cancelado_lancado')),
+        somar(filtroDaAtencao('ate_7')),
+        somar(filtroDaAtencao('de_8_a_30')),
+        somar(filtroDaAtencao('acima_30')),
+        contar(filtroDaAtencao('sem_xml')),
+        somar(filtroDaAtencao('pre_nota')),
+        contar({ manifestacao: 'pendente' }),
+        contar(filtroDaAtencao('ciencia_erro')),
+      ]);
+
+      const semModelo = this.filtros(empresaId, query, false);
+      if (query.grupo) semModelo.push(filtroDoGrupo(query.grupo));
+      if (query.atencao) semModelo.push(filtroDaAtencao(query.atencao));
+      const porModelo = await tx.documentoRecebido.groupBy({
+        by: ['modelo'],
+        where: { AND: semModelo },
+        _count: { _all: true },
+      });
+
+      return {
+        grupos: grupos.map((grupo, i) => ({ grupo, ...cv(somas[i]) })),
+        canceladosLancados,
+        idade: { ate7: cv(ate7), de8a30: cv(de8a30), acima30: cv(acima30) },
+        ciencia: { pendentes: cienciaPendentes, erros: cienciaErros },
+        semXml,
+        preNota: cv(preNota),
+        porModelo: porModelo.map((m) => ({
+          modelo: m.modelo as DocumentoRecebidoModelo,
+          quantidade: m._count._all,
+        })),
       };
     });
   }
@@ -939,6 +1035,75 @@ export class CentralNotasService {
       ignoradoPor: null,
       ignoradoEm: null,
       updatedBy: usuarioId,
+    });
+  }
+
+  /** Lote: devolve à fila as Ciências com erro; as outras não se aplicam. */
+  reenviarCienciaLote(
+    empresaId: string,
+    usuarioId: string,
+    ids: string[],
+  ): Promise<DocumentoRecebidoLoteResultado> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const { count } = await tx.documentoRecebido.updateMany({
+        where: {
+          id: { in: ids },
+          empresaId,
+          deletedAt: null,
+          manifestacao: 'erro',
+          temXml: false,
+        },
+        data: {
+          manifestacao: 'pendente',
+          manifestacaoErro: null,
+          motivoSemXml: MOTIVO_AGUARDANDO_CIENCIA,
+          updatedBy: usuarioId,
+        },
+      });
+      return { alterados: count, ignorados: ids.length - count };
+    });
+  }
+
+  /** Lote: ignora com o mesmo motivo; o que já estava ignorado fica como está. */
+  ignorarLote(
+    empresaId: string,
+    usuarioId: string,
+    ids: string[],
+    motivo: string,
+  ): Promise<DocumentoRecebidoLoteResultado> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const { count } = await tx.documentoRecebido.updateMany({
+        where: {
+          id: { in: ids },
+          empresaId,
+          deletedAt: null,
+          situacao: { not: 'ignorado' },
+        },
+        data: {
+          situacao: 'ignorado',
+          motivoIgnorado: motivo,
+          ignoradoPor: usuarioId,
+          ignoradoEm: new Date(),
+          updatedBy: usuarioId,
+        },
+      });
+      return { alterados: count, ignorados: ids.length - count };
+    });
+  }
+
+  /** Lote: os XML dos marcados que têm XML, para o zip. */
+  xmlsLote(
+    empresaId: string,
+    ids: string[],
+  ): Promise<{ nome: string; conteudo: string }[]> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const rows = await tx.documentoRecebido.findMany({
+        where: { id: { in: ids }, empresaId, deletedAt: null },
+        select: { chave: true, xml: { select: { conteudo: true } } },
+      });
+      return rows
+        .filter((r) => r.xml)
+        .map((r) => ({ nome: `${r.chave}.xml`, conteudo: r.xml!.conteudo }));
     });
   }
 

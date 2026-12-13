@@ -433,6 +433,21 @@ perfis — permissão que só vive em migration some no próximo seed.
   `20261212180000_nota_entrada_classificacao`. **Falta:** compilar o
   BJPLA003, reenviar as notas de entrada (Gerar com período) para preencher
   as já existentes, e conferência visual.
+- **Tela virou painel (decisão do usuário, 2026-12-12).** "Está muito feio!
+  É uma listagem. Não era para ser uma Central XML?" — escolhido o formato
+  **painel + lista** (entre painel + lista, caixa de entrada e quadro por
+  etapa). Cartões que filtram a lista: não lançados com a idade em três
+  faixas (até 7, 8 a 30, acima de 30 dias), Ciência com erro (e a enviar),
+  sem XML, cancelado e lançado, pré-nota a classificar. Abas por modelo com
+  contagem, coluna Etapas (XML · Ciência · Lançada · Classificada) com a dica
+  de cada uma, emitente com CNPJ/código/UF, baixar XML na linha. Ações nos
+  marcados: zip dos XML (`POST /central-notas/lote/xml`, até 200), reenviar
+  Ciência (`lote/manifestar`, só as com erro e sem XML) e ignorar com motivo
+  (`lote/ignorar`). Filtro `atencao` na lista; `resumo` traz o painel.
+  Conferido na base de dev com documentos de teste (apagados). Na produção
+  apareceram **103 Ciências com erro** — causa a investigar com a mensagem
+  da SEFAZ. A fase 5a (lançamento da pré-nota) ficou guardada num stash até
+  a tela fechar.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas

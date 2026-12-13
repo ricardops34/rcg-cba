@@ -25,3 +25,11 @@ export function percentual(valor: number | null | undefined, casas = 1, vazio = 
   if (valor == null || Number.isNaN(valor)) return vazio;
   return `${valor.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}%`;
 }
+
+/** CNPJ (14 dígitos) ou CPF (11) com a máscara; outro tamanho volta como veio. */
+export function documentoFiscal(doc: string | null | undefined, vazio = "—") {
+  if (!doc) return vazio;
+  if (doc.length === 14) return doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+  if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  return doc;
+}

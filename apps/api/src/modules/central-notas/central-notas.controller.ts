@@ -24,8 +24,11 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
+import archiver from 'archiver';
 import {
   documentoRecebidoIgnorarSchema,
+  documentoRecebidoLoteIgnorarSchema,
+  documentoRecebidoLoteSchema,
   documentoRecebidoQuerySchema,
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
@@ -47,6 +50,29 @@ class DocumentoRecebidoQueryDto extends createZodDto(
 class DocumentoRecebidoIgnorarDto extends createZodDto(
   documentoRecebidoIgnorarSchema,
 ) {}
+class DocumentoRecebidoLoteDto extends createZodDto(
+  documentoRecebidoLoteSchema,
+) {}
+class DocumentoRecebidoLoteIgnorarDto extends createZodDto(
+  documentoRecebidoLoteIgnorarSchema,
+) {}
+
+/** Junta os XML num zip em memória (no máximo 200 de até 5 MB, comprimidos). */
+async function zipDosXml(
+  arquivos: { nome: string; conteudo: string }[],
+): Promise<Buffer> {
+  const zip = archiver('zip', { zlib: { level: 6 } });
+  const partes: Buffer[] = [];
+  zip.on('data', (b: Buffer) => partes.push(b));
+  const fim = new Promise<void>((ok, falha) => {
+    zip.on('end', () => ok());
+    zip.on('error', falha);
+  });
+  for (const a of arquivos) zip.append(a.conteudo, { name: a.nome });
+  await zip.finalize();
+  await fim;
+  return Buffer.concat(partes);
+}
 
 /** Até 50 XML por envio, 5 MB cada; em memória (o arquivo vai para o banco). */
 const uploadXml = {
@@ -179,6 +205,69 @@ export class CentralNotasController {
       'Content-Length': String(buffer.length),
     });
     return new StreamableFile(buffer);
+  }
+
+  @ApiOperation({
+    summary: 'Baixar os XML dos documentos marcados (zip)',
+    description:
+      'Até 200 documentos; os que não têm XML ficam de fora. Requer central-notas.visualizar.',
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Post('lote/xml')
+  async xmlLote(
+    @Body() dto: DocumentoRecebidoLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const arquivos = await this.service.xmlsLote(user.empresaAtivaId, dto.ids);
+    if (!arquivos.length) {
+      throw new BadRequestException('Nenhum dos documentos marcados tem XML.');
+    }
+    const buffer = await zipDosXml(arquivos);
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="xml-${arquivos.length}-documentos.zip"`,
+      'Content-Length': String(buffer.length),
+    });
+    return new StreamableFile(buffer);
+  }
+
+  @ApiOperation({
+    summary: 'Reenviar a Ciência dos documentos marcados',
+    description:
+      'Só os que estão com Ciência com erro e sem XML voltam à fila; os demais são contados como ' +
+      'ignorados. Requer central-notas.editar.',
+  })
+  @RequirePermission('central-notas', 'editar')
+  @Post('lote/manifestar')
+  reenviarCienciaLote(
+    @Body() dto: DocumentoRecebidoLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.reenviarCienciaLote(
+      user.empresaAtivaId,
+      user.id,
+      dto.ids,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Ignorar os documentos marcados, com o mesmo motivo',
+    description:
+      'Os já ignorados ficam como estão. Requer central-notas.editar.',
+  })
+  @RequirePermission('central-notas', 'editar')
+  @Post('lote/ignorar')
+  ignorarLote(
+    @Body() dto: DocumentoRecebidoLoteIgnorarDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.ignorarLote(
+      user.empresaAtivaId,
+      user.id,
+      dto.ids,
+      dto.motivo,
+    );
   }
 
   @ApiOperation({

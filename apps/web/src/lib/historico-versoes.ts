@@ -38,6 +38,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Central de Notas: o documento já lançado no ERP mostra se ficou como pré-nota (ainda sem TES) ou se já foi classificado.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas virou painel: cartões com os não lançados por idade (até 7 dias, 8 a 30, acima de 30), Ciência com erro, sem XML, cancelado e lançado e pré-nota a classificar — clicar no cartão filtra a lista. Abas NF-e e CT-e, as etapas de cada documento (XML, Ciência, Lançada, Classificada) e ações nos marcados: baixar os XML num zip, reenviar a Ciência e ignorar.",
+      },
     ],
   },
   {

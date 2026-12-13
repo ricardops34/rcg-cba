@@ -61,8 +61,7 @@ export function SefazColetaPainel() {
           {c.erro ? ` · ${c.erro}` : ""}
         </span>
       ))}
-      {s.ciencia.pendentes > 0 && <span>Ciência da Operação a enviar: {s.ciencia.pendentes}</span>}
-      {s.ciencia.erros > 0 && <span className="text-destructive">Ciência com erro: {s.ciencia.erros}</span>}
+      <span>Certificado válido até {new Date(s.certificado.validoAte).toLocaleDateString("pt-BR")}</span>
     </div>
   );
 }

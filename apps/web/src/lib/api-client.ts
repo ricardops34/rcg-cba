@@ -375,18 +375,24 @@ export async function apiUpload<T>(
  * Não dá para usar um `<a href>` simples: a rota exige o Bearer token, que só
  * existe aqui — daí buscar como blob, com o mesmo refresh e o mesmo tratamento
  * de erro do `apiFetch`. O nome do arquivo vem do Content-Disposition, com o
- * `nomePadrao` como reserva.
+ * `nomePadrao` como reserva. Com `corpo`, a chamada é POST com o JSON (ex.: os
+ * XML marcados na Central de Notas, num zip).
  */
-export async function apiDownload(path: string, nomePadrao: string): Promise<void> {
+export async function apiDownload(path: string, nomePadrao: string, corpo?: unknown): Promise<void> {
   const url = `${resolveApiUrl()}${path}`;
 
   const doRequest = async (token: string | null) => {
     try {
       return await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        method: corpo === undefined ? "GET" : "POST",
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(corpo === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
       });
     } catch (erro) {
-      throw erroDeRede(erro, { rota: path, metodo: "GET" });
+      throw erroDeRede(erro, { rota: path, metodo: corpo === undefined ? "GET" : "POST" });
     }
   };
 

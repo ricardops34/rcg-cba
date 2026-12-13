@@ -139,8 +139,25 @@ export type DocumentoRecebido = z.infer<typeof documentoRecebidoSchema>;
 
 const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
 
+/**
+ * O que pede ação, para os cartões do painel (cada cartão aplica um):
+ * idade do não lançado em três faixas, Ciência com erro, não lançado sem XML,
+ * cancelado na SEFAZ e lançado no ERP, e pré-nota esperando classificação.
+ */
+export const documentoRecebidoAtencaoSchema = z.enum([
+  "ate_7",
+  "de_8_a_30",
+  "acima_30",
+  "ciencia_erro",
+  "sem_xml",
+  "cancelado_lancado",
+  "pre_nota",
+]);
+export type DocumentoRecebidoAtencao = z.infer<typeof documentoRecebidoAtencaoSchema>;
+
 export const documentoRecebidoQuerySchema = paginationQuerySchema.extend({
   grupo: documentoRecebidoGrupoSchema.optional(),
+  atencao: documentoRecebidoAtencaoSchema.optional(),
   modelo: documentoRecebidoModeloSchema.optional(),
   fornecedorId: z.string().uuid().optional(),
   emissaoDe: dataIso.optional(),
@@ -149,10 +166,21 @@ export const documentoRecebidoQuerySchema = paginationQuerySchema.extend({
 export type DocumentoRecebidoQuery = z.infer<typeof documentoRecebidoQuerySchema>;
 
 /** Contadores do topo: quantidade e valor por grupo, com os filtros de período/modelo/emitente. */
+const contagemValorSchema = z.object({ quantidade: z.number().int(), valor: z.number() });
+
 export const documentoRecebidoResumoSchema = z.object({
   grupos: z.array(z.object({ grupo: documentoRecebidoGrupoSchema, quantidade: z.number().int(), valor: z.number() })),
   /** Cancelado na SEFAZ e lançado no ERP: alerta (estornar). */
   canceladosLancados: z.number().int(),
+  /** Não lançados por idade desde a emissão. */
+  idade: z.object({ ate7: contagemValorSchema, de8a30: contagemValorSchema, acima30: contagemValorSchema }),
+  ciencia: z.object({ pendentes: z.number().int(), erros: z.number().int() }),
+  /** Não lançados sem o XML completo. */
+  semXml: z.number().int(),
+  /** Lançados como pré-nota, esperando classificação no ERP. */
+  preNota: contagemValorSchema,
+  /** Por modelo, no grupo pedido (as abas NF-e / CT-e), sem o filtro de modelo. */
+  porModelo: z.array(z.object({ modelo: documentoRecebidoModeloSchema, quantidade: z.number().int() })),
 });
 export type DocumentoRecebidoResumo = z.infer<typeof documentoRecebidoResumoSchema>;
 
@@ -170,6 +198,25 @@ export const documentoRecebidoIgnorarSchema = z.object({
   motivo: z.string().trim().min(3, "Informe o motivo").max(500),
 });
 export type DocumentoRecebidoIgnorar = z.infer<typeof documentoRecebidoIgnorarSchema>;
+
+/** Ações em lote da Central: os documentos marcados na lista. */
+export const DOCUMENTO_RECEBIDO_LOTE_MAX = 200;
+export const documentoRecebidoLoteSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "Marque ao menos um documento").max(DOCUMENTO_RECEBIDO_LOTE_MAX),
+});
+export type DocumentoRecebidoLote = z.infer<typeof documentoRecebidoLoteSchema>;
+
+export const documentoRecebidoLoteIgnorarSchema = documentoRecebidoLoteSchema.extend({
+  motivo: z.string().trim().min(3, "Informe o motivo").max(500),
+});
+export type DocumentoRecebidoLoteIgnorar = z.infer<typeof documentoRecebidoLoteIgnorarSchema>;
+
+/** Resultado de uma ação em lote: quantos mudaram e quantos não se aplicavam. */
+export const documentoRecebidoLoteResultadoSchema = z.object({
+  alterados: z.number().int(),
+  ignorados: z.number().int(),
+});
+export type DocumentoRecebidoLoteResultado = z.infer<typeof documentoRecebidoLoteResultadoSchema>;
 
 /**
  * Situação da coleta na SEFAZ (Central de Notas, fase 3b), para o painel da

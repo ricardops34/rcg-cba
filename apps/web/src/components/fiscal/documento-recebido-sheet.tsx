@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { documentoRecebidoIgnorarSchema, type DocumentoRecebido } from "@plataforma/contracts";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
-import { moeda, numero } from "@/lib/formato";
+import { documentoFiscal, moeda, numero } from "@/lib/formato";
 import { useAuthStore } from "@/stores/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,22 +45,19 @@ const PAPEL: Record<string, string> = {
   tomador: "Tomador",
 };
 
-function documentoFormatado(doc: string | null) {
-  if (!doc) return null;
-  if (doc.length === 14) return doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
-  if (doc.length === 11) return doc.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
-  return doc;
-}
+const documentoFormatado = (doc: string | null) => (doc ? documentoFiscal(doc) : null);
 
-/** Janela do motivo para ignorar o documento. */
-function IgnorarDialog({
+/** Janela do motivo para ignorar o documento — ou os marcados na lista (`quantidade`). */
+export function IgnorarDialog({
   open,
   onOpenChange,
   onConfirmar,
+  quantidade = 1,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirmar: (motivo: string) => Promise<void>;
+  quantidade?: number;
 }) {
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -77,7 +74,7 @@ function IgnorarDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Ignorar o documento?</DialogTitle>
+          <DialogTitle>{quantidade > 1 ? `Ignorar os ${quantidade} documentos?` : "Ignorar o documento?"}</DialogTitle>
           <DialogDescription>
             Sai da lista de não lançados. Use para o que de fato não entra na empresa — remessa de terceiro, nota
             emitida por engano. Dá para desfazer depois.

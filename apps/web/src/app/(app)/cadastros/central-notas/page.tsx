@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileUp } from "lucide-react";
-import type { DocumentoRecebido, DocumentoRecebidoGrupo, DocumentoRecebidoResumo } from "@plataforma/contracts";
+import { toast } from "sonner";
+import { CheckCircle2, Circle, Download, EyeOff, FileUp, RotateCcw, X, XCircle } from "lucide-react";
+import type {
+  DocumentoRecebido,
+  DocumentoRecebidoAtencao,
+  DocumentoRecebidoGrupo,
+  DocumentoRecebidoLoteResultado,
+  DocumentoRecebidoModelo,
+  DocumentoRecebidoResumo,
+} from "@plataforma/contracts";
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useResourceList } from "@/hooks/use-resource";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
-import { moeda } from "@/lib/formato";
+import { documentoFiscal, moeda } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
@@ -19,8 +28,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CentralNotasPainel, type FiltroPainel } from "@/components/fiscal/central-notas-painel";
+import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
 import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
 import {
@@ -31,24 +41,125 @@ import {
   ORIGEM_DOCUMENTO_LABEL,
 } from "@/components/fiscal/documento-recebido-status";
 
+const ATENCAO_LABEL: Record<DocumentoRecebidoAtencao, string> = {
+  ate_7: "Não lançados até 7 dias",
+  de_8_a_30: "Não lançados de 8 a 30 dias",
+  acima_30: "Não lançados acima de 30 dias",
+  ciencia_erro: "Ciência com erro",
+  sem_xml: "Não lançados sem XML",
+  cancelado_lancado: "Cancelados e lançados no ERP",
+  pre_nota: "Pré-notas a classificar",
+};
+
+type Etapa = { rotulo: string; estado: "ok" | "erro" | "pendente"; dica: string };
+
+/** As etapas do documento, da chegada à classificação no ERP. */
+function etapas(d: DocumentoRecebido): Etapa[] {
+  const lista: Etapa[] = [
+    d.temXml
+      ? { rotulo: "XML", estado: "ok", dica: "XML completo recebido" }
+      : { rotulo: "XML", estado: "pendente", dica: d.motivoSemXml ?? "Só o resumo; o XML ainda não chegou" },
+  ];
+  if (d.manifestacao) {
+    lista.push(
+      d.manifestacao === "erro"
+        ? { rotulo: "Ciência", estado: "erro", dica: d.manifestacaoErro ?? "A SEFAZ recusou a Ciência" }
+        : d.manifestacao === "enviada"
+          ? { rotulo: "Ciência", estado: "ok", dica: "Ciência da Operação registrada" }
+          : { rotulo: "Ciência", estado: "pendente", dica: "Ciência da Operação a enviar" },
+    );
+  }
+  lista.push(
+    d.notaEntrada
+      ? { rotulo: "Lançada", estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` }
+      : { rotulo: "Lançada", estado: "pendente", dica: "Sem nota de entrada no ERP" },
+  );
+  if (d.notaEntrada?.classificacao) {
+    lista.push(
+      d.notaEntrada.classificacao === "classificada"
+        ? { rotulo: "Classificada", estado: "ok", dica: "Classificada no ERP" }
+        : { rotulo: "Classificada", estado: "pendente", dica: "Pré-nota: falta classificar no ERP" },
+    );
+  }
+  return lista;
+}
+
+function Etapas({ d }: { d: DocumentoRecebido }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      {etapas(d).map((e) => (
+        <Tooltip key={e.rotulo}>
+          <TooltipTrigger asChild>
+            <span
+              className={cn(
+                "flex items-center gap-1 text-xs",
+                e.estado === "ok" && "text-emerald-700 dark:text-emerald-400",
+                e.estado === "erro" && "text-destructive",
+                e.estado === "pendente" && "text-muted-foreground",
+              )}
+            >
+              {e.estado === "ok" ? (
+                <CheckCircle2 className="size-3.5" />
+              ) : e.estado === "erro" ? (
+                <XCircle className="size-3.5" />
+              ) : (
+                <Circle className="size-3.5" />
+              )}
+              {e.rotulo}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs">{e.dica}</TooltipContent>
+        </Tooltip>
+      ))}
+    </span>
+  );
+}
+
+function Idade({ d }: { d: DocumentoRecebido }) {
+  if (d.idadeDias === null) return <span className="text-muted-foreground">—</span>;
+  if (d.grupo !== "nao_lancado") return <span className="tabular-nums text-muted-foreground">{d.idadeDias} d</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-12 justify-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+        d.idadeDias > 30
+          ? "bg-destructive/10 text-destructive"
+          : d.idadeDias > 7
+            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+      )}
+    >
+      {d.idadeDias} d
+    </span>
+  );
+}
+
 // Central de Notas (docs/planos/2026-12-10-central-de-notas.md): documentos
 // fiscais emitidos contra a empresa — XML enviado na tela, vindo do ERP e
-// coletado na SEFAZ (fase 3b), que é o que torna o "não lançado" completo.
+// coletado na SEFAZ. Painel com o que pede ação em cima (decisão do usuário,
+// 12/12/2026: "Central XML", não só uma listagem), lista com as etapas de
+// cada documento e ações em lote.
 export default function CentralNotasPage() {
   const queryClient = useQueryClient();
   const podeEnviar = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
+  const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useTamanhoPagina(20);
   const [sortBy, setSortBy] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [grupo, setGrupo] = useState<DocumentoRecebidoGrupo | undefined>("nao_lancado");
-  const [modelo, setModelo] = useState<string | undefined>(undefined);
+  const [filtroPainel, setFiltroPainel] = useState<FiltroPainel>({ grupo: "nao_lancado", atencao: undefined });
+  const [modelo, setModelo] = useState<DocumentoRecebidoModelo | undefined>(undefined);
   const [fornecedorId, setFornecedorId] = useState<string | null>(null);
   const [emissaoDe, setEmissaoDe] = useState("");
   const [emissaoAte, setEmissaoAte] = useState("");
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [ignorandoLote, setIgnorandoLote] = useState(false);
+  const [processando, setProcessando] = useState(false);
+
+  const { grupo, atencao } = filtroPainel;
 
   const filtros = {
     ...(search ? { search } : {}),
@@ -63,53 +174,82 @@ export default function CentralNotasPage() {
     pageSize,
     ...filtros,
     ...(grupo ? { grupo } : {}),
+    ...(atencao ? { atencao } : {}),
     ...(sortBy ? { sortBy, sortOrder } : {}),
   });
 
+  const filtrosResumo = { ...filtros, ...(grupo ? { grupo } : {}), ...(atencao ? { atencao } : {}) };
   const { data: resumo } = useQuery({
-    queryKey: ["central-notas", "resumo", filtros],
-    queryFn: () => apiFetch<DocumentoRecebidoResumo>("/central-notas/resumo", { query: filtros }),
+    queryKey: ["central-notas", "resumo", filtrosResumo],
+    queryFn: () => apiFetch<DocumentoRecebidoResumo>("/central-notas/resumo", { query: filtrosResumo }),
   });
 
   const recarregar = () => {
     void queryClient.invalidateQueries({ queryKey: ["central-notas"] });
   };
 
+  const mudarFiltroPainel = (f: FiltroPainel) => {
+    setFiltroPainel(f);
+    setSelecionados([]);
+    setPage(1);
+  };
+
   const contagem = (g: DocumentoRecebidoGrupo) => resumo?.grupos.find((x) => x.grupo === g);
+  const porModelo = (m: DocumentoRecebidoModelo) => resumo?.porModelo.find((x) => x.modelo === m)?.quantidade ?? 0;
+  const totalModelos = resumo?.porModelo.reduce((s, m) => s + m.quantidade, 0) ?? 0;
+
+  const lote = async (acao: () => Promise<void>) => {
+    setProcessando(true);
+    try {
+      await acao();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível concluir a ação");
+    } finally {
+      setProcessando(false);
+    }
+  };
+
+  const avisarLote = (r: DocumentoRecebidoLoteResultado, feito: string, naoSeAplica: string) => {
+    toast.success(
+      `${r.alterados} documento(s) ${feito}.` + (r.ignorados ? ` ${r.ignorados} ${naoSeAplica}.` : ""),
+    );
+    setSelecionados([]);
+    recarregar();
+  };
 
   const colunas: ColumnDef<DocumentoRecebido>[] = [
+    { header: "Idade", className: "text-center", cell: (d) => <Idade d={d} /> },
     { header: "Emissão", sortKey: "dtEmissao", cell: (d) => <span className="tabular-nums">{dataCivilBr(d.dtEmissao)}</span> },
     {
-      header: "Idade",
-      className: "text-right",
-      cell: (d) =>
-        d.idadeDias === null ? (
-          "—"
-        ) : (
-          <span className={d.grupo === "nao_lancado" && d.idadeDias > 30 ? "font-medium text-destructive tabular-nums" : "tabular-nums"}>
-            {d.idadeDias} d
-          </span>
-        ),
-    },
-    { header: "Modelo", cell: (d) => MODELO_DOCUMENTO_LABEL[d.modelo] },
-    {
-      header: "Número",
+      header: "Documento",
       sortKey: "numero",
       cell: (d) => (
-        <span className="font-mono text-xs">
-          {d.numero ?? "—"}
-          {d.serie ? `/${d.serie}` : ""}
+        <span className="flex flex-col">
+          <span className="font-mono text-xs">
+            {d.numero ?? "—"}
+            {d.serie ? `/${d.serie}` : ""}
+          </span>
+          <span className="text-xs text-muted-foreground">{MODELO_DOCUMENTO_LABEL[d.modelo]}</span>
         </span>
       ),
     },
     {
-      header: "Código",
-      cell: (d) => <span className="font-mono text-xs">{(d.fornecedor ?? d.cliente)?.codigoErp ?? "—"}</span>,
-    },
-    {
       header: "Emitente",
       sortKey: "emitenteNome",
-      cell: (d) => <span className="font-medium">{d.emitenteNome ?? "—"}</span>,
+      cell: (d) => {
+        const p = d.fornecedor ?? d.cliente;
+        return (
+          <span className="flex flex-col">
+            <span className="font-medium">{d.emitenteNome ?? "—"}</span>
+            <span className="text-xs text-muted-foreground">
+              <span className="tabular-nums">{documentoFiscal(d.emitenteDocumento)}</span>
+              {p?.codigoErp ? <span className="ml-2 font-mono">{p.codigoErp}</span> : null}
+              {!p && <span className="ml-2 text-amber-700 dark:text-amber-400">sem cadastro</span>}
+              {d.emitenteUf ? <span className="ml-2">{d.emitenteUf}</span> : null}
+            </span>
+          </span>
+        );
+      },
     },
     {
       header: "Vl. Total",
@@ -117,30 +257,42 @@ export default function CentralNotasPage() {
       className: "text-right",
       cell: (d) => <span className="tabular-nums">{moeda(d.valorTotal)}</span>,
     },
+    { header: "Etapas", cell: (d) => <Etapas d={d} /> },
     {
       header: "Situação",
       cell: (d) => (
         <span className="flex flex-wrap gap-1">
           <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
           {d.grupo === "cancelado" && d.notaEntrada && <Badge variant="destructive">Lançado no ERP</Badge>}
-          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "pre_nota" && (
-            <Badge variant="outline">Pré-nota</Badge>
-          )}
-          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "classificada" && (
-            <Badge variant="secondary">Classificada</Badge>
-          )}
-          {d.manifestacao === "erro" ? (
-            <Badge variant="destructive">Ciência com erro</Badge>
-          ) : (
-            !d.temXml && <Badge variant="outline">Sem XML</Badge>
-          )}
         </span>
       ),
     },
-    { header: "Origem", cell: (d) => <span className="text-xs">{ORIGEM_DOCUMENTO_LABEL[d.origem]}</span> },
+    { header: "Origem", cell: (d) => <span className="text-xs text-muted-foreground">{ORIGEM_DOCUMENTO_LABEL[d.origem]}</span> },
+    {
+      header: "",
+      id: "acoes",
+      className: "w-10 text-right",
+      cell: (d) =>
+        d.temXml ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            title="Baixar XML"
+            onClick={(e) => {
+              e.stopPropagation();
+              apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`).catch((err: unknown) =>
+                toast.error(err instanceof ApiError ? err.message : "Não foi possível baixar o XML"),
+              );
+            }}
+          >
+            <Download className="size-4" />
+          </Button>
+        ) : null,
+    },
   ];
 
-  const filtroAtivo = !!modelo || !!fornecedorId || !!emissaoDe || !!emissaoAte;
+  const filtroAtivo = !!fornecedorId || !!emissaoDe || !!emissaoAte;
 
   return (
     <div className="space-y-4">
@@ -161,35 +313,12 @@ export default function CentralNotasPage() {
             <FiltersPopover
               active={filtroAtivo}
               onClear={() => {
-                setModelo(undefined);
                 setFornecedorId(null);
                 setEmissaoDe("");
                 setEmissaoAte("");
                 setPage(1);
               }}
             >
-              <div className="space-y-2">
-                <FieldLabel>Modelo</FieldLabel>
-                <Select
-                  value={modelo ?? "none"}
-                  onValueChange={(v) => {
-                    setModelo(v === "none" ? undefined : v);
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Todos" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Todos</SelectItem>
-                    {Object.entries(MODELO_DOCUMENTO_LABEL).map(([valor, rotulo]) => (
-                      <SelectItem key={valor} value={valor}>
-                        {rotulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="space-y-2">
                 <FieldLabel>Fornecedor</FieldLabel>
                 <FornecedorCombobox
@@ -236,46 +365,119 @@ export default function CentralNotasPage() {
         }
       />
 
-      <QuickFilterGroup>
-        {GRUPOS_DOCUMENTO.map((g) => {
-          const c = contagem(g.value);
-          return (
-            <QuickFilterButton
-              key={g.value}
-              active={grupo === g.value}
-              onClick={() => {
-                setGrupo(g.value);
-                setPage(1);
-              }}
-            >
-              {g.label}
-              {c ? (
-                <span className="ml-1 tabular-nums text-muted-foreground">
-                  {c.quantidade}
-                  {c.quantidade > 0 ? ` · ${moeda(c.valor)}` : ""}
-                </span>
-              ) : null}
-            </QuickFilterButton>
-          );
-        })}
-        <QuickFilterButton
-          active={!grupo}
-          onClick={() => {
-            setGrupo(undefined);
-            setPage(1);
-          }}
-        >
-          Todos
-        </QuickFilterButton>
-      </QuickFilterGroup>
+      <CentralNotasPainel resumo={resumo} filtro={filtroPainel} onFiltro={mudarFiltroPainel} />
 
       <SefazColetaPainel />
 
-      {!!resumo?.canceladosLancados && (
-        <p className="text-sm text-destructive">
-          {resumo.canceladosLancados} documento(s) cancelado(s) na SEFAZ já estão lançados no ERP — confira e estorne a
-          nota de entrada.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <QuickFilterGroup>
+          {GRUPOS_DOCUMENTO.map((g) => {
+            const c = contagem(g.value);
+            return (
+              <QuickFilterButton
+                key={g.value}
+                active={grupo === g.value && !atencao}
+                onClick={() => mudarFiltroPainel({ grupo: g.value, atencao: undefined })}
+              >
+                {g.label}
+                {c ? <span className="ml-1 tabular-nums text-muted-foreground">{c.quantidade}</span> : null}
+              </QuickFilterButton>
+            );
+          })}
+          <QuickFilterButton
+            active={!grupo && !atencao}
+            onClick={() => mudarFiltroPainel({ grupo: undefined, atencao: undefined })}
+          >
+            Todos
+          </QuickFilterButton>
+        </QuickFilterGroup>
+
+        <QuickFilterGroup>
+          <QuickFilterButton
+            active={!modelo}
+            onClick={() => {
+              setModelo(undefined);
+              setPage(1);
+            }}
+          >
+            Todos <span className="ml-1 tabular-nums text-muted-foreground">{totalModelos}</span>
+          </QuickFilterButton>
+          {(Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[])
+            .filter((m) => m === modelo || porModelo(m) > 0)
+            .map((m) => (
+              <QuickFilterButton
+                key={m}
+                active={modelo === m}
+                onClick={() => {
+                  setModelo(m);
+                  setPage(1);
+                }}
+              >
+                {MODELO_DOCUMENTO_LABEL[m]} <span className="ml-1 tabular-nums text-muted-foreground">{porModelo(m)}</span>
+              </QuickFilterButton>
+            ))}
+        </QuickFilterGroup>
+      </div>
+
+      {atencao && (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Mostrando</span>
+          <Badge variant="secondary" className="gap-1 pr-1">
+            {ATENCAO_LABEL[atencao]}
+            <button
+              type="button"
+              aria-label="Tirar o filtro"
+              className="rounded-sm p-0.5 hover:bg-background"
+              onClick={() => mudarFiltroPainel({ grupo: "nao_lancado", atencao: undefined })}
+            >
+              <X className="size-3" />
+            </button>
+          </Badge>
+        </div>
+      )}
+
+      {selecionados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+          <span className="text-sm font-medium">{selecionados.length} selecionado(s)</span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={processando}
+            onClick={() =>
+              lote(async () => {
+                await apiDownload("/central-notas/lote/xml", "xml.zip", { ids: selecionados });
+              })
+            }
+          >
+            <Download className="size-4" /> Baixar XML (zip)
+          </Button>
+          {podeEditar && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={processando}
+                onClick={() =>
+                  lote(async () => {
+                    const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/manifestar", {
+                      method: "POST",
+                      body: { ids: selecionados },
+                    });
+                    avisarLote(r, "voltaram à fila da Ciência", "não estavam com Ciência com erro");
+                  })
+                }
+              >
+                <RotateCcw className="size-4" /> Reenviar Ciência
+              </Button>
+              <Button size="sm" variant="outline" disabled={processando} onClick={() => setIgnorandoLote(true)}>
+                <EyeOff className="size-4" /> Ignorar
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="ghost" onClick={() => setSelecionados([])}>
+            Limpar seleção
+          </Button>
+        </div>
       )}
 
       <EntityTable
@@ -295,7 +497,7 @@ export default function CentralNotasPage() {
           setPage(1);
         }}
         emptyMessage={
-          grupo === "nao_lancado"
+          grupo === "nao_lancado" && !atencao
             ? "Nenhum documento sem lançar. Envie o XML pelo botão Enviar XML."
             : "Nenhum documento com esses filtros."
         }
@@ -305,6 +507,8 @@ export default function CentralNotasPage() {
           setSortBy(key);
           setSortOrder(order);
         }}
+        selectedKeys={selecionados}
+        onSelectedKeysChange={setSelecionados}
         storageKey="cadastros-central-notas"
       />
 
@@ -314,6 +518,23 @@ export default function CentralNotasPage() {
         onAlterado={recarregar}
       />
       <EnviarXmlDialog open={enviando} onOpenChange={setEnviando} onEnviado={recarregar} />
+      <IgnorarDialog
+        open={ignorandoLote}
+        onOpenChange={setIgnorandoLote}
+        quantidade={selecionados.length}
+        onConfirmar={async (motivo) => {
+          try {
+            const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/ignorar", {
+              method: "POST",
+              body: { ids: selecionados, motivo },
+            });
+            setIgnorandoLote(false);
+            avisarLote(r, "ignorado(s)", "já estavam ignorados");
+          } catch (e) {
+            toast.error(e instanceof ApiError ? e.message : "Não foi possível ignorar");
+          }
+        }}
+      />
     </div>
   );
 }
