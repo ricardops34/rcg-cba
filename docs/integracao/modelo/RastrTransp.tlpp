@@ -1,0 +1,328 @@
+#Include "tlpp-core.th"
+#Include "totvs.ch"
+
+namespace rastrtransp
+
+/*
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%///////////////////////////////////////////////////////////////////////////////////////////////////////%
+%/+===========+========================+=======+==================================+======+============+/%
+%/| Programa  | RastrTransp.tlpp       | Autor | Marcelo Vinholi                  | Data | 26/11/2025 |/%
+%/+===========+========================+=======+==================================+======+============+/%
+%/| Descricao | Rastreamento de NF (Transportadora)                                                   |/%
+%/|           |                                                                                       |/%
+%/+===========+=======================================================================================+/%
+%/| Uso       | Geral                                                                                 |/%
+%/+===========+============+==========+=============================================+======+==========+/%
+%/| Revisão   | 02/12/2026 | Analista | Marcelo Vinholi                             | GLPI | 00030854 |/%
+%/+===========+============+==========+=============================================+======+==========+/%
+%///////////////////////////////////////////////////////////////////////////////////////////////////////%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+*/
+
+User Function RastrTransp(_cDoc As character,_cSerie As character,_cTipoInf As character,_lMostra As logical)
+
+	Local _cDataOc		:= ""							As character
+	Local _cHoraOc		:= ""							As character
+	Local _cChaveNFe	:= ""							As character
+	Local _cDescTrns	:= ""							As character
+	Local _cTipo		:= ""							As character
+	Local _cDescri		:= ""							As character
+	Local _cLinkCprv	:= ""							As character
+	Local _cErr			:= ""							As character
+	Local _cToken01		:= ""							As character
+	Local _cUrl00		:= "https://ssw.inf.br/api"		As character
+	Local _cResour		:= "/trackingdanfe"				As character
+
+	Local _nAux120		:= 1							As integer
+	Local _nAltu		:= 280							As numeric
+	Local _nLarg		:= 720							As numeric
+	Local _nLinBt		:= (_nAltu / 2) - 18			As numeric
+	Local _nColBt		:= (_nLarg / 2) - 30			As numeric
+
+	Local _aVet120		:= {}							As array
+	Local _aHeader		:= {}							As array
+
+	Local oDlg120										As object
+	Local oBrw120										As object
+	Local oSBot120										As object
+	Local oSBot125										As object
+	Local oEnv120										As object
+	Local oRet120										As object
+	Local oRest			:= FwRest():New(_cUrl00)		As object
+
+	Local jJson100		:= JsonObject():New()			As json
+	Local jJson120		:= JsonObject():New()			As json
+
+	Default _lMostra	:= .F.
+
+	// =========================================================================
+	// Atribuição de variáveis
+	// =========================================================================
+	_cToken01	:= ""// TRAGETTA
+
+	// Localiza a Chave NF-e
+	If _cTipoInf = "S"
+
+		_cChaveNFe		:= GetAdvFVal("SF2","F2_CHVNFE",xFilial("SF2") + _cDoc + _cSerie,1)
+
+	ElseIf _cTipoInf = "E"
+
+		_cChaveNFe		:= GetAdvFVal("SF1","F1_CHVNFE",xFilial("SF1") + _cDoc + _cSerie,1)
+
+	EndIf
+
+	// Somente se achar a Chave NFe
+	If !Empty(_cChaveNFe)
+
+		// Preenche o CABEÇALHO DA REQUISIÇÃO
+		AAdd(_aHeader,"Content-Type: application/json; charset=UTF-8")
+
+		// Busca pela Chave NFe
+		jJson100["chave_nfe"]	:= _cChaveNFe
+
+		// Informa o recurso e insere o JSON no corpo (BODY) Da requisição
+		oRest:SetPath(_cResour)
+		oRest:SetPostParams(jJson100:ToJson())
+
+		// Realiza o Método POST e valida o retorno
+		If oRest:Post(_aHeader)
+
+			_cErr	:= jJson120:fromJson(oRest:GetResult())
+
+			// Com erro
+			If !Empty(_cErr)
+
+			// Monta as ocorrências
+			Else
+
+				// Se encontrou rastreamento
+				If jJson120["success"]
+
+					// Como é um WebService com uso de diversas transportadoras, busco qual é (Sigla)
+					_cDescTrns	:= U_DescTrnp(jJson120["documento"]["tracking"][1]["dominio"])
+
+					For _nAux120 := 1 To Len(jJson120["documento"]["tracking"])
+
+						// Monta a data
+						_cDataOc	:= fungnr02.U_APIToD(jJson120["documento"]["tracking"][_nAux120]["data_hora"],1)
+
+						// Monta a hora
+						_cHoraOc	:= fungnr02.U_APIToD(jJson120["documento"]["tracking"][_nAux120]["data_hora"],2)
+
+						AAdd(_aVet120,{;
+							_cDataOc,;
+							_cHoraOc,;
+							jJson120["documento"]["tracking"][_nAux120]["cidade"],;
+							jJson120["documento"]["tracking"][_nAux120]["tipo"],;
+							jJson120["documento"]["tracking"][_nAux120]["descricao"]})
+
+					Next
+
+				EndIf
+
+			EndIf
+
+		// Testa WebService
+		Else
+
+			ConOut("POST: " + oRest:GetLastError())
+
+		EndIf
+
+		// Caso não tenha encontrado nada, busca em outro WebService, visto que Transportadoras podem usar serviços distintos
+		// Neste caso em específico, SOAP para a TRAGETTA/FL
+		If Len(_aVet120) = 0
+
+			oEnv120		:= WSNewSitex_x0020_WebService():New()
+
+			oEnv120:ccnpj		:= "73505349000230"
+			oEnv120:cpassword	:= _cToken01
+			oEnv120:cchaveNFe	:= _cChaveNFe
+
+			oEnv120:trackingByNFe()
+
+			// Retorno do tipo SCHEMA: objeto XML já parseado (nó _TRACKINGBYNFERESPONSE), não JSON
+			oRet120		:= oEnv120:oWStrackingByNFeResult
+
+			// Valida os nós esperados (NF não localizada pode retornar sem eles)
+			If ValType(oRet120) == "O" .and.;
+				XmlChildEx(oRet120,"_TRACKINGBYNFERESULT") <> Nil .and.;
+				XmlChildEx(oRet120:_TRACKINGBYNFERESULT,"_TRACKING") <> Nil .and.;
+				XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING,"_STATUS") <> Nil
+
+				// Verifica se houve sucesso na consulta
+				If "CONSULTA REALIZADA COM SUCESSO" $ Upper(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_STATUS:TEXT)
+
+					_cDescTrns	:= "FL BRASIL HOLDING, LOGIS. E TRANSPORTE"
+
+					// Necessário testar o retorno
+					// Retorno como Array, fluxo normal, pois tem vários eventos
+					If XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING,"_EVENTOS") <> Nil .and.;
+						ValType(XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS,"_EVENTO")) == "A"
+
+						For _nAux120 := 1 To Len(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO)
+
+							// Monta a data
+							_cDataOc	:= fungnr02.U_APIToD(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_DATA:TEXT,1)
+
+							// Monta a hora
+							_cHoraOc	:= fungnr02.U_APIToD(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_DATA:TEXT,2)
+
+							_cDescri	:= oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_DESCRICAO:TEXT
+
+							// Como não tem um status específico de entrega, faço comparação de texto
+							If "ENTREGA EFETUADA COM SUCESSO" $ Upper(_cDescri)
+
+								_cTipo	:= "Entrega"
+
+								// Se for entrega, verifica se tem o link para o documento digitalizado
+								If XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120],"_COMPROVANTEENTREGA") <> Nil .and.;
+										!Empty(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_COMPROVANTEENTREGA:TEXT)
+
+									_cLinkCprv	:= ORET120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_COMPROVANTEENTREGA:TEXT
+
+								EndIf
+
+							Else
+
+								_cTipo	:= "Informativo"
+
+							EndIf
+
+							AAdd(_aVet120,{;
+								_cDataOc,;
+								_cHoraOc,;
+								oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO[_nAux120]:_CIDADE:TEXT,;
+								_cTipo,;
+								_cDescri})
+
+						Next
+
+					// Se for Objeto, indica que só tem um 'registro' e não retorna como array
+					ElseIf XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING,"_EVENTOS") <> Nil .and.;
+						ValType(XmlChildEx(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS,"_EVENTO")) == "O"
+
+						// Monta a data
+						_cDataOc	:= fungnr02.U_APIToD(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO:_DATA:TEXT,1)
+
+						// Monta a hora
+						_cHoraOc	:= fungnr02.U_APIToD(oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO:_DATA:TEXT,2)
+
+						_cDescri	:= oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO:_DESCRICAO:TEXT
+
+						AAdd(_aVet120,{;
+							_cDataOc,;
+							_cHoraOc,;
+							oRet120:_TRACKINGBYNFERESULT:_TRACKING:_EVENTOS:_EVENTO:_CIDADE:TEXT,;
+							"Informativo",;
+							_cDescri})
+
+					EndIf
+
+				EndIf
+
+			EndIf
+
+		EndIf
+
+		// Se encontrou dados de rastreamento e se deve mostrar em tela
+		If Len(_aVet120) > 0
+
+			If _lMostra
+
+				DEFINE MSDIALOG oDlg120 TITLE "Rastreamento NFe " + _cDoc From 000,000 TO _nAltu,_nLarg OF oMainWnd PIXEL
+
+				@ 004,005 SAY "Transportadora: " + _cDescTrns PIXEL OF oDlg120
+
+				oBrw120	:= TcBrowse():New(014,005,(_nColBt + 22),105,,,,oDlg120,,,,,,,,,,,"Rastreamento",.F.,,.T.,,.T.,,.T.,.T.)
+
+				oBrw120:AddColumn(TCColumn():New("Data"			,{||_aVet120[oBrw120:nAt,01]},"@!",,,"CENTER",040,.F.,.F.,,,,,))
+				oBrw120:AddColumn(TCColumn():New("Hora"			,{||_aVet120[oBrw120:nAt,02]},"@!",,,"CENTER",040,.F.,.F.,,,,,))
+				oBrw120:AddColumn(TCColumn():New("Município"	,{||_aVet120[oBrw120:nAt,03]},"@!",,,"LEFT",100,.F.,.F.,,,,,))
+				oBrw120:AddColumn(TCColumn():New("Tipo"			,{||_aVet120[oBrw120:nAt,04]},"@!",,,"LEFT",080,.F.,.F.,,,,,))
+				oBrw120:AddColumn(TCColumn():New("Descrição"	,{||_aVet120[oBrw120:nAt,05]},"@!",,,"LEFT",400,.F.,.F.,,,,,))
+
+				// Colunas não terão ajuste
+				oBrw120:lAdjustColSize	:= .F.
+
+				oBrw120:SetArray(_aVet120)
+
+				// Se encontrou link, mostra opção para buscar a cópia
+				If !Empty(_cLinkCprv)
+
+					oSBot120	:= SButton():New(_nLinBt,010,15,{|| ShellExecute("Open",_cLinkCprv,"","",1)},oDlg120,.T.,"Mostra comprovante digitalizado")
+
+				EndIf
+
+				oSBot125	:= SButton():New(_nLinBt,_nColBt,02,{|| oDlg120:End()},oDlg120,.T.,"Finaliza")
+
+				ACTIVATE MSDIALOG oDlg120 CENTERED
+
+			EndIf
+
+		Else
+
+			If !IsBlind()
+
+				FWAlertInfo("Não há dados de rastreamento a mostrar","Sem rastreamento")
+
+			EndIf
+
+		EndIf
+
+	Else
+
+		If !IsBlind()
+
+			FWAlertInfo("Não há dados de rastreamento a mostrar","Sem rastreamento")
+
+		EndIf
+
+	EndIf
+
+Return(_aVet120)
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+//+-----------+--------------------------+-------+--------------------------------+------+------------+//
+//| PROGRAMA  | RastrTransp.tlpp         | AUTOR | Marcelo Vinholi                | DATA | 28/11/2025 |//
+//+-----------+--------------------------+-------+--------------------------------+------+------------+//
+//| DESCRICAO | Funcao - DescTrnp                                                                     |//
+//|           | Busca a descrição das transportadoras oriundas dos WebServices                        |//
+//+-----------+------------+----------+---------------------------------------------+------+----------+//
+//| ALTERAÇÃO | 04/12/2025 | Analista | Marcelo Vinholi                             | GLPI | 00029056 |//
+//+-----------+------------+----------+---------------------------------------------+------+----------+//
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+User Function DescTrnp(_cSigTrp As character)
+
+	Local _cDescri		:= ""		As character
+
+	If _cSigTrp = "VCS"
+
+		_cDescri	:= "VIACAO CRUZEIRO DO SUL"
+
+	ElseIf _cSigTrp = "KMT"
+
+		_cDescri	:= "KM TRANSPORTES ROD.DE CARGAS LTDA"
+
+	ElseIf _cSigTrp = "APA"
+
+		_cDescri	:= "APT ARMAZENAGEM E TRANSPORTE"
+
+	ElseIf _cSigTrp = "PNN"
+
+		_cDescri	:= "PANTANAL TRANSPORTES E LOGISTICA"
+
+	ElseIf _cSigTrp = "OTC"
+
+		_cDescri	:= "CARVALIMA TRANSPORTES LTDA"
+
+	Else
+
+		_cDescri	:= "NAO CADASTRADA: " + _cSigTrp
+
+	EndIf
+
+Return(_cDescri)
