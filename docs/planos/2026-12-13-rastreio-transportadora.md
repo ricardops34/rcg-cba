@@ -114,5 +114,5 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
 
 - O SSW não tem documentação pública encontrada: limite de uso e tipos de
   ocorrência serão descobertos no teste.
-- `RastrTransp.tlpp` tem a senha do FL escrita no código, e o arquivo está no
-  histórico local do git (commit 7fa29590, ainda não enviado ao remoto).
+- A senha do FL saiu do `RastrTransp.tlpp` e do histórico do git (13/12/2026).
+  Continua no fonte do Protheus: trocar com a transportadora.

@@ -475,7 +475,7 @@ perfis — permissão que só vive em migration some no próximo seed.
   3. **Amarração produto × fornecedor no item:** botão na linha do item do
      documento (hoje só avisa para ir a Cadastros > Amarração), pela mesma
      fila da SA5 que já existe.
-  **Feito (2026-12-12):** filtros f7b5297f; amarração no item 90767ce3;
+  **Feito (2026-12-12):** filtros 15c7ad97; amarração no item 28dd8f5c;
   fornecedor no commit seguinte a este registro:
   - `Fornecedor` ganhou `origem` (erp/plataforma), `situacaoErp`
     (sincronizada/pendente/erro), `erroErp`, `alteradoEm`, `enviadoEm`,
@@ -558,7 +558,7 @@ perfis — permissão que só vive em migration some no próximo seed.
   13/12: ao retomar, reaproveitar as `envioErp*` e acrescentar só o que falta.
 - **DANFE e XML no detalhe (pedido do usuário, 2026-12-12).** Abas DANFE
   (gerado do XML pelo gerador da nota de saída, sem logo) e XML (formatado)
-  em qualquer situação. CT-e só XML (não há DACTE). Commit 8e20745f.
+  em qualquer situação. CT-e só XML (não há DACTE). Commit 4e36c603.
 - **Casamento da nota sem chave (pedido do usuário, 2026-12-12).** "Se
   temos o XML e a nota de entrada, é nota lançada." Na cópia da produção,
   8.553 de 50.338 notas de entrada (17%) não têm `F1_CHVNFE`. Sem nota com a
