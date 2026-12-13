@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
+import { CteNotas } from "./cte-notas";
 import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
 import { FornecedorCadastroDialog } from "./fornecedor-cadastro-dialog";
 import {
@@ -439,7 +440,7 @@ export function DocumentoRecebidoSheet({
               <Tabs defaultValue={ehCte ? "partes" : "itens"}>
                 <TabsList>
                   {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
-                  {ehCte && <TabsTrigger value="partes">Partes e notas</TabsTrigger>}
+                  {ehCte && <TabsTrigger value="partes">Notas e partes</TabsTrigger>}
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
                   {d.temXml && !ehCte && <TabsTrigger value="danfe">DANFE</TabsTrigger>}
                   {d.temXml && <TabsTrigger value="xml">XML</TabsTrigger>}
@@ -528,6 +529,7 @@ export function DocumentoRecebidoSheet({
 
                 {ehCte && (
                   <TabsContent value="partes" className="space-y-4">
+                    <CteNotas notas={d.detalhe?.notasTransportadas ?? []} valorFrete={d.valorTotal} />
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -548,20 +550,6 @@ export function DocumentoRecebidoSheet({
                         ))}
                       </TableBody>
                     </Table>
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold">NF-e transportadas</p>
-                      {(d.detalhe?.documentosReferenciados ?? []).length === 0 ? (
-                        <p className="text-xs text-muted-foreground">O CT-e não cita NF-e.</p>
-                      ) : (
-                        <ul className="space-y-1">
-                          {d.detalhe?.documentosReferenciados.map((c) => (
-                            <li key={c} className="font-mono text-xs">
-                              {c}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
                   </TabsContent>
                 )}
 

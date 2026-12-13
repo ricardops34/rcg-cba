@@ -136,6 +136,7 @@ export function OrcamentoTrilhaEntrega({ registro }: { registro: Orcamento }) {
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {transportadora}
+          {nota?.ctes?.length ? ` · CT-e ${nota.ctes.map((c) => c.numero ?? c.chave).join(", ")}` : ""}
           {notas.length > 1 ? ` · ${notas.length} notas, mostrando a mais atrasada` : ""}
         </span>
         {notas.length > 0 && (

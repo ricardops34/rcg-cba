@@ -28,6 +28,7 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
+import { notasDoCte } from './notas-do-cte';
 import { montarDanfePdf, montarDanfesPdf } from '../notas-saida/danfe-pdf';
 import { extrairNfe, NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
 import {
@@ -613,7 +614,11 @@ export class CentralNotasService {
             produto: (i.codigo && porCodigo.get(i.codigo)) || null,
           })),
           partes: lido?.partes ?? [],
-          documentosReferenciados: r.documentosReferenciados,
+          notasTransportadas: await notasDoCte(
+            tx,
+            empresaId,
+            r.documentosReferenciados,
+          ),
           duplicatas: lido?.duplicatas ?? [],
           informacoesComplementares: lido?.informacoesComplementares ?? null,
         },

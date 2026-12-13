@@ -575,6 +575,21 @@ perfis — permissão que só vive em migration some no próximo seed.
   novas). Falta compilar os fontes no ERP, carga inicial e
   conferência visual.
 
+- **CT-e na Central (pedido do usuário, 2026-12-13).** Nesta ordem:
+  1. **Notas transportadas** — feita: as chaves viram nota de saída, de
+     entrada ou da Central (`notas-do-cte.ts`), com valor, link e o % do frete
+     sobre as notas. **Ligado às entregas:** o CT-e mostra a situação da
+     entrega de cada nota de saída, e a trilha do orçamento, o número do CT-e.
+  2. **DACTE:** ver e imprimir, um ou vários.
+  3. **Frete de compra no ERP:** conhecimento vinculado à nota de entrada.
+     AdvPL novo; confirmar a rotina (`MATA116` ou a que a base usa).
+  4. **Controle de fretes:** por transportadora e período, % sobre as vendas,
+     por cliente, CT-e repetido e nota de transportadora sem CT-e.
+  5. **XML de CT-e que já existem no ERP:** o `U_BJMAPSDS` (BJPLA003) já lê os
+     da SDS, com arquivo em `CTE\<CNPJ>\ENTRADA\LIDO`; falta compilar, dar o
+     escopo na chave e gerar com período. CT-e sem linha na SDS fica de fora.
+  6. **Depois dos CT-e: NFS-e do ambiente nacional** (ADN), a fase 6.
+
 ## Fases (proposta)
 
 1. **Cadastros:** TES, SA5/SA7, natureza e os acessórios confirmados — espelho

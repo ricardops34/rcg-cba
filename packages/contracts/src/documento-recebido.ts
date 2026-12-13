@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./common";
+import { situacaoEntregaSchema } from "./nota-saida";
 
 // Central de Notas, fase 2 (docs/planos/2026-12-10-central-de-notas.md):
 // documento fiscal eletrônico emitido contra a empresa — NF-e e CT-e.
@@ -79,6 +80,21 @@ export const documentoRecebidoParteSchema = z.object({
 });
 export type DocumentoRecebidoParte = z.infer<typeof documentoRecebidoParteSchema>;
 
+/** NF-e que o CT-e transporta, com o que a plataforma sabe dela. */
+export const notaTransportadaSchema = z.object({
+  chave: z.string(),
+  numero: z.string(),
+  serie: z.string(),
+  /** Onde foi achada: nota de saída, de entrada, ou só na Central; null = não está aqui. */
+  origem: z.enum(["saida", "entrada", "central"]).nullable(),
+  id: z.string().uuid().nullable(),
+  parceiro: z.string().nullable(),
+  dtEmissao: z.string().nullable(),
+  valor: z.number().nullable(),
+  entregaSituacao: situacaoEntregaSchema.nullable(),
+});
+export type NotaTransportada = z.infer<typeof notaTransportadaSchema>;
+
 export const documentoRecebidoSchema = z.object({
   id: z.string().uuid(),
   chave: z.string(),
@@ -147,7 +163,7 @@ export const documentoRecebidoSchema = z.object({
       itens: z.array(documentoRecebidoItemSchema),
       /** CT-e: as partes e as NF-e transportadas. */
       partes: z.array(documentoRecebidoParteSchema),
-      documentosReferenciados: z.array(z.string()),
+      notasTransportadas: z.array(notaTransportadaSchema),
       duplicatas: z.array(z.object({ numero: z.string().nullable(), vencimento: z.string().nullable(), valor: z.number() })),
       informacoesComplementares: z.string().nullable(),
     })
