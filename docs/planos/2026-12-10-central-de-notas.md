@@ -459,6 +459,25 @@ perfis — permissão que só vive em migration some no próximo seed.
   pela tela. Linha da SEFAZ mostra "Emitidos a partir de" ou o aviso de
   sem data. Migration `20261213100000_central_notas_data_inicial`
   (aplicada em dev). Conferido em dev com documentos de teste (apagados).
+- **Facilitar o lançamento (decisões do usuário, 2026-12-12).** "A Central
+  tem a finalidade de identificar documentos não lançados e facilitar
+  lançar." Três frentes, nesta ordem:
+  1. **Pesquisas e filtros:** busca também pelos itens (código, descrição,
+     EAN, NCM); situação para lançar (fornecedor sem cadastro, itens sem
+     amarração, tudo amarrado = pronto, com pedido de compra citado); valor
+     de/até, UF do emitente, data em que chegou à Central; origem e com/sem
+     XML.
+  2. **Fornecedor sem cadastro:** cadastrar pela Central com os dados do
+     XML (razão social, CNPJ, IE, endereço, município, UF, CEP, telefone,
+     e-mail) e enviar ao ERP pela fila de pendentes. **O ERP gera o código**
+     (numeração do Protheus) e devolve código e loja. Pode cadastrar **quem
+     pode enviar XML** (`central-notas.cadastrar`).
+  3. **Amarração produto × fornecedor no item:** botão na linha do item do
+     documento (hoje só avisa para ir a Cadastros > Amarração), pela mesma
+     fila da SA5 que já existe.
+- **DANFE e XML no detalhe (pedido do usuário, 2026-12-12).** Abas DANFE
+  (gerado do XML pelo gerador da nota de saída, sem logo) e XML (formatado)
+  em qualquer situação. CT-e só XML (não há DACTE). Commit 8e20745f.
 - **Casamento da nota sem chave (pedido do usuário, 2026-12-12).** "Se
   temos o XML e a nota de entrada, é nota lançada." Na cópia da produção,
   8.553 de 50.338 notas de entrada (17%) não têm `F1_CHVNFE`. Sem nota com a
