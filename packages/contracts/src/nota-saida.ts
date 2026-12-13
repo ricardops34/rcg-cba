@@ -59,6 +59,15 @@ export const eventoEntregaSchema = z.object({
 });
 export type EventoEntrega = z.infer<typeof eventoEntregaSchema>;
 
+/** CT-e recebido que transporta a nota (Central de Notas). */
+export const cteEntregaSchema = z.object({
+  chave: z.string(),
+  numero: z.string().nullable(),
+  dtEmissao: z.string().datetime().nullable(),
+  emitenteNome: z.string().nullable(),
+});
+export type CteEntrega = z.infer<typeof cteEntregaSchema>;
+
 const entregaFields = {
   transportadoraNome: z.string().nullable(),
   transportadoraDocumento: z.string().nullable(),
@@ -69,6 +78,8 @@ const entregaFields = {
   rastreioErro: z.string().nullable(),
   /** Só no detalhe; a listagem não traz. */
   entregaEventos: z.array(eventoEntregaSchema).nullish(),
+  /** Só no detalhe (não é coluna). */
+  ctes: z.array(cteEntregaSchema).nullish(),
 };
 
 /** Filtro de entrega: uma situação, ou `em_aberto` (ver ENTREGA_EM_ABERTO). */

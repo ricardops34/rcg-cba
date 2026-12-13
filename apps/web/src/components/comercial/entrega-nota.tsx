@@ -1,4 +1,5 @@
 import { SITUACAO_ENTREGA_LABEL, type EntregaNota, type SituacaoEntrega } from "@plataforma/contracts";
+import { dataCivilBr } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 
 type Entrega = Pick<
@@ -9,6 +10,7 @@ type Entrega = Pick<
   | "rastreioEm"
   | "rastreioErro"
   | "entregaEventos"
+  | "ctes"
 >;
 
 const COR: Record<SituacaoEntrega, React.ComponentProps<typeof Badge>["variant"]> = {
@@ -49,6 +51,13 @@ export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
         <BadgeEntrega situacao={entrega.entregaSituacao} />
         <span>{entrega.transportadoraNome ?? "Transportadora não informada na nota"}</span>
       </div>
+      {entrega.ctes?.map((cte) => (
+        <p key={cte.chave} className="text-sm">
+          CT-e {cte.numero ?? cte.chave}
+          {cte.dtEmissao ? `, emitido em ${dataCivilBr(cte.dtEmissao)}` : ""}
+          {cte.emitenteNome ? ` por ${cte.emitenteNome}` : ""}
+        </p>
+      ))}
       {entrega.entregueEm && (
         <p className="text-sm">
           Entregue em {horaDaTransportadora(entrega.entregueEm)}

@@ -426,12 +426,12 @@ function escreverItens(
 // importam um ao outro, e no carregamento as constantes de lá ainda não existem.
 const alturaRodape = () => 3 + ALTURA_ADICIONAIS;
 
-/** Monta o DANFE no leiaute da NT 2026.010 e devolve os bytes do PDF. */
-export function montarDanfePdfRtc(
+/** Desenha o DANFE no leiaute da NT 2026.010 a partir da página atual. */
+export function desenharDanfeRtc(
+  doc: jsPDF,
   nfe: NfeDados,
   opcoes: DanfePdfOpcoes = {},
-): Buffer {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+): void {
   const logo = opcoes.logo ?? null;
   const folhas: MarcaFolha[] = [];
   const fundoPagina = ALTURA_PAGINA - MARGEM;
@@ -481,5 +481,5 @@ export function montarDanfePdfRtc(
     if (proximo === antes) break; // item que não cabe nem numa folha vazia
   }
 
-  return finalizarDanfe(doc, nfe, folhas);
+  finalizarDanfe(doc, nfe, folhas);
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, EyeOff, FileUp, RotateCcw, Send, X } from "lucide-react";
+import { Download, EyeOff, FileUp, Printer, RotateCcw, Send, X } from "lucide-react";
 import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
@@ -15,9 +15,10 @@ import type {
 } from "@plataforma/contracts";
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useResourceList } from "@/hooks/use-resource";
-import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
+import { ApiError, apiArquivo, apiDownload, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { documentoFiscal, moeda } from "@/lib/formato";
+import { imprimirPdf } from "@/lib/imprimir-pdf";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { CrudHeader } from "@/components/crud/crud-header";
@@ -578,6 +579,25 @@ export default function CentralNotasPage() {
             }
           >
             <Download className="size-4" /> Baixar XML (zip)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={processando}
+            onClick={() =>
+              lote(async () => {
+                const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "danfes.pdf", {
+                  ids: selecionados,
+                });
+                imprimirPdf(blob);
+                const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
+                if (fora > 0) {
+                  toast.info(`${fora} fora da impressão: CT-e ou NF-e ainda sem XML.`);
+                }
+              })
+            }
+          >
+            <Printer className="size-4" /> Imprimir DANFEs
           </Button>
           {podeEnviar && (
             <Button

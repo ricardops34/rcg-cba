@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Download, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, apiArquivo, apiDownload } from "@/lib/api-client";
+import { imprimirPdf } from "@/lib/imprimir-pdf";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -43,10 +44,13 @@ export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: st
 
   if (isLoading) return <Skeleton className="h-[70vh] w-full rounded-xl" />;
   if (error) return <p className="text-sm text-destructive">{erroDe(error, "Não foi possível gerar o DANFE")}</p>;
-  if (!url) return null;
+  if (!data || !url) return null;
   return (
     <div className="space-y-2">
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => imprimirPdf(data.blob)}>
+          <Printer className="size-4" /> Imprimir
+        </Button>
         <Button variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener")}>
           <ExternalLink className="size-4" /> Abrir em outra aba
         </Button>

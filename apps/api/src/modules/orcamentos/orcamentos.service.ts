@@ -5,6 +5,7 @@ import {
   notasDosPedidos,
   resumirEntrega,
 } from './entrega-orcamento';
+import { ctesPorChave } from '../notas-saida/ctes-da-nota';
 import { regrasDeEntrega } from '../rastreio/regras-entrega';
 import { ajustarValidadeOrcamento } from './validade-orcamento';
 import { ajustarRetornoOrcamento } from './retorno-orcamento';
@@ -846,6 +847,7 @@ export class OrcamentosService {
           id: true,
           numero: true,
           serie: true,
+          chaveNfe: true,
           dtEmissao: true,
           transportadoraNome: true,
           transportadoraDocumento: true,
@@ -857,9 +859,15 @@ export class OrcamentosService {
         },
         orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
       });
-      return encontradas.map((n) => ({
+      const ctes = await ctesPorChave(
+        tx,
+        empresaId,
+        encontradas.map((n) => n.chaveNfe),
+      );
+      return encontradas.map(({ chaveNfe, ...n }) => ({
         ...n,
         emitidaEm: horas.get(n.id) ?? null,
+        ctes: ctes.get(chaveNfe ?? '') ?? [],
       }));
     });
     const empresa = await this.prisma.empresa.findUniqueOrThrow({

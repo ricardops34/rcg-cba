@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { extrairNfe, NfeXmlInvalidoError } from './nfe-xml';
+import { ctesPorChave } from './ctes-da-nota';
 import { montarDanfePdf } from './danfe-pdf';
 import { carregarLogo } from '../../common/pdf/carregar-logo';
 import { comFlagXml } from './nota-flags';
@@ -188,8 +189,9 @@ export class NotasSaidaService {
         },
       });
       if (!nota) throw new NotFoundException('Nota de saída não encontrada');
+      const ctes = await ctesPorChave(tx, empresaId, [nota.chaveNfe]);
       return ocultarComissaoDosItens(
-        comFlagXml(nota),
+        { ...comFlagXml(nota), ctes: ctes.get(nota.chaveNfe ?? '') ?? [] },
         user,
         await this.parametros.obterBoolean(
           empresaId,

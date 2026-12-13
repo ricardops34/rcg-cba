@@ -306,6 +306,31 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
+    summary: 'DANFEs dos documentos marcados, num PDF só',
+    description:
+      'Para imprimir de uma vez. Só NF-e com XML; os demais ficam de fora. O nome do arquivo ' +
+      'traz a quantidade. Requer central-notas.visualizar.',
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Post('lote/danfe')
+  async danfeLote(
+    @Body() dto: DocumentoRecebidoLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { quantidade, conteudo } = await this.service.danfesLote(
+      user.empresaAtivaId,
+      dto.ids,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="danfes-${quantidade}.pdf"`,
+      'Content-Length': String(conteudo.length),
+    });
+    return new StreamableFile(conteudo);
+  }
+
+  @ApiOperation({
     summary: 'Reenviar a Ciência dos documentos marcados',
     description:
       'Só os que estão com Ciência com erro e sem XML voltam à fila; os demais são contados como ' +

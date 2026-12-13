@@ -75,6 +75,9 @@ async function bootstrap() {
       return callback(null, false);
     },
     credentials: true,
+    // A tela lê daqui o nome do arquivo; sem isto o navegador o esconde quando
+    // a API está em outro endereço.
+    exposedHeaders: ['Content-Disposition'],
   });
   // /uploads é servido estático e sem login (logo, foto de produto, banner são
   // públicos). O que não é: anexos do agente e PDFs da importação de fichas só

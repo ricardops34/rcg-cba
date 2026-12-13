@@ -33,6 +33,17 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto: "Imprimir DANFEs: marque as notas na lista e imprima todas de uma vez, num PDF só.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "O detalhe da entrega mostra o CT-e da transportadora, quando ele já chegou na Central de Notas. Também aparece em Notas de Saída.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Orçamentos",
         texto: "A trilha da entrega mostra também a hora em que o pedido foi faturado.",

@@ -105,6 +105,12 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
   depois de faturar (decisão do usuário, 13/12/2026).
 - **Telas:** aba Aprovação e integração do orçamento, detalhe da nota, e coluna e filtro
   **Entrega** em Notas de Saída.
+- **CT-e:** o recebido na Central de Notas é ligado à nota pela chave
+  (`documentosReferenciados`), sem coluna nova (`ctes-da-nota.ts`); aparece no
+  detalhe da entrega do orçamento e da nota, sem o valor do frete. Só há CT-e de
+  frete pago pela empresa.
+- **Quem recebeu:** o SSW manda o nome (mostrado). Foto do canhoto não veio em
+  nenhum dos 10 testes; na FL o link do comprovante é mostrado quando existe.
 - Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão).
 
 ## Pendências

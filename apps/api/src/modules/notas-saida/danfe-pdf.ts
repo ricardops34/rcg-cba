@@ -6,7 +6,7 @@ import {
 } from '../../common/pdf/barcode';
 import type { LogoPdf } from '../../common/pdf/carregar-logo';
 import type { NfeDados, NfeItem } from './nfe-xml';
-import { montarDanfePdfRtc, usaLeiauteRtc } from './danfe-rtc';
+import { desenharDanfeRtc, usaLeiauteRtc } from './danfe-rtc';
 
 /**
  * DANFE — a representação impressa da NF-e, montada a partir do **XML
@@ -950,16 +950,39 @@ export type DanfePdfOpcoes = {
   logo?: LogoPdf | null;
 };
 
+const novoPdf = () => new jsPDF({ unit: 'mm', format: 'a4' });
+const bytesDoPdf = (doc: jsPDF) => Buffer.from(doc.output('arraybuffer'));
+
 /** Monta o DANFE e devolve os bytes do PDF. */
 export function montarDanfePdf(
   nfe: NfeDados,
   opcoes: DanfePdfOpcoes = {},
 ): Buffer {
+  const doc = novoPdf();
+  desenharDanfe(doc, nfe, opcoes);
+  return bytesDoPdf(doc);
+}
+
+/** Vários DANFEs num PDF só, para imprimir de uma vez; cada um com a sua folha 1. */
+export async function montarDanfesPdf(nfes: NfeDados[]): Promise<Buffer> {
+  const doc = novoPdf();
+  for (const [i, nfe] of nfes.entries()) {
+    if (i > 0) {
+      doc.addPage();
+      // Montar é síncrono: devolve a vez entre um e outro para a API não parar.
+      await new Promise((r) => setImmediate(r));
+    }
+    desenharDanfe(doc, nfe, {});
+  }
+  return bytesDoPdf(doc);
+}
+
+/** Desenha a partir da página atual, que é a última e está em branco. */
+function desenharDanfe(doc: jsPDF, nfe: NfeDados, opcoes: DanfePdfOpcoes) {
   // NT 2026.010: nota emitida a partir de 01/12/2026 sai no leiaute da
   // Reforma Tributária (danfe-rtc.ts); as anteriores, no de sempre.
-  if (usaLeiauteRtc(nfe)) return montarDanfePdfRtc(nfe, opcoes);
+  if (usaLeiauteRtc(nfe)) return desenharDanfeRtc(doc, nfe, opcoes);
 
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const logo = opcoes.logo ?? null;
   const folhas: MarcaFolha[] = [];
   const fundoPagina = ALTURA_PAGINA - MARGEM;
@@ -999,25 +1022,31 @@ export function montarDanfePdf(
     if (proximo === antes) break; // item que não cabe nem numa folha vazia
   }
 
-  return finalizarDanfe(doc, nfe, folhas);
+  finalizarDanfe(doc, nfe, folhas);
 }
 
-/** FOLHA x/y em cada cabeçalho, carimbo de cancelada/sem valor e os bytes. */
+/** FOLHA x/y em cada cabeçalho e carimbo de cancelada/sem valor. */
 export function finalizarDanfe(
   doc: jsPDF,
   nfe: NfeDados,
   folhas: MarcaFolha[],
-): Buffer {
+): void {
   // ---- FOLHA x/y, agora que o total é conhecido.
-  const total = doc.getNumberOfPages();
+  // No PDF com vários DANFEs, a contagem é a deste.
+  const ultima = doc.getNumberOfPages();
+  const anteriores = folhas[0].pagina - 1;
+  const total = ultima - anteriores;
   const doisDigitos = (n: number) => String(n).padStart(2, '0');
   for (const f of folhas) {
     doc.setPage(f.pagina);
     doc.setFont(FONTE, 'bold');
     doc.setFontSize(8);
-    doc.text(`FOLHA ${doisDigitos(f.pagina)}/${doisDigitos(total)}`, f.x, f.y, {
-      align: 'center',
-    });
+    doc.text(
+      `FOLHA ${doisDigitos(f.pagina - anteriores)}/${doisDigitos(total)}`,
+      f.x,
+      f.y,
+      { align: 'center' },
+    );
   }
 
   // Carimbos vão por último, em todas as páginas, para ficarem por cima.
@@ -1027,11 +1056,9 @@ export function finalizarDanfe(
       ? 'SEM VALOR FISCAL'
       : null;
   if (marca) {
-    for (let p = 1; p <= total; p++) {
+    for (let p = anteriores + 1; p <= ultima; p++) {
       doc.setPage(p);
       carimbo(doc, marca);
     }
   }
-
-  return Buffer.from(doc.output('arraybuffer'));
 }

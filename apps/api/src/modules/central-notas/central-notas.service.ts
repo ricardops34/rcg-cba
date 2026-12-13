@@ -28,7 +28,7 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import { montarDanfePdf } from '../notas-saida/danfe-pdf';
+import { montarDanfePdf, montarDanfesPdf } from '../notas-saida/danfe-pdf';
 import { extrairNfe, NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
 import {
   type DocumentoLido,
@@ -1297,6 +1297,35 @@ export class CentralNotasService {
       });
       return { alterados: count, ignorados: ids.length - count };
     });
+  }
+
+  /**
+   * Lote: os DANFEs das NF-e marcadas num PDF só, para imprimir. CT-e, quem
+   * não tem XML e XML ilegível ficam de fora — a tela avisa quantos.
+   */
+  async danfesLote(empresaId: string, ids: string[]) {
+    const rows = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findMany({
+        where: { id: { in: ids }, empresaId, deletedAt: null, modelo: '55' },
+        select: { xml: { select: { conteudo: true } } },
+        orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
+      }),
+    );
+    const nfes = rows.flatMap((r) => {
+      if (!r.xml) return [];
+      try {
+        return [extrairNfe(r.xml.conteudo)];
+      } catch (erro) {
+        if (erro instanceof NfeXmlInvalidoError) return [];
+        throw erro;
+      }
+    });
+    if (!nfes.length) {
+      throw new BadRequestException(
+        'Nenhum dos documentos marcados é NF-e com XML.',
+      );
+    }
+    return { quantidade: nfes.length, conteudo: await montarDanfesPdf(nfes) };
   }
 
   /** Lote: os XML dos marcados que têm XML, para o zip. */
