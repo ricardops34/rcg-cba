@@ -151,6 +151,23 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Entregas: nomes de transportadora que significam entrega própria, separados por ponto e vírgula. Transportadora com o CNPJ de uma empresa do grupo já conta como entrega própria',
   },
+  // Espelham a migration 20261213170000_rastreio_fl_tragetta.
+  {
+    parametro: 'RASTREIO_FL_CNPJ',
+    tipo: 'texto' as const,
+    tamanho: 20,
+    conteudo: '',
+    descricao:
+      'Entregas: CNPJ de acesso ao rastreio da transportadora FL / Tragetta. Vazio = não consulta essa transportadora',
+  },
+  {
+    parametro: 'RASTREIO_FL_SENHA',
+    tipo: 'senha' as const,
+    tamanho: 200,
+    conteudo: '',
+    descricao:
+      'Entregas: senha de acesso ao rastreio da transportadora FL / Tragetta',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {

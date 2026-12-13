@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Orçamentos",
         texto:
+          "Entrega pela FL / Tragetta também é acompanhada, com o comprovante, quando o CNPJ e a senha de acesso estão em Administração > Parâmetros.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
           "Trilha do pedido no topo do orçamento, para o vendedor acompanhar: Pedido realizado, Faturado, Em trânsito, Saiu para entrega e Pedido entregue.",
       },
       {

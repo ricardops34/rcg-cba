@@ -54,6 +54,8 @@ export const eventoEntregaSchema = z.object({
   descricao: z.string(),
   cidade: z.string().nullable(),
   recebedor: z.string().nullable(),
+  /** Link https do comprovante de entrega, quando a transportadora manda. */
+  comprovante: z.string().nullish(),
 });
 export type EventoEntrega = z.infer<typeof eventoEntregaSchema>;
 

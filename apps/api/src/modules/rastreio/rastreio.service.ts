@@ -9,6 +9,7 @@ import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { quemEntrega, raizCnpj, situacaoPelosEventos } from './entrega';
+import { ehDaFl, rastrearNaFl } from './fl';
 import { rastrearNoSsw, type ResultadoRastreio } from './ssw';
 
 const INTERVALO_MS = 10 * 60_000;
@@ -148,6 +149,16 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       1,
       await this.parametros.obterNumero(empresaId, 'RASTREIO_ENTREGA_DIAS', 30),
     );
+    const cnpj = await this.parametros.obterTexto(
+      empresaId,
+      'RASTREIO_FL_CNPJ',
+    );
+    const senha = await this.parametros.obterTexto(
+      empresaId,
+      'RASTREIO_FL_SENHA',
+    );
+    const acessoFl =
+      cnpj && senha ? { cnpj: cnpj.replace(/\D/g, ''), senha } : null;
     const agora = Date.now();
     const antes = new Date(agora - HORAS_ENTRE_CONSULTAS * 3_600_000);
     const notas = await this.prisma.withTenant(empresaId, (tx) =>
@@ -164,13 +175,14 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
             { OR: [{ rastreioEm: null }, { rastreioEm: { lt: antes } }] },
           ],
         },
-        select: { id: true, chaveNfe: true },
+        select: { id: true, chaveNfe: true, transportadoraNome: true },
         orderBy: { rastreioEm: { sort: 'asc', nulls: 'first' } },
         take: POR_VARREDURA,
       }),
     );
 
-    let falhas = 0;
+    // Por serviço: a senha recusada por um não pode parar o outro.
+    const falhas = { fl: 0, ssw: 0 };
     for (const nota of notas) {
       const chave = (nota.chaveNfe ?? '').replace(/\D/g, '');
       if (chave.length !== 44) {
@@ -180,14 +192,26 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         });
         continue;
       }
-      const r = await rastrearNoSsw(chave);
+      const servico = ehDaFl(nota.transportadoraNome) ? 'fl' : 'ssw';
+      if (falhas[servico] >= FALHAS_PARA_PARAR) continue;
+      // A FL não responde pelo SSW: sem o acesso dela, não há a quem perguntar.
+      if (servico === 'fl' && !acessoFl) {
+        await this.gravar(empresaId, nota.id, {
+          ok: false,
+          motivo: 'Falta o acesso ao rastreio desta transportadora',
+        });
+        continue;
+      }
+      const r =
+        servico === 'fl' && acessoFl
+          ? await rastrearNaFl(chave, acessoFl)
+          : await rastrearNoSsw(chave);
       await this.gravar(empresaId, nota.id, r);
-      falhas = r.ok ? 0 : falhas + 1;
-      if (!r.ok && falhas >= FALHAS_PARA_PARAR) {
+      falhas[servico] = r.ok ? 0 : falhas[servico] + 1;
+      if (!r.ok && falhas[servico] >= FALHAS_PARA_PARAR) {
         this.logger.warn(
-          `Rastreio interrompido na empresa ${empresaId}: ${r.motivo}`,
+          `Rastreio (${servico}) interrompido na empresa ${empresaId}: ${r.motivo}`,
         );
-        break;
       }
       await new Promise((ok) => setTimeout(ok, PAUSA_MS));
     }

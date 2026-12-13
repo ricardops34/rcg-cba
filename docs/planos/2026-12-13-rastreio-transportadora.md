@@ -93,12 +93,17 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
 - **Pedidos de venda:** coluna e filtro **Entrega** na lista de Orçamentos, que
   traz também o pedido digitado no ERP. Com várias notas, vale a que mais pede
   atenção: só fica Entregue quando todas foram (`entrega-orcamento.ts`).
+- **FL / Tragetta** (`fl.ts`): decisão do usuário de consultar pela plataforma, não
+  pelo Protheus. Só nota cuja transportadora é ela; `RASTREIO_FL_CNPJ` e
+  `RASTREIO_FL_SENHA` (cifrada). **Nunca chamado de verdade**: a grafia da
+  resposta foi deduzida dos fontes. O CNPJ escrito no fonte não é da RCG nem da
+  CBA: confirmar de quem é o acesso.
 - **Trilha do pedido** (imagem enviada pelo usuário): etapas no topo do orçamento,
   `orcamento-trilha-entrega.tsx`. Entrega própria e retirada param em Faturado,
   porque ninguém confirma a entrega.
 - **Telas:** aba Aprovação e integração do orçamento, detalhe da nota, e coluna e filtro
   **Entrega** em Notas de Saída.
-- Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão), FL/Tragetta.
+- Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão).
 
 ## Pendências
 

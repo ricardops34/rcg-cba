@@ -39,6 +39,7 @@ export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null })
 /** Quem entrega, a situação e a linha do tempo da transportadora. */
 export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
   const eventos = [...(entrega.entregaEventos ?? [])].reverse();
+  const comprovante = eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
   const recebedor = eventos.find((e) => e.recebedor)?.recebedor;
   const porTransportadora =
     !!entrega.entregaSituacao && !["propria", "retira"].includes(entrega.entregaSituacao);
@@ -52,6 +53,19 @@ export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
         <p className="text-sm">
           Entregue em {horaDaTransportadora(entrega.entregueEm)}
           {recebedor ? `, recebido por ${recebedor}` : ""}
+          {comprovante && (
+            <>
+              {" · "}
+              <a
+                href={comprovante}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                Ver comprovante
+              </a>
+            </>
+          )}
         </p>
       )}
       {eventos.length > 0 && (
