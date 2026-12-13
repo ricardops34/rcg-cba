@@ -53,6 +53,13 @@ describe('acompanhaEntrega', () => {
     );
   });
 
+  it('sem transportadora informada não mostra', () => {
+    expect(acompanhaEntrega(true, [], pedido(null), quemLeva)).toBe(false);
+    expect(acompanhaEntrega(true, [daNota(null)], pedido(null), quemLeva)).toBe(
+      false,
+    );
+  });
+
   it('mostra quando alguma nota vai por transportadora', () => {
     expect(acompanhaEntrega(true, [], pedido('KM'), quemLeva)).toBe(true);
     expect(

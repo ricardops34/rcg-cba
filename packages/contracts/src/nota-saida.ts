@@ -98,7 +98,7 @@ export type EntregaNota = z.infer<typeof entregaNotaSchema>;
 
 /** GET /orcamentos/{id}/entregas. */
 export const entregasOrcamentoSchema = z.object({
-  /** Mostra a trilha: rastreio ligado e alguma entrega que não é própria. */
+  /** Mostra a trilha: rastreio ligado e transportadora informada que não é própria. */
   acompanhar: z.boolean(),
   notas: z.array(entregaNotaSchema),
 });

@@ -62,7 +62,8 @@ type TransporteDaNota = {
 /**
  * A trilha só aparece quando há o que acompanhar (decisão do usuário,
  * 2026-12-13): rastreio ligado e alguma entrega que não seja própria. Sem
- * nota, ou com a nota sem transportadora, vale a do pedido.
+ * nota, ou com a nota sem transportadora, vale a do pedido; sem nenhuma das
+ * duas, não aparece.
  */
 export function acompanhaEntrega(
   rastreioLigado: boolean,
@@ -71,15 +72,16 @@ export function acompanhaEntrega(
   quemLeva: (t: Transporte) => QuemEntrega,
 ): boolean {
   if (!rastreioLigado) return false;
+  const acompanha = (quem: QuemEntrega) => quem !== null && quem !== 'propria';
   const doPedido = quemLeva(pedido);
-  if (notas.length === 0) return doPedido !== 'propria';
+  if (notas.length === 0) return acompanha(doPedido);
   return notas.some((n) => {
     if (n.entregaSituacao === 'propria') return false;
     const daNota = quemLeva({
       nome: n.transportadoraNome,
       documento: n.transportadoraDocumento,
     });
-    return (daNota ?? doPedido) !== 'propria';
+    return acompanha(daNota ?? doPedido);
   });
 }
 

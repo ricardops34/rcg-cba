@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Orçamentos",
         texto:
-          "A trilha da entrega no topo do orçamento só aparece quando o rastreio está ligado em Administração > Parâmetros e a entrega não é própria.",
+          "A trilha da entrega no topo do orçamento só aparece quando o rastreio está ligado em Administração > Parâmetros, a transportadora está informada e a entrega não é própria.",
       },
     ],
   },

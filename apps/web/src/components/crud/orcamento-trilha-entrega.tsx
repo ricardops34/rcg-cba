@@ -70,7 +70,7 @@ function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa
  * Trilha do pedido no topo do orçamento, para o vendedor acompanhar sem abrir
  * aba (pedido do usuário, 13/12/2026). O detalhe fica em "Aprovação e
  * integração". Só depois de aprovado e enquanto o pedido existir; entrega
- * própria e rastreio desligado não têm trilha (`acompanhar`, decidido na API).
+ * própria, sem transportadora ou rastreio desligado não têm trilha (`acompanhar`, decidido na API).
  */
 export function OrcamentoTrilhaEntrega({
   registro,
@@ -134,7 +134,7 @@ export function OrcamentoTrilhaEntrega({
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {transportadora ?? "Transportadora ainda não informada"}
+          {transportadora}
           {notas.length > 1 ? ` · ${notas.length} notas, mostrando a mais atrasada` : ""}
         </span>
         {temNotas && (
