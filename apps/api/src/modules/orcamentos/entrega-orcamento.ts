@@ -4,6 +4,7 @@ import {
   type EntregaPedido,
   type SituacaoEntrega,
 } from '@plataforma/contracts';
+import type { QuemEntrega, Transporte } from '../rastreio/entrega';
 import type { TenantTx } from '../../common/prisma/prisma.service';
 
 export type NotaDoPedido = {
@@ -50,6 +51,36 @@ export function notasDosPedidos(
        AND o."deletedAt" IS NULL
        AND ${recorte}
   `;
+}
+
+type TransporteDaNota = {
+  entregaSituacao: string | null;
+  transportadoraNome: string | null;
+  transportadoraDocumento: string | null;
+};
+
+/**
+ * A trilha só aparece quando há o que acompanhar (decisão do usuário,
+ * 2026-12-13): rastreio ligado e alguma entrega que não seja própria. Sem
+ * nota, ou com a nota sem transportadora, vale a do pedido.
+ */
+export function acompanhaEntrega(
+  rastreioLigado: boolean,
+  notas: TransporteDaNota[],
+  pedido: Transporte,
+  quemLeva: (t: Transporte) => QuemEntrega,
+): boolean {
+  if (!rastreioLigado) return false;
+  const doPedido = quemLeva(pedido);
+  if (notas.length === 0) return doPedido !== 'propria';
+  return notas.some((n) => {
+    if (n.entregaSituacao === 'propria') return false;
+    const daNota = quemLeva({
+      nome: n.transportadoraNome,
+      documento: n.transportadoraDocumento,
+    });
+    return (daNota ?? doPedido) !== 'propria';
+  });
 }
 
 /**

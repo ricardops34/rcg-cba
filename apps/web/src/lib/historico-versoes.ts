@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "A trilha da entrega no topo do orçamento só aparece quando o rastreio está ligado em Administração > Parâmetros e a entrega não é própria.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-1528",
     notas: [
       {

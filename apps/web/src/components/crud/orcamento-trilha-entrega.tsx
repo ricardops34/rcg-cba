@@ -42,8 +42,7 @@ function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa
   ];
   const situacao = nota?.entregaSituacao ?? null;
   if (situacao === null) return [...etapas, { rotulo: "Entrega", feita: false }];
-  // Ninguém confirma a entrega própria nem a retirada: a etapa fica em aberto.
-  if (situacao === "propria") return [...etapas, { rotulo: "Entrega própria", feita: false }];
+  // Ninguém confirma a retirada: a etapa fica em aberto.
   if (situacao === "retira") return [...etapas, { rotulo: "Cliente retira", feita: false }];
 
   const eventos = nota?.entregaEventos ?? [];
@@ -70,7 +69,8 @@ function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa
 /**
  * Trilha do pedido no topo do orçamento, para o vendedor acompanhar sem abrir
  * aba (pedido do usuário, 13/12/2026). O detalhe fica em "Aprovação e
- * integração". Só depois de aprovado e enquanto o pedido existir.
+ * integração". Só depois de aprovado e enquanto o pedido existir; entrega
+ * própria e rastreio desligado não têm trilha (`acompanhar`, decidido na API).
  */
 export function OrcamentoTrilhaEntrega({
   registro,
@@ -84,10 +84,11 @@ export function OrcamentoTrilhaEntrega({
     registro.situacaoErp !== "cancelado" &&
     !!(registro.codigoErp || registro.situacaoErp);
   const temNotas = !!registro.notasErp?.length;
-  const { data, isLoading } = useEntregasOrcamento(registro.id, visivel && temNotas);
-  if (!visivel || isLoading) return null;
+  const { data } = useEntregasOrcamento(registro.id, visivel);
+  if (!visivel || !data?.acompanhar) return null;
 
-  const nota = notaDaTrilha(data ?? []);
+  const notas = data.notas.filter((n) => n.entregaSituacao !== "propria");
+  const nota = notaDaTrilha(notas);
   const etapas = montarEtapas(registro, nota);
   const transportadora = nota?.transportadoraNome ?? registro.transportadoraNome;
   return (
@@ -134,7 +135,7 @@ export function OrcamentoTrilhaEntrega({
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {transportadora ?? "Transportadora ainda não informada"}
-          {(data?.length ?? 0) > 1 ? ` · ${data?.length} notas, mostrando a mais atrasada` : ""}
+          {notas.length > 1 ? ` · ${notas.length} notas, mostrando a mais atrasada` : ""}
         </span>
         {temNotas && (
           <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onDetalhes}>

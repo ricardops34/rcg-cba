@@ -86,7 +86,7 @@ export const entregaPedidoSchema = z.object({
 });
 export type EntregaPedido = z.infer<typeof entregaPedidoSchema>;
 
-/** Entrega de uma nota do orçamento (GET /orcamentos/{id}/entregas). */
+/** Entrega de uma nota do orçamento. */
 export const entregaNotaSchema = z.object({
   id: z.string().uuid(),
   numero: z.string(),
@@ -95,6 +95,14 @@ export const entregaNotaSchema = z.object({
   ...entregaFields,
 });
 export type EntregaNota = z.infer<typeof entregaNotaSchema>;
+
+/** GET /orcamentos/{id}/entregas. */
+export const entregasOrcamentoSchema = z.object({
+  /** Mostra a trilha: rastreio ligado e alguma entrega que não é própria. */
+  acompanhar: z.boolean(),
+  notas: z.array(entregaNotaSchema),
+});
+export type EntregasOrcamento = z.infer<typeof entregasOrcamentoSchema>;
 
 export const notaSaidaSchema = z.object({
   id: z.string().uuid(),

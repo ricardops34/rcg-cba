@@ -99,8 +99,10 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
   resposta foi deduzida dos fontes. O CNPJ escrito no fonte não é da RCG nem da
   CBA: confirmar de quem é o acesso.
 - **Trilha do pedido** (imagem enviada pelo usuário): etapas no topo do orçamento,
-  `orcamento-trilha-entrega.tsx`. Entrega própria e retirada param em Faturado,
-  porque ninguém confirma a entrega.
+  `orcamento-trilha-entrega.tsx`. Retirada para em Faturado, porque
+  ninguém confirma a entrega. **Não aparece** com `RASTREIO_ENTREGA_ATIVO`
+  desligado nem na entrega própria (NOSSO CARRO, empresas do grupo), antes ou
+  depois de faturar (decisão do usuário, 13/12/2026).
 - **Telas:** aba Aprovação e integração do orçamento, detalhe da nota, e coluna e filtro
   **Entrega** em Notas de Saída.
 - Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão).

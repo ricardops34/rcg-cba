@@ -253,7 +253,8 @@ export class OrcamentosController {
     summary: 'Entrega das notas do orçamento',
     description:
       'Quem entrega cada nota do pedido (própria, retirada ou transportadora) e, quando é ' +
-      'transportadora, a situação e a linha do tempo. Requer orcamentos.visualizar.',
+      'transportadora, a situação e a linha do tempo. `acompanhar` diz se a trilha aparece ' +
+      '(rastreio ligado e entrega não própria). Requer orcamentos.visualizar.',
   })
   @RequirePermission('orcamentos', 'visualizar')
   @Get(':id/entregas')

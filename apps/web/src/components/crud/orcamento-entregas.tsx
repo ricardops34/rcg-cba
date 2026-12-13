@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { EntregaNota } from "@plataforma/contracts";
+import type { EntregasOrcamento } from "@plataforma/contracts";
 import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -12,7 +12,7 @@ import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
 export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
   return useQuery({
     queryKey: ["orcamentos", orcamentoId, "entregas"],
-    queryFn: () => apiFetch<EntregaNota[]>(`/orcamentos/${orcamentoId}/entregas`),
+    queryFn: () => apiFetch<EntregasOrcamento>(`/orcamentos/${orcamentoId}/entregas`),
     enabled: ativo,
   });
 }
@@ -43,12 +43,12 @@ export function OrcamentoEntregas({
       {isError && (
         <p className="text-sm text-muted-foreground">Não foi possível carregar a entrega das notas.</p>
       )}
-      {data?.length === 0 && (
+      {data?.notas.length === 0 && (
         <p className="text-sm text-muted-foreground">
           As notas deste pedido ainda não chegaram à plataforma.
         </p>
       )}
-      {data?.map((nota) => (
+      {data?.notas.map((nota) => (
         <div key={nota.id} className="space-y-2 rounded-lg border px-3 py-2.5">
           <p className="text-xs text-muted-foreground">
             Nota {nota.numero}

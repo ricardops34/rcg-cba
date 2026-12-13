@@ -8,7 +8,8 @@ import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
-import { quemEntrega, raizCnpj, situacaoPelosEventos } from './entrega';
+import { situacaoPelosEventos } from './entrega';
+import { regrasDeEntrega } from './regras-entrega';
 import { ehDaFl, rastrearNaFl } from './fl';
 import { rastrearNoSsw, type ResultadoRastreio } from './ssw';
 
@@ -84,24 +85,11 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
    * já entregue não volta.
    */
   async classificar(empresa: EmpresaVarredura) {
-    const doGrupo: { cnpj: string | null }[] = empresa.grupoEconomicoId
-      ? await this.prisma.empresa.findMany({
-          where: {
-            grupoEconomicoId: empresa.grupoEconomicoId,
-            deletedAt: null,
-          },
-          select: { cnpj: true },
-        })
-      : [empresa];
-    const raizes = new Set(
-      doGrupo.map((e) => raizCnpj(e.cnpj)).filter((r): r is string => !!r),
+    const quemLeva = await regrasDeEntrega(
+      this.prisma,
+      this.parametros,
+      empresa,
     );
-    const nomes = (
-      (await this.parametros.obterTexto(empresa.id, 'ENTREGA_PROPRIA_NOMES')) ??
-      ''
-    )
-      .split(';')
-      .filter((n) => n.trim());
 
     await this.prisma.withTenant(empresa.id, async (tx) => {
       const base = { empresaId: empresa.id, deletedAt: null };
@@ -110,11 +98,10 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         where: { ...base, transportadoraNome: { not: null } },
       });
       for (const t of transportes) {
-        const quem = quemEntrega(
-          { nome: t.transportadoraNome, documento: t.transportadoraDocumento },
-          raizes,
-          nomes,
-        );
+        const quem = quemLeva({
+          nome: t.transportadoraNome,
+          documento: t.transportadoraDocumento,
+        });
         if (!quem) continue;
         // Transportadora: só corrige o que estava como próprio ou retirada; a
         // situação do rastreio fica. Próprio ou retirada: troca o resto.

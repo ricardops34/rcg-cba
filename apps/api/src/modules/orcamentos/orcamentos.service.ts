@@ -1,5 +1,10 @@
 import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
-import { notasDosPedidos, resumirEntrega } from './entrega-orcamento';
+import {
+  acompanhaEntrega,
+  notasDosPedidos,
+  resumirEntrega,
+} from './entrega-orcamento';
+import { regrasDeEntrega } from '../rastreio/regras-entrega';
 import { ajustarValidadeOrcamento } from './validade-orcamento';
 import { ajustarRetornoOrcamento } from './retorno-orcamento';
 import { diaLocal } from '../../common/horario/expediente';
@@ -829,7 +834,7 @@ export class OrcamentosService {
   async entregas(empresaId: string, user: AuthenticatedUser, id: string) {
     // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
     const orcamento = await this.findOne(empresaId, user, id);
-    return this.prisma.withTenant(empresaId, async (tx) => {
+    const notas = await this.prisma.withTenant(empresaId, async (tx) => {
       const notas = await notasDosPedidos(tx, empresaId, {
         ids: [orcamento.id],
       });
@@ -851,6 +856,26 @@ export class OrcamentosService {
         orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
       });
     });
+    const empresa = await this.prisma.empresa.findUniqueOrThrow({
+      where: { id: empresaId },
+      select: { id: true, grupoEconomicoId: true, cnpj: true },
+    });
+    return {
+      acompanhar: acompanhaEntrega(
+        await this.parametros.obterBoolean(
+          empresaId,
+          'RASTREIO_ENTREGA_ATIVO',
+          false,
+        ),
+        notas,
+        {
+          nome: orcamento.transportadoraNome,
+          documento: orcamento.transportadoraDocumento,
+        },
+        await regrasDeEntrega(this.prisma, this.parametros, empresa),
+      ),
+      notas,
+    };
   }
 
   async findOne(
