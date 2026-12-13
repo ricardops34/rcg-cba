@@ -32,6 +32,12 @@ import {
   papelDoFrete,
 } from './documento-xml';
 import { religarNotaEntrada } from './religar-nota-entrada';
+import { dadosDaChave, type ResumoNfe } from './sefaz/distribuicao-dfe';
+
+/** Quem grava o que vem da coleta na SEFAZ (createdBy/updatedBy). */
+export const AUTOR_SEFAZ = 'sefaz';
+const MOTIVO_AGUARDANDO_CIENCIA =
+  'A SEFAZ entregou o resumo; o XML completo vem depois da Ciência da Operação, que a plataforma registra sozinha.';
 
 const INCLUDE = {
   fornecedor: { select: { id: true, codigoErp: true, razaoSocial: true } },
@@ -126,6 +132,9 @@ function paraTela(r: Linha): DocumentoRecebido {
     origem: r.origem as DocumentoRecebido['origem'],
     temXml: r.temXml,
     motivoSemXml: r.motivoSemXml,
+    manifestacao: r.manifestacao as DocumentoRecebido['manifestacao'],
+    manifestacaoEm: r.manifestacaoEm?.toISOString() ?? null,
+    manifestacaoErro: r.manifestacaoErro,
     papelFrete: r.papelFrete as DocumentoRecebido['papelFrete'],
     notaEntrada: r.notaEntrada,
     createdAt: r.createdAt.toISOString(),
@@ -472,7 +481,12 @@ export class CentralNotasService {
 
       const existente = await tx.documentoRecebido.findUnique({
         where: { empresaId_chave: { empresaId, chave: lido.chave } },
-        select: { id: true, temXml: true, deletedAt: true },
+        select: {
+          id: true,
+          temXml: true,
+          deletedAt: true,
+          situacaoSefaz: true,
+        },
       });
       if (existente?.temXml && !existente.deletedAt) {
         return {
@@ -484,6 +498,11 @@ export class CentralNotasService {
       }
 
       const dados = await this.dadosDoDocumento(tx, empresaId, lido, cnpj);
+      // O cancelamento pode chegar da SEFAZ antes do XML completo (que traz
+      // só o protocolo de autorização): o cancelado não volta a autorizado.
+      if (existente?.situacaoSefaz === 'cancelada') {
+        dados.situacaoSefaz = 'cancelada';
+      }
       const itens = lido.itens.map((i) => ({ ...i, empresaId }));
       const xml = {
         empresaId,
@@ -686,6 +705,205 @@ export class CentralNotasService {
         mensagem: 'Documento incluído sem XML.',
       };
     });
+  }
+
+  /**
+   * Resumo de NF-e vindo da SEFAZ (`resNFe`, fase 3b): o documento entra sem
+   * XML e vai para a fila da Ciência da Operação, que libera o XML completo.
+   * NF-e cancelada ou denegada entra sem manifestação — a SEFAZ a recusaria.
+   * Documento que já está na Central só tem a situação atualizada.
+   */
+  gravarResumoSefaz(
+    empresaId: string,
+    cnpjEmpresa: string,
+    r: ResumoNfe,
+  ): Promise<'incluido' | 'atualizado' | 'ja_existia'> {
+    const manifestar = r.situacaoSefaz === 'autorizada';
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const existente = await tx.documentoRecebido.findUnique({
+        where: { empresaId_chave: { empresaId, chave: r.chave } },
+        select: {
+          id: true,
+          temXml: true,
+          manifestacao: true,
+          situacaoSefaz: true,
+        },
+      });
+      if (existente) {
+        const data: Prisma.DocumentoRecebidoUpdateInput = {};
+        if (
+          r.situacaoSefaz !== 'autorizada' &&
+          existente.situacaoSefaz !== r.situacaoSefaz
+        ) {
+          data.situacaoSefaz = r.situacaoSefaz;
+          if (existente.manifestacao === 'pendente') data.manifestacao = null;
+        } else if (
+          manifestar &&
+          !existente.temXml &&
+          existente.manifestacao == null
+        ) {
+          data.manifestacao = 'pendente';
+          data.motivoSemXml = MOTIVO_AGUARDANDO_CIENCIA;
+        }
+        if (!Object.keys(data).length) return 'ja_existia';
+        await tx.documentoRecebido.update({
+          where: { id: existente.id },
+          data: { ...data, updatedBy: AUTOR_SEFAZ },
+        });
+        return 'atualizado';
+      }
+
+      const { fornecedorId, clienteId } = await participantePorDocumento(
+        tx,
+        empresaId,
+        r.emitenteDocumento,
+      );
+      const { modelo, serie, numero } = dadosDaChave(r.chave);
+      await tx.documentoRecebido.create({
+        data: {
+          empresaId,
+          chave: r.chave,
+          modelo,
+          numero,
+          serie,
+          dtEmissao: r.dtEmissao ? new Date(`${r.dtEmissao}T00:00:00Z`) : null,
+          emitenteDocumento: r.emitenteDocumento,
+          emitenteNome: r.emitenteNome,
+          fornecedorId,
+          clienteId,
+          destinatarioDocumento: cnpjEmpresa,
+          tipoNf: r.tipoNf,
+          valorTotal: r.valorTotal,
+          protocolo: r.protocolo,
+          situacaoSefaz: r.situacaoSefaz,
+          origem: 'sefaz',
+          temXml: false,
+          motivoSemXml: manifestar
+            ? MOTIVO_AGUARDANDO_CIENCIA
+            : 'A SEFAZ só entrega o resumo de NF-e cancelada ou denegada.',
+          manifestacao: manifestar ? 'pendente' : null,
+          createdBy: AUTOR_SEFAZ,
+          updatedBy: AUTOR_SEFAZ,
+        },
+      });
+      await religarNotaEntrada(tx, empresaId, [r.chave]);
+      return 'incluido';
+    });
+  }
+
+  /**
+   * Evento de cancelamento vindo da SEFAZ. Só marca o que já está na Central;
+   * a manifestação pendente sai da fila (a SEFAZ recusaria).
+   */
+  marcarCanceladoSefaz(empresaId: string, chave: string): Promise<boolean> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const { count } = await tx.documentoRecebido.updateMany({
+        where: { empresaId, chave, NOT: { situacaoSefaz: 'cancelada' } },
+        data: { situacaoSefaz: 'cancelada', updatedBy: AUTOR_SEFAZ },
+      });
+      await tx.documentoRecebido.updateMany({
+        where: { empresaId, chave, manifestacao: 'pendente' },
+        data: { manifestacao: null },
+      });
+      return count > 0;
+    });
+  }
+
+  /** Chaves na fila da Ciência da Operação, as mais antigas primeiro. */
+  async pendentesCiencia(empresaId: string, limite: number) {
+    const linhas = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findMany({
+        where: {
+          empresaId,
+          modelo: '55',
+          manifestacao: 'pendente',
+          deletedAt: null,
+        },
+        select: { chave: true },
+        orderBy: { createdAt: 'asc' },
+        take: limite,
+      }),
+    );
+    return linhas.map((l) => l.chave);
+  }
+
+  async registrarCiencia(
+    empresaId: string,
+    resultados: { chave: string; ok: boolean; cStat: string; motivo: string }[],
+  ) {
+    const agora = new Date();
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      for (const r of resultados) {
+        await tx.documentoRecebido.updateMany({
+          where: { empresaId, chave: r.chave, manifestacao: 'pendente' },
+          data: r.ok
+            ? {
+                manifestacao: 'enviada',
+                manifestacaoEm: agora,
+                manifestacaoErro: null,
+                motivoSemXml:
+                  'Ciência da Operação registrada; o XML completo chega na próxima consulta à SEFAZ.',
+                updatedBy: AUTOR_SEFAZ,
+              }
+            : {
+                manifestacao: 'erro',
+                manifestacaoEm: agora,
+                manifestacaoErro:
+                  `${r.cStat ? `${r.cStat} - ` : ''}${r.motivo}`.slice(0, 500),
+                updatedBy: AUTOR_SEFAZ,
+              },
+        });
+      }
+    });
+  }
+
+  /** Devolve à fila a Ciência que deu erro (botão da tela). */
+  async reenviarCiencia(
+    empresaId: string,
+    usuarioId: string,
+    id: string,
+  ): Promise<DocumentoRecebido> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const doc = await tx.documentoRecebido.findFirst({
+        where: { id, empresaId, deletedAt: null },
+        select: { manifestacao: true, temXml: true },
+      });
+      if (!doc) throw new NotFoundException('Documento não encontrado.');
+      if (doc.manifestacao !== 'erro' || doc.temXml) {
+        throw new BadRequestException(
+          'Só a Ciência da Operação que deu erro pode ser reenviada.',
+        );
+      }
+      const r = await tx.documentoRecebido.update({
+        where: { id },
+        data: {
+          manifestacao: 'pendente',
+          manifestacaoErro: null,
+          motivoSemXml: MOTIVO_AGUARDANDO_CIENCIA,
+          updatedBy: usuarioId,
+        },
+        include: INCLUDE,
+      });
+      return paraTela(r);
+    });
+  }
+
+  /** Contagem da fila para o painel da coleta. */
+  async contagemCiencia(empresaId: string) {
+    const grupos = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.groupBy({
+        by: ['manifestacao'],
+        where: {
+          empresaId,
+          deletedAt: null,
+          manifestacao: { in: ['pendente', 'erro'] },
+        },
+        _count: { _all: true },
+      }),
+    );
+    const de = (m: string) =>
+      grupos.find((g) => g.manifestacao === m)?._count._all ?? 0;
+    return { pendentes: de('pendente'), erros: de('erro') };
   }
 
   ignorar(

@@ -236,6 +236,7 @@ model Empresa {
   documentosRecebidosItens   DocumentoRecebidoItem[]
   documentosRecebidosXml     DocumentoRecebidoXml[]
   certificado                EmpresaCertificado?
+  sefazDfeControles          SefazDfeControle[]
   notasEntrada               NotaEntrada[]
   notasEntradaItens          NotaEntradaItem[]
   tourExecucoes              TourExecucao[]
@@ -4104,6 +4105,14 @@ model DocumentoRecebido {
   // Por que o XML não veio (ex.: o ERP não achou o arquivo em disco).
   motivoSemXml String?
 
+  // Ciência da Operação na SEFAZ (fase 3b): a NF-e chega da coleta como
+  // resumo, e o XML completo só vem depois da manifestação. 'pendente' |
+  // 'enviada' (registrada na SEFAZ) | 'erro'; null = não se aplica (CT-e,
+  // documento que já veio com XML, NF-e cancelada).
+  manifestacao      String?
+  manifestacaoEm    DateTime?
+  manifestacaoErro  String?
+
   // CT-e: chaves das NF-e transportadas (infDoc/infNFe) e o papel do frete:
   // 'compra' (as notas foram emitidas para a empresa) ou 'venda' (emitidas
   // por ela) — decisão do usuário, 2026-12-10.
@@ -4227,6 +4236,39 @@ model EmpresaCertificado {
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
   @@map("empresa_certificados")
+}
+
+/**
+ * Controle da coleta na SEFAZ (Distribuição DF-e) — Central de Notas, fase
+ * 3b. Uma linha por empresa e serviço ('nfe' | 'cte'), com o último NSU lido
+ * e quando a próxima consulta é permitida: a SEFAZ bloqueia por 1 hora quem
+ * consulta de novo sem documento novo (cStat 137) e acusa consumo indevido
+ * (656). `proximaConsultaEm` também serve de trava entre passagens: a
+ * varredura só pega a linha cujo horário já chegou, e empurra antes de
+ * consultar.
+ */
+model SefazDfeControle {
+  id        String @id @default(uuid())
+  empresaId String
+  servico   String
+  cnpj      String
+
+  ultNsu            String    @default("000000000000000")
+  maxNsu            String?
+  proximaConsultaEm DateTime  @default(now())
+  ultimaConsultaEm  DateTime?
+  ultimoCStat       String?
+  ultimoMotivo      String?
+  // Falha da última passagem (rede, certificado...); null quando deu certo.
+  erro              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, servico])
+  @@map("sefaz_dfe_controles")
 }
 
 /**

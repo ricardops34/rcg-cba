@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
+import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
 import {
   GRUPOS_DOCUMENTO,
   GRUPO_DOCUMENTO_LABEL,
@@ -30,9 +31,9 @@ import {
   ORIGEM_DOCUMENTO_LABEL,
 } from "@/components/fiscal/documento-recebido-status";
 
-// Central de Notas (docs/planos/2026-12-10-central-de-notas.md), fase 2:
-// documentos fiscais emitidos contra a empresa, do XML enviado na tela. A
-// coleta pela SEFAZ (fase 3) é o que torna o "não lançado" completo.
+// Central de Notas (docs/planos/2026-12-10-central-de-notas.md): documentos
+// fiscais emitidos contra a empresa — XML enviado na tela, vindo do ERP e
+// coletado na SEFAZ (fase 3b), que é o que torna o "não lançado" completo.
 export default function CentralNotasPage() {
   const queryClient = useQueryClient();
   const podeEnviar = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
@@ -122,6 +123,11 @@ export default function CentralNotasPage() {
         <span className="flex flex-wrap gap-1">
           <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
           {d.grupo === "cancelado" && d.notaEntrada && <Badge variant="destructive">Lançado no ERP</Badge>}
+          {d.manifestacao === "erro" ? (
+            <Badge variant="destructive">Ciência com erro</Badge>
+          ) : (
+            !d.temXml && <Badge variant="outline">Sem XML</Badge>
+          )}
         </span>
       ),
     },
@@ -256,6 +262,8 @@ export default function CentralNotasPage() {
           Todos
         </QuickFilterButton>
       </QuickFilterGroup>
+
+      <SefazColetaPainel />
 
       {!!resumo?.canceladosLancados && (
         <p className="text-sm text-destructive">

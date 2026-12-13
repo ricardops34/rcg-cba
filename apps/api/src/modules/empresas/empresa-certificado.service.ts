@@ -143,6 +143,55 @@ export class EmpresaCertificadoService {
     );
   }
 
+  /**
+   * O certificado que vale para a empresa: o dela ou, sem ele, o de outra
+   * empresa do mesmo grupo com a mesma raiz de CNPJ — o da matriz serve às
+   * filiais (decisão do usuário, 2026-12-10). Só os dados de exibição; para
+   * usar, `abrirParaEmpresa`.
+   */
+  async localizarParaEmpresa(empresaId: string) {
+    const proprio = await this.registro(empresaId);
+    if (proprio) return { registro: proprio, daMatriz: false };
+
+    const empresa = await this.prisma.empresa.findUnique({
+      where: { id: empresaId },
+      select: { cnpj: true, grupoEconomicoId: true },
+    });
+    const raiz = raizCnpj(empresa?.cnpj ?? '');
+    if (!empresa || raiz.length !== 8) return null;
+    const irmas = await this.prisma.empresa.findMany({
+      where: {
+        grupoEconomicoId: empresa.grupoEconomicoId,
+        id: { not: empresaId },
+        deletedAt: null,
+        cnpj: { startsWith: raiz },
+      },
+      select: { id: true },
+      orderBy: { cnpj: 'asc' },
+    });
+    for (const { id } of irmas) {
+      const reg = await this.registro(id);
+      if (reg) return { registro: reg, daMatriz: true };
+    }
+    return null;
+  }
+
+  /** O certificado aberto que vale para a empresa (ver `localizarParaEmpresa`). */
+  async abrirParaEmpresa(empresaId: string): Promise<CertificadoLido | null> {
+    const achado = await this.localizarParaEmpresa(empresaId);
+    if (!achado) return null;
+    return lerCertificadoA1(
+      Buffer.from(cofre.decifrar(achado.registro.arquivoCifrado), 'base64'),
+      cofre.decifrar(achado.registro.senhaCifrada),
+    );
+  }
+
+  private registro(empresaId: string) {
+    return this.prisma.withTenant(empresaId, (tx) =>
+      tx.empresaCertificado.findUnique({ where: { empresaId } }),
+    );
+  }
+
   private async paraTela(reg: {
     titular: string;
     cnpj: string;

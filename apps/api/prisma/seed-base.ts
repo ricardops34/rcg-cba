@@ -75,6 +75,16 @@ const ACOES: Acao[] = [
  * OrcamentoConfigService). O admin pode criar outros pela tela.
  */
 const PARAMETROS_PADRAO = [
+  // Central de Notas, fase 3b: coleta na SEFAZ. Espelha a migration
+  // 20261212150000_central_notas_sefaz_coleta — nasce desligada.
+  {
+    parametro: 'SEFAZ_DFE_AMBIENTE',
+    tipo: 'texto' as const,
+    tamanho: 15,
+    conteudo: '',
+    descricao:
+      'Central de Notas: busca na SEFAZ as NF-e e CT-e emitidos contra a empresa e manifesta Ciência da Operação — producao, homologacao ou vazio (desligado). Usa o certificado A1 de Administração > Empresas',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {
@@ -214,8 +224,7 @@ const PARAMETROS_PADRAO = [
     tipo: 'texto' as const,
     tamanho: 5,
     conteudo: '08:00',
-    descricao:
-      'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
+    descricao: 'E-mail de acompanhamento das metas: hora do envio (HH:MM)',
   },
   {
     parametro: 'RESUMO_METAS_DIA_MEIO',

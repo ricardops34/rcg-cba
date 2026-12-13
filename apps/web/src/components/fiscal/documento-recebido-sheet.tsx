@@ -167,6 +167,16 @@ export function DocumentoRecebidoSheet({
     }
   };
 
+  const reenviarCiencia = async () => {
+    try {
+      await apiFetch(`/central-notas/${id}/manifestar`, { method: "PATCH" });
+      toast.success("Ciência da Operação de volta à fila; a próxima consulta à SEFAZ envia");
+      await atualizar();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível reenviar");
+    }
+  };
+
   const baixarXml = async () => {
     if (!d) return;
     setBaixando(true);
@@ -214,6 +224,12 @@ export function DocumentoRecebidoSheet({
                   <Button variant="outline" onClick={baixarXml} disabled={baixando}>
                     {baixando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                     Baixar XML
+                  </Button>
+                )}
+                {podeEditar && d.manifestacao === "erro" && !d.temXml && (
+                  <Button variant="outline" onClick={reenviarCiencia}>
+                    <RotateCcw className="size-4" />
+                    Reenviar Ciência
                   </Button>
                 )}
                 {podeEditar && d.grupo === "ignorado" && (
@@ -281,6 +297,20 @@ export function DocumentoRecebidoSheet({
                   {!d.temXml && (
                     <div className="sm:col-span-4">
                       <Info label="XML" value={d.motivoSemXml ?? "Ainda não recebido"} />
+                    </div>
+                  )}
+                  {d.manifestacao && (
+                    <div className="sm:col-span-4">
+                      <Info
+                        label="Ciência da Operação"
+                        value={
+                          d.manifestacao === "pendente"
+                            ? "A enviar na próxima consulta à SEFAZ"
+                            : d.manifestacao === "enviada"
+                              ? `Registrada na SEFAZ${d.manifestacaoEm ? ` em ${new Date(d.manifestacaoEm).toLocaleString("pt-BR")}` : ""}`
+                              : `Recusada pela SEFAZ: ${d.manifestacaoErro ?? "sem motivo"}`
+                        }
+                      />
                     </div>
                   )}
                   {d.motivoIgnorado && (

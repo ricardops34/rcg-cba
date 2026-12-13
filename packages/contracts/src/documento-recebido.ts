@@ -93,6 +93,13 @@ export const documentoRecebidoSchema = z.object({
   temXml: z.boolean(),
   /** Sem XML: o motivo (ex.: o ERP não achou o arquivo). */
   motivoSemXml: z.string().nullable(),
+  /**
+   * Ciência da Operação na SEFAZ (NF-e que chegou como resumo): pendente,
+   * enviada ou erro; null = não se aplica.
+   */
+  manifestacao: z.enum(["pendente", "enviada", "erro"]).nullable(),
+  manifestacaoEm: z.string().nullable(),
+  manifestacaoErro: z.string().nullable(),
   papelFrete: z.enum(["compra", "venda"]).nullable(),
   notaEntrada: z.object({ id: z.string().uuid(), numero: z.string(), serie: z.string().nullable() }).nullable(),
   createdAt: z.string(),
@@ -149,3 +156,48 @@ export const documentoRecebidoIgnorarSchema = z.object({
   motivo: z.string().trim().min(3, "Informe o motivo").max(500),
 });
 export type DocumentoRecebidoIgnorar = z.infer<typeof documentoRecebidoIgnorarSchema>;
+
+/**
+ * Situação da coleta na SEFAZ (Central de Notas, fase 3b), para o painel da
+ * tela. `ambiente` null = coleta desligada (parâmetro SEFAZ_DFE_AMBIENTE).
+ */
+export const sefazColetaServicoSchema = z.object({
+  servico: z.enum(["nfe", "cte"]),
+  ultimaConsultaEm: z.string().nullable(),
+  proximaConsultaEm: z.string().nullable(),
+  ultimoCStat: z.string().nullable(),
+  ultimoMotivo: z.string().nullable(),
+  erro: z.string().nullable(),
+});
+export type SefazColetaServico = z.infer<typeof sefazColetaServicoSchema>;
+
+export const sefazColetaSituacaoSchema = z.object({
+  ambiente: z.enum(["producao", "homologacao"]).nullable(),
+  certificado: z
+    .object({
+      titular: z.string(),
+      validoAte: z.string(),
+      /** O certificado é de outra empresa da mesma raiz de CNPJ (a matriz). */
+      daMatriz: z.boolean(),
+    })
+    .nullable(),
+  servicos: z.array(sefazColetaServicoSchema),
+  ciencia: z.object({ pendentes: z.number().int(), erros: z.number().int() }),
+});
+export type SefazColetaSituacao = z.infer<typeof sefazColetaSituacaoSchema>;
+
+export const SEFAZ_COLETA_SITUACAO_EXAMPLE: SefazColetaSituacao = {
+  ambiente: "producao",
+  certificado: { titular: "EMPRESA EXEMPLO LTDA:12345678000190", validoAte: "2027-03-01T12:00:00.000Z", daMatriz: false },
+  servicos: [
+    {
+      servico: "nfe",
+      ultimaConsultaEm: "2026-12-12T13:00:00.000Z",
+      proximaConsultaEm: "2026-12-12T14:00:00.000Z",
+      ultimoCStat: "137",
+      ultimoMotivo: "Nenhum documento localizado",
+      erro: null,
+    },
+  ],
+  ciencia: { pendentes: 0, erros: 0 },
+};

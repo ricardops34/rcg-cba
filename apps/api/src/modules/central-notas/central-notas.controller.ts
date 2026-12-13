@@ -19,6 +19,7 @@ import {
   ApiBody,
   ApiConsumes,
   ApiOperation,
+  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -26,8 +27,10 @@ import { createZodDto } from 'nestjs-zod';
 import {
   documentoRecebidoIgnorarSchema,
   documentoRecebidoQuerySchema,
+  SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
 import { CentralNotasService } from './central-notas.service';
+import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 import { DOCUMENTO_XML_MAX_BYTES } from './documento-xml';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -72,7 +75,10 @@ const uploadXml = {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('central-notas')
 export class CentralNotasController {
-  constructor(private readonly service: CentralNotasService) {}
+  constructor(
+    private readonly service: CentralNotasService,
+    private readonly coleta: SefazColetaService,
+  ) {}
 
   @ApiOperation({
     summary: 'Listar documentos recebidos',
@@ -100,6 +106,22 @@ export class CentralNotasController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.resumo(user.empresaAtivaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Situação da coleta na SEFAZ',
+    description:
+      'Ambiente (parâmetro SEFAZ_DFE_AMBIENTE), certificado em uso, última e próxima consulta da ' +
+      'NF-e e do CT-e e a fila da Ciência da Operação. Requer central-notas.visualizar.',
+  })
+  @ApiResponse({
+    status: 200,
+    schema: { example: SEFAZ_COLETA_SITUACAO_EXAMPLE },
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Get('sefaz')
+  situacaoSefaz(@CurrentUser() user: AuthenticatedUser) {
+    return this.coleta.situacao(user.empresaAtivaId);
   }
 
   @ApiOperation({
@@ -157,6 +179,20 @@ export class CentralNotasController {
       'Content-Length': String(buffer.length),
     });
     return new StreamableFile(buffer);
+  }
+
+  @ApiOperation({
+    summary: 'Reenviar a Ciência da Operação que deu erro',
+    description:
+      'Devolve o documento à fila; a próxima passagem da coleta envia. Requer central-notas.editar.',
+  })
+  @RequirePermission('central-notas', 'editar')
+  @Patch(':id/manifestar')
+  reenviarCiencia(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.reenviarCiencia(user.empresaAtivaId, user.id, id);
   }
 
   @ApiOperation({

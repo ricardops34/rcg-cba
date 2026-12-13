@@ -1,11 +1,18 @@
 import { Module } from '@nestjs/common';
+import { EmpresasModule } from '../empresas/empresas.module';
+import { ParametrosModule } from '../parametros/parametros.module';
 import { CentralNotasController } from './central-notas.controller';
 import { CentralNotasService } from './central-notas.service';
+import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 
-/** Central de Notas: documentos fiscais recebidos (NF-e, CT-e). */
+/**
+ * Central de Notas: documentos fiscais recebidos (NF-e, CT-e) — upload, ERP
+ * e a coleta na SEFAZ com o certificado A1 da empresa.
+ */
 @Module({
+  imports: [EmpresasModule, ParametrosModule],
   controllers: [CentralNotasController],
-  providers: [CentralNotasService],
+  providers: [CentralNotasService, SefazColetaService],
   exports: [CentralNotasService],
 })
 export class CentralNotasModule {}

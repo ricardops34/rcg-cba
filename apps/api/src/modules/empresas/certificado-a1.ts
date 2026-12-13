@@ -21,6 +21,8 @@ export interface CertificadoLido {
   validoDe: Date;
   validoAte: Date;
   certificado: forge.pki.Certificate;
+  /** As demais do arquivo (AC intermediária, raiz): vão junto no TLS. */
+  cadeia: forge.pki.Certificate[];
   chavePrivada: forge.pki.rsa.PrivateKey;
 }
 
@@ -137,6 +139,7 @@ export function lerCertificadoA1(
     validoDe: cert.validity.notBefore,
     validoAte: cert.validity.notAfter,
     certificado: cert,
+    cadeia: certificados.filter((c) => c !== cert),
     chavePrivada: chave,
   };
 }
