@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, Download, EyeOff, FileUp, RotateCcw, Send, X, XCircle } from "lucide-react";
+import { Download, EyeOff, FileUp, RotateCcw, Send, X } from "lucide-react";
 import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
@@ -25,13 +25,14 @@ import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { FornecedorCombobox } from "@/components/crud/fornecedor-combobox";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
+import { limitesDoMes, mesAtual, SeletorMes, somarMeses } from "@/components/crud/seletor-mes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { CentralNotasPainel, type FiltroPainel } from "@/components/fiscal/central-notas-painel";
+import { EtapasDocumento, LegendaEtapas } from "@/components/fiscal/documento-etapas";
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
 import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
@@ -116,79 +117,6 @@ function SelectFiltro({
   );
 }
 
-type Etapa = { rotulo: string; estado: "ok" | "erro" | "pendente"; dica: string };
-
-/** As etapas do documento, da chegada à classificação no ERP. */
-function etapas(d: DocumentoRecebido): Etapa[] {
-  const lista: Etapa[] = [
-    d.temXml
-      ? { rotulo: "XML", estado: "ok", dica: "XML completo recebido" }
-      : { rotulo: "XML", estado: "pendente", dica: d.motivoSemXml ?? "Só o resumo; o XML ainda não chegou" },
-  ];
-  if (d.manifestacao) {
-    lista.push(
-      d.manifestacao === "erro"
-        ? { rotulo: "Ciência", estado: "erro", dica: d.manifestacaoErro ?? "A SEFAZ recusou a Ciência" }
-        : d.manifestacao === "enviada"
-          ? { rotulo: "Ciência", estado: "ok", dica: "Ciência da Operação registrada" }
-          : { rotulo: "Ciência", estado: "pendente", dica: "Ciência da Operação a enviar" },
-    );
-  }
-  if (d.envioErp) {
-    lista.push(
-      d.envioErp === "erro"
-        ? { rotulo: "No ERP", estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
-        : d.envioErp === "gravado"
-          ? { rotulo: "No ERP", estado: "ok", dica: d.envioErpMensagem ?? "XML gravado no ERP" }
-          : { rotulo: "No ERP", estado: "pendente", dica: "Na fila, aguardando o ERP buscar" },
-    );
-  }
-  lista.push(
-    d.notaEntrada
-      ? { rotulo: "Lançada", estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` }
-      : { rotulo: "Lançada", estado: "pendente", dica: "Sem nota de entrada no ERP" },
-  );
-  if (d.notaEntrada?.classificacao) {
-    lista.push(
-      d.notaEntrada.classificacao === "classificada"
-        ? { rotulo: "Classificada", estado: "ok", dica: "Classificada no ERP" }
-        : { rotulo: "Classificada", estado: "pendente", dica: "Pré-nota: falta classificar no ERP" },
-    );
-  }
-  return lista;
-}
-
-function Etapas({ d }: { d: DocumentoRecebido }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-      {etapas(d).map((e) => (
-        <Tooltip key={e.rotulo}>
-          <TooltipTrigger asChild>
-            <span
-              className={cn(
-                "flex items-center gap-1 text-xs",
-                e.estado === "ok" && "text-emerald-700 dark:text-emerald-400",
-                e.estado === "erro" && "text-destructive",
-                e.estado === "pendente" && "text-muted-foreground",
-              )}
-            >
-              {e.estado === "ok" ? (
-                <CheckCircle2 className="size-3.5" />
-              ) : e.estado === "erro" ? (
-                <XCircle className="size-3.5" />
-              ) : (
-                <Circle className="size-3.5" />
-              )}
-              {e.rotulo}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">{e.dica}</TooltipContent>
-        </Tooltip>
-      ))}
-    </span>
-  );
-}
-
 function Idade({ d }: { d: DocumentoRecebido }) {
   if (d.idadeDias === null) return <span className="text-muted-foreground">—</span>;
   if (d.grupo !== "nao_lancado") return <span className="tabular-nums text-muted-foreground">{d.idadeDias} d</span>;
@@ -225,6 +153,9 @@ export default function CentralNotasPage() {
   const [filtroPainel, setFiltroPainel] = useState<FiltroPainel>({ grupo: "nao_lancado", atencao: undefined });
   const [modelo, setModelo] = useState<DocumentoRecebidoModelo | undefined>(undefined);
   const [fornecedorId, setFornecedorId] = useState<string | null>(null);
+  // Mês de emissão: abre sempre no atual (pedido do usuário, 13/12/2026).
+  // null = todos os meses, ou o intervalo digitado nos Filtros.
+  const [mes, setMes] = useState<string | null>(() => mesAtual());
   const [emissaoDe, setEmissaoDe] = useState("");
   const [emissaoAte, setEmissaoAte] = useState("");
   const [extras, setExtras] = useState<FiltrosExtras>(SEM_EXTRAS);
@@ -241,12 +172,29 @@ export default function CentralNotasPage() {
 
   const { grupo, atencao } = filtroPainel;
 
+  const periodo = mes ? limitesDoMes(mes) : { de: emissaoDe, ate: emissaoAte };
+  const mudarMes = (m: string | null) => {
+    setMes(m);
+    setEmissaoDe("");
+    setEmissaoAte("");
+    setSelecionados([]);
+    setPage(1);
+  };
+  // Intervalo digitado nos Filtros vale no lugar do mês.
+  const mudarEmissao = (de: string, ate: string) => {
+    setEmissaoDe(de);
+    setEmissaoAte(ate);
+    setMes(de || ate ? null : mesAtual());
+    setSelecionados([]);
+    setPage(1);
+  };
+
   const filtros = {
     ...(search ? { search } : {}),
     ...(modelo ? { modelo } : {}),
     ...(fornecedorId ? { fornecedorId } : {}),
-    ...(emissaoDe ? { emissaoDe } : {}),
-    ...(emissaoAte ? { emissaoAte } : {}),
+    ...(periodo?.de ? { emissaoDe: periodo.de } : {}),
+    ...(periodo?.ate ? { emissaoAte: periodo.ate } : {}),
     ...Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== "")),
   };
 
@@ -264,6 +212,17 @@ export default function CentralNotasPage() {
     queryKey: ["central-notas", "resumo", filtrosResumo],
     queryFn: () => apiFetch<DocumentoRecebidoResumo>("/central-notas/resumo", { query: filtrosResumo }),
   });
+
+  // O que ficou sem lançar antes do mês em tela: sem este aviso, abrir no mês
+  // atual esconderia justamente os mais velhos.
+  const fimAnterior = mes ? limitesDoMes(somarMeses(mes, -1)).ate : null;
+  const { data: resumoAnterior } = useQuery({
+    queryKey: ["central-notas", "resumo", "anteriores", fimAnterior],
+    queryFn: () =>
+      apiFetch<DocumentoRecebidoResumo>("/central-notas/resumo", { query: { emissaoAte: fimAnterior! } }),
+    enabled: !!fimAnterior,
+  });
+  const anteriores = fimAnterior ? resumoAnterior?.grupos.find((g) => g.grupo === "nao_lancado") : undefined;
 
   const recarregar = () => {
     void queryClient.invalidateQueries({ queryKey: ["central-notas"] });
@@ -340,7 +299,7 @@ export default function CentralNotasPage() {
       className: "text-right",
       cell: (d) => <span className="tabular-nums">{moeda(d.valorTotal)}</span>,
     },
-    { header: "Etapas", cell: (d) => <Etapas d={d} /> },
+    { header: "Etapas", cell: (d) => <EtapasDocumento d={d} /> },
     {
       header: "Situação",
       cell: (d) => (
@@ -398,10 +357,8 @@ export default function CentralNotasPage() {
               active={filtroAtivo}
               onClear={() => {
                 setFornecedorId(null);
-                setEmissaoDe("");
-                setEmissaoAte("");
                 setExtras(SEM_EXTRAS);
-                setPage(1);
+                mudarMes(mesAtual());
               }}
             >
               <SelectFiltro
@@ -430,10 +387,7 @@ export default function CentralNotasPage() {
                   <Input
                     type="date"
                     value={emissaoDe}
-                    onChange={(e) => {
-                      setEmissaoDe(e.target.value);
-                      setPage(1);
-                    }}
+                    onChange={(e) => mudarEmissao(e.target.value, emissaoAte)}
                   />
                 </div>
                 <div className="space-y-2">
@@ -441,10 +395,7 @@ export default function CentralNotasPage() {
                   <Input
                     type="date"
                     value={emissaoAte}
-                    onChange={(e) => {
-                      setEmissaoAte(e.target.value);
-                      setPage(1);
-                    }}
+                    onChange={(e) => mudarEmissao(emissaoDe, e.target.value)}
                   />
                 </div>
               </div>
@@ -515,6 +466,32 @@ export default function CentralNotasPage() {
           </>
         }
       />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SeletorMes value={mes} onChange={mudarMes} />
+        {!mes && (emissaoDe || emissaoAte) && (
+          <span className="text-xs text-muted-foreground">
+            Emissão {emissaoDe ? `de ${dataCivilBr(emissaoDe)} ` : ""}
+            {emissaoAte ? `até ${dataCivilBr(emissaoAte)}` : ""}
+          </span>
+        )}
+        {anteriores && anteriores.quantidade > 0 && fimAnterior && (
+          <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores ({moeda(anteriores.valor)})
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => {
+                mudarEmissao("", fimAnterior);
+                mudarFiltroPainel({ grupo: "nao_lancado", atencao: undefined });
+              }}
+            >
+              Ver
+            </Button>
+          </span>
+        )}
+      </div>
 
       <CentralNotasPainel resumo={resumo} filtro={filtroPainel} onFiltro={mudarFiltroPainel} />
 
@@ -649,6 +626,8 @@ export default function CentralNotasPage() {
         </div>
       )}
 
+      <LegendaEtapas />
+
       <EntityTable
         columns={colunas}
         rows={data?.data ?? []}
@@ -666,9 +645,11 @@ export default function CentralNotasPage() {
           setPage(1);
         }}
         emptyMessage={
-          grupo === "nao_lancado" && !atencao
-            ? "Nenhum documento sem lançar. Envie o XML pelo botão Enviar XML."
-            : "Nenhum documento com esses filtros."
+          mes
+            ? "Nenhum documento neste mês com esses filtros. Escolha outro mês ou Todos os meses."
+            : grupo === "nao_lancado" && !atencao
+              ? "Nenhum documento sem lançar. Envie o XML pelo botão Enviar XML."
+              : "Nenhum documento com esses filtros."
         }
         sortBy={sortBy}
         sortOrder={sortOrder}

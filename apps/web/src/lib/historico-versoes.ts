@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: filtro por mês e ano de emissão, que abre sempre no mês atual. Se ficou nota sem lançar de meses anteriores, um aviso mostra quantas são e abre a lista.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: a coluna Etapas mostra só os ícones coloridos (verde feito, amarelo pendente, vermelho com erro), com uma legenda única acima da lista.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-0952",
     notas: [
       {

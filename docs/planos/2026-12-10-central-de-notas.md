@@ -523,6 +523,14 @@ perfis — permissão que só vive em migration some no próximo seed.
     (ignora o `MV_CMXML15`).
   - **Falta compilar e testar no Protheus.** A varredura da SDS
     (`U_BJMAPSDS`) devolve o mesmo documento, que a Central já tem: sem efeito.
+- **Mês/ano e legenda única (pedidos do usuário, 2026-12-13).** A tela abre
+  no mês atual (emissão); "Todos os meses" e o intervalo dos Filtros seguem
+  disponíveis, e um aviso conta os não lançados de meses anteriores. A coluna
+  Etapas virou ícones coloridos com uma legenda só acima da lista.
+- **"Se a NF já existir nas notas recebidas pelo ERP, marca como lançada"
+  (usuário, 2026-12-13):** é a regra que já vale (chave; sem chave, CNPJ +
+  número + série). Medido na cópia da produção: das 14.702 NF-e com chave, só
+  23 têm número ou série digitados diferentes da chave. Sem mudança.
 - **Sem duplicar tabelas (decisão do usuário, 2026-12-13).** Funcionalidade
   nova usa as tabelas que já existem; tabela nova só com justificativa e o ok
   dele. A fase 5a guardada no stash não cria tabela, mas as colunas
