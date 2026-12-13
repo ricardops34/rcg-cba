@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Download, Loader2, RotateCcw } from "lucide-react";
+import { Ban, Download, Link2, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { documentoRecebidoIgnorarSchema, type DocumentoRecebido } from "@plataforma/contracts";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
@@ -21,6 +21,7 @@ import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
 import {
   GRUPO_DOCUMENTO_LABEL,
@@ -122,6 +123,12 @@ export function DocumentoRecebidoSheet({
 }) {
   const queryClient = useQueryClient();
   const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
+  // Amarrar pela Central: quem pode enviar XML, ou quem cadastra amarração
+  // (decisão do usuário, 12/12/2026 — a mesma regra do fornecedor).
+  const podeAmarrar = useAuthStore(
+    (s) => s.hasPermission("central-notas", "cadastrar") || s.hasPermission("amarracoes-produto", "cadastrar"),
+  );
+  const [amarrando, setAmarrando] = useState<ItemDoXml | null>(null);
   const [ignorando, setIgnorando] = useState(false);
   const [baixando, setBaixando] = useState(false);
 
@@ -342,8 +349,12 @@ export function DocumentoRecebidoSheet({
                   <TabsContent value="itens" className="space-y-2">
                     {semAmarracao > 0 && (
                       <p className="text-xs text-muted-foreground">
-                        {semAmarracao} item(ns) sem amarração com o nosso produto — ligue em Cadastros &gt; Amarração de
-                        Produtos.
+                        {semAmarracao} item(ns) sem amarração com o nosso produto
+                        {participante
+                          ? podeAmarrar
+                            ? " — use Amarrar na linha do item."
+                            : "."
+                          : " — cadastre o emitente primeiro."}
                       </p>
                     )}
                     <Table>
@@ -376,6 +387,26 @@ export function DocumentoRecebidoSheet({
                                   <span className="font-mono text-xs">{i.produto.codigoErp ?? ""}</span>{" "}
                                   {i.produto.descricao}
                                 </>
+                              ) : participante && podeAmarrar && i.codigo ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() =>
+                                    setAmarrando({
+                                      tipo: d.cliente ? "cliente" : "fornecedor",
+                                      parceiro: {
+                                        id: participante.id,
+                                        codigoErp: participante.codigoErp,
+                                        razaoSocial: participante.nome,
+                                      },
+                                      codigo: i.codigo!,
+                                      descricao: i.descricao,
+                                      unidadeXml: i.unidade,
+                                    })
+                                  }
+                                >
+                                  <Link2 className="size-4" /> Amarrar
+                                </Button>
                               ) : (
                                 <Badge variant="outline">Sem amarração</Badge>
                               )}
@@ -492,6 +523,14 @@ export function DocumentoRecebidoSheet({
         </div>
       </ResizableSheetContent>
       <IgnorarDialog open={ignorando} onOpenChange={setIgnorando} onConfirmar={ignorar} />
+      <AmarracaoDialog
+        aberta={!!amarrando}
+        onOpenChange={(a) => !a && setAmarrando(null)}
+        amarracao={null}
+        tipoInicial={amarrando?.tipo ?? "fornecedor"}
+        doItem={amarrando}
+        onSalva={() => void atualizar()}
+      />
     </Sheet>
   );
 }

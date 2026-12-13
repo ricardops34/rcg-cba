@@ -67,9 +67,15 @@ export class AmarracoesProdutoController {
   @ApiOperation({
     summary: 'Criar amarração',
     description:
-      'Fica pendente até o ERP gravar na SA5/SA7. Requer amarracoes-produto.cadastrar.',
+      'Fica pendente até o ERP gravar na SA5/SA7. Requer amarracoes-produto.cadastrar ' +
+      'ou central-notas.cadastrar (amarrar o item do XML pela Central de Notas).',
   })
-  @RequirePermission('amarracoes-produto', 'cadastrar')
+  // Pela Central de Notas, quem pode enviar XML também amarra o item
+  // (decisão do usuário, 2026-12-12).
+  @RequirePermission('amarracoes-produto', 'cadastrar', [
+    'central-notas',
+    'cadastrar',
+  ])
   @Post()
   criar(
     @Body() dto: AmarracaoProdutoCreateDto,

@@ -27,14 +27,30 @@ interface Props {
   amarracao: AmarracaoProduto | null;
   /** Tipo inicial da inclusão (o filtro da tela). */
   tipoInicial: AmarracaoTipo;
+  /**
+   * Inclusão a partir de um item do XML (Central de Notas): parceiro, código
+   * e descrição vêm do documento e ficam fixos — só falta o nosso produto.
+   */
+  doItem?: ItemDoXml | null;
+  /** Depois de salvar (ex.: a Central relê o documento). */
+  onSalva?: () => void;
 }
+
+export type ItemDoXml = {
+  tipo: AmarracaoTipo;
+  parceiro: { id: string; codigoErp: string | null; razaoSocial: string };
+  codigo: string;
+  descricao: string | null;
+  /** Unidade do item no XML (uCom), para escolher 1ª ou 2ª unidade. */
+  unidadeXml: string | null;
+};
 
 /**
  * Inclusão e alteração da amarração produto × fornecedor (SA5) ou × cliente
  * (SA7). O que se salva aqui fica "Aguardando ERP" até o ERP gravar.
  * Na alteração, parceiro e produto ficam fixos: trocá-los muda a chave no ERP.
  */
-export function AmarracaoDialog({ aberta, onOpenChange, amarracao, tipoInicial }: Props) {
+export function AmarracaoDialog({ aberta, onOpenChange, amarracao, tipoInicial, doItem = null, onSalva }: Props) {
   const [ocupado, setOcupado] = useState(false);
   return (
     <Dialog open={aberta} onOpenChange={(a) => !ocupado && onOpenChange(a)}>
@@ -43,9 +59,11 @@ export function AmarracaoDialog({ aberta, onOpenChange, amarracao, tipoInicial }
             amarração escolhida, sem efeito copiando props. */}
         {aberta && (
           <AmarracaoForm
-            key={amarracao?.id ?? `novo-${tipoInicial}`}
+            key={amarracao?.id ?? (doItem ? `item-${doItem.parceiro.id}-${doItem.codigo}` : `novo-${tipoInicial}`)}
             amarracao={amarracao}
-            tipoInicial={tipoInicial}
+            tipoInicial={doItem?.tipo ?? tipoInicial}
+            doItem={doItem}
+            onSalva={onSalva}
             onFechar={() => onOpenChange(false)}
             onOcupado={setOcupado}
           />
@@ -58,23 +76,31 @@ export function AmarracaoDialog({ aberta, onOpenChange, amarracao, tipoInicial }
 function AmarracaoForm({
   amarracao,
   tipoInicial,
+  doItem,
+  onSalva,
   onFechar,
   onOcupado,
 }: {
   amarracao: AmarracaoProduto | null;
   tipoInicial: AmarracaoTipo;
+  doItem: ItemDoXml | null;
+  onSalva?: () => void;
   onFechar: () => void;
   onOcupado: (ocupado: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [tipo, setTipo] = useState<AmarracaoTipo>(amarracao?.tipo ?? tipoInicial);
-  const [fornecedorId, setFornecedorId] = useState<string | null>(amarracao?.fornecedor?.id ?? null);
-  const [clienteId, setClienteId] = useState<string | null>(amarracao?.cliente?.id ?? null);
+  const [fornecedorId, setFornecedorId] = useState<string | null>(
+    amarracao?.fornecedor?.id ?? (doItem?.tipo === "fornecedor" ? doItem.parceiro.id : null),
+  );
+  const [clienteId, setClienteId] = useState<string | null>(
+    amarracao?.cliente?.id ?? (doItem?.tipo === "cliente" ? doItem.parceiro.id : null),
+  );
   const [produto, setProduto] = useState<{ id: string; unidade?: string | null; segundaUnidade?: string | null } | null>(
     amarracao?.produto ?? null,
   );
-  const [codigo, setCodigo] = useState(amarracao?.codigoParceiro ?? "");
-  const [descricao, setDescricao] = useState(amarracao?.descricaoParceiro ?? "");
+  const [codigo, setCodigo] = useState(amarracao?.codigoParceiro ?? doItem?.codigo ?? "");
+  const [descricao, setDescricao] = useState(amarracao?.descricaoParceiro ?? doItem?.descricao ?? "");
   const [unidadeNfe, setUnidadeNfe] = useState<"1" | "2">(amarracao?.unidadeNfe ?? "1");
 
   const corpo = amarracao
@@ -103,15 +129,17 @@ function AmarracaoForm({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["amarracoes-produto"] });
       toast.success("Amarração salva — aguardando o ERP gravar");
+      onSalva?.();
       onFechar();
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : "Erro ao salvar a amarração"),
   });
 
-  const parceiroFixo = amarracao?.fornecedor ?? amarracao?.cliente;
+  const parceiroFixo = amarracao?.fornecedor ?? amarracao?.cliente ?? doItem?.parceiro;
   // Na SA5 o código do fornecedor está na chave única: depois de gravada no
-  // ERP, trocar o código seria outra amarração.
-  const codigoFixo = !!amarracao?.chave && amarracao.tipo === "fornecedor";
+  // ERP, trocar o código seria outra amarração. Vindo do XML, o código é o do
+  // item — outro não casaria com a nota.
+  const codigoFixo = (!!amarracao?.chave && amarracao.tipo === "fornecedor") || !!doItem;
   const temSegunda = !!produto?.segundaUnidade;
 
   return (
@@ -130,7 +158,7 @@ function AmarracaoForm({
             if (corpo.success && !salvar.isPending) salvar.mutate();
           }}
         >
-          {!amarracao && (
+          {!amarracao && !doItem && (
             <div className="space-y-2">
               <FieldLabel>Tipo</FieldLabel>
               <Select value={tipo} onValueChange={(v) => setTipo(v as AmarracaoTipo)}>
@@ -192,7 +220,7 @@ function AmarracaoForm({
                 className="font-mono"
                 disabled={codigoFixo}
               />
-              {codigoFixo && (
+              {codigoFixo && !doItem && (
                 <p className="text-xs text-muted-foreground">
                   Faz parte da chave no ERP. Para outro código, inclua uma amarração nova.
                 </p>
@@ -210,6 +238,9 @@ function AmarracaoForm({
                     {temSegunda && <SelectItem value="2">2ª unidade ({produto?.segundaUnidade})</SelectItem>}
                   </SelectContent>
                 </Select>
+                {doItem?.unidadeXml && (
+                  <p className="text-xs text-muted-foreground">No XML: {doItem.unidadeXml}</p>
+                )}
               </div>
             )}
           </div>

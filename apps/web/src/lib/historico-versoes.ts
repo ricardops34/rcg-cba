@@ -68,6 +68,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Central de Notas: a busca acha o documento também pelo produto do XML (código, descrição, EAN, NCM) e pela natureza da operação; novos filtros de lançamento (pronto para lançar, falta amarrar item, emitente sem cadastro, cita pedido de compra), data de chegada, valor, UF do emitente, origem e com/sem XML.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: item do XML sem amarração ganhou o botão Amarrar — código e descrição do fornecedor já vêm do XML, é só escolher o nosso produto e a unidade. A amarração vai ao ERP como as de Cadastros > Amarração de Produtos. Quem pode enviar XML pode amarrar.",
+      },
     ],
   },
   {
