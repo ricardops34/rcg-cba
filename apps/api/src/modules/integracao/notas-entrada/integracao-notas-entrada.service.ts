@@ -25,7 +25,7 @@ import {
   type DecisaoUpsert,
 } from '../common/decidir-upsert';
 import { processarLote } from '../common/processar-lote';
-import { religarNotaEntrada } from '../../central-notas/religar-nota-entrada';
+import { religarDocumentosDaNota } from '../../central-notas/religar-nota-entrada';
 import { criarFilhos, sincronizarFilhos } from '../common/sincronizar-filhos';
 import { recalcularClassificacao } from './classificacao-nota-entrada';
 import {
@@ -408,8 +408,9 @@ export class IntegracaoNotasEntradaService {
           },
           include: INCLUDE,
         });
-        // Central de Notas: liga/desliga o XML recebido pela chave de acesso.
-        await religarNotaEntrada(tx, empresaId, [
+        // Central de Notas: liga/desliga o XML recebido pela chave de acesso
+        // (ou, na nota sem chave, por emitente + número + série).
+        await religarDocumentosDaNota(tx, empresaId, existente!.id, [
           existente!.chaveNfe,
           dados.chaveNfe,
         ]);
@@ -428,7 +429,7 @@ export class IntegracaoNotasEntradaService {
         },
         include: INCLUDE,
       });
-      await religarNotaEntrada(tx, empresaId, [dados.chaveNfe]);
+      await religarDocumentosDaNota(tx, empresaId, criada.id, [dados.chaveNfe]);
       return {
         registro: await this.comComodatoRecalculado(tx, criada),
         decisao,
@@ -600,12 +601,11 @@ export class IntegracaoNotasEntradaService {
           },
         });
       }
-      if (input.chaveNfe !== undefined) {
-        await religarNotaEntrada(tx, empresaId, [
-          existente.chaveNfe,
-          atualizada.chaveNfe,
-        ]);
-      }
+      // Chave, número, série ou participante podem mudar o casamento.
+      await religarDocumentosDaNota(tx, empresaId, atualizada.id, [
+        existente.chaveNfe,
+        atualizada.chaveNfe,
+      ]);
       if (input.itens || input.statusErp !== undefined) {
         return this.comComodatoRecalculado(tx, atualizada);
       }
@@ -647,7 +647,9 @@ export class IntegracaoNotasEntradaService {
         where: { id: existente.id },
         data: { deletedAt: new Date(), deletedBy: autor, ativo: false },
       });
-      await religarNotaEntrada(tx, empresaId, [existente.chaveNfe]);
+      await religarDocumentosDaNota(tx, empresaId, existente.id, [
+        existente.chaveNfe,
+      ]);
     });
   }
 }

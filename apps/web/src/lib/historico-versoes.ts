@@ -50,6 +50,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Parâmetro SEFAZ_DFE_DATA_INICIAL: a busca na SEFAZ só traz NF-e e CT-e emitidos a partir dessa data, e não manda Ciência da Operação para os anteriores — os que já estavam na fila com erro saem dela. A data aparece na linha da SEFAZ da Central de Notas.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: a nota de entrada digitada no ERP sem a chave de acesso agora também tira o XML de \"Não lançados\" — casa pelo CNPJ do emitente, número e série.",
+      },
     ],
   },
   {

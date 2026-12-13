@@ -459,6 +459,16 @@ perfis — permissão que só vive em migration some no próximo seed.
   pela tela. Linha da SEFAZ mostra "Emitidos a partir de" ou o aviso de
   sem data. Migration `20261213100000_central_notas_data_inicial`
   (aplicada em dev). Conferido em dev com documentos de teste (apagados).
+- **Casamento da nota sem chave (pedido do usuário, 2026-12-12).** "Se
+  temos o XML e a nota de entrada, é nota lançada." Na cópia da produção,
+  8.553 de 50.338 notas de entrada (17%) não têm `F1_CHVNFE`. Sem nota com a
+  mesma chave, o documento casa com a nota **sem chave** do mesmo emitente
+  (CNPJ do fornecedor ou, na devolução, do cliente), número e série —
+  comparados sem espaços e sem zeros à esquerda. Nota com outra chave nunca
+  casa por número. Lado da integração: `religarDocumentosDaNota` (gravar,
+  alterar e excluir a nota). Migration
+  `20261213110000_central_notas_casar_sem_chave` religa o que já existe
+  (aplicada em dev). Conferido em dev com uma nota real sem chave.
 - **Fase 1 completa no código.** Em 2026-12-11 as três migrations foram
   aplicadas em dev (menus, rotinas, RLS e permissões dos 4 perfis conferidos
   no banco; `sincronizar-catalogo` sem nada a fazer; API no ar com as rotas
