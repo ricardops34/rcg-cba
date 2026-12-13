@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { TIPO_PARAMETRO_LABEL, type ParametroEmpresa } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError } from "@/lib/api-client";
+import { dataCivilBr } from "@/lib/data";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
@@ -33,6 +34,8 @@ function conteudoLegivel(p: ParametroEmpresa) {
     const d = new Date(p.conteudo);
     if (!Number.isNaN(d.getTime())) return d.toLocaleString("pt-BR");
   }
+  // Só a data (ex.: SEFAZ_DFE_DATA_INICIAL, gravada AAAA-MM-DD pelo campo de data).
+  if (p.tipo === "data" && /^\d{4}-\d{2}-\d{2}$/.test(p.conteudo)) return dataCivilBr(p.conteudo);
   return p.conteudo;
 }
 

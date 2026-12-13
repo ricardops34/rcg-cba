@@ -85,6 +85,15 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Central de Notas: busca na SEFAZ as NF-e e CT-e emitidos contra a empresa e manifesta Ciência da Operação — producao, homologacao ou vazio (desligado). Usa o certificado A1 de Administração > Empresas',
   },
+  // 20261213100000_central_notas_data_inicial — vazio = sem limite.
+  {
+    parametro: 'SEFAZ_DFE_DATA_INICIAL',
+    tipo: 'data' as const,
+    tamanho: 10,
+    conteudo: '',
+    descricao:
+      'Central de Notas: data de emissão a partir da qual a busca na SEFAZ traz NF-e e CT-e e manifesta Ciência da Operação. O que for emitido antes fica de fora. Vazio = sem limite',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {

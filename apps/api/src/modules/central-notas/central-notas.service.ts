@@ -40,6 +40,8 @@ import { dadosDaChave, type ResumoNfe } from './sefaz/distribuicao-dfe';
 
 /** Quem grava o que vem da coleta na SEFAZ (createdBy/updatedBy). */
 export const AUTOR_SEFAZ = 'sefaz';
+const MOTIVO_ANTES_DATA_INICIAL =
+  'Emitido antes da data inicial da busca na SEFAZ (parâmetro SEFAZ_DFE_DATA_INICIAL): a plataforma não pede o XML completo. Envie o XML pela tela ou aguarde o ERP.';
 const MOTIVO_AGUARDANDO_CIENCIA =
   'A SEFAZ entregou o resumo; o XML completo vem depois da Ciência da Operação, que a plataforma registra sozinha.';
 
@@ -913,7 +915,11 @@ export class CentralNotasService {
   }
 
   /** Chaves na fila da Ciência da Operação, as mais antigas primeiro. */
-  async pendentesCiencia(empresaId: string, limite: number) {
+  async pendentesCiencia(
+    empresaId: string,
+    limite: number,
+    desde: Date | null = null,
+  ) {
     const linhas = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.findMany({
         where: {
@@ -921,6 +927,7 @@ export class CentralNotasService {
           modelo: '55',
           manifestacao: 'pendente',
           deletedAt: null,
+          ...(desde ? { dtEmissao: { gte: desde } } : {}),
         },
         select: { chave: true },
         orderBy: { createdAt: 'asc' },
@@ -988,6 +995,41 @@ export class CentralNotasService {
         include: INCLUDE,
       });
       return paraTela(r);
+    });
+  }
+
+  /**
+   * Tira da fila da Ciência (pendente ou com erro) a NF-e emitida antes da
+   * data inicial da busca: a SEFAZ não entrega mais o XML completo dela, e a
+   * Ciência só gerava erro. O documento fica na Central; o XML vem pelo ERP
+   * ou pela tela. Devolve quantos saíram.
+   */
+  async encerrarCienciaAntiga(empresaId: string, desde: Date) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const base = {
+        empresaId,
+        deletedAt: null,
+        manifestacao: { in: ['pendente', 'erro'] },
+        dtEmissao: { lt: desde },
+      };
+      const semXml = await tx.documentoRecebido.updateMany({
+        where: { ...base, temXml: false },
+        data: {
+          manifestacao: null,
+          manifestacaoErro: null,
+          motivoSemXml: MOTIVO_ANTES_DATA_INICIAL,
+          updatedBy: AUTOR_SEFAZ,
+        },
+      });
+      const comXml = await tx.documentoRecebido.updateMany({
+        where: { ...base, temXml: true },
+        data: {
+          manifestacao: null,
+          manifestacaoErro: null,
+          updatedBy: AUTOR_SEFAZ,
+        },
+      });
+      return semXml.count + comXml.count;
     });
   }
 

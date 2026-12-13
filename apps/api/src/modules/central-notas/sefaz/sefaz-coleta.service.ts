@@ -41,6 +41,37 @@ import {
 
 /** Parâmetro por empresa: producao, homologacao ou vazio (desligado). */
 export const PARAMETRO_SEFAZ_AMBIENTE = 'SEFAZ_DFE_AMBIENTE';
+export const PARAMETRO_SEFAZ_DATA_INICIAL = 'SEFAZ_DFE_DATA_INICIAL';
+
+/**
+ * Data inicial da busca (AAAA-MM-DD, como o campo de data grava; aceita
+ * também DD/MM/AAAA digitado). Vazio ou inválido = sem limite.
+ */
+export function lerDataInicial(
+  valor: string | null | undefined,
+): string | null {
+  const v = valor?.trim() ?? '';
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+  const data = iso
+    ? `${iso[1]}-${iso[2]}-${iso[3]}`
+    : br
+      ? `${br[3]}-${br[2]}-${br[1]}`
+      : null;
+  if (!data) return null;
+  const d = new Date(`${data}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data
+    ? null
+    : data;
+}
+
+/** Emitido antes da data inicial (as duas em AAAA-MM-DD). Sem emissão: entra. */
+export function antesDaDataInicial(
+  dtEmissao: string | null,
+  dataInicial: string | null,
+): boolean {
+  return !!dataInicial && !!dtEmissao && dtEmissao < dataInicial;
+}
 
 /** De quanto em quanto tempo a varredura olha quem pode consultar. */
 const INTERVALO_MS = 5 * 60_000;
@@ -101,6 +132,12 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       ?.trim()
       .toLowerCase() as AmbienteSefaz | undefined;
     return valor && AMBIENTES_SEFAZ.includes(valor) ? valor : null;
+  }
+
+  async dataInicialDe(empresaId: string): Promise<string | null> {
+    return lerDataInicial(
+      await this.parametros.obterTexto(empresaId, PARAMETRO_SEFAZ_DATA_INICIAL),
+    );
   }
 
   private async varrer() {
@@ -175,6 +212,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       return falhaGeral('O certificado A1 está vencido.', ESPERA_SEFAZ_MS);
     }
 
+    const dataInicial = await this.dataInicialDe(e.id);
     for (const servico of livres) {
       await this.coletarServico(
         e.id,
@@ -183,9 +221,27 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
         servico,
         ambiente,
         certificado,
+        dataInicial,
       );
     }
-    await this.manifestarCiencia(e.id, cnpj, ambiente, certificado);
+    if (dataInicial) {
+      const saiu = await this.central.encerrarCienciaAntiga(
+        e.id,
+        new Date(`${dataInicial}T00:00:00Z`),
+      );
+      if (saiu) {
+        this.logger.log(
+          `SEFAZ empresa ${e.id}: ${saiu} NF-e anterior(es) a ${dataInicial} saíram da fila da Ciência.`,
+        );
+      }
+    }
+    await this.manifestarCiencia(
+      e.id,
+      cnpj,
+      ambiente,
+      certificado,
+      dataInicial,
+    );
   }
 
   private garantirControle(
@@ -257,6 +313,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     servico: ServicoDfe,
     ambiente: AmbienteSefaz,
     certificado: CertificadoLido,
+    dataInicial: string | null,
   ) {
     const controle = await this.prisma.withTenant(empresaId, (tx) =>
       tx.sefazDfeControle.findUnique({
@@ -264,7 +321,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       }),
     );
     let ultNsu = controle?.ultNsu ?? '0';
-    const contagem = { documentos: 0, gravados: 0 };
+    const contagem = { documentos: 0, gravados: 0, antigos: 0 };
 
     for (let pagina = 0; pagina < PAGINAS_POR_PASSAGEM; pagina++) {
       let ret: RetornoDistribuicao;
@@ -295,8 +352,14 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
       for (const doc of ret.documentos) {
         contagem.documentos++;
-        if (await this.processarDocumento(empresaId, cnpj, doc))
-          contagem.gravados++;
+        const r = await this.processarDocumento(
+          empresaId,
+          cnpj,
+          doc,
+          dataInicial,
+        );
+        if (r === 'gravado') contagem.gravados++;
+        if (r === 'antigo') contagem.antigos++;
       }
 
       // Na 656 a SEFAZ também devolve o ultNSU a usar.
@@ -327,7 +390,10 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
     if (contagem.documentos) {
       this.logger.log(
-        `SEFAZ ${servico} empresa ${empresaId}: ${contagem.documentos} documento(s), ${contagem.gravados} gravado(s).`,
+        `SEFAZ ${servico} empresa ${empresaId}: ${contagem.documentos} documento(s), ${contagem.gravados} gravado(s)` +
+          (contagem.antigos
+            ? `, ${contagem.antigos} anterior(es) à data inicial ${dataInicial}.`
+            : '.'),
       );
     }
   }
@@ -335,20 +401,25 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
   /**
    * Um documento da Distribuição. Erro num documento não para o lote: o NSU
    * anda e o resto vale (o documento perdido ainda pode vir pelo ERP ou
-   * upload). Devolve se algo foi gravado.
+   * upload). Documento emitido antes da data inicial é descartado
+   * (`antigo`); o evento de cancelamento continua valendo — só mexe em
+   * documento que já está na Central.
    */
   private async processarDocumento(
     empresaId: string,
     cnpj: string,
     doc: DocumentoDfe,
-  ): Promise<boolean> {
+    dataInicial: string | null,
+  ): Promise<'gravado' | 'antigo' | 'nada'> {
+    const gravou = (ok: boolean) => (ok ? 'gravado' : 'nada');
     try {
       if (doc.schema.startsWith('resNFe')) {
         const resumo = lerResumoNfe(doc.xml);
-        if (!resumo) return false;
-        return (
+        if (!resumo) return 'nada';
+        if (antesDaDataInicial(resumo.dtEmissao, dataInicial)) return 'antigo';
+        return gravou(
           (await this.central.gravarResumoSefaz(empresaId, cnpj, resumo)) !==
-          'ja_existia'
+            'ja_existia',
         );
       }
       if (
@@ -356,6 +427,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
         doc.schema.startsWith('procCTe')
       ) {
         const lido = lerDocumentoFiscal(doc.xml);
+        if (antesDaDataInicial(lido.dtEmissao, dataInicial)) return 'antigo';
         const r = await this.central.gravar(
           empresaId,
           lido,
@@ -363,7 +435,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
           'sefaz',
           AUTOR_SEFAZ,
         );
-        return r.situacao === 'incluido' || r.situacao === 'completado';
+        return gravou(r.situacao === 'incluido' || r.situacao === 'completado');
       }
       if (
         doc.schema.startsWith('resEvento') ||
@@ -371,15 +443,17 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       ) {
         const evento = lerEvento(doc.xml);
         if (evento?.tpEvento === EVENTO_CANCELAMENTO) {
-          return this.central.marcarCanceladoSefaz(empresaId, evento.chave);
+          return gravou(
+            await this.central.marcarCanceladoSefaz(empresaId, evento.chave),
+          );
         }
       }
-      return false;
+      return 'nada';
     } catch (erro) {
       this.logger.warn(
         `SEFAZ: documento NSU ${doc.nsu} (${doc.schema}) da empresa ${empresaId} não foi gravado: ${erro instanceof Error ? erro.message : erro}`,
       );
-      return false;
+      return 'nada';
     }
   }
 
@@ -389,10 +463,12 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     cnpj: string,
     ambiente: AmbienteSefaz,
     certificado: CertificadoLido,
+    dataInicial: string | null,
   ) {
     const chaves = await this.central.pendentesCiencia(
       empresaId,
       EVENTOS_POR_LOTE * LOTES_CIENCIA_POR_PASSAGEM,
+      dataInicial ? new Date(`${dataInicial}T00:00:00Z`) : null,
     );
     for (let i = 0; i < chaves.length; i += EVENTOS_POR_LOTE) {
       const lote = chaves.slice(i, i + EVENTOS_POR_LOTE);
@@ -424,19 +500,22 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
   /** Painel da tela: ambiente, certificado, controles e a fila da Ciência. */
   async situacao(empresaId: string): Promise<SefazColetaSituacao> {
-    const [ambiente, achado, controles, ciencia] = await Promise.all([
-      this.ambienteDe(empresaId),
-      this.certificados.localizarParaEmpresa(empresaId),
-      this.prisma.withTenant(empresaId, (tx) =>
-        tx.sefazDfeControle.findMany({
-          where: { empresaId },
-          orderBy: { servico: 'desc' },
-        }),
-      ),
-      this.central.contagemCiencia(empresaId),
-    ]);
+    const [ambiente, dataInicial, achado, controles, ciencia] =
+      await Promise.all([
+        this.ambienteDe(empresaId),
+        this.dataInicialDe(empresaId),
+        this.certificados.localizarParaEmpresa(empresaId),
+        this.prisma.withTenant(empresaId, (tx) =>
+          tx.sefazDfeControle.findMany({
+            where: { empresaId },
+            orderBy: { servico: 'desc' },
+          }),
+        ),
+        this.central.contagemCiencia(empresaId),
+      ]);
     return {
       ambiente,
+      dataInicial,
       certificado: achado
         ? {
             titular: achado.registro.titular,

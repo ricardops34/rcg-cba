@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CloudDownload } from "lucide-react";
 import type { SefazColetaServico, SefazColetaSituacao } from "@plataforma/contracts";
 import { apiFetch } from "@/lib/api-client";
+import { dataCivilBr } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 
 const hora = (iso: string | null) =>
@@ -61,6 +62,13 @@ export function SefazColetaPainel() {
           {c.erro ? ` · ${c.erro}` : ""}
         </span>
       ))}
+      {s.dataInicial ? (
+        <span>Emitidos a partir de {dataCivilBr(s.dataInicial)}</span>
+      ) : (
+        <span className="text-amber-700 dark:text-amber-400">
+          Sem data inicial: traz tudo o que a SEFAZ ainda guarda (parâmetro SEFAZ_DFE_DATA_INICIAL)
+        </span>
+      )}
       <span>Certificado válido até {new Date(s.certificado.validoAte).toLocaleDateString("pt-BR")}</span>
     </div>
   );

@@ -15,6 +15,7 @@ import {
   montarCiencia,
 } from './evento-ciencia';
 import { codigoUf } from './sefaz-cliente';
+import { antesDaDataInicial, lerDataInicial } from './sefaz-coleta.service';
 
 const CHAVE = '50261203715067000109550010000123451000012345';
 
@@ -259,5 +260,24 @@ describe('Ciência da Operação', () => {
     expect(r).toEqual([
       { chave: CHAVE, ok: false, cStat: '215', motivo: 'Falha no schema XML' },
     ]);
+  });
+});
+
+describe('Data inicial da busca (SEFAZ_DFE_DATA_INICIAL)', () => {
+  it('lê AAAA-MM-DD e DD/MM/AAAA; vazio ou inválido = sem limite', () => {
+    expect(lerDataInicial('2026-12-01')).toBe('2026-12-01');
+    expect(lerDataInicial(' 01/12/2026 ')).toBe('2026-12-01');
+    expect(lerDataInicial('2026-12-01T00:00:00.000Z')).toBe('2026-12-01');
+    expect(lerDataInicial('')).toBeNull();
+    expect(lerDataInicial(null)).toBeNull();
+    expect(lerDataInicial('2026-02-30')).toBeNull();
+    expect(lerDataInicial('ontem')).toBeNull();
+  });
+
+  it('descarta só o emitido antes; sem data ou sem emissão, entra', () => {
+    expect(antesDaDataInicial('2026-11-30', '2026-12-01')).toBe(true);
+    expect(antesDaDataInicial('2026-12-01', '2026-12-01')).toBe(false);
+    expect(antesDaDataInicial('2026-11-30', null)).toBe(false);
+    expect(antesDaDataInicial(null, '2026-12-01')).toBe(false);
   });
 });

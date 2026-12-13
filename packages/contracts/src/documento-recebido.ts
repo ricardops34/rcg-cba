@@ -234,6 +234,8 @@ export type SefazColetaServico = z.infer<typeof sefazColetaServicoSchema>;
 
 export const sefazColetaSituacaoSchema = z.object({
   ambiente: z.enum(["producao", "homologacao"]).nullable(),
+  /** Parâmetro SEFAZ_DFE_DATA_INICIAL (AAAA-MM-DD); null = sem limite. */
+  dataInicial: z.string().nullable(),
   certificado: z
     .object({
       titular: z.string(),
@@ -249,6 +251,7 @@ export type SefazColetaSituacao = z.infer<typeof sefazColetaSituacaoSchema>;
 
 export const SEFAZ_COLETA_SITUACAO_EXAMPLE: SefazColetaSituacao = {
   ambiente: "producao",
+  dataInicial: "2026-12-01",
   certificado: { titular: "EMPRESA EXEMPLO LTDA:12345678000190", validoAte: "2027-03-01T12:00:00.000Z", daMatriz: false },
   servicos: [
     {
