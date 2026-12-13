@@ -546,6 +546,11 @@ perfis — permissão que só vive em migration some no próximo seed.
     Pergunte; aqui não, porque o retorno roda sem tela.
   - Ligar só depois de validar o BJPLA004 no Protheus. O importador (modelo)
     recusa a chave que já está na SDS, então nossa nota não é duplicada.
+- **Ciências com erro na produção: respondido (backup de 13/12).** São 100
+  NF-e, todas com a rejeição 596: a SEFAZ só aceita a Ciência até 10 dias
+  depois. Emitidas de 01/10 a 02/12; `SEFAZ_DFE_DATA_INICIAL` estava em
+  2026-10-01. Reenviar não resolve; o XML vem do ERP ou do upload. As outras 147
+  Ciências foram registradas.
 - **Sem duplicar tabelas (decisão do usuário, 2026-12-13).** Funcionalidade
   nova usa as tabelas que já existem; tabela nova só com justificativa e o ok
   dele. A fase 5a guardada no stash não cria tabela, mas as colunas
