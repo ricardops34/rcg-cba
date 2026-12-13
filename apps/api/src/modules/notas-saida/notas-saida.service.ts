@@ -26,7 +26,7 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
-import type { NotaSaidaQuery } from '@plataforma/contracts';
+import { ENTREGA_EM_ABERTO, type NotaSaidaQuery } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { ocultarComissaoDosItens } from '../../common/permissoes/pode-ver-comissao';
 import { ParametrosService } from '../parametros/parametros.service';
@@ -105,6 +105,14 @@ export class NotasSaidaService {
         ...(query.tipo ? { tipo: query.tipo } : {}),
         ...(query.ano !== undefined ? { ano: query.ano } : {}),
         ...(query.mes !== undefined ? { mes: query.mes } : {}),
+        ...(query.entrega
+          ? {
+              entregaSituacao:
+                query.entrega === 'em_aberto'
+                  ? { in: ENTREGA_EM_ABERTO }
+                  : query.entrega,
+            }
+          : {}),
         ...(query.search
           ? {
               OR: [
@@ -134,6 +142,8 @@ export class NotasSaidaService {
             fornecedor: FORNECEDOR_SELECT,
             vendedor: VENDEDOR_SELECT,
           },
+          // A linha do tempo só interessa no detalhe.
+          omit: { entregaEventos: true },
           ...paginationToSkipTake(query),
           orderBy: { [sortField]: sortOrder },
         }),

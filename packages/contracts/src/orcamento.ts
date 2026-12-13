@@ -352,6 +352,9 @@ export const orcamentoSchema = z.object({
   erroIntegracaoEm: z.string().datetime().nullable(),
   notasErp: z.array(notaErpOrcamentoSchema).nullable(),
   itensErp: z.array(itemErpOrcamentoSchema).nullable(),
+  // Transportadora do pedido no ERP, antes de faturar.
+  transportadoraNome: z.string().nullish(),
+  transportadoraDocumento: z.string().nullish(),
   cliente: z
     .object({
       id: z.string().uuid(),

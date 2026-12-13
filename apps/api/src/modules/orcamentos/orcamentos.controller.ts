@@ -250,6 +250,18 @@ export class OrcamentosController {
   }
 
   @ApiOperation({
+    summary: 'Entrega das notas do orçamento',
+    description:
+      'Quem entrega cada nota do pedido (própria, retirada ou transportadora) e, quando é ' +
+      'transportadora, a situação e a linha do tempo. Requer orcamentos.visualizar.',
+  })
+  @RequirePermission('orcamentos', 'visualizar')
+  @Get(':id/entregas')
+  entregas(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.entregas(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
     summary: 'Histórico da autorização de desconto',
     description:
       'Cada pedido, liberação e recusa de desconto do orçamento, em ordem: quem fez, quando e ' +

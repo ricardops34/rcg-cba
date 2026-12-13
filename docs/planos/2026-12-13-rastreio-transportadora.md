@@ -3,7 +3,8 @@
 Pedido do usuário em 2026-12-13: usar os fontes `RastrTransp.tlpp` e
 `WSTranspFL.prw` (em `docs/integracao/modelo`) para acompanhar a entrega dos
 orçamentos que saem por transportadora, trazendo a transportadora do SC5 para os
-itens faturados. **Situação: analisado, nada implementado.**
+itens faturados. **Situação: implementado em 13/12/2026, com a
+consulta ao SSW desligada; ver "O que foi feito".**
 
 ## O que os fontes fazem
 
@@ -28,7 +29,7 @@ evento só, a entrega não é reconhecida (fica "Informativo").
 - O XML da nota, que a plataforma já tem em quase todas (98% ou mais ao mês),
   traz a transportadora com nome e CNPJ em 3.816 (97%).
 - 2.056 são "NOSSO CARRO" e 804 "CUIABA DISTR. PROD LIMPEZA", que parece entrega
-  própria (a confirmar). 68 são "CLIENTE RETIRA".
+  própria (confirmado pelo usuário). 68 são "CLIENTE RETIRA".
 - Transportadora de fato: cerca de 870 notas (22%). KM 272, MS Fama 243, Gercadi
   192, Expresso Queiroz 97, Carvalima 34, APT 13, demais abaixo de 10.
 - O FL/Tragetta não aparece em nenhuma nota de saída do período.
@@ -74,9 +75,32 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
    Aviso ao vendedor na entrega ou na ocorrência: opcional.
 5. **FL/Tragetta:** só se voltar a ser usada; a senha vai para parâmetro cifrado.
 
+## O que foi feito (13/12/2026)
+
+- **Quem entrega** (decisão do usuário: há pedidos entregues pelas empresas do
+  grupo e pedidos por transportadora). Própria = CNPJ de empresa do mesmo grupo
+  econômico ou nome em `ENTREGA_PROPRIA_NOMES`; retirada = nome com "RETIRA"; o
+  resto é transportadora. `RastreioService` refaz a conta a cada 10 min, então
+  mudar o parâmetro corrige o que já está gravado. Entrega própria não tem data
+  de entrega: nada informa isso hoje.
+- **Transportadora:** do XML, na chegada (o passado foi preenchido pela
+  migration). Antes de faturar, `C5_TRANSP` + SA4 no `BJMAPPED` (BJPLA003).
+- **Rastreio:** `RASTREIO_ENTREGA_ATIVO` (desligado) e `RASTREIO_ENTREGA_DIAS`
+  (30). Até 30 notas por varredura, 2 s entre elas, cada nota de 4 em 4 horas;
+  para depois de 3 falhas seguidas.
+- **Guardado:** colunas em `notas_saida`. O documento de quem recebeu é
+  descartado na leitura; o nome fica nos eventos.
+- **Telas:** aba Integração do orçamento, detalhe da nota, e coluna e filtro
+  **Entrega** em Notas de Saída.
+- Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão), FL/Tragetta.
+
 ## Pendências
 
-- "CUIABA DISTR. PROD LIMPEZA" é entrega própria?
+- Compilar o BJPLA003 e publicar. Pedido antigo só ganha a transportadora quando
+  mudar ou for reenviado por período.
+- Histórico: com 30 dias, só as notas recentes são consultadas. Para preencher
+  desde julho, aumentar `RASTREIO_ENTREGA_DIAS` por um tempo.
+
 - O SSW não tem documentação pública encontrada: limite de uso e tipos de
   ocorrência serão descobertos no teste.
 - `RastrTransp.tlpp` tem a senha do FL escrita no código, e o arquivo está no

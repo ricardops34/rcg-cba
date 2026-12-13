@@ -1,0 +1,57 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import type { EntregaNota } from "@plataforma/contracts";
+import { apiFetch } from "@/lib/api-client";
+import { dataCivilBr } from "@/lib/data";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
+
+/**
+ * Entrega do pedido: antes de faturar, a transportadora do pedido no ERP;
+ * depois, a de cada nota, com o andamento.
+ */
+export function OrcamentoEntregas({
+  orcamentoId,
+  temNotas,
+  transportadoraPedido,
+}: {
+  orcamentoId: string;
+  temNotas: boolean;
+  transportadoraPedido?: string | null;
+}) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["orcamentos", orcamentoId, "entregas"],
+    queryFn: () => apiFetch<EntregaNota[]>(`/orcamentos/${orcamentoId}/entregas`),
+    enabled: temNotas,
+  });
+  if (!temNotas && !transportadoraPedido) return null;
+
+  return (
+    <Field>
+      <FieldLabel>Entrega</FieldLabel>
+      {!temNotas && (
+        <p className="text-sm">{transportadoraPedido} (transportadora do pedido, ainda não faturado)</p>
+      )}
+      {isLoading && <Skeleton className="h-16 w-full rounded-lg" />}
+      {isError && (
+        <p className="text-sm text-muted-foreground">Não foi possível carregar a entrega das notas.</p>
+      )}
+      {data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          As notas deste pedido ainda não chegaram à plataforma.
+        </p>
+      )}
+      {data?.map((nota) => (
+        <div key={nota.id} className="space-y-2 rounded-lg border px-3 py-2.5">
+          <p className="text-xs text-muted-foreground">
+            Nota {nota.numero}
+            {nota.serie ? `/${nota.serie}` : ""} · {dataCivilBr(nota.dtEmissao)}
+          </p>
+          <EntregaDetalhe entrega={nota} />
+        </div>
+      ))}
+    </Field>
+  );
+}

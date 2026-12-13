@@ -2288,6 +2288,22 @@ export const integracaoPedidoCreateSchema = z.object({
     .boolean()
     .optional()
     .describe("pedido da plataforma (C5_ORGPED = P): atualiza o orçamento, nunca cria histórico"),
+  // Ausente = o ERP ainda não manda o campo (não mexe no que está gravado);
+  // null = pedido sem transportadora.
+  transportadora: z
+    .object({
+      nome: z.string().trim().min(1).max(120).describe("A4_NOME"),
+      documento: z
+        .string()
+        .trim()
+        .max(20)
+        .nullable()
+        .optional()
+        .describe("A4_CGC, só números"),
+    })
+    .nullable()
+    .optional()
+    .describe("Transportadora do pedido (C5_TRANSP), mostrada antes de faturar"),
 });
 export type IntegracaoPedidoCreate = z.infer<
   typeof integracaoPedidoCreateSchema

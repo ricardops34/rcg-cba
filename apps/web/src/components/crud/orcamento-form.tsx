@@ -81,6 +81,7 @@ import {
 } from "@/components/crud/sortable-table-head";
 import { useLargurasColunas } from "@/components/crud/larguras-colunas";
 import { OrcamentoTimeline } from "@/components/crud/orcamento-timeline";
+import { OrcamentoEntregas } from "@/components/crud/orcamento-entregas";
 import { OrcamentoHistorico } from "@/components/crud/orcamento-historico";
 import {
   OrcamentoHistoricoDesconto,
@@ -3382,6 +3383,12 @@ export function OrcamentoFormContent({
                     </Table>
                   </Field>
                 )}
+
+                <OrcamentoEntregas
+                  orcamentoId={registro.id}
+                  temNotas={!!registro.notasErp?.length}
+                  transportadoraPedido={registro.transportadoraNome}
+                />
 
                 <OrcamentoHistoricoDesconto orcamentoId={registro.id} />
 

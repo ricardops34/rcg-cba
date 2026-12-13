@@ -6,6 +6,68 @@ import { auditFieldsSchema, booleanQueryParam, paginationQuerySchema } from "./c
 // Espelhos read-only do ERP: sem create/update — os dados entram só pelo
 // import (e no futuro pela API externa de manutenção).
 
+// Entrega da nota (docs/planos/2026-12-13-rastreio-transportadora.md).
+export const situacaoEntregaSchema = z.enum([
+  "propria",
+  "retira",
+  "aguardando",
+  "em_transito",
+  "saiu_entrega",
+  "ocorrencia",
+  "entregue",
+]);
+export type SituacaoEntrega = z.infer<typeof situacaoEntregaSchema>;
+
+export const SITUACAO_ENTREGA_LABEL: Record<SituacaoEntrega, string> = {
+  propria: "Entrega própria",
+  retira: "Cliente retira",
+  aguardando: "Com a transportadora",
+  em_transito: "Em trânsito",
+  saiu_entrega: "Saiu para entrega",
+  ocorrencia: "Ocorrência",
+  entregue: "Entregue",
+};
+
+/** Com a transportadora e ainda não entregue. */
+export const ENTREGA_EM_ABERTO: SituacaoEntrega[] = [
+  "aguardando",
+  "em_transito",
+  "saiu_entrega",
+  "ocorrencia",
+];
+
+export const eventoEntregaSchema = z.object({
+  /** AAAA-MM-DDTHH:mm:ss, na hora local da transportadora (sem fuso). */
+  em: z.string(),
+  tipo: z.string().nullable(),
+  descricao: z.string(),
+  cidade: z.string().nullable(),
+  recebedor: z.string().nullable(),
+});
+export type EventoEntrega = z.infer<typeof eventoEntregaSchema>;
+
+const entregaFields = {
+  transportadoraNome: z.string().nullable(),
+  transportadoraDocumento: z.string().nullable(),
+  entregaSituacao: situacaoEntregaSchema.nullable(),
+  /** Hora local da transportadora, gravada como UTC: mostrar em UTC. */
+  entregueEm: z.string().datetime().nullable(),
+  rastreioEm: z.string().datetime().nullable(),
+  rastreioErro: z.string().nullable(),
+  /** Só no detalhe; a listagem não traz. */
+  entregaEventos: z.array(eventoEntregaSchema).nullish(),
+};
+
+/** Entrega de uma nota do orçamento (GET /orcamentos/{id}/entregas). */
+export const entregaNotaSchema = z.object({
+  id: z.string().uuid(),
+  numero: z.string(),
+  serie: z.string().nullable(),
+  dtEmissao: z.string().datetime().nullable(),
+  ...entregaFields,
+});
+export type EntregaNota = z.infer<typeof entregaNotaSchema>;
+
 export const notaSaidaSchema = z.object({
   id: z.string().uuid(),
   empresaId: z.string().uuid(),
@@ -43,6 +105,8 @@ export const notaSaidaSchema = z.object({
   // download do próprio XML. O nome do arquivo não sai da API: é detalhe do
   // servidor, e expor caminho de arquivo só dá superfície para adivinhação.
   temXml: z.boolean(),
+  modalidadeFrete: z.string().nullable(),
+  ...entregaFields,
 
   ...auditFieldsSchema.shape,
 });
@@ -63,6 +127,8 @@ export const notaSaidaQuerySchema = paginationQuerySchema.extend({
   devolucao: booleanQueryParam,
   ano: z.coerce.number().int().optional(),
   mes: z.coerce.number().int().min(1).max(12).optional(),
+  /** Uma situação, ou `em_aberto` = com a transportadora e não entregue. */
+  entrega: z.enum(["em_aberto", ...situacaoEntregaSchema.options]).optional(),
 });
 export type NotaSaidaQuery = z.infer<typeof notaSaidaQuerySchema>;
 
@@ -130,6 +196,13 @@ export const NOTA_SAIDA_EXAMPLE: NotaSaida = {
   protocoloNfe: "150260000123456",
   xmlRecebidoEm: "2026-06-30T18:12:00.000Z",
   temXml: true,
+  modalidadeFrete: "0",
+  transportadoraNome: "TRANSPORTADORA EXEMPLO LTDA",
+  transportadoraDocumento: "00000000000191",
+  entregaSituacao: "entregue",
+  entregueEm: "2026-07-02T15:19:00.000Z",
+  rastreioEm: "2026-07-02T21:00:00.000Z",
+  rastreioErro: null,
   createdAt: "2026-07-24T12:00:00.000Z",
   updatedAt: "2026-07-24T12:00:00.000Z",
   createdBy: null,

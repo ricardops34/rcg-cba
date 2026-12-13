@@ -20,6 +20,15 @@ import { resolverVendedor } from '../common/resolver-vendedor';
 import { criarFilhos } from '../common/sincronizar-filhos';
 import { pedidoTemQuebra } from './pedido-tem-quebra';
 
+/** Campo ausente não apaga: a versão do ERP pode ainda não mandar. */
+function transportadoraDoPedido(pedido: IntegracaoPedidoCreate) {
+  if (pedido.transportadora === undefined) return {};
+  return {
+    transportadoraNome: pedido.transportadora?.nome ?? null,
+    transportadoraDocumento: pedido.transportadora?.documento || null,
+  };
+}
+
 /**
  * Situação do pedido de venda que o ERP gerou a partir de um orçamento
  * (docs/planos/2026-09-28-orcamento-situacao-erp.md).
@@ -160,6 +169,7 @@ export class IntegracaoPedidosService {
           comQuebra: pedidoTemQuebra(itensOrcamento, pedido.itens),
           notasErp: pedido.notas,
           itensErp: pedido.itens,
+          ...transportadoraDoPedido(pedido),
           updatedBy: autor,
         },
       });
@@ -327,6 +337,7 @@ export class IntegracaoPedidosService {
       comQuebra: false,
       notasErp: pedido.notas,
       itensErp: pedido.itens,
+      ...transportadoraDoPedido(pedido),
       updatedBy: autor,
       // Histórico excluído no ERP e mandado de novo volta a aparecer.
       ativo: true,

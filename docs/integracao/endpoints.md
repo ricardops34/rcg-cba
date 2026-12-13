@@ -650,6 +650,9 @@ mensagem do ERP (um registro por chamada, como as outras entidades). Não há
   quantidade ou preço diferente (tolerância de meio centavo) marcam o orçamento
   **com quebra**. Mande sempre o pedido inteiro.
 - **`notas`** substitui a lista de notas do orçamento.
+- **`transportadora`** (opcional) é a do pedido (`C5_TRANSP`): `{ "nome",
+  "documento" }`, de `A4_NOME` e `A4_CGC`. Aparece no orçamento antes de
+  faturar; depois vale a do XML da nota. `null` limpa; campo ausente não mexe.
 - **Pedido digitado direto no ERP** (sem orçamento) entra como **histórico**
   — plano `docs/planos/2026-09-30-historico-pedidos-erp.md`: um orçamento de
   origem `erp`, aprovado, sem número de proposta, espelho do pedido (cada

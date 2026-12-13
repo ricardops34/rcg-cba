@@ -127,6 +127,30 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Central de Notas: data de emissão a partir da qual o envio automático ao ERP vale. Vazio = documentos emitidos nos últimos 30 dias',
   },
+  // Entregas (docs/planos/2026-12-13-rastreio-transportadora.md). Espelha a
+  // migration 20261213160000_rastreio_transportadora.
+  {
+    parametro: 'RASTREIO_ENTREGA_ATIVO',
+    tipo: 'booleano' as const,
+    conteudo: 'false',
+    descricao:
+      'Entregas: consulta sozinha o andamento das notas que saem por transportadora (true/false). Envia a chave da NF-e ao serviço de rastreio SSW, usado pelas transportadoras',
+  },
+  {
+    parametro: 'RASTREIO_ENTREGA_DIAS',
+    tipo: 'numero' as const,
+    conteudo: '30',
+    descricao:
+      'Entregas: por quantos dias, a partir da emissão, a nota ainda não entregue continua sendo consultada',
+  },
+  {
+    parametro: 'ENTREGA_PROPRIA_NOMES',
+    tipo: 'texto' as const,
+    tamanho: 500,
+    conteudo: 'NOSSO CARRO;VEICULO PROPRIO;CARRO PROPRIO',
+    descricao:
+      'Entregas: nomes de transportadora que significam entrega própria, separados por ponto e vírgula. Transportadora com o CNPJ de uma empresa do grupo já conta como entrega própria',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {

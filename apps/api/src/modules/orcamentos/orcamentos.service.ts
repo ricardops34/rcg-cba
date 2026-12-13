@@ -795,6 +795,51 @@ export class OrcamentosService {
     });
   }
 
+  /**
+   * Entrega das notas do pedido. O ERP manda número, série e emissão; a nota é
+   * achada por eles, com e sem os zeros à esquerda (o histórico importado
+   * grava sem).
+   */
+  async entregas(empresaId: string, user: AuthenticatedUser, id: string) {
+    // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
+    const orcamento = await this.findOne(empresaId, user, id);
+    const notas = (
+      Array.isArray(orcamento.notasErp) ? orcamento.notasErp : []
+    ) as { numero: string; serie: string; emissao: string }[];
+    if (notas.length === 0) return [];
+    return this.prisma.withTenant(empresaId, (tx) =>
+      tx.notaSaida.findMany({
+        where: {
+          empresaId,
+          deletedAt: null,
+          ...(orcamento.clienteId ? { clienteId: orcamento.clienteId } : {}),
+          OR: notas.map((n) => {
+            const curto = n.numero.replace(/^0+(?=.)/, '');
+            return {
+              numero: { in: [n.numero, curto, curto.padStart(9, '0')] },
+              dtEmissao: new Date(`${n.emissao}T00:00:00Z`),
+              ...(n.serie ? { serie: n.serie } : {}),
+            };
+          }),
+        },
+        select: {
+          id: true,
+          numero: true,
+          serie: true,
+          dtEmissao: true,
+          transportadoraNome: true,
+          transportadoraDocumento: true,
+          entregaSituacao: true,
+          entregueEm: true,
+          rastreioEm: true,
+          rastreioErro: true,
+          entregaEventos: true,
+        },
+        orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
+      }),
+    );
+  }
+
   async findOne(
     empresaId: string,
     user: AuthenticatedUser,

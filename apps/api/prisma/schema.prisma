@@ -3606,6 +3606,20 @@ model NotaSaida {
   protocoloNfe  String?
   situacaoNfe   String?
 
+  // ---- Entrega (docs/planos/2026-12-13-rastreio-transportadora.md) ----
+  // Quem leva, do grupo `transp` do XML (modFrete, xNome e CNPJ).
+  modalidadeFrete         String?
+  transportadoraNome      String?
+  transportadoraDocumento String?
+  // propria | retira | aguardando | em_transito | saiu_entrega | ocorrencia |
+  // entregue; nula = a nota não diz quem entrega. Gravada pelo RastreioService.
+  entregaSituacao         String?
+  // Hora local informada pela transportadora, guardada como UTC.
+  entregueEm              DateTime?
+  entregaEventos          Json?
+  rastreioEm              DateTime?
+  rastreioErro            String?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -3623,6 +3637,7 @@ model NotaSaida {
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
+  @@index([empresaId, entregaSituacao, dtEmissao])
   @@index([empresaId, numero])
   @@index([empresaId, vendedorId, ano, mes])
   @@index([empresaId, clienteId])
@@ -4997,6 +5012,10 @@ model Orcamento {
   erroIntegracaoEm    DateTime?
   notasErp            Json?
   itensErp            Json?
+  // Transportadora do pedido no ERP (C5_TRANSP), para mostrar antes de faturar.
+  // Depois de faturado vale a da nota (notas_saida).
+  transportadoraNome      String?
+  transportadoraDocumento String?
 
   // Autorização de desconto em duas etapas: item com desconto igual ou acima
   // do "% Desc Máximo" da regra trava PDF e efetivação (status aprovado) até

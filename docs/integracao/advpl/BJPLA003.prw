@@ -4141,6 +4141,7 @@ User Function BJMAPPED(cMarca, cChave, cMarcaFim, lEnvDel)
 	Local oJson    := Nil
 	Local oItem    := Nil
 	Local oNota    := Nil
+	Local oTransp  := Nil
 	Local lDelet   := .F.
 	Local lTudo    := .F.
 	Local lAlgum   := .F.
@@ -4169,7 +4170,8 @@ User Function BJMAPPED(cMarca, cChave, cMarcaFim, lEnvDel)
 	EndIf
 
 	cQuery := "SELECT SC5.C5_FILIAL, SC5.C5_NUM, SC5.D_E_L_E_T_ AS DELETADO, "
-	cQuery += "       SC5.C5_CLIENTE, SC5.C5_LOJACLI, SC5.C5_VEND1, SC5.C5_CONDPAG, SC5.C5_EMISSAO, SC5.C5_ORGPED "
+	cQuery += "       SC5.C5_CLIENTE, SC5.C5_LOJACLI, SC5.C5_VEND1, SC5.C5_CONDPAG, SC5.C5_EMISSAO, SC5.C5_ORGPED, "
+	cQuery += "       SA4.A4_NOME, SA4.A4_CGC "
 
 	If lIdPla
 		cQuery += ", SC5.C5_XIDPLA "
@@ -4180,6 +4182,10 @@ User Function BJMAPPED(cMarca, cChave, cMarcaFim, lEnvDel)
 	EndIf
 
 	cQuery += "  FROM " + RetSqlName("SC5") + " SC5 "
+	// Transportadora do pedido, para a plataforma mostrar antes de faturar
+	// (13/12/2026). LEFT JOIN: pedido sem C5_TRANSP continua subindo.
+	cQuery += "  LEFT JOIN " + RetSqlName("SA4") + " SA4 "
+	cQuery += "    ON SA4.A4_FILIAL = '" + FWxFilial("SA4") + "' AND SA4.A4_COD = SC5.C5_TRANSP AND SA4.D_E_L_E_T_ = ' ' "
 	cQuery += " WHERE SC5.C5_FILIAL = ? "
 	// Plataforma; ou historico dos ultimos 12 meses; ou exclusao, de qualquer
 	// data: o historico excluido no ERP sai da plataforma (01/10/2026), e um
@@ -4408,6 +4414,16 @@ User Function BJMAPPED(cMarca, cChave, cMarcaFim, lEnvDel)
 		oJson["situacao"]  := cSituac
 		oJson["itens"]     := aItens
 		oJson["notas"]     := aNotas
+
+		// Transportadora (C5_TRANSP). Nil limpa a que estiver gravada la.
+		If Empty((cAlias)->A4_NOME)
+			oJson["transportadora"] := Nil
+		Else
+			oTransp := JsonObject():New()
+			oTransp["nome"]      := AllTrim((cAlias)->A4_NOME)
+			oTransp["documento"] := AllTrim((cAlias)->A4_CGC)
+			oJson["transportadora"] := oTransp
+		EndIf
 
 		// Origem: pedido da plataforma atualiza o orcamento dele e nunca vira historico.
 		// Com o id do orcamento gravado no pedido, a plataforma acha a origem mesmo

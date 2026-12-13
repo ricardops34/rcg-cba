@@ -1,0 +1,84 @@
+import { SITUACAO_ENTREGA_LABEL, type EntregaNota, type SituacaoEntrega } from "@plataforma/contracts";
+import { Badge } from "@/components/ui/badge";
+
+type Entrega = Pick<
+  EntregaNota,
+  | "transportadoraNome"
+  | "entregaSituacao"
+  | "entregueEm"
+  | "rastreioEm"
+  | "rastreioErro"
+  | "entregaEventos"
+>;
+
+const COR: Record<SituacaoEntrega, React.ComponentProps<typeof Badge>["variant"]> = {
+  propria: "outline",
+  retira: "outline",
+  aguardando: "secondary",
+  em_transito: "secondary",
+  saiu_entrega: "warning",
+  ocorrencia: "destructive",
+  entregue: "success",
+};
+
+/**
+ * Hora informada pela transportadora: é local e sem fuso (ou gravada como se
+ * fosse UTC), então sai como está escrita, sem converter.
+ */
+function horaDaTransportadora(iso: string) {
+  const [data, hora] = iso.split("T");
+  const [a, m, d] = data.split("-");
+  return `${d}/${m}/${a}${hora ? ` ${hora.slice(0, 5)}` : ""}`;
+}
+
+export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null }) {
+  if (!situacao) return <span className="text-muted-foreground">—</span>;
+  return <Badge variant={COR[situacao]}>{SITUACAO_ENTREGA_LABEL[situacao]}</Badge>;
+}
+
+/** Quem entrega, a situação e a linha do tempo da transportadora. */
+export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
+  const eventos = [...(entrega.entregaEventos ?? [])].reverse();
+  const recebedor = eventos.find((e) => e.recebedor)?.recebedor;
+  const porTransportadora =
+    !!entrega.entregaSituacao && !["propria", "retira"].includes(entrega.entregaSituacao);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <BadgeEntrega situacao={entrega.entregaSituacao} />
+        <span>{entrega.transportadoraNome ?? "Transportadora não informada na nota"}</span>
+      </div>
+      {entrega.entregueEm && (
+        <p className="text-sm">
+          Entregue em {horaDaTransportadora(entrega.entregueEm)}
+          {recebedor ? `, recebido por ${recebedor}` : ""}
+        </p>
+      )}
+      {eventos.length > 0 && (
+        <ol className="space-y-2 border-l pl-4">
+          {eventos.map((e, i) => (
+            <li key={`${e.em}-${i}`} className="text-sm">
+              <p className={i === 0 ? "font-medium" : undefined}>{e.descricao}</p>
+              <p className="text-xs text-muted-foreground">
+                {[horaDaTransportadora(e.em), e.cidade].filter(Boolean).join(" · ")}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+      {porTransportadora && eventos.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          {entrega.rastreioErro ??
+            (entrega.rastreioEm
+              ? "A transportadora ainda não informou o andamento desta nota."
+              : "O andamento desta nota ainda não foi consultado.")}
+        </p>
+      )}
+      {porTransportadora && entrega.rastreioEm && (
+        <p className="text-xs text-muted-foreground">
+          Última consulta em {new Date(entrega.rastreioEm).toLocaleString("pt-BR")}
+        </p>
+      )}
+    </div>
+  );
+}

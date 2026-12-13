@@ -34,6 +34,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Entrega do pedido na aba Integração: mostra a transportadora antes de faturar e, em cada nota, se a entrega é própria, retirada pelo cliente ou por transportadora, com a linha do tempo até a entrega.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Comercial",
+        texto:
+          "Notas de Saída: coluna e filtro Entrega, para achar o que está com a transportadora e ainda não foi entregue. O acompanhamento automático é ligado em Administração > Parâmetros (RASTREIO_ENTREGA_ATIVO) e vem desligado.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Cadastros",
         texto:
           "Central de Notas: envio automático ao ERP, ligado em Administração > Parâmetros separadamente para NF-e e CT-e, com data inicial. Vem desligado. O documento recusado fica com o motivo e só volta pelo botão de reenviar.",

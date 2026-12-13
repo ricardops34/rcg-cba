@@ -4,13 +4,14 @@ import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import type { NotaSaida } from "@plataforma/contracts";
+import { SITUACAO_ENTREGA_LABEL, type NotaSaida } from "@plataforma/contracts";
 import { useResourceList } from "@/hooks/use-resource";
 import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { StatusDot } from "@/components/crud/status-dot";
+import { BadgeEntrega } from "@/components/comercial/entrega-nota";
 import { SegundaViaNota } from "@/components/comercial/segunda-via";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,7 @@ export default function NotasSaidaPage() {
   const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [ano, setAno] = useState("");
   const [mes, setMes] = useState<string | undefined>(undefined);
+  const [entrega, setEntrega] = useState<string | undefined>(undefined);
   // Normais x devoluções de compra (tipo D, destinatário é fornecedor)
   const [aba, setAba] = useState<"normais" | "devolucoes">("normais");
   const devolucoes = aba === "devolucoes";
@@ -82,14 +84,16 @@ export default function NotasSaidaPage() {
       ...(vendedorIds.length ? { vendedorIds } : {}),
       ...(ano && /^\d{4}$/.test(ano) ? { ano: Number(ano) } : {}),
       ...(mes ? { mes: Number(mes) } : {}),
+      ...(entrega ? { entrega } : {}),
       devolucao: devolucoes,
     });
 
-  const filtrosAtivos = vendedorIds.length > 0 || !!ano || !!mes;
+  const filtrosAtivos = vendedorIds.length > 0 || !!ano || !!mes || !!entrega;
   const limparFiltros = () => {
     setVendedorIds([]);
     setAno("");
     setMes(undefined);
+    setEntrega(undefined);
     setPage(1);
   };
 
@@ -158,6 +162,17 @@ export default function NotasSaidaPage() {
       cell: (n) => moeda(n.vlrBruto),
     },
     {
+      header: "Entrega",
+      cell: (n) => (
+        <div className="space-y-0.5">
+          <BadgeEntrega situacao={n.entregaSituacao} />
+          {n.transportadoraNome && (
+            <p className="text-xs text-muted-foreground">{n.transportadoraNome}</p>
+          )}
+        </div>
+      ),
+    },
+    {
       header: "Status",
       sortKey: "ativo",
       cell: (n) => <StatusDot active={n.ativo} />,
@@ -195,6 +210,32 @@ export default function NotasSaidaPage() {
                 />
               </div>
             )}
+
+            <div className="space-y-2">
+              <FieldLabel>Entrega</FieldLabel>
+              <Select
+                value={entrega ?? "none"}
+                onValueChange={(v) => {
+                  setEntrega(v === "none" ? undefined : v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Todas</SelectItem>
+                  <SelectItem value="em_aberto">
+                    Por transportadora, não entregues
+                  </SelectItem>
+                  {Object.entries(SITUACAO_ENTREGA_LABEL).map(([v, rotulo]) => (
+                    <SelectItem key={v} value={v}>
+                      {rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="space-y-2">
               <FieldLabel htmlFor="filtro-ano">Ano</FieldLabel>

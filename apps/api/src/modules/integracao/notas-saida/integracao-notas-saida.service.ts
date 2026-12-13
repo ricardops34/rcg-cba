@@ -742,6 +742,10 @@ export class IntegracaoNotasSaidaService {
           // A chave só é gravada quando faltava: nota importada do legado
           // costuma vir sem ela, e é o XML que a traz.
           ...(chaveAtual ? {} : { chaveNfe: dados.chave }),
+          // Quem entrega sai do XML; a situação, o RastreioService preenche.
+          modalidadeFrete: dados.transporte.modalidadeFrete,
+          transportadoraNome: dados.transporte.transportador,
+          transportadoraDocumento: dados.transporte.documentoTransportador,
           updatedBy: autor,
         },
       });

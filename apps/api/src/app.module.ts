@@ -24,6 +24,7 @@ import { CadastrosModule } from './modules/cadastros/cadastros.module';
 import { EscopoModule } from './modules/escopo/escopo.module';
 import { EstoqueModule } from './modules/estoque/estoque.module';
 import { NotasSaidaModule } from './modules/notas-saida/notas-saida.module';
+import { RastreioModule } from './modules/rastreio/rastreio.module';
 import { FornecedoresModule } from './modules/fornecedores/fornecedores.module';
 import { CadastrosFiscaisModule } from './modules/cadastros-fiscais/cadastros-fiscais.module';
 import { AmarracoesProdutoModule } from './modules/amarracoes-produto/amarracoes-produto.module';
@@ -146,6 +147,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     EscopoModule,
     EstoqueModule,
     NotasSaidaModule,
+    RastreioModule,
     FornecedoresModule,
     CadastrosFiscaisModule,
     AmarracoesProdutoModule,
