@@ -94,6 +94,39 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Central de Notas: data de emissão a partir da qual a busca na SEFAZ traz NF-e e CT-e e manifesta Ciência da Operação. O que for emitido antes fica de fora. Vazio = sem limite',
   },
+  // 20261213140000_central_notas_envio_automatico — um por tipo, desligados.
+  {
+    parametro: 'ERP_ENVIO_AUTO_NFE',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Central de Notas: envia a NF-e ao ERP sozinha quando o XML completo chega (true/false). Entra a nota autorizada, não lançada, não ignorada e com o emitente cadastrado. A que o ERP recusar fica com o motivo, para reenviar pela tela',
+  },
+  {
+    parametro: 'ERP_ENVIO_AUTO_CTE',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Central de Notas: envia o CT-e ao ERP sozinho quando o XML chega (true/false). Só o frete de venda; o de compra é lançado pelo conhecimento de frete, vinculado à nota de entrada',
+  },
+  {
+    parametro: 'ERP_ENVIO_AUTO_NFSE',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Central de Notas: envia a NFS-e ao ERP sozinha (true/false). Ainda sem efeito: passa a valer quando a Central receber NFS-e',
+  },
+  {
+    parametro: 'ERP_ENVIO_AUTO_DESDE',
+    tipo: 'data' as const,
+    tamanho: 10,
+    conteudo: '',
+    descricao:
+      'Central de Notas: data de emissão a partir da qual o envio automático ao ERP vale. Vazio = documentos emitidos nos últimos 30 dias',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {

@@ -486,7 +486,8 @@ Não há `DELETE`: excluir a linha da SDS desfaz a importação no ERP, mas o
 documento continua existindo na SEFAZ. A chave de API precisa ter
 `documentos-recebidos` no escopo.
 
-**Volta (13/12/2026): NF-e mandada ao ERP pela tela.**
+**Volta (13/12/2026): NF-e e CT-e mandados ao ERP**, pela tela ou pelo envio
+automático (`ERP_ENVIO_AUTO_NFE`, `ERP_ENVIO_AUTO_CTE`, `ERP_ENVIO_AUTO_DESDE`).
 
 ```
 GET   /integracao/documentos-recebidos/pendentes
@@ -499,6 +500,8 @@ O item traz cabeçalho, transporte e itens já lidos do XML (textos sem acento),
 `tipo` (`N`, `C`, `D`) e o `alteradoEm`, que é a versão do pedido: reenviado
 depois da leitura, **409**. Fornecedor, nosso produto, conversão de unidade e
 pedido de compra são resolvidos no ERP, que grava SDS/SDT e o arquivo.
+`modelo` `57` é CT-e de frete de venda: um item só, `codigo` `FRETE`, com o
+valor da prestação; as NF-e transportadas vão na `observacao`.
 
 ### Pedidos de compra — `/integracao/pedidos-compra`
 

@@ -269,7 +269,7 @@ export function DocumentoRecebidoSheet({
                   </Button>
                 )}
                 {podeCadastrarFornecedor &&
-                  d.modelo === "55" &&
+                  (d.modelo === "55" || (d.modelo === "57" && d.papelFrete !== "compra")) &&
                   d.grupo === "nao_lancado" &&
                   d.temXml &&
                   participante &&

@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: envio automático ao ERP, ligado em Administração > Parâmetros separadamente para NF-e e CT-e, com data inicial. Vem desligado. O documento recusado fica com o motivo e só volta pelo botão de reenviar.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: o CT-e de frete de venda também pode ser enviado ao ERP. O de compra continua sendo lançado no ERP, vinculado à nota de entrada.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-1005",
     notas: [
       {

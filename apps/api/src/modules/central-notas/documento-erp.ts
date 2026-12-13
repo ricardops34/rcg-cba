@@ -1,10 +1,14 @@
 /**
- * A NF-e recebida no formato da fila `GET /integracao/documentos-recebidos/
+ * A NF-e ou o CT-e recebido no formato da fila `GET /integracao/documentos-recebidos/
  * pendentes`: o ERP grava o pré-documento de entrada (SDS/SDT) sem precisar
  * abrir o XML. O que depende do cadastro do ERP — fornecedor, nosso produto,
  * conversão de unidade, pedido de compra — é resolvido lá.
  */
-import { DocumentoXmlInvalidoError, lerDocumentoFiscal } from './documento-xml';
+import {
+  DocumentoXmlInvalidoError,
+  lerDocumentoFiscal,
+  type DocumentoLido,
+} from './documento-xml';
 import {
   buscar,
   filhos,
@@ -14,7 +18,7 @@ import {
   type NoXml,
 } from '../notas-saida/nfe-xml';
 
-/** A NF-e existe, mas não vira pré-documento de entrada; a mensagem é para a tela. */
+/** O documento existe, mas não vira pré-documento de entrada; a mensagem é para a tela. */
 export class DocumentoNaoVaiAoErpError extends Error {}
 
 const n0 = (no: NoXml | null, caminho: string) => numero(no, caminho) ?? 0;
@@ -40,7 +44,7 @@ export function textoErp(v: string | null): string | null {
 const TIPO: Record<string, 'N' | 'C' | 'D'> = { '1': 'N', '2': 'C', '4': 'D' };
 
 /** modFrete → tipo do frete (0 emitente = CIF, 1 destinatário = FOB, 2 terceiros, 3 e 4 próprio, 9 sem frete). */
-const FRETE: Record<string, string> = {
+const FRETE: Record<string, string | undefined> = {
   '0': 'C',
   '1': 'F',
   '2': 'T',
@@ -49,13 +53,91 @@ const FRETE: Record<string, string> = {
   '9': 'S',
 };
 
-export function montarDocumentoErp(conteudo: string) {
-  const lido = lerDocumentoFiscal(conteudo);
-  if (lido.modelo !== '55') {
+/**
+ * Código do único item do CT-e. É por ele que o ERP acha o nosso produto de
+ * frete, na amarração da transportadora (a mesma dos produtos da NF-e): sem
+ * amarração o documento entra com ocorrência, e escolher o produto no
+ * importador grava a amarração para os próximos.
+ */
+export const CODIGO_FRETE = 'FRETE';
+
+/**
+ * O CT-e como pré-documento de entrada: um item, o valor da prestação, como
+ * na rotina de importação do ERP. O `modelo` diz ao ERP que é CT-e.
+ */
+function montarCte(conteudo: string, lido: DocumentoLido): DocumentoErp {
+  if (lido.modelo !== '57') {
     throw new DocumentoNaoVaiAoErpError(
-      'Por enquanto só a NF-e é enviada ao ERP; o CT-e ainda não.',
+      'O CT-e OS não é enviado ao ERP; só o CT-e de carga.',
     );
   }
+  const inf = buscar(lerXml(conteudo), 'infCte');
+  if (!inf) throw new DocumentoXmlInvalidoError('XML sem infCte.');
+  if (texto(inf, 'ide/tpCTe') === '2') {
+    throw new DocumentoNaoVaiAoErpError('CT-e de anulação não é enviado.');
+  }
+  if (!(lido.valorTotal > 0)) {
+    throw new DocumentoNaoVaiAoErpError('O CT-e não tem valor de prestação.');
+  }
+  return {
+    chave: lido.chave,
+    modelo: lido.modelo,
+    versao: inf.atributos.versao ?? null,
+    tipo: 'N',
+    numero: lido.numero,
+    serie: lido.serie,
+    dtEmissao: lido.dtEmissao,
+    emitenteDocumento: lido.emitente.documento,
+    emitenteNome: textoErp(lido.emitente.nome),
+    emitenteFantasia: textoErp(texto(inf, 'emit/xFant')),
+    emitenteUf: lido.emitente.uf,
+    destinatarioDocumento: lido.destinatario.documento,
+    naturezaOperacao: textoErp(lido.naturezaOperacao),
+    valorProdutos: lido.valorTotal,
+    valorFrete: 0,
+    valorSeguro: 0,
+    valorDespesa: 0,
+    valorDesconto: 0,
+    valorTotal: lido.valorTotal,
+    tipoFrete: null,
+    transportadorDocumento: null,
+    placa: null,
+    pesoLiquido: 0,
+    pesoBruto: 0,
+    volumes: [],
+    observacao: lido.referenciados.length
+      ? `Documentos originarios: ${lido.referenciados.join(' , ')}`
+      : textoErp(lido.informacoesComplementares),
+    itens: [
+      {
+        numeroItem: 1,
+        codigo: CODIGO_FRETE,
+        descricao: 'Frete',
+        ncm: null,
+        cfop: lido.cfop,
+        unidade: null,
+        quantidade: 1,
+        valorUnitario: lido.valorTotal,
+        valorTotal: lido.valorTotal,
+        valorDesconto: 0,
+        valorFrete: 0,
+        valorSeguro: 0,
+        valorDespesa: 0,
+        pedidoNumero: null,
+        pedidoItem: null,
+      },
+    ],
+  };
+}
+
+export function montarDocumentoErp(conteudo: string): DocumentoErp {
+  const lido = lerDocumentoFiscal(conteudo);
+  return lido.modelo === '55'
+    ? montarNfe(conteudo, lido)
+    : montarCte(conteudo, lido);
+}
+
+function montarNfe(conteudo: string, lido: DocumentoLido) {
   const inf = buscar(lerXml(conteudo), 'infNFe');
   if (!inf) throw new DocumentoXmlInvalidoError('XML sem infNFe.');
   const tipo = TIPO[texto(inf, 'ide/finNFe') ?? ''];
@@ -146,7 +228,7 @@ export function montarDocumentoErp(conteudo: string) {
     itens,
   };
 }
-export type DocumentoErp = ReturnType<typeof montarDocumentoErp>;
+export type DocumentoErp = ReturnType<typeof montarNfe>;
 
 /** Os bytes do arquivo como o prólogo declara — o ERP grava em disco sem mexer. */
 export function xmlParaArquivo(conteudo: string): Buffer {

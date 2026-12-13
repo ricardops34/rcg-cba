@@ -107,7 +107,7 @@ User Function BJRETORNO(aJob)
 	BJLeAmarr(@aTotal, cLote, "cliente")
 	BJFechaRet(cLote, aTotal, aAntes)
 
-	// 2c. NF-e enviadas pela Central de Notas para o importador de XML
+	// 2c. NF-e e CT-e enviados pela Central de Notas para o importador de XML
 	// (SDS/SDT, 13/12/2026). Depois do fornecedor e das amarracoes, que a
 	// gravacao dos itens usa.
 	aAntes := aClone(aTotal)
@@ -3056,8 +3056,9 @@ Return nRec
 // ===========================================================================
 
 /*/{Protheus.doc} BJLeDocs
-Le na plataforma as NF-e que alguem mandou ao ERP pela Central de Notas e
-grava cada uma na SDS/SDT, com o arquivo XML na pasta do importador (decisao
+Le na plataforma as NF-e e os CT-e mandados ao ERP pela Central de Notas (pela
+tela ou pelo envio automatico) e grava cada um na SDS/SDT, com o arquivo XML
+na pasta do importador (decisao
 do usuario, 13/12/2026: comecar por SDS/SDT, para validar; a pre-nota nao e
 gerada aqui).
 A plataforma mantem o documento na fila ate a confirmacao ou o erro, entao o
@@ -3117,7 +3118,7 @@ Static Function BJLeDocs(aTotal, cSeqMae)
 Return Nil
 
 /*/{Protheus.doc} BJGrvSDS
-Grava uma NF-e da Central na SDS (cabecalho) e na SDT (itens), como a rotina
+Grava uma NF-e ou um CT-e da Central na SDS (cabecalho) e na SDT (itens), como a rotina
 de importacao do ERP (modelo COMMI010, ReadXML). Fluxo:
 1. valida o item e poe a mensagem na SZZ (REQ-001);
 2. confere a filial (CNPJ do destinatario) e procura a chave na SDS;
@@ -3127,6 +3128,9 @@ de importacao do ERP (modelo COMMI010, ReadXML). Fluxo:
 5. SDS, SDT e marcacao da mensagem na mesma transacao (CON-001);
 6. PATCH .../pendentes/{id} ou .../pendentes/{id}/erro, com o alteradoEm lido.
 SDS/SDT nao tem rotina automatica: RecLock, como o modelo.
+O CT-e (frete de venda) vem com um item so, de codigo FRETE: o nosso produto
+de frete sai da amarracao SA5 da transportadora, que o importador grava na
+primeira vez em que alguem escolhe o produto.
 DS_STATUS como o modelo: "P" quando a SF1 ja existe, "E" com item sem
 amarracao, em branco = apto a gerar a pre-nota.
 @type    Static Function
@@ -3159,6 +3163,8 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 	Local cMsg      := ""
 	Local cResp     := ""
 	Local cErroHttp := ""
+	Local cEspeci   := "SPED"
+	Local cXMod     := "1"
 	Local dEmissa   := CToD("")
 	Local nHttp     := 0
 	Local nX        := 0
@@ -3166,6 +3172,8 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 	Local nSemAmar  := 0
 	Local lOk       := .F.
 	Local lExiste   := .F.
+	Local lCte      := .F.
+	Local lStCte    := .F.
 	Local aEmit     := {}
 	Local aItens    := {}
 	Local aVols     := {}
@@ -3188,6 +3196,12 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 	cDest   := BJJsTxt(oDoc, "destinatarioDocumento")                         // conferencia da filial
 	dEmissa := SToD(StrTran(BJJsTxt(oDoc, "dtEmissao"), "-", ""))             // AAAA-MM-DD -> DS_EMISSA
 	aItens  := oDoc:GetJsonObject("itens")
+	lCte    := BJJsTxt(oDoc, "modelo") == "57"                                // CT-e de frete de venda
+
+	If lCte
+		cEspeci := "CTE"
+		cXMod   := "2"
+	EndIf
 
 	If Empty(cIdPlat) .Or. Empty(cAltEm)
 		FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Documento sem id ou sem versao. Ignorado.", 0, 0, {})
@@ -3259,10 +3273,29 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 		dbSelectArea("SF1")
 		SF1->(dbSetOrder(1))   // F1_FILIAL + F1_DOC + F1_SERIE + F1_FORNECE + F1_LOJA + F1_TIPO
 
+		// No importador o CT-e tem situacoes proprias (COMXCTE e SDSLegenda):
+		// 3 apto, 2 com ocorrencia, 1 gerado. So existem com a importacao de
+		// CT-e ligada; sem ela a legenda nao as conhece e valem as da NF-e.
+		If lCte .And. SDS->(FieldPos("DS_XMOD")) > 0 .And. GetMV("MV_CMXML28", .T.)
+			lStCte := GetMV("MV_CMXML28") == "S"
+		EndIf
+
+		If lStCte
+			cStatus := "3"
+		EndIf
+
 		If SF1->(dbSeek(xFilial("SF1") + cDoc + cSerie + cCod + cLoja))
-			cStatus := "P"
+			If lStCte
+				cStatus := "1"
+			Else
+				cStatus := "P"
+			EndIf
 		ElseIf nSemAmar > 0
-			cStatus := "E"
+			If lStCte
+				cStatus := "2"
+			Else
+				cStatus := "E"
+			EndIf
 			cDocLog := "Nota Fiscal com itens sem amarracao Produto x Fornecedor"
 		EndIf
 
@@ -3287,7 +3320,7 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 		aAdd(aCab, {"DS_TIPO"    , cTipo})                                    // tipo -> DS_TIPO
 		aAdd(aCab, {"DS_FORMUL"  , "N"})                                      // formulario proprio: nao
 		aAdd(aCab, {"DS_DTDIGI"  , dDataBase})
-		aAdd(aCab, {"DS_ESPECI"  , "SPED"})
+		aAdd(aCab, {"DS_ESPECI"  , cEspeci})                                  // modelo: 55 SPED, 57 CTE
 		aAdd(aCab, {"DS_ARQUIVO" , cChvAce + ".xml"})                         // o BJArqSDS (BJPLA003) acha por este nome
 		aAdd(aCab, {"DS_STATUS"  , cStatus})
 		aAdd(aCab, {"DS_DOCLOG"  , cDocLog})
@@ -3320,12 +3353,12 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 		aAdd(aCab, {"DS_XNAT"   , BJJsTxt(oDoc, "naturezaOperacao")})         // naturezaOperacao -> DS_XNAT
 		aAdd(aCab, {"DS_XNOME"  , BJJsTxt(oDoc, "emitenteNome")})             // emitenteNome -> DS_XNOME
 		aAdd(aCab, {"DS_XFANT"  , BJJsTxt(oDoc, "emitenteFantasia")})         // emitenteFantasia -> DS_XFANT
-		aAdd(aCab, {"DS_XMOD"   , "1"})                                       // 1 = NF-e
+		aAdd(aCab, {"DS_XMOD"   , cXMod})                                     // modelo: 55 -> 1 NF-e, 57 -> 2 CT-e
 		aAdd(aCab, {"DS_XOBSNF" , BJJsTxt(oDoc, "observacao")})               // observacao -> DS_XOBSNF
 
 		// O arquivo vai antes da transacao: se ele falhar nada e gravado, e
 		// arquivo sem registro (transacao desfeita) e aproveitado no reenvio.
-		cArq := BJPastaNF(dEmissa) + cChvAce + ".xml"
+		cArq := BJPastaNF(dEmissa, lCte) + cChvAce + ".xml"
 
 		If !File(cArq)
 			cErro := BJBaixaNF(cIdPlat, cArq)
@@ -3371,7 +3404,7 @@ Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
 			If lOk
 				cMsg := "Gravado no importador de XML (SDS/SDT) com " + cValToChar(Len(aSdt)) + " item(ns)."
 
-				If cStatus == "P"
+				If cStatus == "P" .Or. cStatus == "1"
 					cMsg += " A nota ja estava lancada no ERP."
 				ElseIf nSemAmar > 0
 					cMsg += " " + cValToChar(nSemAmar) + " sem amarracao com o nosso produto."
@@ -3760,20 +3793,25 @@ Static Function BJTemSDS(cChvAce, cDoc, cSerie, cCod, cLoja)
 Return lRet
 
 /*/{Protheus.doc} BJPastaNF
-Pasta do importador para a NF-e ja lida, criada se faltar:
-<StartPath>\NFE\<CNPJ da filial>\ENTRADA\LIDO\<ano>\<mes>\, pela emissao e com
+Pasta do importador para o documento ja lido, criada se faltar:
+<StartPath>\NFE (ou CTE)\<CNPJ da filial>\ENTRADA\LIDO\<ano>\<mes>\, pela emissao e com
 o mes sem zero a esquerda - a mesma que o BJArqSDS (BJPLA003) procura.
 @type    Static Function
 @author  Ricardo P Sotomayor
 @since   13/12/2026
-@param   dEmissa, date, Data de emissao
+@param   dEmissa, date   , Data de emissao
+@param   lCte   , logical, .T. = pasta do CT-e (CTE no lugar de NFE)
 @return  character, Caminho com a barra no fim
 /*/
-Static Function BJPastaNF(dEmissa)
+Static Function BJPastaNF(dEmissa, lCte)
 
 	Local cPasta  := AllTrim(GetPvProfString(GetEnvServer(), "StartPath", "", GetADV97()))
 	Local aNiveis := {"NFE", AllTrim(SM0->M0_CGC), "ENTRADA", "LIDO", cValToChar(Year(dEmissa)), cValToChar(Month(dEmissa))}
 	Local nX      := 0
+
+	If lCte
+		aNiveis[1] := "CTE"
+	EndIf
 
 	// MakeDir cria um nivel por vez; o que ja existe so devolve erro, sem efeito
 	For nX := 1 To Len(aNiveis)

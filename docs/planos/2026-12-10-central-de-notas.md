@@ -531,6 +531,21 @@ perfis — permissão que só vive em migration some no próximo seed.
   (usuário, 2026-12-13):** é a regra que já vale (chave; sem chave, CNPJ +
   número + série). Medido na cópia da produção: das 14.702 NF-e com chave, só
   23 têm número ou série digitados diferentes da chave. Sem mudança.
+- **Envio automático ao ERP, separado por tipo (decisão do usuário,
+  2026-12-13).** Parâmetros por empresa, desligados (migration
+  `20261213140000_central_notas_envio_automatico`): `ERP_ENVIO_AUTO_NFE`,
+  `ERP_ENVIO_AUTO_CTE`, `ERP_ENVIO_AUTO_NFSE` (sem efeito até a fase 6) e
+  `ERP_ENVIO_AUTO_DESDE` (vazio = últimos 30 dias de emissão).
+  - `EnvioErpAutomaticoService` varre a cada 5 minutos e põe na mesma fila do
+    botão: XML completo, autorizado, não lançado, não ignorado, emitente
+    cadastrado e que não veio do próprio ERP. Com erro não volta sozinho.
+  - **CT-e:** só frete de **venda** (o de compra é conhecimento vinculado,
+    fase 5). Um item `FRETE`; o produto sai da amarração SA5 da
+    transportadora. No ERP: `CTE\...`, `DS_ESPECI = CTE`, `DS_XMOD = 2` e
+    situação 3/2/1 quando `MV_CMXML28 = S`. O `COMXCTE` usa o produto do
+    Pergunte; aqui não, porque o retorno roda sem tela.
+  - Ligar só depois de validar o BJPLA004 no Protheus. O importador (modelo)
+    recusa a chave que já está na SDS, então nossa nota não é duplicada.
 - **Sem duplicar tabelas (decisão do usuário, 2026-12-13).** Funcionalidade
   nova usa as tabelas que já existem; tabela nova só com justificativa e o ok
   dele. A fase 5a guardada no stash não cria tabela, mas as colunas

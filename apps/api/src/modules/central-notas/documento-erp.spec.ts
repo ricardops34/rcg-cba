@@ -101,6 +101,52 @@ describe('montarDocumentoErp', () => {
   });
 });
 
+const CTE = '50261244555666000177570010000012341000012345';
+const cte = (
+  o: { mod?: string; tpCTe?: string; valor?: string } = {},
+) => `<?xml version="1.0" encoding="UTF-8"?>
+<cteProc versao="4.00"><CTe><infCte Id="CTe${CTE}" versao="4.00">
+<ide><CFOP>5353</CFOP><natOp>TRANSPORTE</natOp><mod>${o.mod ?? '57'}</mod><serie>1</serie><nCT>1234</nCT><dhEmi>2026-12-06T10:00:00-04:00</dhEmi><tpCTe>${o.tpCTe ?? '0'}</tpCTe><toma3><toma>0</toma></toma3></ide>
+<emit><CNPJ>44555666000177</CNPJ><xNome>TRANSPORTADORA</xNome><enderEmit><UF>MS</UF></enderEmit></emit>
+<rem><CNPJ>11222333000181</CNPJ><xNome>EMPRESA</xNome></rem>
+<vPrest><vTPrest>${o.valor ?? '350.40'}</vTPrest></vPrest>
+<infCTeNorm><infDoc><infNFe><chave>${CHAVE}</chave></infNFe></infDoc></infCTeNorm>
+</infCte></CTe><protCTe><infProt><cStat>100</cStat></infProt></protCTe></cteProc>`;
+
+describe('CT-e para o ERP', () => {
+  it('vira um item de frete com o valor da prestação', () => {
+    const d = montarDocumentoErp(cte());
+    expect(d).toMatchObject({
+      chave: CTE,
+      modelo: '57',
+      tipo: 'N',
+      numero: '1234',
+      dtEmissao: '2026-12-06',
+      emitenteDocumento: '44555666000177',
+      destinatarioDocumento: '11222333000181',
+      valorProdutos: 350.4,
+      valorFrete: 0,
+      observacao: `Documentos originarios: ${CHAVE}`,
+    });
+    expect(d.itens).toHaveLength(1);
+    expect(d.itens[0]).toMatchObject({
+      codigo: 'FRETE',
+      quantidade: 1,
+      valorUnitario: 350.4,
+      valorTotal: 350.4,
+      cfop: '5353',
+    });
+  });
+
+  it('recusa CT-e OS, anulação e prestação sem valor', () => {
+    for (const o of [{ mod: '67' }, { tpCTe: '2' }, { valor: '0.00' }]) {
+      expect(() => montarDocumentoErp(cte(o))).toThrow(
+        DocumentoNaoVaiAoErpError,
+      );
+    }
+  });
+});
+
 describe('texto e arquivo para o ERP', () => {
   it('tira acento, quebra de linha e o que não é ASCII', () => {
     expect(textoErp('Ação\r\n “teste” n° 1')).toBe('Acao teste n. 1');

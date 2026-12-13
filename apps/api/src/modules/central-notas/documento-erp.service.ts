@@ -29,6 +29,7 @@ const SELECT = {
   fornecedorId: true,
   clienteId: true,
   notaEntradaId: true,
+  papelFrete: true,
   envioErp: true,
   xml: { select: { conteudo: true } },
 } as const;
@@ -48,8 +49,10 @@ const NA_FILA = {
 
 /** Por que o documento não pode ir ao ERP, ou null quando pode. */
 function impedimento(doc: Doc): string | null {
-  if (doc.modelo !== '55')
-    return 'Por enquanto só a NF-e é enviada ao ERP; o CT-e ainda não.';
+  // Frete de compra é conhecimento vinculado à nota de entrada (decisão do
+  // usuário, 2026-12-10); no importador viraria uma pré-nota avulsa.
+  if (doc.papelFrete === 'compra')
+    return 'CT-e de frete de compra é lançado no ERP como conhecimento de frete, vinculado à nota de entrada; não vai pelo importador de XML.';
   if (doc.situacaoSefaz && doc.situacaoSefaz !== 'autorizada')
     return 'A nota está cancelada ou denegada na SEFAZ.';
   if (doc.situacao === 'ignorado')
@@ -72,10 +75,16 @@ function impedimento(doc: Doc): string | null {
   }
 }
 
+/** updatedBy do que entrou na fila pelo envio automático. */
+const AUTOR_AUTOMATICO = 'envio-automatico';
+/** Documentos por empresa a cada varredura; o resto fica para a próxima. */
+const LOTE_AUTOMATICO = 100;
+
 /**
- * Envio da NF-e recebida ao ERP (decisão do usuário, 2026-12-13: começar
- * gravando SDS/SDT, para validar). Só vai o que alguém mandou pela tela; o
- * ERP busca pela fila e grava o documento importado, sem gerar a pré-nota.
+ * Envio da NF-e e do CT-e recebidos ao ERP (decisão do usuário, 2026-12-13:
+ * começar gravando SDS/SDT, para validar). Vai o que alguém mandou pela tela
+ * ou, com o parâmetro do tipo ligado, o que chega (`EnvioErpAutomaticoService`);
+ * o ERP busca pela fila e grava o documento importado, sem gerar a pré-nota.
  */
 @Injectable()
 export class DocumentoErpService {
@@ -119,6 +128,77 @@ export class DocumentoErpService {
         data: this.pedido(usuarioId),
       });
       return { alterados: count, ignorados: ids.length - count };
+    });
+  }
+
+  /**
+   * Põe na fila o que chegou e ainda não foi pedido. Quem já teve pedido
+   * (na fila, gravado ou com erro) nunca volta sozinho: reenviar é da tela.
+   * O XML que veio do próprio ERP já está no importador dele.
+   */
+  enfileirarAutomatico(
+    empresaId: string,
+    modelos: { nfe: boolean; cte: boolean },
+    desde: Date,
+  ): Promise<{ enviados: number; recusados: number }> {
+    const tipos: Prisma.DocumentoRecebidoWhereInput[] = [
+      ...(modelos.nfe ? [{ modelo: '55', tipoNf: '1' }] : []),
+      ...(modelos.cte ? [{ modelo: '57', papelFrete: 'venda' }] : []),
+    ];
+    if (!tipos.length) return Promise.resolve({ enviados: 0, recusados: 0 });
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const docs = await tx.documentoRecebido.findMany({
+        where: {
+          empresaId,
+          deletedAt: null,
+          envioErp: null,
+          temXml: true,
+          notaEntradaId: null,
+          situacao: { not: 'ignorado' },
+          situacaoSefaz: 'autorizada',
+          origem: { not: 'erp' },
+          dtEmissao: { gte: desde },
+          AND: [
+            { OR: tipos },
+            {
+              OR: [
+                { fornecedorId: { not: null } },
+                { clienteId: { not: null } },
+              ],
+            },
+          ],
+        },
+        select: SELECT,
+        orderBy: [{ dtEmissao: 'asc' }, { id: 'asc' }],
+        take: LOTE_AUTOMATICO,
+      });
+      const podem: string[] = [];
+      let recusados = 0;
+      for (const doc of docs) {
+        const motivo = impedimento(doc);
+        if (!motivo) {
+          podem.push(doc.id);
+          continue;
+        }
+        // O que sobra aqui é do próprio XML (ex.: nota de ajuste) e não muda:
+        // fica com o motivo à vista, em vez de ser tentado a cada varredura.
+        const { count } = await tx.documentoRecebido.updateMany({
+          where: { id: doc.id, empresaId, envioErp: null },
+          data: {
+            envioErp: 'erro',
+            envioErpPedidoEm: new Date(),
+            envioErpEm: new Date(),
+            envioErpMensagem: motivo,
+            updatedBy: AUTOR_AUTOMATICO,
+          },
+        });
+        recusados += count;
+      }
+      const { count } = await tx.documentoRecebido.updateMany({
+        where: { id: { in: podem }, empresaId, envioErp: null },
+        data: this.pedido(AUTOR_AUTOMATICO),
+      });
+      return { enviados: count, recusados };
     });
   }
 
