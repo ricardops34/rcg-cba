@@ -48,7 +48,7 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/produtos-fornecedor` | `chave` | `ativo`, `parceiroChave` | SA5 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/produtos-cliente` | `chave` | `ativo`, `parceiroChave` | SA7 + fila de pendentes (tela → ERP) — Central de Notas |
 | `/integracao/pedidos-compra` | `chave` | `ativo`, `fornecedorChave` | SC7 mestre-detalhe (`itens`); sem `PATCH` — Central de Notas |
-| `/integracao/documentos-recebidos/{chave}/xml` | chave de acesso | — | só `POST`: XML de NF-e/CT-e de entrada importado no ERP (SDS) — Central de Notas |
+| `/integracao/documentos-recebidos/{chave}/xml` | chave de acesso | — | `POST`: XML de NF-e/CT-e de entrada importado no ERP (SDS); a fila `/pendentes` leva a NF-e da Central para a SDS/SDT |
 | `/integracao/clientes` | `chave` | `ativo` | **`PATCH` vai para fila de aprovação** |
 | `/integracao/tabelas-preco` | `chave` | `ativo` | mestre-detalhe (`itens`) |
 | `/integracao/estoque` | `chave` | `chave`, `produtoChave`, `armazemChave` | `B2_FILIAL-B2_COD-B2_LOCAL` |
@@ -485,6 +485,20 @@ não acha o arquivo: entra sem XML, com o motivo, e o XML que chegar depois
 Não há `DELETE`: excluir a linha da SDS desfaz a importação no ERP, mas o
 documento continua existindo na SEFAZ. A chave de API precisa ter
 `documentos-recebidos` no escopo.
+
+**Volta (13/12/2026): NF-e mandada ao ERP pela tela.**
+
+```
+GET   /integracao/documentos-recebidos/pendentes
+GET   /integracao/documentos-recebidos/pendentes/{id}/xml    -> { chave, xmlBase64 }
+PATCH /integracao/documentos-recebidos/pendentes/{id}        { alteradoEm, mensagem? }
+PATCH /integracao/documentos-recebidos/pendentes/{id}/erro   { alteradoEm, mensagem }
+```
+
+O item traz cabeçalho, transporte e itens já lidos do XML (textos sem acento),
+`tipo` (`N`, `C`, `D`) e o `alteradoEm`, que é a versão do pedido: reenviado
+depois da leitura, **409**. Fornecedor, nosso produto, conversão de unidade e
+pedido de compra são resolvidos no ERP, que grava SDS/SDT e o arquivo.
 
 ### Pedidos de compra — `/integracao/pedidos-compra`
 

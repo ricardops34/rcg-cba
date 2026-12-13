@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Download, Link2, Loader2, RotateCcw, UserPlus } from "lucide-react";
+import { Ban, Download, Link2, Loader2, RotateCcw, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { documentoRecebidoIgnorarSchema, type DocumentoRecebido } from "@plataforma/contracts";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
@@ -135,6 +135,7 @@ export function DocumentoRecebidoSheet({
   const [amarrando, setAmarrando] = useState<ItemDoXml | null>(null);
   const [ignorando, setIgnorando] = useState(false);
   const [baixando, setBaixando] = useState(false);
+  const [enviandoErp, setEnviandoErp] = useState(false);
 
   const { data: d, isLoading, isError } = useQuery({
     queryKey: ["central-notas", id],
@@ -196,6 +197,28 @@ export function DocumentoRecebidoSheet({
     }
   };
 
+  const enviarErp = async () => {
+    if (
+      d?.envioErp === "gravado" &&
+      !(await confirmar({
+        titulo: "Enviar de novo ao ERP?",
+        descricao: "O ERP já gravou este documento. Se ele ainda estiver lá, nada é duplicado.",
+        acao: "Enviar",
+      }))
+    )
+      return;
+    setEnviandoErp(true);
+    try {
+      await apiFetch(`/central-notas/${id}/enviar-erp`, { method: "POST" });
+      toast.success("Documento na fila do ERP");
+      await atualizar();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível enviar ao ERP");
+    } finally {
+      setEnviandoErp(false);
+    }
+  };
+
   const baixarXml = async () => {
     if (!d) return;
     setBaixando(true);
@@ -245,6 +268,17 @@ export function DocumentoRecebidoSheet({
                     Baixar XML
                   </Button>
                 )}
+                {podeCadastrarFornecedor &&
+                  d.modelo === "55" &&
+                  d.grupo === "nao_lancado" &&
+                  d.temXml &&
+                  participante &&
+                  d.envioErp !== "pendente" && (
+                    <Button variant="outline" onClick={() => void enviarErp()} disabled={enviandoErp}>
+                      {enviandoErp ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                      {d.envioErp ? "Reenviar ao ERP" : "Enviar ao ERP"}
+                    </Button>
+                  )}
                 {podeEditar && d.manifestacao === "erro" && !d.temXml && (
                   <Button variant="outline" onClick={reenviarCiencia}>
                     <RotateCcw className="size-4" />
@@ -370,6 +404,26 @@ export function DocumentoRecebidoSheet({
                             : d.manifestacao === "enviada"
                               ? `Registrada na SEFAZ${d.manifestacaoEm ? ` em ${new Date(d.manifestacaoEm).toLocaleString("pt-BR")}` : ""}`
                               : `Recusada pela SEFAZ: ${d.manifestacaoErro ?? "sem motivo"}`
+                        }
+                      />
+                    </div>
+                  )}
+                  {d.envioErp && (
+                    <div className="sm:col-span-4">
+                      <Info
+                        label="Envio ao ERP"
+                        value={
+                          d.envioErp === "pendente" ? (
+                            "Na fila, aguardando o ERP buscar"
+                          ) : d.envioErp === "gravado" ? (
+                            `Gravado${d.envioErpEm ? ` em ${new Date(d.envioErpEm).toLocaleString("pt-BR")}` : ""}${
+                              d.envioErpMensagem ? ` — ${d.envioErpMensagem}` : ""
+                            }`
+                          ) : (
+                            <span className="text-destructive">
+                              Recusado pelo ERP: {d.envioErpMensagem ?? "sem motivo"}
+                            </span>
+                          )
                         }
                       />
                     </div>

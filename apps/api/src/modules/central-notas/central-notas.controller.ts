@@ -34,6 +34,7 @@ import {
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
 import { CentralNotasService } from './central-notas.service';
+import { DocumentoErpService } from './documento-erp.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 import { DOCUMENTO_XML_MAX_BYTES } from './documento-xml';
@@ -110,6 +111,7 @@ export class CentralNotasController {
     private readonly service: CentralNotasService,
     private readonly coleta: SefazColetaService,
     private readonly fornecedores: FornecedorCentralService,
+    private readonly documentosErp: DocumentoErpService,
   ) {}
 
   @ApiOperation({
@@ -320,6 +322,42 @@ export class CentralNotasController {
       user.id,
       dto.ids,
     );
+  }
+
+  @ApiOperation({
+    summary: 'Enviar ao ERP o XML dos documentos marcados',
+    description:
+      'Só NF-e com XML, não lançada e com emitente cadastrado; os demais são contados como ' +
+      'ignorados. Requer central-notas.cadastrar.',
+  })
+  @RequirePermission('central-notas', 'cadastrar')
+  @Post('lote/enviar-erp')
+  enviarErpLote(
+    @Body() dto: DocumentoRecebidoLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.documentosErp.solicitarLote(
+      user.empresaAtivaId,
+      user.id,
+      dto.ids,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Enviar o XML do documento ao ERP',
+    description:
+      'Põe a NF-e na fila /integracao/documentos-recebidos/pendentes; o ERP grava o documento ' +
+      'importado e os itens, sem gerar a pré-nota. 400 com o motivo quando não se aplica. ' +
+      'Requer central-notas.cadastrar.',
+  })
+  @RequirePermission('central-notas', 'cadastrar')
+  @Post(':id/enviar-erp')
+  async enviarErp(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.documentosErp.solicitar(user.empresaAtivaId, user.id, id);
+    return this.service.detalhar(user.empresaAtivaId, id);
   }
 
   @ApiOperation({

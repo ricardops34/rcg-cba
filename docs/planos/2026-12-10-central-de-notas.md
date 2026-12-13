@@ -500,6 +500,29 @@ perfis — permissão que só vive em migration some no próximo seed.
     **Falta compilar e testar no Protheus.**
   - Produto novo (SB1) pela Central: não entrou — o pedido foi "produto
     fornecedor", atendido pela amarração.
+- **XML para o ERP: SDS/SDT (decisão do usuário, 2026-12-13).** "Vamos
+  começar pela SDS/SDT para validar." Antes da pré-nota (fase 5), a NF-e da
+  Central é gravada no importador de XML do ERP, e a pré-nota continua saindo
+  por lá.
+  - Manual: botão **Enviar ao ERP** no detalhe e em lote
+    (`central-notas.cadastrar`). Só NF-e com XML, não lançada, com emitente
+    cadastrado, finalidade normal, complementar ou devolução. CT-e ainda não.
+  - `DocumentoRecebido` ganhou `envioErp` (pendente/gravado/erro),
+    `envioErpPedidoEm` (a versão), `envioErpEm`, `envioErpMensagem`
+    (migration `20261213130000_central_notas_envio_erp`, aplicada em dev).
+  - Fila: `GET /integracao/documentos-recebidos/pendentes`,
+    `GET .../pendentes/:id/xml`, `PATCH .../pendentes/:id` e `.../erro`.
+  - ERP (BJPLA004, etapa 2c do `U_BJRETORNO`): `BJLeDocs`/`BJGrvSDS`. Grava
+    `<chave>.xml` em `NFE\<CNPJ>\ENTRADA\LIDO\<ano>\<mês>\`, a SDS e a SDT.
+    `DS_STATUS`: `P` se a SF1 já existe, `E` com item sem amarração, branco =
+    apto a gerar a pré-nota. Chave já na SDS não é regravada, só confirmada.
+    Recusa quando o CNPJ do destinatário não é o da filial do retorno.
+  - Diferenças em relação ao modelo COMMI010: `DT_QTSEGUM` é convertida
+    quando a nota vem na 1ª unidade; complemento procura o produto na SA5; o
+    pedido citado é conferido com o nosso produto; não gera pré-nota sozinho
+    (ignora o `MV_CMXML15`).
+  - **Falta compilar e testar no Protheus.** A varredura da SDS
+    (`U_BJMAPSDS`) devolve o mesmo documento, que a Central já tem: sem efeito.
 - **DANFE e XML no detalhe (pedido do usuário, 2026-12-12).** Abas DANFE
   (gerado do XML pelo gerador da nota de saída, sem logo) e XML (formatado)
   em qualquer situação. CT-e só XML (não há DACTE). Commit 8e20745f.

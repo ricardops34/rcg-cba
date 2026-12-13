@@ -228,6 +228,9 @@ function paraTela(r: Linha): DocumentoRecebido {
     manifestacaoEm: r.manifestacaoEm?.toISOString() ?? null,
     manifestacaoErro: r.manifestacaoErro,
     papelFrete: r.papelFrete as DocumentoRecebido['papelFrete'],
+    envioErp: r.envioErp as DocumentoRecebido['envioErp'],
+    envioErpEm: r.envioErpEm?.toISOString() ?? null,
+    envioErpMensagem: r.envioErpMensagem,
     notaEntrada: r.notaEntrada && {
       ...r.notaEntrada,
       classificacao: r.notaEntrada

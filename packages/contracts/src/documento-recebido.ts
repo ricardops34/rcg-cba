@@ -115,6 +115,14 @@ export const documentoRecebidoSchema = z.object({
   manifestacaoErro: z.string().nullable(),
   papelFrete: z.enum(["compra", "venda"]).nullable(),
   /**
+   * Envio do XML ao ERP como pré-documento de entrada, pedido na tela:
+   * pendente (na fila), gravado ou erro; null = nunca pedido. A mensagem é a
+   * do ERP (ex.: gravado com item sem amarração).
+   */
+  envioErp: z.enum(["pendente", "gravado", "erro"]).nullable(),
+  envioErpEm: z.string().nullable(),
+  envioErpMensagem: z.string().nullable(),
+  /**
    * Nota de entrada no ERP com a mesma chave. `classificacao` (fase 4):
    * pré-nota (sem TES) ou classificada; null = o ERP ainda não informa.
    */

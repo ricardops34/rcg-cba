@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: botão Enviar ao ERP, no detalhe da NF-e e nos documentos marcados da lista. O ERP recebe o XML com o cabeçalho e os itens, para gerar a pré-nota por lá, e a Central mostra se foi gravado ou por que foi recusado.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-0931",
     notas: [
       {

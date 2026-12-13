@@ -3141,6 +3141,18 @@ export const INTEGRACAO_DOCUMENTO_RECEBIDO_XML_EXAMPLE: IntegracaoDocumentoReceb
   xmlBase64: "PD94bWwgdmVyc2lvbj0iMS4wIj8+PG5mZVByb2M+Li4uPC9uZmVQcm9jPg==",
 };
 
+/** Corpo de `PATCH .../documentos-recebidos/pendentes/{id}`: o ERP gravou o documento. */
+export const integracaoDocumentoRecebidoGravadoSchema = z.object({
+  alteradoEm: z.string().datetime(),
+  mensagem: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .describe("Como ficou no ERP (ex.: gravado com item sem amarração); aparece na Central"),
+});
+export type IntegracaoDocumentoRecebidoGravado = z.infer<typeof integracaoDocumentoRecebidoGravadoSchema>;
+
 export const integracaoDocumentoRecebidoResultadoSchema = z.object({
   chave: z.string(),
   situacao: z.enum(["incluido", "completado", "ja_existia", "sem_xml"]),

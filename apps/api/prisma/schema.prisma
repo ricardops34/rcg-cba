@@ -4134,6 +4134,14 @@ model DocumentoRecebido {
   documentosReferenciados String[] @default([])
   papelFrete              String?
 
+  // Envio do XML ao ERP (SDS/SDT), pedido na tela (13/12/2026): null = nunca
+  // pedido | 'pendente' (na fila) | 'gravado' | 'erro'. `envioErpPedidoEm` é
+  // a versão do pedido: volta no PATCH do ERP.
+  envioErp         String?
+  envioErpPedidoEm DateTime?
+  envioErpEm       DateTime?
+  envioErpMensagem String?
+
   notaEntradaId String?
 
   createdAt DateTime  @default(now())
@@ -4154,6 +4162,7 @@ model DocumentoRecebido {
   @@index([empresaId, dtEmissao])
   @@index([empresaId, fornecedorId])
   @@index([empresaId, notaEntradaId])
+  @@index([empresaId, envioErp])
   @@map("documentos_recebidos")
 }
 

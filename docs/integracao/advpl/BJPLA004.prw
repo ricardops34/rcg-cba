@@ -107,6 +107,14 @@ User Function BJRETORNO(aJob)
 	BJLeAmarr(@aTotal, cLote, "cliente")
 	BJFechaRet(cLote, aTotal, aAntes)
 
+	// 2c. NF-e enviadas pela Central de Notas para o importador de XML
+	// (SDS/SDT, 13/12/2026). Depois do fornecedor e das amarracoes, que a
+	// gravacao dos itens usa.
+	aAntes := aClone(aTotal)
+	cLote  := U_BJABRELT(98)
+	BJLeDocs(@aTotal, cLote)
+	BJFechaRet(cLote, aTotal, aAntes)
+
 	// 3. Orcamento que chegou durante as alteracoes. Ate tres voltas: aVistos
 	// impede tratar de novo, nesta execucao, o orcamento que ja falhou - ele
 	// volta no proximo ciclo.
@@ -3042,6 +3050,811 @@ Static Function BJRecSA5(cProd, cParc, cLoja, cCodPar)
 	oStmt:Destroy()
 
 Return nRec
+
+// ===========================================================================
+// NF-E DA CENTRAL DE NOTAS NO IMPORTADOR DE XML (SDS/SDT)
+// ===========================================================================
+
+/*/{Protheus.doc} BJLeDocs
+Le na plataforma as NF-e que alguem mandou ao ERP pela Central de Notas e
+grava cada uma na SDS/SDT, com o arquivo XML na pasta do importador (decisao
+do usuario, 13/12/2026: comecar por SDS/SDT, para validar; a pre-nota nao e
+gerada aqui).
+A plataforma mantem o documento na fila ate a confirmacao ou o erro, entao o
+GET e a fonte de cada ciclo. Documento cuja chave ja esta na SDS nao e
+gravado de novo, so confirmado.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   aTotal , array    , [Referencia] Totalizadores
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJLeDocs(aTotal, cSeqMae)
+
+	Local cRota  := "/integracao/documentos-recebidos/pendentes"
+	Local cResp  := ""
+	Local cErro  := ""
+	Local nHttp  := 0
+	Local nX     := 0
+	Local oJson  := Nil
+	Local aDados := {}
+
+	// 20 por ciclo: cada documento traz os itens e ainda pede o XML a parte
+	If !U_BJHTTP("GET", cRota + "?pageSize=20&page=1", "", @cResp, @nHttp, @cErro)
+
+		If nHttp == 404
+			FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Rota " + cRota + " ainda nao existe na API. " + ;
+				"Documentos recebidos ignorados neste ciclo.", 0, 0, {})
+		Else
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao listar documentos recebidos pendentes: " + cErro, 0, 0, {})
+			aTotal[4] += 1
+		EndIf
+
+		Return Nil
+
+	EndIf
+
+	oJson := JsonObject():New()
+
+	If oJson:FromJson(cResp) != Nil
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Resposta invalida ao listar documentos recebidos pendentes.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	aDados := oJson:GetJsonObject("data")
+
+	If ValType(aDados) != "A"
+		aDados := {}
+	EndIf
+
+	For nX := 1 To Len(aDados)
+		aTotal[1] += 1
+		BJGrvSDS(aDados[nX], @aTotal, cSeqMae)
+	Next nX
+
+Return Nil
+
+/*/{Protheus.doc} BJGrvSDS
+Grava uma NF-e da Central na SDS (cabecalho) e na SDT (itens), como a rotina
+de importacao do ERP (modelo COMMI010, ReadXML). Fluxo:
+1. valida o item e poe a mensagem na SZZ (REQ-001);
+2. confere a filial (CNPJ do destinatario) e procura a chave na SDS;
+3. acha o emitente na SA2 (na devolucao, na SA1) e o nosso produto na SA5
+   (SA7), com a conversao de unidade;
+4. grava o XML na pasta LIDO do importador;
+5. SDS, SDT e marcacao da mensagem na mesma transacao (CON-001);
+6. PATCH .../pendentes/{id} ou .../pendentes/{id}/erro, com o alteradoEm lido.
+SDS/SDT nao tem rotina automatica: RecLock, como o modelo.
+DS_STATUS como o modelo: "P" quando a SF1 ja existe, "E" com item sem
+amarracao, em branco = apto a gerar a pre-nota.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   oDoc   , object   , Item de /integracao/documentos-recebidos/pendentes
+@param   aTotal , array    , [Referencia] Totalizadores: [1] lidos [2] aplicados [3] ignorados [4] erros
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJGrvSDS(oDoc, aTotal, cSeqMae)
+
+	Local cRota     := "/integracao/documentos-recebidos/pendentes/"
+	Local cIdPlat   := ""
+	Local cAltEm    := ""
+	Local cChvAce   := ""
+	Local cTipo     := ""
+	Local cCgc      := ""
+	Local cDest     := ""
+	Local cDoc      := ""
+	Local cSerie    := ""
+	Local cCod      := ""
+	Local cLoja     := ""
+	Local cTransp   := ""
+	Local cStatus   := ""
+	Local cDocLog   := ""
+	Local cArq      := ""
+	Local cSeq      := ""
+	Local cErro     := ""
+	Local cMsg      := ""
+	Local cResp     := ""
+	Local cErroHttp := ""
+	Local dEmissa   := CToD("")
+	Local nHttp     := 0
+	Local nX        := 0
+	Local nY        := 0
+	Local nSemAmar  := 0
+	Local lOk       := .F.
+	Local lExiste   := .F.
+	Local aEmit     := {}
+	Local aItens    := {}
+	Local aVols     := {}
+	Local aCab      := {}
+	Local aSdt      := {}
+	Local oBody     := Nil
+
+	// Item de array lido de um JsonObject e "J", nao "O"
+	If ValType(oDoc) != "J"
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Documento com formato invalido na resposta. Registro ignorado.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	cIdPlat := BJJsTxt(oDoc, "id")                                            // id na plataforma
+	cAltEm  := BJJsTxt(oDoc, "alteradoEm")                                    // versao lida
+	cChvAce := BJJsTxt(oDoc, "chave")                                         // DS_CHAVENF
+	cTipo   := BJJsTxt(oDoc, "tipo")                                          // DS_TIPO: N normal, C complemento, D devolucao
+	cCgc    := BJJsTxt(oDoc, "emitenteDocumento")                             // DS_CNPJ
+	cDest   := BJJsTxt(oDoc, "destinatarioDocumento")                         // conferencia da filial
+	dEmissa := SToD(StrTran(BJJsTxt(oDoc, "dtEmissao"), "-", ""))             // AAAA-MM-DD -> DS_EMISSA
+	aItens  := oDoc:GetJsonObject("itens")
+
+	If Empty(cIdPlat) .Or. Empty(cAltEm)
+		FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Documento sem id ou sem versao. Ignorado.", 0, 0, {})
+		aTotal[3] += 1
+		Return Nil
+	EndIf
+
+	cSeq := U_BJENFILA("E", "documentos-recebidos", cIdPlat, "GET", oDoc:ToJson(), cSeqMae)
+
+	If Empty(cSeq)
+		cErro := "Nao foi possivel gravar a mensagem na fila (SZZ)."
+	ElseIf Len(cChvAce) != 44 .Or. Empty(cCgc) .Or. Empty(cTipo) .Or. Empty(dEmissa)
+		cErro := "Documento sem chave de acesso, emitente, tipo ou data de emissao."
+	ElseIf ValType(aItens) != "A" .Or. Len(aItens) == 0
+		cErro := "Documento sem itens."
+	ElseIf !(cDest == AllTrim(SM0->M0_CGC))
+		// Gravar na filial errada so apareceria na apuracao do imposto
+		cErro := "A nota e para o CNPJ " + cDest + ", e o retorno roda na filial " + cFilAnt + " (CNPJ " + AllTrim(SM0->M0_CGC) + ")."
+	EndIf
+
+	If Empty(cErro)
+
+		dbSelectArea("SDS")
+		dbSelectArea("SDT")
+
+		cDoc   := StrZero(Val(BJJsTxt(oDoc, "numero")), TamSX3("F1_DOC")[1])  // numero -> DS_DOC com zeros a esquerda
+		cSerie := PadR(BJJsTxt(oDoc, "serie"), TamSX3("F1_SERIE")[1])         // serie  -> DS_SERIE
+
+		lExiste := BJTemSDS(cChvAce, "", "", "", "")
+
+		If lExiste
+			cMsg := "O documento ja estava no importador de XML (SDS); nada foi alterado."
+			U_BJGRAVA(cSeqMae, cSeq, "2", 0, cMsg, cChvAce)
+		EndIf
+
+	EndIf
+
+	If Empty(cErro) .And. !lExiste
+
+		aEmit := BJEmitNF(cTipo, cCgc)
+
+		If Len(aEmit) == 0
+			If cTipo == "D"
+				cErro := "Cliente com CNPJ/CPF " + cCgc + " nao encontrado (ou bloqueado) na SA1."
+			Else
+				cErro := "Fornecedor com CNPJ/CPF " + cCgc + " nao encontrado (ou bloqueado) na SA2."
+			EndIf
+		Else
+			cCod  := aEmit[1]
+			cLoja := aEmit[2]
+
+			If BJTemSDS("", cDoc, cSerie, cCod, cLoja)
+				cErro := "A SDS ja tem a nota " + cDoc + "/" + AllTrim(cSerie) + " do emitente " + cCod + "/" + cLoja + " com outra chave de acesso."
+			EndIf
+		EndIf
+
+	EndIf
+
+	If Empty(cErro) .And. !lExiste
+
+		// Itens primeiro: o DS_STATUS depende de todos terem produto
+		For nX := 1 To Len(aItens)
+			aAdd(aSdt, BJItemSDT(aItens[nX], cTipo, cCgc, cCod, cLoja, cDoc, cSerie))
+			If Empty(aSdt[nX][1][2])   // DT_COD e sempre o primeiro
+				nSemAmar += 1
+			EndIf
+		Next nX
+
+		dbSelectArea("SF1")
+		SF1->(dbSetOrder(1))   // F1_FILIAL + F1_DOC + F1_SERIE + F1_FORNECE + F1_LOJA + F1_TIPO
+
+		If SF1->(dbSeek(xFilial("SF1") + cDoc + cSerie + cCod + cLoja))
+			cStatus := "P"
+		ElseIf nSemAmar > 0
+			cStatus := "E"
+			cDocLog := "Nota Fiscal com itens sem amarracao Produto x Fornecedor"
+		EndIf
+
+		// Transportadora e opcional: sem cadastro na SA4 fica em branco
+		If !Empty(BJJsTxt(oDoc, "transportadorDocumento"))
+			dbSelectArea("SA4")
+			SA4->(dbSetOrder(3))   // A4_FILIAL + A4_CGC
+			If SA4->(dbSeek(xFilial("SA4") + PadR(BJJsTxt(oDoc, "transportadorDocumento"), TamSX3("A4_CGC")[1])))
+				cTransp := SA4->A4_COD
+			EndIf
+		EndIf
+
+		// Mapeamento do documento da fila -> SDS
+		aAdd(aCab, {"DS_FILIAL"  , xFilial("SDS")})
+		aAdd(aCab, {"DS_CNPJ"    , cCgc})                                     // emitenteDocumento -> DS_CNPJ
+		aAdd(aCab, {"DS_DOC"     , cDoc})                                     // numero -> DS_DOC
+		aAdd(aCab, {"DS_SERIE"   , cSerie})                                   // serie -> DS_SERIE
+		aAdd(aCab, {"DS_FORNEC"  , cCod})                                     // SA2 (SA1 na devolucao)
+		aAdd(aCab, {"DS_LOJA"    , cLoja})
+		aAdd(aCab, {"DS_EMISSA"  , dEmissa})                                  // dtEmissao -> DS_EMISSA
+		aAdd(aCab, {"DS_EST"     , BJJsTxt(oDoc, "emitenteUf")})              // emitenteUf -> DS_EST
+		aAdd(aCab, {"DS_TIPO"    , cTipo})                                    // tipo -> DS_TIPO
+		aAdd(aCab, {"DS_FORMUL"  , "N"})                                      // formulario proprio: nao
+		aAdd(aCab, {"DS_DTDIGI"  , dDataBase})
+		aAdd(aCab, {"DS_ESPECI"  , "SPED"})
+		aAdd(aCab, {"DS_ARQUIVO" , cChvAce + ".xml"})                         // o BJArqSDS (BJPLA003) acha por este nome
+		aAdd(aCab, {"DS_STATUS"  , cStatus})
+		aAdd(aCab, {"DS_DOCLOG"  , cDocLog})
+		aAdd(aCab, {"DS_CHAVENF" , cChvAce})                                  // chave -> DS_CHAVENF
+		aAdd(aCab, {"DS_VERSAO"  , BJJsTxt(oDoc, "versao")})                  // versao -> DS_VERSAO
+		aAdd(aCab, {"DS_USERIMP" , "PLATAFORMA"})                             // quem importou
+		aAdd(aCab, {"DS_DATAIMP" , dDataBase})
+		aAdd(aCab, {"DS_HORAIMP" , SubStr(Time(), 1, 5)})
+		aAdd(aCab, {"DS_FRETE"   , BJJsNum(oDoc, "valorFrete")})              // valorFrete -> DS_FRETE
+		aAdd(aCab, {"DS_SEGURO"  , BJJsNum(oDoc, "valorSeguro")})             // valorSeguro -> DS_SEGURO
+		aAdd(aCab, {"DS_DESPESA" , BJJsNum(oDoc, "valorDespesa")})            // valorDespesa -> DS_DESPESA
+		aAdd(aCab, {"DS_DESCONTO", BJJsNum(oDoc, "valorDesconto")})           // valorDesconto -> DS_DESCONTO
+		aAdd(aCab, {"DS_VALMERC" , BJJsNum(oDoc, "valorProdutos")})           // valorProdutos -> DS_VALMERC
+		aAdd(aCab, {"DS_TPFRETE" , BJJsTxt(oDoc, "tipoFrete")})               // tipoFrete (C, F, T, R, D, S) -> DS_TPFRETE
+		aAdd(aCab, {"DS_TRANSP"  , cTransp})                                  // transportadorDocumento -> SA4
+		aAdd(aCab, {"DS_PLACA"   , BJJsTxt(oDoc, "placa")})                   // placa -> DS_PLACA
+		aAdd(aCab, {"DS_PLIQUI"  , BJJsNum(oDoc, "pesoLiquido")})             // pesoLiquido -> DS_PLIQUI
+		aAdd(aCab, {"DS_PBRUTO"  , BJJsNum(oDoc, "pesoBruto")})               // pesoBruto -> DS_PBRUTO
+
+		aVols := oDoc:GetJsonObject("volumes")
+
+		If ValType(aVols) == "A"
+			For nX := 1 To Min(Len(aVols), 4)                                 // a SDS tem quatro pares
+				aAdd(aCab, {"DS_ESPECI" + cValToChar(nX), BJJsTxt(aVols[nX], "especie")})
+				aAdd(aCab, {"DS_VOLUME" + cValToChar(nX), BJJsNum(aVols[nX], "quantidade")})
+			Next nX
+		EndIf
+
+		// Campos do importador do cliente: so entram se existirem (abaixo)
+		aAdd(aCab, {"DS_XNAT"   , BJJsTxt(oDoc, "naturezaOperacao")})         // naturezaOperacao -> DS_XNAT
+		aAdd(aCab, {"DS_XNOME"  , BJJsTxt(oDoc, "emitenteNome")})             // emitenteNome -> DS_XNOME
+		aAdd(aCab, {"DS_XFANT"  , BJJsTxt(oDoc, "emitenteFantasia")})         // emitenteFantasia -> DS_XFANT
+		aAdd(aCab, {"DS_XMOD"   , "1"})                                       // 1 = NF-e
+		aAdd(aCab, {"DS_XOBSNF" , BJJsTxt(oDoc, "observacao")})               // observacao -> DS_XOBSNF
+
+		// O arquivo vai antes da transacao: se ele falhar nada e gravado, e
+		// arquivo sem registro (transacao desfeita) e aproveitado no reenvio.
+		cArq := BJPastaNF(dEmissa) + cChvAce + ".xml"
+
+		If !File(cArq)
+			cErro := BJBaixaNF(cIdPlat, cArq)
+		EndIf
+
+	EndIf
+
+	// Gravacao e marcacao da mensagem andam juntas: se uma falha, a outra
+	// volta. Nenhuma saida por Return/Exit de dentro da transacao.
+	If Empty(cErro) .And. !lExiste
+
+		Begin Transaction
+
+			lOk := RecLock("SDS", .T.)
+
+			If lOk
+				For nX := 1 To Len(aCab)
+					If SDS->(FieldPos(aCab[nX][1])) > 0
+						SDS->(FieldPut(FieldPos(aCab[nX][1]), aCab[nX][2]))
+					EndIf
+				Next nX
+				SDS->(MsUnlock())
+			Else
+				cErro := "Nao foi possivel incluir o cabecalho na SDS."
+			EndIf
+
+			For nX := 1 To Len(aSdt)
+				If lOk
+					lOk := RecLock("SDT", .T.)
+					If lOk
+						For nY := 1 To Len(aSdt[nX])
+							If SDT->(FieldPos(aSdt[nX][nY][1])) > 0
+								SDT->(FieldPut(FieldPos(aSdt[nX][nY][1]), aSdt[nX][nY][2]))
+							EndIf
+						Next nY
+						SDT->(MsUnlock())
+					Else
+						cErro := "Nao foi possivel incluir o item " + cValToChar(nX) + " na SDT."
+					EndIf
+				EndIf
+			Next nX
+
+			If lOk
+				cMsg := "Gravado no importador de XML (SDS/SDT) com " + cValToChar(Len(aSdt)) + " item(ns)."
+
+				If cStatus == "P"
+					cMsg += " A nota ja estava lancada no ERP."
+				ElseIf nSemAmar > 0
+					cMsg += " " + cValToChar(nSemAmar) + " sem amarracao com o nosso produto."
+				EndIf
+
+				If !U_BJGRAVA(cSeqMae, cSeq, "2", 0, cMsg, cChvAce)
+					lOk   := .F.
+					cErro := "Documento gravado, mas a mensagem " + cSeq + " nao pode ser marcada."
+				EndIf
+			EndIf
+
+			If !lOk
+				DisarmTransaction()
+			EndIf
+
+		End Transaction
+
+	EndIf
+
+	oBody := JsonObject():New()
+	oBody["alteradoEm"] := cAltEm
+
+	// Recusa: a mensagem fica com erro na SZZ e a Central mostra o motivo no
+	// documento, com o botao de reenviar.
+	If !Empty(cErro)
+
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Documento recebido " + cChvAce + ": " + cErro, 0, 0, {})
+
+		If !Empty(cSeq)
+			U_BJGRAVA(cSeqMae, cSeq, "3", 0, cErro, "")
+		EndIf
+
+		oBody["mensagem"] := SubStr(cErro, 1, 2000)
+
+		If !U_BJHTTP("PATCH", cRota + cIdPlat + "/erro", oBody:ToJson(), @cResp, @nHttp, @cErroHttp) .And. nHttp != 409
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao devolver o erro do documento " + cChvAce + ;
+				" (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		EndIf
+
+		aTotal[4] += 1
+		Return Nil
+
+	EndIf
+
+	// 409 = reenviado na tela depois da leitura: volta no proximo ciclo e cai
+	// no "ja estava na SDS" acima, sem duplicar.
+	oBody["mensagem"] := cMsg
+
+	If U_BJHTTP("PATCH", cRota + cIdPlat, oBody:ToJson(), @cResp, @nHttp, @cErroHttp)
+		aTotal[2] += 1
+	ElseIf nHttp == 409
+		FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Documento " + cChvAce + " foi reenviado depois da leitura. " + ;
+			"Volta no proximo ciclo.", 0, 0, {})
+		aTotal[3] += 1
+	Else
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao confirmar o documento " + cChvAce + ;
+			" na plataforma (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		aTotal[4] += 1
+	EndIf
+
+Return Nil
+
+/*/{Protheus.doc} BJItemSDT
+Monta um item da SDT a partir do item da fila: nosso produto pela amarracao,
+quantidade e preco na 1a unidade e pedido de compra citado no XML.
+Com A5_UMNFE (A7_UMNFE) = "2" o fornecedor fatura na nossa 2a unidade: a
+quantidade e convertida pelo fator do produto e o preco acompanha, como no
+modelo COMMI010. Diferenca para o modelo: la a DT_QTSEGUM recebe sempre a
+quantidade do XML; aqui, quando a nota vem na 1a unidade, ela e convertida.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   oItem , object   , Item do documento da fila
+@param   cTipo , character, N, C ou D
+@param   cCgc  , character, CNPJ/CPF do emitente
+@param   cCod  , character, Codigo do emitente
+@param   cLoja , character, Loja do emitente
+@param   cDoc  , character, Numero da nota
+@param   cSerie, character, Serie da nota
+@return  array, {{campo, valor}, ...} com DT_COD na primeira posicao
+/*/
+Static Function BJItemSDT(oItem, cTipo, cCgc, cCod, cLoja, cDoc, cSerie)
+
+	Local aRet    := {}
+	Local aAmar   := BJPrdNF(cTipo, cCod, cLoja, BJJsTxt(oItem, "codigo"))
+	Local cProd   := aAmar[1]
+	Local cPed    := BJJsTxt(oItem, "pedidoNumero")
+	Local cItPed  := BJJsTxt(oItem, "pedidoItem")
+	Local cCfRet  := "N"
+	Local cNcm    := ""
+	Local cUm     := ""
+	Local cSegUm  := ""
+	Local nQtdXml := BJJsNum(oItem, "quantidade")
+	Local nQuant  := nQtdXml
+	Local nQtSeg  := 0
+	Local nUnit   := BJJsNum(oItem, "valorUnitario")
+	Local nTamPed := TamSX3("DT_PEDIDO")[1]
+	Local nTamIt  := TamSX3("DT_ITEMPC")[1]
+
+	If !Empty(cProd)
+
+		dbSelectArea("SB1")
+		SB1->(dbSetOrder(1))   // B1_FILIAL + B1_COD
+
+		If SB1->(dbSeek(xFilial("SB1") + cProd))
+
+			cUm    := SB1->B1_UM
+			cSegUm := SB1->B1_SEGUM
+			cNcm   := SB1->B1_POSIPI
+
+			If aAmar[2] == "2" .And. SB1->B1_CONV > 0
+				nQtSeg := nQtdXml
+				nQuant := ConvUM(cProd, nQtdXml, nQtdXml, 1)
+				If SB1->B1_TIPCONV == "M"
+					nUnit := nUnit * SB1->B1_CONV
+				Else
+					nUnit := nUnit / SB1->B1_CONV
+				EndIf
+			ElseIf !Empty(cSegUm)
+				nQtSeg := ConvUM(cProd, nQtdXml, 0, 2)
+			EndIf
+
+		EndIf
+
+	EndIf
+
+	// Pedido citado pelo fornecedor: so vale se for dele, deste produto e
+	// ainda tiver saldo. Senao fica em branco, para escolher no importador.
+	If !Empty(cPed) .And. !Empty(cItPed) .And. !Empty(cProd)
+
+		cPed   := PadR(Right(cPed, nTamPed), nTamPed)
+		cItPed := PadL(Right(cItPed, nTamIt), nTamIt, "0")
+
+		dbSelectArea("SC7")
+		SC7->(dbSetOrder(1))   // C7_FILIAL + C7_NUM + C7_ITEM + C7_SEQUEN
+
+		If !SC7->(dbSeek(xFilial("SC7") + cPed + cItPed)) .Or. ;
+			!(SC7->C7_FORNECE == cCod .And. SC7->C7_LOJA == cLoja .And. SC7->C7_PRODUTO == cProd) .Or. ;
+			(SC7->C7_QUANT - SC7->C7_QUJE - SC7->C7_QTDACLA) <= 0 .Or. ;
+			SC7->C7_ENCER == "E" .Or. SC7->C7_RESIDUO == "S"
+			cPed   := ""
+			cItPed := ""
+		EndIf
+
+	Else
+		cPed   := ""
+		cItPed := ""
+	EndIf
+
+	// DT_CFOP no importador nao guarda o CFOP: "S" quando ele esta na lista
+	// de retorno de beneficiamento (MV_CMXML19), "N" nos demais.
+	If GetMV("MV_CMXML19", .T.) .And. !Empty(BJJsTxt(oItem, "cfop"))
+		If BJJsTxt(oItem, "cfop") $ GetMV("MV_CMXML19")
+			cCfRet := "S"
+		EndIf
+	EndIf
+
+	aAdd(aRet, {"DT_COD"    , cProd})                                         // amarracao SA5/SA7 -> DT_COD (primeiro, ver BJGrvSDS)
+	aAdd(aRet, {"DT_FILIAL" , xFilial("SDT")})
+	aAdd(aRet, {"DT_CNPJ"   , cCgc})
+	aAdd(aRet, {"DT_FORNEC" , cCod})
+	aAdd(aRet, {"DT_LOJA"   , cLoja})
+	aAdd(aRet, {"DT_DOC"    , cDoc})
+	aAdd(aRet, {"DT_SERIE"  , cSerie})
+	aAdd(aRet, {"DT_ITEM"   , StrZero(BJJsNum(oItem, "numeroItem"), TamSX3("D1_ITEM")[1])}) // numeroItem -> DT_ITEM
+	aAdd(aRet, {"DT_PRODFOR", BJJsTxt(oItem, "codigo")})                      // codigo -> DT_PRODFOR
+	aAdd(aRet, {"DT_DESCFOR", BJJsTxt(oItem, "descricao")})                   // descricao -> DT_DESCFOR
+	aAdd(aRet, {"DT_QUANT"  , nQuant})                                        // quantidade na 1a unidade
+	aAdd(aRet, {"DT_VUNIT"  , Round(nUnit, TamSX3("DT_VUNIT")[2])})           // preco na 1a unidade
+	aAdd(aRet, {"DT_TOTAL"  , BJJsNum(oItem, "valorTotal")})                  // valorTotal -> DT_TOTAL
+	aAdd(aRet, {"DT_VALFRE" , BJJsNum(oItem, "valorFrete")})                  // valorFrete -> DT_VALFRE
+	aAdd(aRet, {"DT_SEGURO" , BJJsNum(oItem, "valorSeguro")})                 // valorSeguro -> DT_SEGURO
+	aAdd(aRet, {"DT_DESPESA", BJJsNum(oItem, "valorDespesa")})                // valorDespesa -> DT_DESPESA
+	aAdd(aRet, {"DT_VALDESC", BJJsNum(oItem, "valorDesconto")})               // valorDesconto -> DT_VALDESC
+	aAdd(aRet, {"DT_PEDIDO" , cPed})                                          // pedidoNumero conferido na SC7
+	aAdd(aRet, {"DT_ITEMPC" , cItPed})                                        // pedidoItem conferido na SC7
+	aAdd(aRet, {"DT_CFOP"   , cCfRet})
+	aAdd(aRet, {"DT_POSIPI" , cNcm})                                          // NCM do nosso cadastro
+	aAdd(aRet, {"DT_UM"     , cUm})                                           // B1_UM
+
+	If !Empty(cSegUm)
+		aAdd(aRet, {"DT_SEGUM"  , cSegUm})                                    // B1_SEGUM
+		aAdd(aRet, {"DT_QTSEGUM", nQtSeg})
+	EndIf
+
+	// Campos do importador do cliente, com o valor como veio no XML
+	aAdd(aRet, {"DT_XPOSIPI", BJJsTxt(oItem, "ncm")})                         // ncm -> DT_XPOSIPI
+	aAdd(aRet, {"DT_XCFOP"  , BJJsTxt(oItem, "cfop")})                        // cfop -> DT_XCFOP
+	aAdd(aRet, {"DT_XQUANT" , nQtdXml})                                       // quantidade -> DT_XQUANT
+	aAdd(aRet, {"DT_XUM"    , BJJsTxt(oItem, "unidade")})                     // unidade -> DT_XUM
+
+Return aRet
+
+/*/{Protheus.doc} BJEmitNF
+Acha o emitente da nota pelo CNPJ/CPF: fornecedor (SA2) na compra e no
+complemento, cliente (SA1) na devolucao. Bloqueado nao conta. Com mais de um
+cadastro ativo no mesmo CNPJ vale o primeiro - o modelo pergunta na tela, e
+aqui nao ha tela.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   cTipo, character, N, C ou D
+@param   cCgc , character, CNPJ/CPF, so digitos
+@return  array, {codigo, loja}, ou vazio quando nao achou
+/*/
+Static Function BJEmitNF(cTipo, cCgc)
+
+	Local aRet := {}
+
+	If cTipo == "D"
+
+		dbSelectArea("SA1")
+		SA1->(dbSetOrder(3))   // A1_FILIAL + A1_CGC
+		SA1->(dbSeek(xFilial("SA1") + PadR(cCgc, TamSX3("A1_CGC")[1])))
+
+		While Len(aRet) == 0 .And. SA1->(!Eof()) .And. SA1->A1_FILIAL == xFilial("SA1") .And. AllTrim(SA1->A1_CGC) == cCgc
+			If SA1->A1_MSBLQL != "1"
+				aRet := {SA1->A1_COD, SA1->A1_LOJA}
+			EndIf
+			SA1->(dbSkip())
+		End
+
+	Else
+
+		dbSelectArea("SA2")
+		SA2->(dbSetOrder(3))   // A2_FILIAL + A2_CGC
+		SA2->(dbSeek(xFilial("SA2") + PadR(cCgc, TamSX3("A2_CGC")[1])))
+
+		While Len(aRet) == 0 .And. SA2->(!Eof()) .And. SA2->A2_FILIAL == xFilial("SA2") .And. AllTrim(SA2->A2_CGC) == cCgc
+			If SA2->A2_MSBLQL != "1"
+				aRet := {SA2->A2_COD, SA2->A2_LOJA}
+			EndIf
+			SA2->(dbSkip())
+		End
+
+	EndIf
+
+Return aRet
+
+/*/{Protheus.doc} BJPrdNF
+Nosso produto pelo codigo do parceiro, como o U_BUSCSB1 do modelo COMXI010:
+SA5 (fornecedor) na nota normal, SA7 (cliente) na devolucao, e so produto nao
+bloqueado. Na nota de complemento o modelo procura na SA7 com o codigo do
+fornecedor e nunca acha; aqui ela usa a SA5.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   cTipo  , character, N, C ou D
+@param   cCod   , character, Codigo do emitente
+@param   cLoja  , character, Loja do emitente
+@param   cCodPar, character, Codigo do produto no parceiro
+@return  array, {B1_COD, unidade da nota ("1", "2" ou vazio)}; B1_COD vazio sem amarracao
+/*/
+Static Function BJPrdNF(cTipo, cCod, cLoja, cCodPar)
+
+	Local aRet   := {Space(TamSX3("B1_COD")[1]), ""}
+	Local cQuery := ""
+	Local cAlias := ""
+	Local oStmt  := Nil
+
+	If Empty(cCodPar)
+		Return aRet
+	EndIf
+
+	If cTipo == "D"
+
+		dbSelectArea("SA7")
+
+		cQuery := "SELECT SB1.B1_COD PRODUTO"
+		If SA7->(FieldPos("A7_UMNFE")) > 0
+			cQuery += ", SA7.A7_UMNFE UMNFE "
+		Else
+			cQuery += ", ' ' UMNFE "
+		EndIf
+		cQuery += "  FROM " + RetSqlName("SA7") + " SA7 "
+		cQuery += " INNER JOIN " + RetSqlName("SB1") + " SB1 "
+		cQuery += "    ON SB1.D_E_L_E_T_ = ' ' AND SB1.B1_FILIAL = ? "
+		cQuery += "   AND SB1.B1_COD = SA7.A7_PRODUTO AND SB1.B1_MSBLQL <> '1' "
+		cQuery += " WHERE SA7.D_E_L_E_T_ = ' ' "
+		cQuery += "   AND SA7.A7_FILIAL  = ? "
+		cQuery += "   AND SA7.A7_CLIENTE = ? "
+		cQuery += "   AND SA7.A7_LOJA    = ? "
+		cQuery += "   AND SA7.A7_CODCLI  = ? "
+		cQuery += " ORDER BY SA7.R_E_C_N_O_ "
+
+		oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+		oStmt:SetString(1, xFilial("SB1"))
+		oStmt:SetString(2, xFilial("SA7"))
+		oStmt:SetString(3, cCod)
+		oStmt:SetString(4, cLoja)
+		oStmt:SetString(5, PadR(cCodPar, TamSX3("A7_CODCLI")[1]))
+
+	Else
+
+		dbSelectArea("SA5")
+
+		cQuery := "SELECT SB1.B1_COD PRODUTO"
+		If SA5->(FieldPos("A5_UMNFE")) > 0
+			cQuery += ", SA5.A5_UMNFE UMNFE "
+		Else
+			cQuery += ", ' ' UMNFE "
+		EndIf
+		cQuery += "  FROM " + RetSqlName("SA5") + " SA5 "
+		cQuery += " INNER JOIN " + RetSqlName("SB1") + " SB1 "
+		cQuery += "    ON SB1.D_E_L_E_T_ = ' ' AND SB1.B1_FILIAL = ? "
+		cQuery += "   AND SB1.B1_COD = SA5.A5_PRODUTO AND SB1.B1_MSBLQL <> '1' "
+		cQuery += " WHERE SA5.D_E_L_E_T_ = ' ' "
+		cQuery += "   AND SA5.A5_FILIAL  = ? "
+		cQuery += "   AND SA5.A5_FORNECE = ? "
+		cQuery += "   AND SA5.A5_LOJA    = ? "
+		cQuery += "   AND SA5.A5_CODPRF  = ? "
+		cQuery += " ORDER BY SA5.R_E_C_N_O_ "
+
+		oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+		oStmt:SetString(1, xFilial("SB1"))
+		oStmt:SetString(2, xFilial("SA5"))
+		oStmt:SetString(3, cCod)
+		oStmt:SetString(4, cLoja)
+		oStmt:SetString(5, PadR(cCodPar, TamSX3("A5_CODPRF")[1]))
+
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	If (cAlias)->(!Eof())
+		aRet := {(cAlias)->PRODUTO, AllTrim((cAlias)->UMNFE)}
+	EndIf
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJTemSDS
+Diz se a SDS da filial ja tem o documento: pela chave de acesso ou, sem ela,
+por numero, serie e emitente (a chave da tabela).
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   cChvAce, character, Chave de acesso; vazia = procura pelos demais
+@param   cDoc   , character, DS_DOC
+@param   cSerie , character, DS_SERIE
+@param   cCod   , character, DS_FORNEC
+@param   cLoja  , character, DS_LOJA
+@return  logical, .T. quando ja existe
+/*/
+Static Function BJTemSDS(cChvAce, cDoc, cSerie, cCod, cLoja)
+
+	Local lRet   := .F.
+	Local cQuery := ""
+	Local cAlias := ""
+	Local oStmt  := Nil
+
+	cQuery := "SELECT SDS.R_E_C_N_O_ REC "
+	cQuery += "  FROM " + RetSqlName("SDS") + " SDS "
+	cQuery += " WHERE SDS.D_E_L_E_T_ = ' ' "
+	cQuery += "   AND SDS.DS_FILIAL  = ? "
+
+	If !Empty(cChvAce)
+		cQuery += "   AND SDS.DS_CHAVENF = ? "
+	Else
+		cQuery += "   AND SDS.DS_DOC     = ? "
+		cQuery += "   AND SDS.DS_SERIE   = ? "
+		cQuery += "   AND SDS.DS_FORNEC  = ? "
+		cQuery += "   AND SDS.DS_LOJA    = ? "
+	EndIf
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, xFilial("SDS"))
+
+	If !Empty(cChvAce)
+		oStmt:SetString(2, PadR(cChvAce, TamSX3("DS_CHAVENF")[1]))
+	Else
+		oStmt:SetString(2, PadR(cDoc, TamSX3("DS_DOC")[1]))
+		oStmt:SetString(3, PadR(cSerie, TamSX3("DS_SERIE")[1]))
+		oStmt:SetString(4, cCod)
+		oStmt:SetString(5, cLoja)
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+	lRet   := (cAlias)->(!Eof())
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return lRet
+
+/*/{Protheus.doc} BJPastaNF
+Pasta do importador para a NF-e ja lida, criada se faltar:
+<StartPath>\NFE\<CNPJ da filial>\ENTRADA\LIDO\<ano>\<mes>\, pela emissao e com
+o mes sem zero a esquerda - a mesma que o BJArqSDS (BJPLA003) procura.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   dEmissa, date, Data de emissao
+@return  character, Caminho com a barra no fim
+/*/
+Static Function BJPastaNF(dEmissa)
+
+	Local cPasta  := AllTrim(GetPvProfString(GetEnvServer(), "StartPath", "", GetADV97()))
+	Local aNiveis := {"NFE", AllTrim(SM0->M0_CGC), "ENTRADA", "LIDO", cValToChar(Year(dEmissa)), cValToChar(Month(dEmissa))}
+	Local nX      := 0
+
+	// MakeDir cria um nivel por vez; o que ja existe so devolve erro, sem efeito
+	For nX := 1 To Len(aNiveis)
+		cPasta += aNiveis[nX] + "\"
+		MakeDir(cPasta)
+	Next nX
+
+Return cPasta
+
+/*/{Protheus.doc} BJBaixaNF
+Busca na plataforma o XML de um documento da fila e grava no servidor, byte a
+byte como a plataforma guardou. Arquivo incompleto e apagado: ficaria valendo
+como bom no proximo ciclo.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   cIdPlat, character, id do documento na fila
+@param   cArq   , character, Caminho de destino no servidor
+@return  character, Vazio quando gravou; senao o motivo
+/*/
+Static Function BJBaixaNF(cIdPlat, cArq)
+
+	Local cRet  := ""
+	Local cResp := ""
+	Local cXml  := ""
+	Local nHttp := 0
+	Local nHdl  := -1
+	Local nGrv  := 0
+	Local oJson := Nil
+
+	If !U_BJHTTP("GET", "/integracao/documentos-recebidos/pendentes/" + cIdPlat + "/xml", "", @cResp, @nHttp, @cRet)
+		Return "Nao foi possivel baixar o XML (HTTP " + cValToChar(nHttp) + "): " + cRet
+	EndIf
+
+	cRet  := ""
+	oJson := JsonObject():New()
+
+	If oJson:FromJson(cResp) == Nil
+		cXml := Decode64(BJJsTxt(oJson, "xmlBase64"))
+	EndIf
+
+	If Empty(cXml)
+		cRet := "A plataforma nao devolveu o XML do documento."
+	Else
+		nHdl := FCreate(cArq)
+
+		If nHdl < 0
+			cRet := "Nao foi possivel criar o arquivo " + cArq + " (FError " + cValToChar(FError()) + ")."
+		Else
+			nGrv := FWrite(nHdl, cXml)
+			FClose(nHdl)
+
+			If nGrv != Len(cXml)
+				FErase(cArq)
+				cRet := "Gravacao incompleta do arquivo " + cArq + "."
+			EndIf
+		EndIf
+	EndIf
+
+Return cRet
+
+/*/{Protheus.doc} BJJsNum
+Valor numerico de uma propriedade do JSON; null, ausente ou de outro tipo
+vira zero.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   13/12/2026
+@param   oJson, object   , Objeto lido da API
+@param   cNome, character, Nome da propriedade
+@return  numeric, Valor, ou zero
+/*/
+Static Function BJJsNum(oJson, cNome)
+
+	Local nRet   := 0
+	Local xValor := oJson:GetJsonObject(cNome)
+
+	If ValType(xValor) == "N"
+		nRet := xValor
+	EndIf
+
+Return nRet
 
 // ===========================================================================
 // DRENAGEM

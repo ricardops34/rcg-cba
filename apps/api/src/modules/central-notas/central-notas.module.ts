@@ -3,6 +3,7 @@ import { EmpresasModule } from '../empresas/empresas.module';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { CentralNotasController } from './central-notas.controller';
 import { CentralNotasService } from './central-notas.service';
+import { DocumentoErpService } from './documento-erp.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 
@@ -17,7 +18,8 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
     CentralNotasService,
     SefazColetaService,
     FornecedorCentralService,
+    DocumentoErpService,
   ],
-  exports: [CentralNotasService],
+  exports: [CentralNotasService, DocumentoErpService],
 })
 export class CentralNotasModule {}

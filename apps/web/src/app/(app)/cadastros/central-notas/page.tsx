@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Circle, Download, EyeOff, FileUp, RotateCcw, X, XCircle } from "lucide-react";
+import { CheckCircle2, Circle, Download, EyeOff, FileUp, RotateCcw, Send, X, XCircle } from "lucide-react";
 import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
@@ -132,6 +132,15 @@ function etapas(d: DocumentoRecebido): Etapa[] {
         : d.manifestacao === "enviada"
           ? { rotulo: "Ciência", estado: "ok", dica: "Ciência da Operação registrada" }
           : { rotulo: "Ciência", estado: "pendente", dica: "Ciência da Operação a enviar" },
+    );
+  }
+  if (d.envioErp) {
+    lista.push(
+      d.envioErp === "erro"
+        ? { rotulo: "No ERP", estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
+        : d.envioErp === "gravado"
+          ? { rotulo: "No ERP", estado: "ok", dica: d.envioErpMensagem ?? "XML gravado no ERP" }
+          : { rotulo: "No ERP", estado: "pendente", dica: "Na fila, aguardando o ERP buscar" },
     );
   }
   lista.push(
@@ -593,6 +602,24 @@ export default function CentralNotasPage() {
           >
             <Download className="size-4" /> Baixar XML (zip)
           </Button>
+          {podeEnviar && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={processando}
+              onClick={() =>
+                lote(async () => {
+                  const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/enviar-erp", {
+                    method: "POST",
+                    body: { ids: selecionados },
+                  });
+                  avisarLote(r, "na fila do ERP", "não podem ir agora (o detalhe do documento diz o motivo)");
+                })
+              }
+            >
+              <Send className="size-4" /> Enviar ao ERP
+            </Button>
+          )}
           {podeEditar && (
             <>
               <Button
