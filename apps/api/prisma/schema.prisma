@@ -6170,6 +6170,8 @@ enum NotificacaoTipo {
   lead_resumo_semanal
   /// O e-mail mandado ao cliente voltou (leitura da caixa de envio).
   email_devolvido
+  /// Certificado A1 da empresa perto de vencer ou vencido (administradores).
+  certificado_vencendo
 }
 
 /// Em que ponto o lead está. Deliberadamente curto: um funil de lead com sete

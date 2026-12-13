@@ -38,6 +38,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Empresas: nova aba Certificado para enviar o certificado digital A1 (.pfx) da empresa. A plataforma confere a senha, a validade e se o certificado é da empresa ou da matriz, e mostra titular, emissor e vencimento. O arquivo e a senha ficam guardados cifrados e não podem ser baixados. É com ele que a Central de Notas vai buscar os documentos na SEFAZ.",
       },
+      {
+        tipo: "novidade",
+        modulo: "Notificações",
+        texto:
+          "Os administradores da empresa recebem aviso no sino quando o certificado digital está a 30 dias de vencer, e de novo quando vence. O aviso pode ser desligado em Meu perfil > Notificações.",
+      },
     ],
   },
   {

@@ -14,6 +14,7 @@ import {
   MailX,
   MessageCircle,
   Receipt,
+  ShieldAlert,
   UserPlus,
   Building2,
   Lightbulb,
@@ -67,6 +68,7 @@ const ICONE: Record<NotificacaoTipo, typeof Bell> = {
   lead_parado: AlarmClockOff,
   lead_resumo_semanal: ListChecks,
   email_devolvido: MailX,
+  certificado_vencendo: ShieldAlert,
 };
 
 /** O que aparece em vermelho: prazo estourado ou algo que falhou. */
@@ -100,6 +102,8 @@ const URGENTE: Record<NotificacaoTipo, boolean> = {
   lead_parado: false,
   lead_resumo_semanal: false,
   email_devolvido: true,
+  // Certificado vencido para a coleta da SEFAZ sem erro visível.
+  certificado_vencendo: true,
 };
 
 /**

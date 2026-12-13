@@ -12,6 +12,7 @@ import {
 } from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import type { NotificacaoTipo } from '@prisma/client';
+import { CERTIFICADO_DIAS_ALERTA } from '@plataforma/contracts';
 import { rotaDaAtividade } from './rota-da-atividade';
 import { registrarNotificacao } from './registrar-notificacao';
 
@@ -77,6 +78,7 @@ export class NotificacoesVarreduraService
       for (const { id } of empresas) {
         await this.atividadesVencidas(id);
         await this.titulosVencidos(id);
+        await this.certificadoVencendo(id);
       }
     } catch (erro) {
       this.logger.error(`Falha na varredura de notificações: ${erro}`);
@@ -339,6 +341,111 @@ export class NotificacoesVarreduraService
               AND t."vencimento" < ${hoje}
           )
       `;
+    });
+  }
+
+  /**
+   * Certificado A1 da empresa a `CERTIFICADO_DIAS_ALERTA` dias de vencer, e de
+   * novo quando vence (Central de Notas, fase 3a). Vencido, ele para a coleta
+   * da SEFAZ sem erro na tela de ninguém — por isso o sino.
+   *
+   * **Dois avisos por certificado, cada um uma vez:** o `referenciaId` é
+   * `<número de série>:vencendo` ou `:vencido`. O número de série, e não o id
+   * da linha, porque trocar o certificado reaproveita a linha (upsert): o
+   * certificado novo precisa poder avisar de novo, e o aviso do antigo sai.
+   *
+   * Destinatários: os administradores **da empresa** (perfil `sistemaBase`
+   * que não administra a plataforma) com vínculo ativo — só eles podem trocar
+   * o certificado. Buscados **dentro** do `withTenant`: `usuario_empresas`
+   * tem RLS por empresa e fora dele volta vazia (`usuarios` e `perfis`
+   * continuam visíveis pela empresa atual e pelo modo sistema).
+   */
+  private async certificadoVencendo(empresaId: string) {
+    const cert = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.empresaCertificado.findUnique({
+        where: { empresaId },
+        select: { numeroSerie: true, validoAte: true },
+      }),
+    );
+
+    let etapa: 'vencendo' | 'vencido' | null = null;
+    let dias = 0;
+    if (cert) {
+      dias = Math.floor((cert.validoAte.getTime() - Date.now()) / 86_400_000);
+      if (dias < 0) etapa = 'vencido';
+      else if (dias <= CERTIFICADO_DIAS_ALERTA) etapa = 'vencendo';
+    }
+    const referenciaAtual =
+      cert && etapa ? `${cert.numeroSerie}:${etapa}` : null;
+
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      // O aviso que deixou de valer sai: certificado trocado ou removido, ou
+      // o "vence em N dias" que virou "vencido".
+      await tx.notificacao.updateMany({
+        where: {
+          empresaId,
+          tipo: 'certificado_vencendo',
+          lidaEm: null,
+          ...(referenciaAtual
+            ? { referenciaId: { not: referenciaAtual } }
+            : {}),
+        },
+        data: { lidaEm: new Date() },
+      });
+      if (!cert || !referenciaAtual) return;
+
+      const admins = await tx.usuarioEmpresa.findMany({
+        where: {
+          empresaId,
+          ativo: true,
+          deletedAt: null,
+          usuario: {
+            ativo: true,
+            deletedAt: null,
+            perfil: { sistemaBase: true, administraPlataforma: false },
+          },
+        },
+        select: { usuarioId: true },
+      });
+
+      // Avisa uma vez: quem já leu não recebe de novo a cada meia hora.
+      const avisados = new Set(
+        (
+          await tx.notificacao.findMany({
+            where: {
+              empresaId,
+              tipo: 'certificado_vencendo',
+              referenciaId: referenciaAtual,
+            },
+            select: { usuarioId: true },
+          })
+        ).map((n) => n.usuarioId),
+      );
+
+      const validade = cert.validoAte.toLocaleDateString('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+      });
+      const titulo =
+        etapa === 'vencido'
+          ? 'Certificado digital vencido'
+          : `Certificado digital vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+      const descricao =
+        etapa === 'vencido'
+          ? `Venceu em ${validade}. Envie o novo em Administração > Empresas > Certificado.`
+          : `Vence em ${validade}. Envie o novo em Administração > Empresas > Certificado.`;
+
+      for (const { usuarioId } of admins) {
+        if (avisados.has(usuarioId)) continue;
+        await registrarNotificacao(tx, {
+          empresaId,
+          usuarioId,
+          tipo: 'certificado_vencendo',
+          titulo,
+          descricao,
+          rota: `/admin/empresas/${empresaId}?aba=certificado`,
+          referenciaId: referenciaAtual,
+        });
+      }
     });
   }
 }

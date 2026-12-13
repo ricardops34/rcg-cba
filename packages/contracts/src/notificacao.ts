@@ -48,6 +48,8 @@ export const NOTIFICACAO_TIPOS = [
   "lead_resumo_semanal",
   /** O e-mail mandado ao cliente voltou (07/12/2026). */
   "email_devolvido",
+  /** Certificado A1 da empresa perto de vencer ou vencido (12/12/2026). */
+  "certificado_vencendo",
 ] as const;
 export const notificacaoTipoSchema = z.enum(NOTIFICACAO_TIPOS);
 export type NotificacaoTipo = z.infer<typeof notificacaoTipoSchema>;
@@ -176,6 +178,11 @@ export const NOTIFICACAO_TIPO_INFO: Record<
     nome: "Título vencido",
     descricao: "Cliente da sua carteira com título em atraso.",
   },
+  certificado_vencendo: {
+    grupo: "administracao",
+    nome: "Certificado digital vencendo",
+    descricao: "O certificado A1 da empresa vence em até 30 dias ou já venceu.",
+  },
   email_devolvido: {
     grupo: "clientes",
     nome: "E-mail devolvido",
@@ -200,6 +207,7 @@ export const NOTIFICACAO_GRUPOS = [
   { id: "clientes", nome: "Clientes" },
   { id: "equipe", nome: "Equipe e supervisão" },
   { id: "processos", nome: "Processos em lote" },
+  { id: "administracao", nome: "Administração" },
 ] as const;
 export type NotificacaoGrupo = (typeof NOTIFICACAO_GRUPOS)[number]["id"];
 
