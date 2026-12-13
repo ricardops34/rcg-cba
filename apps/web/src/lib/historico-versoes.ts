@@ -30,6 +30,22 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "CT-e mostra as notas que transporta, com cliente ou fornecedor, valor, situação da entrega e link para abrir, e quanto o frete representa do valor delas.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto: "A trilha da entrega mostra o número do CT-e ao lado da transportadora.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-1937",
     notas: [
       {
