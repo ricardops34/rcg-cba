@@ -66,6 +66,8 @@ export const FORA: Record<string, string> = {
 export const CAMPOS_MASCARADOS: Record<string, string[]> = {
   Usuario: ['senhaHash'],
   IntegracaoApiKey: ['chaveHash'],
+  // Certificado A1: depois de restaurar, envia-se de novo pela tela.
+  EmpresaCertificado: ['arquivoCifrado', 'senhaCifrada'],
   PortalClienteCredencial: ['senhaHash'],
   // Quem tem o link aprova ou recusa o orçamento: é credencial, vai mascarado.
   OrcamentoLink: ['token', 'tokenCifrado'],
