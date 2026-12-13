@@ -18,6 +18,9 @@ export type DocumentoRecebidoModelo = z.infer<typeof documentoRecebidoModeloSche
 export const documentoRecebidoGrupoSchema = z.enum(["nao_lancado", "lancado", "cancelado", "ignorado"]);
 export type DocumentoRecebidoGrupo = z.infer<typeof documentoRecebidoGrupoSchema>;
 
+export const documentoRecebidoClassificacaoSchema = z.enum(["classificada", "pre_nota"]);
+export type DocumentoRecebidoClassificacao = z.infer<typeof documentoRecebidoClassificacaoSchema>;
+
 export const documentoRecebidoOrigemSchema = z.enum(["upload", "erp", "sefaz"]);
 export type DocumentoRecebidoOrigem = z.infer<typeof documentoRecebidoOrigemSchema>;
 
@@ -101,7 +104,18 @@ export const documentoRecebidoSchema = z.object({
   manifestacaoEm: z.string().nullable(),
   manifestacaoErro: z.string().nullable(),
   papelFrete: z.enum(["compra", "venda"]).nullable(),
-  notaEntrada: z.object({ id: z.string().uuid(), numero: z.string(), serie: z.string().nullable() }).nullable(),
+  /**
+   * Nota de entrada no ERP com a mesma chave. `classificacao` (fase 4):
+   * pré-nota (sem TES) ou classificada; null = o ERP ainda não informa.
+   */
+  notaEntrada: z
+    .object({
+      id: z.string().uuid(),
+      numero: z.string(),
+      serie: z.string().nullable(),
+      classificacao: documentoRecebidoClassificacaoSchema.nullable(),
+    })
+    .nullable(),
   createdAt: z.string(),
   /** Só no detalhe. */
   detalhe: z

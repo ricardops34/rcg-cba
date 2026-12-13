@@ -1370,6 +1370,12 @@ export const integracaoNotaEntradaItemSchema = z.object({
   notaOrigem: z.string().trim().max(20).nullable().optional().describe("Número da nota de saída devolvida (D1_NFORI)"),
   serieOrigem: z.string().trim().max(5).nullable().optional().describe("Série da nota de saída devolvida (D1_SERIORI)"),
   itemOrigem: z.coerce.number().int().nullable().optional().describe("Item da nota de saída devolvida (D1_ITEMORI)"),
+  // Classificação do item (Central de Notas, fase 4, 12/12/2026). Opcionais:
+  // a integração que ainda não manda continua aceita.
+  tes: z.string().trim().max(5).nullable().optional().describe("TES do item (D1_TES); vazio = não classificado (pré-nota)"),
+  centroCusto: z.string().trim().max(20).nullable().optional().describe("Centro de custo (D1_CC)"),
+  pedidoCompra: z.string().trim().max(20).nullable().optional().describe("Pedido de compra (D1_PEDIDO)"),
+  itemPedidoCompra: z.string().trim().max(10).nullable().optional().describe("Item do pedido de compra (D1_ITEMPC)"),
   ativo: z.boolean().default(true),
 });
 export type IntegracaoNotaEntradaItem = z.infer<
@@ -1420,6 +1426,11 @@ export const integracaoNotaEntradaCreateSchema = z.object({
   // Mensagem da nota (F2_MENNOTA/F1_MENNOTA é memo no ERP): no banco é
   // texto sem limite. Os 500 de antes recusavam a nota inteira.
   mensagem: z.string().trim().max(10000).nullable().optional(),
+  // Classificação (fase 4): o F1_STATUS como está — vazio vai vazio, e omitido
+  // é "a integração ainda não manda". A plataforma decide pré-nota ×
+  // classificada pela TES dos itens.
+  statusErp: z.string().trim().max(5).nullable().optional().describe("Situação da nota no ERP (F1_STATUS), como está; vazio é aceito"),
+  natureza: z.string().trim().max(20).nullable().optional().describe("Natureza financeira (código), se a SF1 tiver o campo"),
   // F1_DUPL: a nota gerou contas a pagar. Mesmo comportamento da saída
   // (F2_DUPL): vazio = não gerou; omitido = a plataforma não sabe.
   duplicata: z

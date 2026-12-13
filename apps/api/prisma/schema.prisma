@@ -4340,6 +4340,17 @@ model NotaEntrada {
   duplicata     String?
   geraDuplicata Boolean?
 
+  // Classificação no ERP (Central de Notas, fase 4). `statusErp` é o
+  // F1_STATUS como o ERP manda ('' = vazio; null = a integração ainda não
+  // manda). `classificacao` é calculada pela plataforma a partir dos itens:
+  // 'classificada' (todo item ativo tem TES), 'pre_nota' (falta TES em algum)
+  // ou null (o ERP ainda não informa). Pela TES e não pelo F1_STATUS porque a
+  // pré-nota (MATA140) é justamente a nota sem TES.
+  statusErp     String?
+  classificacao String?
+  // Natureza financeira (código), quando a SF1 tem o campo.
+  natureza      String?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -4413,6 +4424,14 @@ model NotaEntradaItem {
   notaOrigem  String?
   serieOrigem String?
   itemOrigem  Int?
+
+  /// Classificação do item no ERP (fase 4), como códigos: TES (D1_TES),
+  /// centro de custo (D1_CC) e pedido de compra (D1_PEDIDO + D1_ITEMPC).
+  /// Código e não id: o item entra mesmo sem o espelho carregado.
+  tes              String?
+  centroCusto      String?
+  pedidoCompra     String?
+  itemPedidoCompra String?
 
   peso     Float?
   // CFOP 1909/2909 — retorno de comodato (ver `integracao/common/comodato`).

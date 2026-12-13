@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type {
   DocumentoRecebido,
+  DocumentoRecebidoClassificacao,
   DocumentoRecebidoGrupo,
   DocumentoRecebidoQuery,
   DocumentoRecebidoResumo,
@@ -42,7 +43,9 @@ const MOTIVO_AGUARDANDO_CIENCIA =
 const INCLUDE = {
   fornecedor: { select: { id: true, codigoErp: true, razaoSocial: true } },
   cliente: { select: { id: true, codigoErp: true, razaoSocial: true } },
-  notaEntrada: { select: { id: true, numero: true, serie: true } },
+  notaEntrada: {
+    select: { id: true, numero: true, serie: true, classificacao: true },
+  },
 } as const;
 type Linha = Prisma.DocumentoRecebidoGetPayload<{ include: typeof INCLUDE }>;
 
@@ -136,7 +139,11 @@ function paraTela(r: Linha): DocumentoRecebido {
     manifestacaoEm: r.manifestacaoEm?.toISOString() ?? null,
     manifestacaoErro: r.manifestacaoErro,
     papelFrete: r.papelFrete as DocumentoRecebido['papelFrete'],
-    notaEntrada: r.notaEntrada,
+    notaEntrada: r.notaEntrada && {
+      ...r.notaEntrada,
+      classificacao: r.notaEntrada
+        .classificacao as DocumentoRecebidoClassificacao | null,
+    },
     createdAt: r.createdAt.toISOString(),
   };
 }

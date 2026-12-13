@@ -4967,6 +4967,11 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 	Local lItAlIcm := SD1->(FieldPos("D1_PICM"))    > 0
 	Local lItPeso  := SD1->(FieldPos("D1_PESO"))    > 0
 	Local lItOrig  := SD1->(FieldPos("D1_NFORI")) > 0 .And. SD1->(FieldPos("D1_SERIORI")) > 0 .And. SD1->(FieldPos("D1_ITEMORI")) > 0
+	Local lStatus  := SF1->(FieldPos("F1_STATUS"))  > 0
+	Local lNatur   := SF1->(FieldPos("F1_NATUREZ")) > 0
+	Local lItTes   := SD1->(FieldPos("D1_TES"))     > 0
+	Local lItCc    := SD1->(FieldPos("D1_CC"))      > 0
+	Local lItPed   := SD1->(FieldPos("D1_PEDIDO")) > 0 .And. SD1->(FieldPos("D1_ITEMPC")) > 0
 	Local nRecAnt  := 0
 
 	Default cMarca    := ""
@@ -5041,6 +5046,21 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 	EndIf
 	If lItOrig
 		cQuery += ", D1_NFORI, D1_SERIORI, D1_ITEMORI "
+	EndIf
+	If lStatus
+		cQuery += ", F1_STATUS "
+	EndIf
+	If lNatur
+		cQuery += ", F1_NATUREZ "
+	EndIf
+	If lItTes
+		cQuery += ", D1_TES "
+	EndIf
+	If lItCc
+		cQuery += ", D1_CC "
+	EndIf
+	If lItPed
+		cQuery += ", D1_PEDIDO, D1_ITEMPC "
 	EndIf
 
 	// O JOIN inclui itens ativos e excluidos; o D_E_L_E_T_ vira delete no JSON.
@@ -5271,6 +5291,21 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 				oJson["mensagem"] := IIf(Empty((cAlias)->F1_MENNOTA), Nil, AllTrim((cAlias)->F1_MENNOTA))
 			EndIf
 
+			// Classificacao no ERP (Central de Notas, fase 4, 12/12/2026). O
+			// F1_STATUS vai sempre, mesmo vazio: vazio e informacao, e omitido a
+			// plataforma entende "integracao antiga". Quem decide pre-nota x
+			// classificada e a plataforma, pela TES dos itens (pre-nota = sem TES).
+			If lStatus
+				oJson["statusErp"] := AllTrim((cAlias)->F1_STATUS) // SF1.F1_STATUS -> notas_entrada.statusErp
+			EndIf
+			If lNatur
+				If Empty((cAlias)->F1_NATUREZ)
+					oJson["natureza"] := Nil
+				Else
+					oJson["natureza"] := AllTrim((cAlias)->F1_NATUREZ) // SF1.F1_NATUREZ -> notas_entrada.natureza
+				EndIf
+			EndIf
+
 			cChvAnt := cChvNota
 			nRecAnt  := (cAlias)->REC_CAB
 			cVrbAnt := "POST"
@@ -5360,6 +5395,32 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 				oItem["notaOrigem"]  := AllTrim((cAlias)->D1_NFORI)   // SD1.D1_NFORI   -> notas_entrada_itens.notaOrigem
 				oItem["serieOrigem"] := AllTrim((cAlias)->D1_SERIORI) // SD1.D1_SERIORI -> notas_entrada_itens.serieOrigem
 				oItem["itemOrigem"]  := Val((cAlias)->D1_ITEMORI)     // SD1.D1_ITEMORI -> notas_entrada_itens.itemOrigem
+			EndIf
+
+			// Classificacao do item (fase 4, 12/12/2026). TES vazia vai Nil: e o
+			// que marca a pre-nota na plataforma.
+			If lItTes
+				If Empty((cAlias)->D1_TES)
+					oItem["tes"] := Nil
+				Else
+					oItem["tes"] := AllTrim((cAlias)->D1_TES) // SD1.D1_TES -> notas_entrada_itens.tes
+				EndIf
+			EndIf
+			If lItCc
+				If Empty((cAlias)->D1_CC)
+					oItem["centroCusto"] := Nil
+				Else
+					oItem["centroCusto"] := AllTrim((cAlias)->D1_CC) // SD1.D1_CC -> notas_entrada_itens.centroCusto
+				EndIf
+			EndIf
+			If lItPed
+				If Empty((cAlias)->D1_PEDIDO)
+					oItem["pedidoCompra"]     := Nil
+					oItem["itemPedidoCompra"] := Nil
+				Else
+					oItem["pedidoCompra"]     := AllTrim((cAlias)->D1_PEDIDO) // SD1.D1_PEDIDO -> notas_entrada_itens.pedidoCompra
+					oItem["itemPedidoCompra"] := AllTrim((cAlias)->D1_ITEMPC) // SD1.D1_ITEMPC -> notas_entrada_itens.itemPedidoCompra
+				EndIf
 			EndIf
 
 			aAdd(aItens, oItem)

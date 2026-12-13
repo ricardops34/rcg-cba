@@ -123,6 +123,12 @@ export default function CentralNotasPage() {
         <span className="flex flex-wrap gap-1">
           <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
           {d.grupo === "cancelado" && d.notaEntrada && <Badge variant="destructive">Lançado no ERP</Badge>}
+          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "pre_nota" && (
+            <Badge variant="outline">Pré-nota</Badge>
+          )}
+          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "classificada" && (
+            <Badge variant="secondary">Classificada</Badge>
+          )}
           {d.manifestacao === "erro" ? (
             <Badge variant="destructive">Ciência com erro</Badge>
           ) : (

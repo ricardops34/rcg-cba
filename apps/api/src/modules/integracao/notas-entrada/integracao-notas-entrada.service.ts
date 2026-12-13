@@ -27,6 +27,7 @@ import {
 import { processarLote } from '../common/processar-lote';
 import { religarNotaEntrada } from '../../central-notas/religar-nota-entrada';
 import { criarFilhos, sincronizarFilhos } from '../common/sincronizar-filhos';
+import { recalcularClassificacao } from './classificacao-nota-entrada';
 import {
   CFOPS_RETORNO_COMODATO,
   itemEhComodato,
@@ -86,6 +87,8 @@ export class IntegracaoNotasEntradaService {
       duplicata: row.duplicata,
       dtNfe: row.dtNfe,
       mensagem: row.mensagem,
+      statusErp: row.statusErp,
+      natureza: row.natureza,
       ativo: row.ativo,
       itens: row.itens.map((item) => ({
         delete: false,
@@ -102,6 +105,10 @@ export class IntegracaoNotasEntradaService {
         vlrIcmsSt: item.vlrIcmsSt,
         vlrIpi: item.vlrIpi,
         peso: item.peso,
+        tes: item.tes,
+        centroCusto: item.centroCusto,
+        pedidoCompra: item.pedidoCompra,
+        itemPedidoCompra: item.itemPedidoCompra,
         ativo: item.ativo,
       })),
       createdAt: row.createdAt.toISOString(),
@@ -229,6 +236,10 @@ export class IntegracaoNotasEntradaService {
           aliqIpi: item.aliqIpi ?? null,
           aliqIcms: item.aliqIcms ?? null,
           peso: item.peso ?? null,
+          tes: item.tes || null,
+          centroCusto: item.centroCusto || null,
+          pedidoCompra: item.pedidoCompra || null,
+          itemPedidoCompra: item.itemPedidoCompra || null,
           notaOrigem: item.notaOrigem || null,
           serieOrigem: item.serieOrigem ?? null,
           itemOrigem: item.itemOrigem ?? null,
@@ -374,6 +385,9 @@ export class IntegracaoNotasEntradaService {
         chaveNfe: input.chaveNfe ?? null,
         dtNfe: input.dtNfe ?? null,
         mensagem: input.mensagem ?? null,
+        // '' é informação ("F1_STATUS vazio"); só o omitido vira null.
+        statusErp: input.statusErp ?? null,
+        natureza: input.natureza || null,
         ...dadosDuplicata(input.duplicata),
         ativo: input.ativo,
         updatedBy: autor,
@@ -500,10 +514,12 @@ export class IntegracaoNotasEntradaService {
           clienteIdFinal,
           dtEmissaoFinal,
         );
-        itensUpdate = { itens: sincronizarFilhos(
-          { campo: 'notaEntradaId', id: existente.id },
-          itensData,
-        ) };
+        itensUpdate = {
+          itens: sincronizarFilhos(
+            { campo: 'notaEntradaId', id: existente.id },
+            itensData,
+          ),
+        };
       }
 
       const atualizada = await tx.notaEntrada.update({
@@ -511,9 +527,7 @@ export class IntegracaoNotasEntradaService {
         data: {
           ...(gravaFornecedor ? { fornecedorId } : {}),
           ...(gravaCliente ? { clienteId } : {}),
-          ...(input.condicaoChave !== undefined
-            ? { condicaoPagamentoId }
-            : {}),
+          ...(input.condicaoChave !== undefined ? { condicaoPagamentoId } : {}),
           ...(input.numero !== undefined ? { numero: input.numero } : {}),
           ...(input.serie !== undefined ? { serie: input.serie } : {}),
           ...(input.especieFiscal !== undefined
@@ -553,6 +567,12 @@ export class IntegracaoNotasEntradaService {
           ...(input.chaveNfe !== undefined ? { chaveNfe: input.chaveNfe } : {}),
           ...(input.dtNfe !== undefined ? { dtNfe: input.dtNfe } : {}),
           ...(input.mensagem !== undefined ? { mensagem: input.mensagem } : {}),
+          ...(input.statusErp !== undefined
+            ? { statusErp: input.statusErp }
+            : {}),
+          ...(input.natureza !== undefined
+            ? { natureza: input.natureza || null }
+            : {}),
           ...dadosDuplicata(input.duplicata),
           ...(input.ativo !== undefined ? { ativo: input.ativo } : {}),
           updatedBy: autor,
@@ -586,7 +606,9 @@ export class IntegracaoNotasEntradaService {
           atualizada.chaveNfe,
         ]);
       }
-      if (input.itens) return this.comComodatoRecalculado(tx, atualizada);
+      if (input.itens || input.statusErp !== undefined) {
+        return this.comComodatoRecalculado(tx, atualizada);
+      }
       return this.paraLeitura(atualizada);
     });
   }
@@ -599,8 +621,9 @@ export class IntegracaoNotasEntradaService {
     tx: TenantTx,
     row: NotaComRelacoes,
   ): Promise<IntegracaoNotaEntrada> {
-    const mudou = await recalcularComodatoDaNota(tx, 'entrada', row.id);
-    if (!mudou) return this.paraLeitura(row);
+    const comodatoMudou = await recalcularComodatoDaNota(tx, 'entrada', row.id);
+    const classificacaoMudou = await recalcularClassificacao(tx, row.id);
+    if (!comodatoMudou && !classificacaoMudou) return this.paraLeitura(row);
     return this.paraLeitura(
       await tx.notaEntrada.findUniqueOrThrow({
         where: { id: row.id },

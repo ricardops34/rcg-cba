@@ -275,7 +275,17 @@ export function DocumentoRecebidoSheet({
                   <Info label="Natureza da operação" value={d.naturezaOperacao} />
                   <Info
                     label="Nota de entrada no ERP"
-                    value={d.notaEntrada ? `${d.notaEntrada.numero}${d.notaEntrada.serie ? `/${d.notaEntrada.serie}` : ""}` : null}
+                    value={
+                      d.notaEntrada
+                        ? `${d.notaEntrada.numero}${d.notaEntrada.serie ? `/${d.notaEntrada.serie}` : ""}${
+                            d.notaEntrada.classificacao === "classificada"
+                              ? " · classificada"
+                              : d.notaEntrada.classificacao === "pre_nota"
+                                ? " · pré-nota (sem TES)"
+                                : ""
+                          }`
+                        : null
+                    }
                   />
                   <Info label="Origem" value={ORIGEM_DOCUMENTO_LABEL[d.origem]} />
                   {ehCte && (
