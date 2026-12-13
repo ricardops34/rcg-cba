@@ -36,6 +36,17 @@ export const ENTREGA_EM_ABERTO: SituacaoEntrega[] = [
   "ocorrencia",
 ];
 
+/** Do que mais pede atenção ao que já está resolvido (pedido com várias notas). */
+export const ORDEM_ATENCAO_ENTREGA: SituacaoEntrega[] = [
+  "ocorrencia",
+  "aguardando",
+  "em_transito",
+  "saiu_entrega",
+  "propria",
+  "retira",
+  "entregue",
+];
+
 export const eventoEntregaSchema = z.object({
   /** AAAA-MM-DDTHH:mm:ss, na hora local da transportadora (sem fuso). */
   em: z.string(),
@@ -57,6 +68,21 @@ const entregaFields = {
   /** Só no detalhe; a listagem não traz. */
   entregaEventos: z.array(eventoEntregaSchema).nullish(),
 };
+
+/** Filtro de entrega: uma situação, ou `em_aberto` (ver ENTREGA_EM_ABERTO). */
+export const filtroEntregaSchema = z.enum([
+  "em_aberto",
+  ...situacaoEntregaSchema.options,
+]);
+export type FiltroEntrega = z.infer<typeof filtroEntregaSchema>;
+
+/** Entrega do pedido inteiro, na listagem de orçamentos. */
+export const entregaPedidoSchema = z.object({
+  /** Nula = ainda não faturado: só se sabe a transportadora do pedido. */
+  situacao: situacaoEntregaSchema.nullable(),
+  transportadora: z.string().nullable(),
+});
+export type EntregaPedido = z.infer<typeof entregaPedidoSchema>;
 
 /** Entrega de uma nota do orçamento (GET /orcamentos/{id}/entregas). */
 export const entregaNotaSchema = z.object({
@@ -128,7 +154,7 @@ export const notaSaidaQuerySchema = paginationQuerySchema.extend({
   ano: z.coerce.number().int().optional(),
   mes: z.coerce.number().int().min(1).max(12).optional(),
   /** Uma situação, ou `em_aberto` = com a transportadora e não entregue. */
-  entrega: z.enum(["em_aberto", ...situacaoEntregaSchema.options]).optional(),
+  entrega: filtroEntregaSchema.optional(),
 });
 export type NotaSaidaQuery = z.infer<typeof notaSaidaQuerySchema>;
 

@@ -82,6 +82,7 @@ import {
 import { useLargurasColunas } from "@/components/crud/larguras-colunas";
 import { OrcamentoTimeline } from "@/components/crud/orcamento-timeline";
 import { OrcamentoEntregas } from "@/components/crud/orcamento-entregas";
+import { OrcamentoTrilhaEntrega } from "@/components/crud/orcamento-trilha-entrega";
 import { OrcamentoHistorico } from "@/components/crud/orcamento-historico";
 import {
   OrcamentoHistoricoDesconto,
@@ -1971,6 +1972,10 @@ export function OrcamentoFormContent({
                     ? "Recusado pelo ERP — o orçamento não pode mais ser alterado. Veja o motivo na aba “Aprovação e integração” e use “Copiar” para gerar um novo."
                     : "Orçamento aprovado — não pode mais ser alterado."}
             </p>
+          )}
+
+          {registro && (
+            <OrcamentoTrilhaEntrega registro={registro} onDetalhes={() => setAba("integracao")} />
           )}
 
           {/* Efetivado para cliente cadastrado na plataforma que o ERP ainda

@@ -71,6 +71,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { SITUACAO_ENTREGA_LABEL, type FiltroEntrega } from "@plataforma/contracts";
+import { BadgeEntrega } from "@/components/comercial/entrega-nota";
 import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
 import { moeda } from "@/lib/formato";
 
@@ -153,6 +155,7 @@ export default function OrcamentosPage() {
   const [status_, setStatus] = useState<StatusFilterValue>("ativos");
   const [statusOrcamento, setStatusOrcamento] = useState<StatusFiltro>("todos");
   const [situacao, setSituacao] = useState<SituacaoFiltro>("todas");
+  const [entrega, setEntrega] = useState<"todas" | FiltroEntrega>("todas");
   const [desconto, setDesconto] = useState<DescontoFiltro>(
     () => (urlFiltros.texto("desconto") as DescontoFiltro | undefined) ?? "todos",
   );
@@ -205,6 +208,7 @@ export default function OrcamentosPage() {
       ...(status_ !== "todos" ? { ativo: status_ === "ativos" } : {}),
       ...(statusOrcamento !== "todos" ? { status: statusOrcamento } : {}),
       ...(situacao !== "todas" ? { situacao } : {}),
+      ...(entrega !== "todas" ? { entrega } : {}),
       ...(desconto !== "todos" ? { desconto } : {}),
       ...(carteira !== "todas" ? { carteira } : {}),
       ...(criado.de ? { dataInicio: criado.de } : {}),
@@ -292,12 +296,14 @@ export default function OrcamentosPage() {
   const filtrosAtivos =
     statusOrcamento !== "todos" ||
     situacao !== "todas" ||
+    entrega !== "todas" ||
     desconto !== "todos" ||
     vendedorIds.length > 0 ||
     [criado, validade, retorno].some((p) => p.de || p.ate);
   const limparFiltros = () => {
     setStatusOrcamento("todos");
     setSituacao("todas");
+    setEntrega("todas");
     setDesconto("todos");
     setCriado(SEM_PERIODO);
     setValidade(SEM_PERIODO);
@@ -469,6 +475,21 @@ export default function OrcamentosPage() {
       },
     },
     {
+      // Pedido faturado: a entrega das notas. Antes disso, só quem vai levar.
+      header: "Entrega",
+      cell: (o) =>
+        o.entrega ? (
+          <div className="space-y-0.5">
+            {o.entrega.situacao && <BadgeEntrega situacao={o.entrega.situacao} />}
+            {o.entrega.transportadora && (
+              <p className="text-xs text-muted-foreground">{o.entrega.transportadora}</p>
+            )}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+    {
       header: "Total",
       sortKey: "vlrTotal",
       className: "text-right",
@@ -523,6 +544,30 @@ export default function OrcamentosPage() {
                     <SelectItem value="aberto">Abertos (dentro da validade)</SelectItem>
                     <SelectItem value="vencido">Vencidos</SelectItem>
                     <SelectItem value="faturado">Faturados</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel>Entrega do pedido</FieldLabel>
+                <Select
+                  value={entrega}
+                  onValueChange={(v) => {
+                    setEntrega(v as "todas" | FiltroEntrega);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todas">Todas</SelectItem>
+                    <SelectItem value="em_aberto">Por transportadora, não entregues</SelectItem>
+                    {Object.entries(SITUACAO_ENTREGA_LABEL).map(([v, rotulo]) => (
+                      <SelectItem key={v} value={v}>
+                        {rotulo}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -691,6 +736,7 @@ export default function OrcamentosPage() {
                       {STATUS_ORCAMENTO_LABEL[o.status]}
                     </Badge>
                     <DescontoBadge o={o} />
+                    {o.entrega?.situacao ? <BadgeEntrega situacao={o.entrega.situacao} /> : null}
                     {indicador && Icone ? (
                       <Icone className={`size-4 ${indicador.cor}`} aria-label={indicador.legenda} />
                     ) : null}

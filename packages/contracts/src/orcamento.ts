@@ -1,3 +1,4 @@
+import { entregaPedidoSchema, filtroEntregaSchema } from "./nota-saida";
 import { z } from "zod";
 import { vendedorIdsSchema } from "./consultas";
 import { regraDescontoVinculoFields } from "./regra-desconto";
@@ -355,6 +356,8 @@ export const orcamentoSchema = z.object({
   // Transportadora do pedido no ERP, antes de faturar.
   transportadoraNome: z.string().nullish(),
   transportadoraDocumento: z.string().nullish(),
+  // Calculado na listagem (não é coluna): entrega das notas do pedido.
+  entrega: entregaPedidoSchema.nullish(),
   cliente: z
     .object({
       id: z.string().uuid(),
@@ -535,6 +538,8 @@ export const orcamentoQuerySchema = paginationQuerySchema.extend({
    * ERP).
    */
   situacao: z.enum(["aberto", "vencido", "faturado"]).optional(),
+  /** Pedido faturado com alguma nota nesta situação de entrega. */
+  entrega: filtroEntregaSchema.optional(),
   /** Trava de desconto — ver situacaoDescontoOrcamento. */
   desconto: situacaoDescontoFiltroSchema.optional(),
   /**

@@ -1,0 +1,71 @@
+import { Prisma } from '@prisma/client';
+import {
+  ORDEM_ATENCAO_ENTREGA,
+  type EntregaPedido,
+  type SituacaoEntrega,
+} from '@plataforma/contracts';
+import type { TenantTx } from '../../common/prisma/prisma.service';
+
+export type NotaDoPedido = {
+  orcamentoId: string;
+  notaId: string;
+  situacao: SituacaoEntrega | null;
+  transportadora: string | null;
+};
+
+/**
+ * Notas de saída dos pedidos, com quem entrega cada uma. O ERP manda número,
+ * série e emissão (`notasErp`); a nota é achada por eles no mesmo cliente, sem
+ * olhar os zeros à esquerda (o histórico importado grava sem).
+ *
+ * Um dos dois filtros é obrigatório: sem nenhum, leria a base inteira.
+ */
+export function notasDosPedidos(
+  tx: TenantTx,
+  empresaId: string,
+  filtro: { ids: string[] } | { situacoes: SituacaoEntrega[] },
+): Promise<NotaDoPedido[]> {
+  const lista = 'ids' in filtro ? filtro.ids : filtro.situacoes;
+  if (lista.length === 0) return Promise.resolve([]);
+  const recorte =
+    'ids' in filtro
+      ? Prisma.sql`o."id" IN (${Prisma.join(lista)})`
+      : Prisma.sql`n."entregaSituacao" IN (${Prisma.join(lista)})`;
+  return tx.$queryRaw<NotaDoPedido[]>`
+    SELECT DISTINCT o."id" AS "orcamentoId", n."id" AS "notaId",
+           n."entregaSituacao" AS "situacao",
+           n."transportadoraNome" AS "transportadora"
+      FROM "orcamentos" o
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(o."notasErp") = 'array' THEN o."notasErp" ELSE '[]'::jsonb END
+      ) e
+      JOIN "notas_saida" n
+        ON n."empresaId" = o."empresaId"
+       AND n."clienteId" = o."clienteId"
+       AND n."deletedAt" IS NULL
+       AND ltrim(n."numero", '0') = ltrim(e->>'numero', '0')
+       AND to_char(n."dtEmissao", 'YYYY-MM-DD') = e->>'emissao'
+       AND (COALESCE(e->>'serie', '') = '' OR n."serie" = e->>'serie')
+     WHERE o."empresaId" = ${empresaId}
+       AND o."deletedAt" IS NULL
+       AND ${recorte}
+  `;
+}
+
+/**
+ * Uma entrega por pedido, para a listagem: com várias notas, vale a que mais
+ * pede atenção — o pedido só aparece Entregue quando todas foram.
+ */
+export function resumirEntrega(
+  notas: Pick<NotaDoPedido, 'situacao' | 'transportadora'>[],
+  transportadoraDoPedido: string | null,
+): EntregaPedido | null {
+  for (const situacao of ORDEM_ATENCAO_ENTREGA) {
+    const nota = notas.find((n) => n.situacao === situacao);
+    if (nota) return { situacao, transportadora: nota.transportadora };
+  }
+  // Antes de faturar (ou com a nota sem XML): só a transportadora do pedido.
+  return transportadoraDoPedido
+    ? { situacao: null, transportadora: transportadoraDoPedido }
+    : null;
+}

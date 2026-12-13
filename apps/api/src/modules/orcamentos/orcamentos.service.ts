@@ -1,3 +1,5 @@
+import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
+import { notasDosPedidos, resumirEntrega } from './entrega-orcamento';
 import { ajustarValidadeOrcamento } from './validade-orcamento';
 import { ajustarRetornoOrcamento } from './retorno-orcamento';
 import { diaLocal } from '../../common/horario/expediente';
@@ -692,9 +694,30 @@ export class OrcamentosService {
           };
         }
       }
-      const filtrosE = [situacaoWhere, descontoWhere, carteiraWhere].filter(
-        (f): f is NonNullable<typeof f> => f !== null,
-      );
+      const entregaWhere = query.entrega
+        ? {
+            id: {
+              in: [
+                ...new Set(
+                  (
+                    await notasDosPedidos(tx, empresaId, {
+                      situacoes:
+                        query.entrega === 'em_aberto'
+                          ? ENTREGA_EM_ABERTO
+                          : [query.entrega],
+                    })
+                  ).map((n) => n.orcamentoId),
+                ),
+              ],
+            },
+          }
+        : null;
+      const filtrosE = [
+        situacaoWhere,
+        descontoWhere,
+        carteiraWhere,
+        entregaWhere,
+      ].filter((f): f is NonNullable<typeof f> => f !== null);
       const where = {
         empresaId,
         deletedAt: null,
@@ -783,11 +806,18 @@ export class OrcamentosService {
         empresaId,
         data.map((o) => o.id),
       );
+      const notas = await notasDosPedidos(tx, empresaId, {
+        ids: data.filter((o) => o.notasErp).map((o) => o.id),
+      });
       return buildPaginatedResult(
         data.map((o) => ({
           ...ocultarComissaoDosItens(o, user, oculta),
           exigeAutorizacaoDesconto: exigem.has(o.id),
           somenteVisualizar: foraDoTime(escopo, o.vendedorId),
+          entrega: resumirEntrega(
+            notas.filter((n) => n.orcamentoId === o.id),
+            o.transportadoraNome,
+          ),
         })),
         total,
         query,
@@ -795,33 +825,16 @@ export class OrcamentosService {
     });
   }
 
-  /**
-   * Entrega das notas do pedido. O ERP manda número, série e emissão; a nota é
-   * achada por eles, com e sem os zeros à esquerda (o histórico importado
-   * grava sem).
-   */
+  /** Entrega das notas do pedido (ver `notasDosPedidos`). */
   async entregas(empresaId: string, user: AuthenticatedUser, id: string) {
     // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
     const orcamento = await this.findOne(empresaId, user, id);
-    const notas = (
-      Array.isArray(orcamento.notasErp) ? orcamento.notasErp : []
-    ) as { numero: string; serie: string; emissao: string }[];
-    if (notas.length === 0) return [];
-    return this.prisma.withTenant(empresaId, (tx) =>
-      tx.notaSaida.findMany({
-        where: {
-          empresaId,
-          deletedAt: null,
-          ...(orcamento.clienteId ? { clienteId: orcamento.clienteId } : {}),
-          OR: notas.map((n) => {
-            const curto = n.numero.replace(/^0+(?=.)/, '');
-            return {
-              numero: { in: [n.numero, curto, curto.padStart(9, '0')] },
-              dtEmissao: new Date(`${n.emissao}T00:00:00Z`),
-              ...(n.serie ? { serie: n.serie } : {}),
-            };
-          }),
-        },
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const notas = await notasDosPedidos(tx, empresaId, {
+        ids: [orcamento.id],
+      });
+      return tx.notaSaida.findMany({
+        where: { empresaId, id: { in: notas.map((n) => n.notaId) } },
         select: {
           id: true,
           numero: true,
@@ -836,8 +849,8 @@ export class OrcamentosService {
           entregaEventos: true,
         },
         orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
-      }),
-    );
+      });
+    });
   }
 
   async findOne(

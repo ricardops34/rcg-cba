@@ -90,7 +90,13 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
   para depois de 3 falhas seguidas.
 - **Guardado:** colunas em `notas_saida`. O documento de quem recebeu é
   descartado na leitura; o nome fica nos eventos.
-- **Telas:** aba Integração do orçamento, detalhe da nota, e coluna e filtro
+- **Pedidos de venda:** coluna e filtro **Entrega** na lista de Orçamentos, que
+  traz também o pedido digitado no ERP. Com várias notas, vale a que mais pede
+  atenção: só fica Entregue quando todas foram (`entrega-orcamento.ts`).
+- **Trilha do pedido** (imagem enviada pelo usuário): etapas no topo do orçamento,
+  `orcamento-trilha-entrega.tsx`. Entrega própria e retirada param em Faturado,
+  porque ninguém confirma a entrega.
+- **Telas:** aba Aprovação e integração do orçamento, detalhe da nota, e coluna e filtro
   **Entrega** em Notas de Saída.
 - Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão), FL/Tragetta.
 

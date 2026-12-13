@@ -36,7 +36,19 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Orçamentos",
         texto:
-          "Entrega do pedido na aba Integração: mostra a transportadora antes de faturar e, em cada nota, se a entrega é própria, retirada pelo cliente ou por transportadora, com a linha do tempo até a entrega.",
+          "Trilha do pedido no topo do orçamento, para o vendedor acompanhar: Pedido realizado, Faturado, Em trânsito, Saiu para entrega e Pedido entregue.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Coluna e filtro Entrega na lista: acha os pedidos faturados, inclusive os digitados no ERP, que estão com a transportadora e ainda não foram entregues.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Entrega do pedido na aba Aprovação e integração: mostra a transportadora antes de faturar e, em cada nota, se a entrega é própria, retirada pelo cliente ou por transportadora, com a linha do tempo até a entrega.",
       },
       {
         tipo: "novidade",

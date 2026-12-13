@@ -8,6 +8,15 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
 
+/** Entrega das notas do orçamento; a trilha do topo e a aba usam a mesma. */
+export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
+  return useQuery({
+    queryKey: ["orcamentos", orcamentoId, "entregas"],
+    queryFn: () => apiFetch<EntregaNota[]>(`/orcamentos/${orcamentoId}/entregas`),
+    enabled: ativo,
+  });
+}
+
 /**
  * Entrega do pedido: antes de faturar, a transportadora do pedido no ERP;
  * depois, a de cada nota, com o andamento.
@@ -21,11 +30,7 @@ export function OrcamentoEntregas({
   temNotas: boolean;
   transportadoraPedido?: string | null;
 }) {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["orcamentos", orcamentoId, "entregas"],
-    queryFn: () => apiFetch<EntregaNota[]>(`/orcamentos/${orcamentoId}/entregas`),
-    enabled: temNotas,
-  });
+  const { data, isLoading, isError } = useEntregasOrcamento(orcamentoId, temNotas);
   if (!temNotas && !transportadoraPedido) return null;
 
   return (

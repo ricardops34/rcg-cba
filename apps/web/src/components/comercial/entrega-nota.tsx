@@ -16,7 +16,7 @@ const COR: Record<SituacaoEntrega, React.ComponentProps<typeof Badge>["variant"]
   retira: "outline",
   aguardando: "secondary",
   em_transito: "secondary",
-  saiu_entrega: "warning",
+  saiu_entrega: "default",
   ocorrencia: "destructive",
   entregue: "success",
 };
@@ -25,7 +25,7 @@ const COR: Record<SituacaoEntrega, React.ComponentProps<typeof Badge>["variant"]
  * Hora informada pela transportadora: é local e sem fuso (ou gravada como se
  * fosse UTC), então sai como está escrita, sem converter.
  */
-function horaDaTransportadora(iso: string) {
+export function horaDaTransportadora(iso: string) {
   const [data, hora] = iso.split("T");
   const [a, m, d] = data.split("-");
   return `${d}/${m}/${a}${hora ? ` ${hora.slice(0, 5)}` : ""}`;
