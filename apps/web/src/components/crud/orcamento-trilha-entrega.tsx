@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import {
   ORDEM_ATENCAO_ENTREGA,
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { dataCivilBr } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { horaDaTransportadora } from "@/components/comercial/entrega-nota";
-import { useEntregasOrcamento } from "@/components/crud/orcamento-entregas";
+import { EntregaDaNota, useEntregasOrcamento } from "@/components/crud/orcamento-entregas";
 
 interface Etapa {
   rotulo: string;
@@ -68,22 +69,17 @@ function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa
 
 /**
  * Trilha do pedido no topo do orçamento, para o vendedor acompanhar sem abrir
- * aba (pedido do usuário, 13/12/2026). O detalhe fica em "Aprovação e
- * integração". Só depois de aprovado e enquanto o pedido existir; entrega
- * própria, sem transportadora ou rastreio desligado não têm trilha (`acompanhar`, decidido na API).
+ * aba (pedido do usuário, 13/12/2026). O detalhe abre logo abaixo: levar à aba
+ * deixava a entrega fora da parte visível e parecia não funcionar. Só depois
+ * de aprovado e enquanto o pedido existir; entrega própria, sem transportadora
+ * ou rastreio desligado não têm trilha (`acompanhar`, decidido na API).
  */
-export function OrcamentoTrilhaEntrega({
-  registro,
-  onDetalhes,
-}: {
-  registro: Orcamento;
-  onDetalhes: () => void;
-}) {
+export function OrcamentoTrilhaEntrega({ registro }: { registro: Orcamento }) {
+  const [aberto, setAberto] = useState(false);
   const visivel =
     registro.status === "aprovado" &&
     registro.situacaoErp !== "cancelado" &&
     !!(registro.codigoErp || registro.situacaoErp);
-  const temNotas = !!registro.notasErp?.length;
   const { data } = useEntregasOrcamento(registro.id, visivel);
   if (!visivel || !data?.acompanhar) return null;
 
@@ -137,12 +133,20 @@ export function OrcamentoTrilhaEntrega({
           {transportadora}
           {notas.length > 1 ? ` · ${notas.length} notas, mostrando a mais atrasada` : ""}
         </span>
-        {temNotas && (
-          <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onDetalhes}>
-            Ver detalhes
+        {notas.length > 0 && (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs"
+            aria-expanded={aberto}
+            onClick={() => setAberto((v) => !v)}
+          >
+            {aberto ? "Ocultar detalhes" : "Ver detalhes"}
           </Button>
         )}
       </div>
+      {aberto && notas.map((n) => <EntregaDaNota key={n.id} nota={n} />)}
     </div>
   );
 }

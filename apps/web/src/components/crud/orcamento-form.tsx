@@ -1974,9 +1974,7 @@ export function OrcamentoFormContent({
             </p>
           )}
 
-          {registro && (
-            <OrcamentoTrilhaEntrega registro={registro} onDetalhes={() => setAba("integracao")} />
-          )}
+          {registro && <OrcamentoTrilhaEntrega key={registro.id} registro={registro} />}
 
           {/* Efetivado para cliente cadastrado na plataforma que o ERP ainda
               não importou: o pedido espera fora da fila (decisão de 21/11/2026). */}

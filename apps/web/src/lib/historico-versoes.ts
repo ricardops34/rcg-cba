@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Orçamentos",
+        texto:
+          "Ver detalhes, na trilha da entrega, abre o andamento de cada nota logo abaixo da trilha.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-1825",
     notas: [
       {
