@@ -2,6 +2,7 @@ import {
   DocumentoXmlInvalidoError,
   ehContraEmpresa,
   lerDocumentoFiscal,
+  lerEmitente,
   papelDoFrete,
 } from './documento-xml';
 import { decodificarXml } from './central-notas.service';
@@ -206,5 +207,33 @@ describe('DANFE do documento recebido', () => {
   it('gera o PDF a partir do XML da NF-e recebida', () => {
     const pdf = montarDanfePdf(extrairNfe(NFE));
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  });
+});
+
+describe('lerEmitente', () => {
+  it('lê os dados de cadastro do emitente', () => {
+    const xml = NFE.replace(
+      '<enderEmit><xMun>SAO PAULO</xMun><UF>SP</UF></enderEmit>',
+      '<xFant>XYZ</xFant><enderEmit><xLgr>RUA A</xLgr><nro>10</nro><xBairro>CENTRO</xBairro><cMun>3550308</cMun><xMun>SAO PAULO</xMun><UF>SP</UF><CEP>01001-000</CEP><fone>1133334444</fone></enderEmit><IE>123456789</IE>',
+    );
+    expect(lerEmitente(xml)).toMatchObject({
+      cnpjCpf: '99888777000166',
+      tipoPessoa: 'juridica',
+      razaoSocial: 'DISTRIBUIDORA XYZ & CIA',
+      nomeFantasia: 'XYZ',
+      inscricaoEstadual: '123456789',
+      endereco: 'RUA A, 10',
+      bairro: 'CENTRO',
+      codigoMunicipio: '3550308',
+      uf: 'SP',
+      cep: '01001000',
+      telefone: '1133334444',
+    });
+  });
+
+  it('recusa XML sem emitente', () => {
+    expect(() =>
+      lerEmitente('<nfeProc><NFe><infNFe></infNFe></NFe></nfeProc>'),
+    ).toThrow(DocumentoXmlInvalidoError);
   });
 });

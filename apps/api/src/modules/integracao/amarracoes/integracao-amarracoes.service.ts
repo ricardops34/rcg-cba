@@ -357,11 +357,16 @@ export class IntegracaoAmarracoesService {
     query: PaginationQuery,
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
+      // Amarração de fornecedor cadastrado pela Central que o ERP ainda não
+      // incluiu (sem chave) espera: sem código e loja, a SA5 recusaria.
       const where = {
         empresaId,
         tipo,
         situacaoErp: 'pendente',
         deletedAt: null,
+        ...(tipo === 'fornecedor'
+          ? { fornecedor: { chave: { not: null } } }
+          : {}),
       };
       const [rows, total] = await Promise.all([
         tx.amarracaoProduto.findMany({

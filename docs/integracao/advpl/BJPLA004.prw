@@ -91,6 +91,14 @@ User Function BJRETORNO(aJob)
 	BJLeAltCli(@aTotal, cLote)
 	BJFechaRet(cLote, aTotal, aAntes)
 
+	// 2a. Fornecedores cadastrados na Central de Notas (12/12/2026): o ERP
+	// inclui na SA2 e devolve a chave. Antes das amarracoes, que esperam o
+	// fornecedor ter codigo para seguir para a SA5.
+	aAntes := aClone(aTotal)
+	cLote  := U_BJABRELT(98)
+	BJLeForn(@aTotal, cLote)
+	BJFechaRet(cLote, aTotal, aAntes)
+
 	// 2b. Amarracoes produto x fornecedor (SA5) e produto x cliente (SA7)
 	// feitas ou alteradas na tela (Central de Notas, 10/12/2026).
 	aAntes := aClone(aTotal)
@@ -2162,6 +2170,402 @@ Static Function BJInclCli(oAlt, aTotal, cSeqMae)
 	EndIf
 
 Return Nil
+
+// ===========================================================================
+// FORNECEDORES CADASTRADOS NA CENTRAL DE NOTAS (SA2)
+// ===========================================================================
+
+/*/{Protheus.doc} BJLeForn
+Le na plataforma os fornecedores cadastrados pela Central de Notas a partir
+do XML (12/12/2026) e inclui cada um na SA2.
+A plataforma mantem o fornecedor na fila ate a confirmacao ou o erro, entao o
+GET e a fonte de cada ciclo. A inclusao procura antes o CNPJ/CPF na SA2: um
+fornecedor incluido aqui cuja confirmacao se perdeu volta no ciclo seguinte e
+so tem a chave devolvida, sem duplicar.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   12/12/2026
+@param   aTotal , array    , [Referencia] Totalizadores
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJLeForn(aTotal, cSeqMae)
+
+	Local cRota  := "/integracao/fornecedores/pendentes"
+	Local cResp  := ""
+	Local cErro  := ""
+	Local nHttp  := 0
+	Local nX     := 0
+	Local oJson  := Nil
+	Local aDados := {}
+
+	If !U_BJHTTP("GET", cRota + "?pageSize=100&page=1", "", @cResp, @nHttp, @cErro)
+
+		If nHttp == 404
+			FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Rota " + cRota + " ainda nao existe na API. " + ;
+				"Retorno de fornecedor ignorado neste ciclo.", 0, 0, {})
+		Else
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao listar fornecedores pendentes: " + cErro, 0, 0, {})
+			aTotal[4] += 1
+		EndIf
+
+		Return Nil
+
+	EndIf
+
+	oJson := JsonObject():New()
+
+	If oJson:FromJson(cResp) != Nil
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Resposta invalida ao listar fornecedores pendentes.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	aDados := oJson:GetJsonObject("data")
+
+	If ValType(aDados) != "A"
+		aDados := {}
+	EndIf
+
+	For nX := 1 To Len(aDados)
+		aTotal[1] += 1
+		BJInclFor(aDados[nX], @aTotal, cSeqMae)
+	Next nX
+
+Return Nil
+
+/*/{Protheus.doc} BJInclFor
+Inclui na SA2 um fornecedor cadastrado pela Central de Notas e confirma na
+plataforma com a chave e o codigo. Fluxo:
+1. valida o item e poe a mensagem na SZZ (REQ-001);
+2. CNPJ/CPF ja na SA2: so devolve a chave do existente;
+3. senao, codigo e loja como no modelo COMXI010 - outra filial do mesmo CNPJ
+   (mesma raiz de 8 digitos) entra como nova loja do codigo dela; CNPJ novo
+   recebe codigo do ERP (GetSXENum, decisao do usuario de 12/12/2026) e loja
+   inicial;
+4. MATA020 e marcacao da mensagem na mesma transacao (CON-001);
+5. PATCH .../pendentes/{id} com chave e codigoErp, ou .../pendentes/{id}/erro,
+   sempre com o alteradoEm lido.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   12/12/2026
+@param   oItem  , object   , Item de /integracao/fornecedores/pendentes
+@param   aTotal , array    , [Referencia] Totalizadores: [1] lidos [2] aplicados [3] ignorados [4] erros
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJInclFor(oItem, aTotal, cSeqMae)
+
+	Local cRota     := "/integracao/fornecedores/pendentes/"
+	Local cIdPlat   := ""
+	Local cAltEm    := ""
+	Local cCgc      := ""
+	Local cNome     := ""
+	Local cFant     := ""
+	Local cCodMun   := ""
+	Local cEst      := ""
+	Local cFone     := ""
+	Local cTexto    := ""
+	Local cCod      := ""
+	Local cLoja     := ""
+	Local cChave    := ""
+	Local cCodErp   := ""
+	Local cSeq      := ""
+	Local cErro     := ""
+	Local cResp     := ""
+	Local cErroHttp := ""
+	Local cQuery    := ""
+	Local cAlias    := ""
+	Local nHttp     := 0
+	Local lOk       := .F.
+	Local lReserva  := .F.
+	Local aSa2      := {}
+	Local oStmt     := Nil
+	Local oBody     := Nil
+
+	Private lMsErroAuto    := .F.
+	Private lMsHelpAuto    := .T.
+	Private lAutoErrNoFile := .T.
+
+	// Item de array lido de um JsonObject e "J", nao "O"
+	If ValType(oItem) != "J"
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Fornecedor com formato invalido na resposta. Registro ignorado.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	cIdPlat := BJJsTxt(oItem, "id")                                           // id na plataforma
+	cAltEm  := BJJsTxt(oItem, "alteradoEm")                                   // versao lida
+	cCgc    := BJJsTxt(oItem, "cnpjCpf")                                      // A2_CGC (so digitos)
+	cNome   := BJJsTxt(oItem, "razaoSocial")                                  // A2_NOME
+
+	If Empty(cIdPlat) .Or. Empty(cAltEm)
+		FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Fornecedor sem id ou sem versao. Ignorado.", 0, 0, {})
+		aTotal[3] += 1
+		Return Nil
+	EndIf
+
+	cSeq := U_BJENFILA("E", "fornecedores", cIdPlat, "GET", oItem:ToJson(), cSeqMae)
+
+	If Empty(cSeq)
+		cErro := "Nao foi possivel gravar a mensagem na fila (SZZ)."
+	EndIf
+
+	If Empty(cErro) .And. (Empty(cCgc) .Or. Empty(cNome))
+		cErro := "Fornecedor sem CNPJ/CPF ou sem razao social."
+	EndIf
+
+	// Ja existe na SA2 com este CNPJ/CPF (cadastrado a mao, ou incluido num
+	// ciclo cuja confirmacao se perdeu): devolve a chave dele, sem duplicar.
+	// PadR: sem ele, um CPF acharia o CNPJ que comeca com os mesmos digitos.
+	If Empty(cErro)
+
+		dbSelectArea("SA2")
+		SA2->(dbSetOrder(3))   // A2_FILIAL + A2_CGC
+
+		If SA2->(dbSeek(xFilial("SA2") + PadR(cCgc, TamSX3("A2_CGC")[1])))
+			// Mesmo formato da varredura (U_BJMAPFOR no BJPLA003), que a API compara
+			cChave  := SA2->A2_FILIAL + "-" + SA2->A2_COD + "-" + SA2->A2_LOJA
+			cCodErp := AllTrim(SA2->A2_COD + SA2->A2_LOJA)
+			U_BJGRAVA(cSeqMae, cSeq, "2", 0, "Fornecedor " + cCodErp + " ja existia na SA2 com este CNPJ/CPF.", cChave)
+		EndIf
+
+	EndIf
+
+	If Empty(cErro) .And. Empty(cChave)
+
+		// Codigo e loja. CNPJ com a raiz de outro fornecedor = outra filial
+		// dele: mesmo codigo, proxima loja (como o modelo COMXI010).
+		If Len(cCgc) == 14
+			cQuery := "SELECT SA2.A2_COD, MAX(SA2.A2_LOJA) AS LOJA "
+			cQuery += "  FROM " + RetSqlName("SA2") + " SA2 "
+			cQuery += " WHERE SA2.D_E_L_E_T_ = ' ' "
+			cQuery += "   AND SA2.A2_FILIAL = ? "
+			cQuery += "   AND SUBSTRING(SA2.A2_CGC, 1, 8) = ? "
+			cQuery += " GROUP BY SA2.A2_COD "
+			cQuery += " ORDER BY SA2.A2_COD "
+
+			oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+			oStmt:SetString(1, xFilial("SA2"))
+			oStmt:SetString(2, SubStr(cCgc, 1, 8))
+			cAlias := oStmt:OpenAlias()
+
+			If (cAlias)->(!Eof())
+				cCod  := (cAlias)->A2_COD
+				cLoja := Soma1((cAlias)->LOJA)
+			EndIf
+
+			(cAlias)->(dbCloseArea())
+			oStmt:Destroy()
+		EndIf
+
+		If Empty(cCod)
+			// Codigo reservado antes; confirmado so se a gravacao der certo (senao volta ao contador)
+			cCod     := GetSXENum("SA2", "A2_COD")
+			lReserva := .T.
+			cLoja    := StrZero(1, TamSX3("A2_LOJA")[1])
+		EndIf
+
+		cEst    := Upper(BJJsTxt(oItem, "uf"))
+		cCodMun := BJJsTxt(oItem, "codigoMunicipio")                          // IBGE, 7 digitos
+		cFone   := BJJsTxt(oItem, "telefone")                                 // DDD + numero, so digitos
+		cFant   := BJJsTxt(oItem, "nomeFantasia")
+
+		If Empty(cFant)
+			cFant := cNome
+		EndIf
+
+		// Mapeamento do item da fila -> SA2
+		aAdd(aSa2, {"A2_COD"   , cCod                        , Nil})          // codigo do ERP
+		aAdd(aSa2, {"A2_LOJA"  , cLoja                       , Nil})          // loja
+		aAdd(aSa2, {"A2_NOME"  , BJTxtSA2(cNome, "A2_NOME")  , Nil})          // razaoSocial  -> A2_NOME
+		aAdd(aSa2, {"A2_NREDUZ", BJTxtSA2(cFant, "A2_NREDUZ"), Nil})          // nomeFantasia -> A2_NREDUZ (razao se vazio)
+		aAdd(aSa2, {"A2_CGC"   , cCgc                        , Nil})          // cnpjCpf      -> A2_CGC
+
+		If Len(cCgc) == 11
+			aAdd(aSa2, {"A2_TIPO", "F", Nil})                                 // 11 digitos   -> pessoa fisica
+		Else
+			aAdd(aSa2, {"A2_TIPO", "J", Nil})                                 // 14 digitos   -> juridica
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "endereco")
+		If !Empty(cTexto)
+			aAdd(aSa2, {"A2_END", BJTxtSA2(cTexto, "A2_END"), Nil})           // endereco ("RUA, NRO") -> A2_END
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "complemento")
+		If !Empty(cTexto) .And. SA2->(FieldPos("A2_COMPLEM")) > 0
+			aAdd(aSa2, {"A2_COMPLEM", BJTxtSA2(cTexto, "A2_COMPLEM"), Nil})   // complemento -> A2_COMPLEM
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "bairro")
+		If !Empty(cTexto)
+			aAdd(aSa2, {"A2_BAIRRO", BJTxtSA2(cTexto, "A2_BAIRRO"), Nil})     // bairro -> A2_BAIRRO
+		EndIf
+
+		// UF antes do municipio: o gatilho do A2_COD_MUN le o A2_EST
+		If !Empty(cEst)
+			aAdd(aSa2, {"A2_EST", cEst, Nil})                                 // uf -> A2_EST
+		EndIf
+
+		If Len(cCodMun) == 7 .And. SA2->(FieldPos("A2_COD_MUN")) > 0
+			aAdd(aSa2, {"A2_COD_MUN", SubStr(cCodMun, 3, 5), Nil})            // IBGE sem a UF -> A2_COD_MUN
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "municipio")
+		If !Empty(cTexto)
+			aAdd(aSa2, {"A2_MUN", BJTxtSA2(cTexto, "A2_MUN"), Nil})           // municipio -> A2_MUN
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "cep")
+		If !Empty(cTexto)
+			aAdd(aSa2, {"A2_CEP", cTexto, Nil})                               // cep -> A2_CEP
+		EndIf
+
+		cTexto := BJJsTxt(oItem, "inscricaoEstadual")
+		If !Empty(cTexto)
+			aAdd(aSa2, {"A2_INSCR", BJTxtSA2(cTexto, "A2_INSCR"), Nil})       // inscricaoEstadual (ou ISENTO) -> A2_INSCR
+		EndIf
+
+		If Len(cFone) >= 10 .And. SA2->(FieldPos("A2_DDD")) > 0
+			aAdd(aSa2, {"A2_DDD", SubStr(cFone, 1, 2), Nil})                  // 2 primeiros digitos -> A2_DDD
+			aAdd(aSa2, {"A2_TEL", SubStr(cFone, 3) , Nil})                    // resto -> A2_TEL
+		ElseIf !Empty(cFone)
+			aAdd(aSa2, {"A2_TEL", cFone, Nil})                                // telefone -> A2_TEL
+		EndIf
+
+		cTexto := Lower(BJJsTxt(oItem, "email"))
+		If !Empty(cTexto) .And. SA2->(FieldPos("A2_EMAIL")) > 0
+			aAdd(aSa2, {"A2_EMAIL", SubStr(cTexto, 1, TamSX3("A2_EMAIL")[1]), Nil}) // email -> A2_EMAIL
+		EndIf
+
+		If SA2->(FieldPos("A2_PAIS")) > 0
+			aAdd(aSa2, {"A2_PAIS", "105", Nil})                               // Brasil (como o COMXI010)
+		EndIf
+
+		If SA2->(FieldPos("A2_CODPAIS")) > 0
+			aAdd(aSa2, {"A2_CODPAIS", "01058", Nil})                          // Brasil no BACEN
+		EndIf
+
+		cChave  := xFilial("SA2") + "-" + cCod + "-" + cLoja
+		cCodErp := AllTrim(cCod + cLoja)
+
+		// Gravacao e marcacao da mensagem andam juntas: se uma falha, a outra
+		// volta. Nenhuma saida por Return/Exit de dentro da transacao.
+		Begin Transaction
+
+			lMsErroAuto := .F.
+			MSExecAuto({|x, y| MATA020(x, y)}, aSa2, 3)
+
+			If lMsErroAuto
+				cErro := BJLogAuto()
+			Else
+				lOk := .T.
+			EndIf
+
+			If lOk
+				If !U_BJGRAVA(cSeqMae, cSeq, "2", 0, "Fornecedor " + cCodErp + " incluido por MATA020.", cChave)
+					lOk   := .F.
+					cErro := "Fornecedor incluido, mas a mensagem " + cSeq + " nao pode ser marcada."
+				EndIf
+			EndIf
+
+			If !lOk
+				DisarmTransaction()
+			EndIf
+
+		End Transaction
+
+		If lReserva
+			If lOk
+				ConfirmSX8()
+			Else
+				RollBackSX8()
+			EndIf
+		EndIf
+
+	EndIf
+
+	oBody := JsonObject():New()
+	oBody["alteradoEm"] := cAltEm
+
+	// Recusa: a mensagem fica com erro na SZZ e a plataforma mostra o motivo
+	// no documento ("Recusado pelo ERP"), com o botao de reenviar.
+	If !Empty(cErro)
+
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Fornecedor " + cIdPlat + ": " + cErro, 0, 0, {})
+
+		If !Empty(cSeq)
+			U_BJGRAVA(cSeqMae, cSeq, "3", 0, cErro, "")
+		EndIf
+
+		oBody["mensagem"] := SubStr(cErro, 1, 2000)
+
+		If !U_BJHTTP("PATCH", cRota + cIdPlat + "/erro", oBody:ToJson(), @cResp, @nHttp, @cErroHttp) .And. nHttp != 409
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao devolver o erro do fornecedor " + cIdPlat + ;
+				" (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		EndIf
+
+		aTotal[4] += 1
+		Return Nil
+
+	EndIf
+
+	// Incluido (ou ja existente): a plataforma passa a usar a chave daqui e
+	// libera as amarracoes deste fornecedor para a SA5. 409 = o cadastro
+	// mudou na tela depois da leitura: volta no proximo ciclo e cai no
+	// "ja existe" acima, sem duplicar.
+	oBody["chave"]     := cChave
+	oBody["codigoErp"] := cCodErp
+
+	If U_BJHTTP("PATCH", cRota + cIdPlat, oBody:ToJson(), @cResp, @nHttp, @cErroHttp)
+		aTotal[2] += 1
+	ElseIf nHttp == 409
+		FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Fornecedor " + cIdPlat + " mudou na plataforma depois da leitura. " + ;
+			"Volta no proximo ciclo.", 0, 0, {})
+		aTotal[3] += 1
+	Else
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao confirmar o fornecedor " + cIdPlat + ;
+			" na plataforma (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		aTotal[4] += 1
+	EndIf
+
+Return Nil
+
+/*/{Protheus.doc} BJTxtSA2
+Texto para um campo caractere da SA2: maiusculo, sem acento e no tamanho do
+campo, como o modelo COMXI010 grava nome, endereco e bairro.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   12/12/2026
+@param   cTexto, character, Texto vindo da plataforma
+@param   cCampo, character, Campo de destino na SA2
+@return  character, Texto pronto para o campo
+/*/
+Static Function BJTxtSA2(cTexto, cCampo)
+
+Return SubStr(Upper(FwNoAccent(AllTrim(cTexto))), 1, TamSX3(cCampo)[1])
+
+/*/{Protheus.doc} BJJsTxt
+Valor texto de uma propriedade do JSON; null, ausente ou de outro tipo vira
+vazio (cValToChar de Nil nao e garantido como vazio).
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   12/12/2026
+@param   oJson , object   , Objeto lido da API
+@param   cNome , character, Nome da propriedade
+@return  character, Texto sem espacos nas pontas
+/*/
+Static Function BJJsTxt(oJson, cNome)
+
+	Local cRet   := ""
+	Local xValor := oJson:GetJsonObject(cNome)
+
+	If ValType(xValor) == "C"
+		cRet := AllTrim(xValor)
+	EndIf
+
+Return cRet
 
 // ===========================================================================
 // AMARRACOES PRODUTO X FORNECEDOR (SA5) E PRODUTO X CLIENTE (SA7)

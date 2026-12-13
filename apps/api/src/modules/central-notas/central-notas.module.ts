@@ -3,6 +3,7 @@ import { EmpresasModule } from '../empresas/empresas.module';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { CentralNotasController } from './central-notas.controller';
 import { CentralNotasService } from './central-notas.service';
+import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 
 /**
@@ -12,7 +13,11 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 @Module({
   imports: [EmpresasModule, ParametrosModule],
   controllers: [CentralNotasController],
-  providers: [CentralNotasService, SefazColetaService],
+  providers: [
+    CentralNotasService,
+    SefazColetaService,
+    FornecedorCentralService,
+  ],
   exports: [CentralNotasService],
 })
 export class CentralNotasModule {}

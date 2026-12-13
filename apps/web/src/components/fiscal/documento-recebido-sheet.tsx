@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Download, Link2, Loader2, RotateCcw } from "lucide-react";
+import { Ban, Download, Link2, Loader2, RotateCcw, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { documentoRecebidoIgnorarSchema, type DocumentoRecebido } from "@plataforma/contracts";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api-client";
@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
+import { FornecedorCadastroDialog } from "./fornecedor-cadastro-dialog";
 import {
   GRUPO_DOCUMENTO_LABEL,
   GRUPO_DOCUMENTO_VARIANT,
@@ -128,6 +129,9 @@ export function DocumentoRecebidoSheet({
   const podeAmarrar = useAuthStore(
     (s) => s.hasPermission("central-notas", "cadastrar") || s.hasPermission("amarracoes-produto", "cadastrar"),
   );
+  // Cadastrar o fornecedor: quem pode enviar XML (decisão do usuário, 12/12/2026).
+  const podeCadastrarFornecedor = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
+  const [cadastrandoFornecedor, setCadastrandoFornecedor] = useState(false);
   const [amarrando, setAmarrando] = useState<ItemDoXml | null>(null);
   const [ignorando, setIgnorando] = useState(false);
   const [baixando, setBaixando] = useState(false);
@@ -176,6 +180,16 @@ export function DocumentoRecebidoSheet({
     try {
       await apiFetch(`/central-notas/${id}/manifestar`, { method: "PATCH" });
       toast.success("Ciência da Operação de volta à fila; a próxima consulta à SEFAZ envia");
+      await atualizar();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Não foi possível reenviar");
+    }
+  };
+
+  const reenviarFornecedor = async () => {
+    try {
+      await apiFetch(`/central-notas/${id}/fornecedor/reenviar`, { method: "PATCH" });
+      toast.success("Fornecedor de volta à fila do ERP");
       await atualizar();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Não foi possível reenviar");
@@ -268,9 +282,41 @@ export function DocumentoRecebidoSheet({
                     label={d.cliente ? "Cliente (devolução)" : "Fornecedor"}
                     value={
                       participante ? (
-                        `${participante.codigoErp ?? ""} — ${participante.nome}`
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span>
+                            {participante.codigoErp ? `${participante.codigoErp} — ` : ""}
+                            {participante.nome}
+                          </span>
+                          {participante.situacaoErp === "pendente" && (
+                            <Badge variant="outline">Aguardando ERP</Badge>
+                          )}
+                          {participante.situacaoErp === "erro" && (
+                            <>
+                              <Badge variant="destructive" title={participante.erroErp ?? undefined}>
+                                Recusado pelo ERP
+                              </Badge>
+                              {podeCadastrarFornecedor && (
+                                <Button size="sm" variant="outline" onClick={() => void reenviarFornecedor()}>
+                                  <RotateCcw className="mr-1 size-3.5" />
+                                  Reenviar ao ERP
+                                </Button>
+                              )}
+                            </>
+                          )}
+                          {participante.situacaoErp === "erro" && participante.erroErp && (
+                            <span className="block w-full text-xs text-destructive">{participante.erroErp}</span>
+                          )}
+                        </span>
                       ) : (
-                        <Badge variant="outline">Sem cadastro com este CNPJ</Badge>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">Sem cadastro com este CNPJ</Badge>
+                          {podeCadastrarFornecedor && d.temXml && (
+                            <Button size="sm" variant="outline" onClick={() => setCadastrandoFornecedor(true)}>
+                              <UserPlus className="mr-1 size-3.5" />
+                              Cadastrar fornecedor
+                            </Button>
+                          )}
+                        </span>
                       )
                     }
                   />
@@ -522,6 +568,17 @@ export function DocumentoRecebidoSheet({
           )}
         </div>
       </ResizableSheetContent>
+      {id && (
+        <FornecedorCadastroDialog
+          documentoId={id}
+          aberta={cadastrandoFornecedor}
+          onOpenChange={setCadastrandoFornecedor}
+          onCadastrado={() => {
+            setCadastrandoFornecedor(false);
+            void atualizar();
+          }}
+        />
+      )}
       <IgnorarDialog open={ignorando} onOpenChange={setIgnorando} onConfirmar={ignorar} />
       <AmarracaoDialog
         aberta={!!amarrando}

@@ -47,7 +47,15 @@ const MOTIVO_AGUARDANDO_CIENCIA =
   'A SEFAZ entregou o resumo; o XML completo vem depois da Ciência da Operação, que a plataforma registra sozinha.';
 
 const INCLUDE = {
-  fornecedor: { select: { id: true, codigoErp: true, razaoSocial: true } },
+  fornecedor: {
+    select: {
+      id: true,
+      codigoErp: true,
+      razaoSocial: true,
+      situacaoErp: true,
+      erroErp: true,
+    },
+  },
   cliente: { select: { id: true, codigoErp: true, razaoSocial: true } },
   notaEntrada: {
     select: { id: true, numero: true, serie: true, classificacao: true },
@@ -167,8 +175,28 @@ function idade(d: Date | null, hoje = new Date()): number | null {
 }
 
 const participante = (
-  p: { id: string; codigoErp: string | null; razaoSocial: string } | null,
-) => (p ? { id: p.id, codigoErp: p.codigoErp, nome: p.razaoSocial } : null);
+  p: {
+    id: string;
+    codigoErp: string | null;
+    razaoSocial: string;
+    situacaoErp?: string;
+    erroErp?: string | null;
+  } | null,
+) =>
+  p
+    ? {
+        id: p.id,
+        codigoErp: p.codigoErp,
+        nome: p.razaoSocial,
+        ...(p.situacaoErp
+          ? {
+              situacaoErp: p.situacaoErp as
+                'sincronizada' | 'pendente' | 'erro',
+              erroErp: p.erroErp ?? null,
+            }
+          : {}),
+      }
+    : null;
 
 function paraTela(r: Linha): DocumentoRecebido {
   return {

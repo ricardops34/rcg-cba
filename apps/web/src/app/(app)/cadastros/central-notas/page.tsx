@@ -317,6 +317,8 @@ export default function CentralNotasPage() {
               <span className="tabular-nums">{documentoFiscal(d.emitenteDocumento)}</span>
               {p?.codigoErp ? <span className="ml-2 font-mono">{p.codigoErp}</span> : null}
               {!p && <span className="ml-2 text-amber-700 dark:text-amber-400">sem cadastro</span>}
+              {p?.situacaoErp === "pendente" && <span className="ml-2">aguardando ERP</span>}
+              {p?.situacaoErp === "erro" && <span className="ml-2 text-destructive">recusado pelo ERP</span>}
               {d.emitenteUf ? <span className="ml-2">{d.emitenteUf}</span> : null}
             </span>
           </span>

@@ -1,0 +1,166 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  DocumentoEmitenteCadastro,
+  DocumentoFornecedorCadastro,
+} from '@plataforma/contracts';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
+import { DocumentoXmlInvalidoError, lerEmitente } from './documento-xml';
+
+/**
+ * Fornecedor sem cadastro, cadastrado pela Central de Notas a partir do XML
+ * (decisões do usuário, 2026-12-12): nasce na plataforma sem código, fica
+ * `pendente` até o ERP incluir na SA2 (o ERP gera o código) e devolver a
+ * chave pela fila `GET /integracao/fornecedores/pendentes`. Pode cadastrar
+ * quem pode enviar XML (`central-notas.cadastrar`).
+ */
+@Injectable()
+export class FornecedorCentralService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Documento elegível: tem XML e o emitente ainda não tem cadastro. */
+  private async documento(tx: TenantTx, empresaId: string, id: string) {
+    const doc = await tx.documentoRecebido.findFirst({
+      where: { id, empresaId, deletedAt: null },
+      select: {
+        id: true,
+        fornecedorId: true,
+        clienteId: true,
+        emitenteDocumento: true,
+        xml: { select: { conteudo: true } },
+      },
+    });
+    if (!doc) throw new NotFoundException('Documento não encontrado');
+    if (doc.fornecedorId || doc.clienteId) {
+      throw new ConflictException(
+        'O emitente deste documento já tem cadastro.',
+      );
+    }
+    if (!doc.xml) {
+      throw new BadRequestException(
+        'Sem o XML completo não há os dados do emitente — envie o XML primeiro.',
+      );
+    }
+    return { ...doc, xml: doc.xml };
+  }
+
+  private ler(conteudo: string): DocumentoEmitenteCadastro {
+    try {
+      return lerEmitente(conteudo);
+    } catch (erro) {
+      if (erro instanceof DocumentoXmlInvalidoError) {
+        throw new BadRequestException(erro.message);
+      }
+      throw erro;
+    }
+  }
+
+  /** Os dados do emitente, para conferir na tela antes de cadastrar. */
+  emitente(empresaId: string, id: string): Promise<DocumentoEmitenteCadastro> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const doc = await this.documento(tx, empresaId, id);
+      return this.ler(doc.xml.conteudo);
+    });
+  }
+
+  /**
+   * Cadastra e liga ao fornecedor novo todos os documentos sem cadastro do
+   * mesmo CNPJ/CPF. Se alguém cadastrou o mesmo documento nesse meio tempo
+   * (outra aba, ou a varredura do ERP), liga ao existente em vez de duplicar.
+   */
+  cadastrar(
+    empresaId: string,
+    usuarioId: string,
+    id: string,
+    dto: DocumentoFornecedorCadastro,
+  ): Promise<{ fornecedorId: string; documentosLigados: number }> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const doc = await this.documento(tx, empresaId, id);
+      const e = this.ler(doc.xml.conteudo);
+
+      const existente = await tx.fornecedor.findFirst({
+        where: { empresaId, cnpjCpf: e.cnpjCpf, deletedAt: null },
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const fornecedorId =
+        existente?.id ??
+        (
+          await tx.fornecedor.create({
+            data: {
+              empresaId,
+              tipoPessoa: e.tipoPessoa,
+              razaoSocial: e.razaoSocial,
+              nomeFantasia: e.nomeFantasia,
+              cnpjCpf: e.cnpjCpf,
+              inscricaoEstadual: e.inscricaoEstadual,
+              endereco: e.endereco,
+              complemento: e.complemento,
+              bairro: e.bairro,
+              codigoMunicipio: e.codigoMunicipio,
+              municipio: e.municipio,
+              uf: e.uf,
+              cep: e.cep,
+              telefone: dto.telefone || e.telefone,
+              email: dto.email || e.email,
+              origem: 'plataforma',
+              situacaoErp: 'pendente',
+              alteradoEm: new Date(),
+              createdBy: usuarioId,
+              updatedBy: usuarioId,
+            },
+            select: { id: true },
+          })
+        ).id;
+
+      const { count } = await tx.documentoRecebido.updateMany({
+        where: {
+          empresaId,
+          deletedAt: null,
+          emitenteDocumento: e.cnpjCpf,
+          fornecedorId: null,
+          clienteId: null,
+        },
+        data: { fornecedorId, updatedBy: usuarioId },
+      });
+      return { fornecedorId, documentosLigados: count };
+    });
+  }
+
+  /** Devolve à fila do ERP o fornecedor que o ERP recusou. */
+  reenviar(
+    empresaId: string,
+    usuarioId: string,
+    id: string,
+  ): Promise<{ fornecedorId: string }> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const doc = await tx.documentoRecebido.findFirst({
+        where: { id, empresaId, deletedAt: null },
+        select: { fornecedor: { select: { id: true, situacaoErp: true } } },
+      });
+      if (!doc) throw new NotFoundException('Documento não encontrado');
+      if (doc.fornecedor?.situacaoErp !== 'erro') {
+        throw new BadRequestException(
+          'Só o fornecedor que o ERP recusou pode ser reenviado.',
+        );
+      }
+      await tx.fornecedor.update({
+        where: { id: doc.fornecedor.id },
+        data: {
+          situacaoErp: 'pendente',
+          erroErp: null,
+          alteradoEm: new Date(),
+          updatedBy: usuarioId,
+        },
+      });
+      return { fornecedorId: doc.fornecedor.id };
+    });
+  }
+}

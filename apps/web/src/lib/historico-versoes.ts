@@ -30,26 +30,8 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
-    versao: "2026.12.12-2218",
+    versao: "a-publicar",
     notas: [
-      {
-        tipo: "novidade",
-        modulo: "Cadastros",
-        texto:
-          "Central de Notas: o documento já lançado no ERP mostra se ficou como pré-nota (ainda sem TES) ou se já foi classificado.",
-      },
-      {
-        tipo: "melhoria",
-        modulo: "Cadastros",
-        texto:
-          "Central de Notas virou painel: cartões com os não lançados por idade (até 7 dias, 8 a 30, acima de 30), Ciência com erro, sem XML, cancelado e lançado e pré-nota a classificar — clicar no cartão filtra a lista. Abas NF-e e CT-e, as etapas de cada documento (XML, Ciência, Lançada, Classificada) e ações nos marcados: baixar os XML num zip, reenviar a Ciência e ignorar.",
-      },
-      {
-        tipo: "novidade",
-        modulo: "Administração",
-        texto:
-          "Parâmetro SEFAZ_DFE_DATA_INICIAL: a busca na SEFAZ só traz NF-e e CT-e emitidos a partir dessa data, e não manda Ciência da Operação para os anteriores — os que já estavam na fila com erro saem dela. A data aparece na linha da SEFAZ da Central de Notas.",
-      },
       {
         tipo: "melhoria",
         modulo: "Cadastros",
@@ -73,6 +55,35 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         modulo: "Cadastros",
         texto:
           "Central de Notas: item do XML sem amarração ganhou o botão Amarrar — código e descrição do fornecedor já vêm do XML, é só escolher o nosso produto e a unidade. A amarração vai ao ERP como as de Cadastros > Amarração de Produtos. Quem pode enviar XML pode amarrar.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: emitente sem cadastro ganhou o botão Cadastrar fornecedor no detalhe do documento — os dados vêm do XML (só e-mail e telefone podem ser completados) e o cadastro vai ao ERP, que gera o código. Até a volta, o fornecedor aparece como Aguardando ERP; se o ERP recusar, o motivo aparece no documento com o botão Reenviar ao ERP. Os outros documentos do mesmo CNPJ já ficam ligados ao fornecedor. Quem pode enviar XML pode cadastrar.",
+      },
+    ],
+  },
+  {
+    versao: "2026.12.12-2218",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas: o documento já lançado no ERP mostra se ficou como pré-nota (ainda sem TES) ou se já foi classificado.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Cadastros",
+        texto:
+          "Central de Notas virou painel: cartões com os não lançados por idade (até 7 dias, 8 a 30, acima de 30), Ciência com erro, sem XML, cancelado e lançado e pré-nota a classificar — clicar no cartão filtra a lista. Abas NF-e e CT-e, as etapas de cada documento (XML, Ciência, Lançada, Classificada) e ações nos marcados: baixar os XML num zip, reenviar a Ciência e ignorar.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Administração",
+        texto:
+          "Parâmetro SEFAZ_DFE_DATA_INICIAL: a busca na SEFAZ só traz NF-e e CT-e emitidos a partir dessa data, e não manda Ciência da Operação para os anteriores — os que já estavam na fila com erro saem dela. A data aparece na linha da SEFAZ da Central de Notas.",
       },
     ],
   },

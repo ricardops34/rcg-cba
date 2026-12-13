@@ -3774,6 +3774,20 @@ model Fornecedor {
   observacao String?
   ativo      Boolean @default(true)
 
+  /// Código IBGE do município (7 dígitos, `cMun` do XML) — o ERP grava os 5
+  /// últimos em A2_COD_MUN. Só no fornecedor cadastrado pela Central.
+  codigoMunicipio String?
+
+  /// 'erp' (veio da varredura) ou 'plataforma' (cadastrado pela Central de
+  /// Notas a partir do XML, 12/12/2026). O da plataforma nasce sem chave e
+  /// fica 'pendente' até o ERP incluir na SA2 e devolver a chave.
+  origem      String    @default("erp")
+  /// 'sincronizada', 'pendente' (aguarda o ERP) ou 'erro' (o ERP recusou).
+  situacaoErp String    @default("sincronizada")
+  erroErp     String?
+  alteradoEm  DateTime  @default(now())
+  enviadoEm   DateTime?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -3794,6 +3808,7 @@ model Fornecedor {
   @@index([empresaId, codigoErp])
   @@index([empresaId, razaoSocial])
   @@index([empresaId, cnpjCpf])
+  @@index([empresaId, situacaoErp])
   @@map("fornecedores")
 }
 

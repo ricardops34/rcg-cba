@@ -2963,6 +2963,17 @@ export type IntegracaoAmarracaoConfirmada = z.infer<
   typeof integracaoAmarracaoConfirmadaSchema
 >;
 
+/**
+ * Corpo de `PATCH /integracao/fornecedores/pendentes/{id}`: o ERP incluiu na
+ * SA2 o fornecedor cadastrado pela Central de Notas. `chave` =
+ * A2_FILIAL-A2_COD-A2_LOJA (a mesma da varredura); `codigoErp` = código +
+ * loja, como o mapeador da SA2 manda.
+ */
+export const integracaoFornecedorConfirmadoSchema = integracaoAmarracaoConfirmadaSchema.extend({
+  codigoErp: z.string().trim().min(1).max(40),
+});
+export type IntegracaoFornecedorConfirmado = z.infer<typeof integracaoFornecedorConfirmadoSchema>;
+
 /** Corpo de `PATCH .../pendentes/{id}/erro`: o ERP recusou a gravação. */
 export const integracaoAmarracaoErroSchema = z.object({
   alteradoEm: z.string().datetime(),

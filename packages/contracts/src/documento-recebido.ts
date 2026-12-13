@@ -25,7 +25,17 @@ export const documentoRecebidoOrigemSchema = z.enum(["upload", "erp", "sefaz"]);
 export type DocumentoRecebidoOrigem = z.infer<typeof documentoRecebidoOrigemSchema>;
 
 const participanteSchema = z
-  .object({ id: z.string().uuid(), codigoErp: z.string().nullable(), nome: z.string() })
+  .object({
+    id: z.string().uuid(),
+    codigoErp: z.string().nullable(),
+    nome: z.string(),
+    /**
+     * Fornecedor cadastrado pela Central: 'pendente' até o ERP incluir na
+     * SA2, 'erro' com o motivo; o que veio do ERP é 'sincronizada'.
+     */
+    situacaoErp: z.enum(["sincronizada", "pendente", "erro"]).optional(),
+    erroErp: z.string().nullable().optional(),
+  })
   .nullable();
 
 export const documentoRecebidoItemSchema = z.object({
@@ -220,6 +230,35 @@ export const documentoRecebidoIgnorarSchema = z.object({
   motivo: z.string().trim().min(3, "Informe o motivo").max(500),
 });
 export type DocumentoRecebidoIgnorar = z.infer<typeof documentoRecebidoIgnorarSchema>;
+
+/** O emitente lido do XML, para conferir antes de cadastrar o fornecedor. */
+export const documentoEmitenteCadastroSchema = z.object({
+  cnpjCpf: z.string(),
+  tipoPessoa: z.enum(["fisica", "juridica"]),
+  razaoSocial: z.string(),
+  nomeFantasia: z.string().nullable(),
+  inscricaoEstadual: z.string().nullable(),
+  endereco: z.string().nullable(),
+  complemento: z.string().nullable(),
+  bairro: z.string().nullable(),
+  codigoMunicipio: z.string().nullable(),
+  municipio: z.string().nullable(),
+  uf: z.string().nullable(),
+  cep: z.string().nullable(),
+  telefone: z.string().nullable(),
+  email: z.string().nullable(),
+});
+export type DocumentoEmitenteCadastro = z.infer<typeof documentoEmitenteCadastroSchema>;
+
+/**
+ * Cadastrar o fornecedor pela Central (12/12/2026): o resto vem do XML;
+ * e-mail e telefone podem ser completados na tela (o XML nem sempre traz).
+ */
+export const documentoFornecedorCadastroSchema = z.object({
+  email: z.string().trim().email("E-mail inválido").max(120).nullable(),
+  telefone: z.string().trim().max(20).nullable(),
+});
+export type DocumentoFornecedorCadastro = z.infer<typeof documentoFornecedorCadastroSchema>;
 
 /** Ações em lote da Central: os documentos marcados na lista. */
 export const DOCUMENTO_RECEBIDO_LOTE_MAX = 200;

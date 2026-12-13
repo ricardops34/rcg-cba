@@ -18,7 +18,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { createZodDto } from 'nestjs-zod';
 import {
+  integracaoAmarracaoErroSchema,
+  integracaoFornecedorConfirmadoSchema,
   INTEGRACAO_FORNECEDOR_CREATE_EXAMPLE,
   INTEGRACAO_FORNECEDOR_EXAMPLE,
   INTEGRACAO_LOTE_RESULTADO_EXAMPLE,
@@ -35,6 +38,14 @@ import { CurrentIntegracao } from '../decorators/current-integracao.decorator';
 import { ApiBodyExample } from '../../../common/decorators/api-body-example.decorator';
 import { ApiPaginationQuery } from '../../../common/decorators/api-pagination-query.decorator';
 import { ApiIntegracaoAuthResponses } from '../common/api-integracao-responses.decorator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+
+class IntegracaoFornecedorConfirmadoDto extends createZodDto(
+  integracaoFornecedorConfirmadoSchema,
+) {}
+class IntegracaoFornecedorErroDto extends createZodDto(
+  integracaoAmarracaoErroSchema,
+) {}
 
 @ApiTags('fornecedores')
 @ApiSecurity('apiKey')
@@ -57,6 +68,91 @@ export class IntegracaoFornecedoresController {
     @CurrentIntegracao() integracao: IntegracaoContext,
   ) {
     return this.service.findAll(integracao.empresaId, query);
+  }
+
+  // Fila de envio (Central de Notas, 12/12/2026). Declarada antes de
+  // GET :codigo, senão o Nest casa "pendentes" como um código.
+  @ApiOperation({
+    summary:
+      'Listar fornecedores cadastrados na Central de Notas, pendentes de envio ao ERP',
+    description:
+      'Fornecedores cadastrados pela plataforma a partir do XML do documento recebido. O ERP ' +
+      'inclui na SA2 com código e loja gerados lá e confirma com a chave. `codigoMunicipio` é o ' +
+      'IBGE com 7 dígitos. Guarde o `alteradoEm`: ele vai no PATCH de confirmação ou de erro.',
+  })
+  @ApiPaginationQuery()
+  @Get('pendentes')
+  listarPendentes(
+    @Query() query: PaginationQueryDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.listarPendentes(integracao.empresaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Confirmar que o ERP incluiu o fornecedor',
+    description:
+      'Grava a chave (A2_FILIAL-A2_COD-A2_LOJA) e o codigoErp (código + loja). Repetir com a ' +
+      'mesma chave é sucesso. 409 se o fornecedor mudou depois da leitura; 404 se o id não existir.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'id do item (retornado no GET .../pendentes)',
+  })
+  @ApiBodyExample({
+    alteradoEm: '2026-12-12T18:22:35.000Z',
+    chave: '-000123-01',
+    codigoErp: '00012301',
+  })
+  @ApiResponse({ status: 404, description: 'Fornecedor não encontrado' })
+  @ApiResponse({
+    status: 409,
+    description: 'Já confirmado, ou mudou depois da leitura',
+  })
+  @Patch('pendentes/:id')
+  confirmarPendente(
+    @Param('id') id: string,
+    @Body() dto: IntegracaoFornecedorConfirmadoDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.confirmar(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      id,
+      dto,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Devolver o erro do ERP ao incluir o fornecedor',
+    description:
+      'O fornecedor sai da fila com o motivo, visível na Central de Notas, até alguém reenviar.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'id do item (retornado no GET .../pendentes)',
+  })
+  @ApiBodyExample({
+    alteradoEm: '2026-12-12T18:22:35.000Z',
+    mensagem: 'A2_NATUREZ: campo obrigatório',
+  })
+  @ApiResponse({ status: 404, description: 'Fornecedor não encontrado' })
+  @ApiResponse({
+    status: 409,
+    description: 'Não está aguardando o ERP, ou mudou depois da leitura',
+  })
+  @Patch('pendentes/:id/erro')
+  registrarErroPendente(
+    @Param('id') id: string,
+    @Body() dto: IntegracaoFornecedorErroDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.registrarErro(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      id,
+      dto,
+    );
   }
 
   @ApiOperation({ summary: 'Detalhar fornecedor por chave' })

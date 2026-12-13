@@ -475,6 +475,31 @@ perfis — permissão que só vive em migration some no próximo seed.
   3. **Amarração produto × fornecedor no item:** botão na linha do item do
      documento (hoje só avisa para ir a Cadastros > Amarração), pela mesma
      fila da SA5 que já existe.
+  **Feito (2026-12-12):** filtros f7b5297f; amarração no item 90767ce3;
+  fornecedor no commit seguinte a este registro:
+  - `Fornecedor` ganhou `origem` (erp/plataforma), `situacaoErp`
+    (sincronizada/pendente/erro), `erroErp`, `alteradoEm`, `enviadoEm`,
+    `codigoMunicipio` (migration `20261213120000_fornecedor_cadastro_central`).
+  - Tela: no detalhe, "Cadastrar fornecedor" (emitente sem cadastro e com
+    XML) mostra os dados do XML; só e-mail e telefone editáveis. Liga ao novo
+    fornecedor todos os documentos sem cadastro do mesmo CNPJ/CPF. Badge
+    "Aguardando ERP" / "Recusado pelo ERP" (com o motivo e "Reenviar ao ERP")
+    no detalhe e na coluna Emitente da lista.
+  - Fila: `GET /integracao/fornecedores/pendentes`, `PATCH .../pendentes/:id`
+    {alteradoEm, chave, codigoErp}, `PATCH .../pendentes/:id/erro`. Confirmação
+    repetida com a mesma chave é sucesso; se outra linha já tem a chave, os
+    documentos e amarrações passam para ela. A varredura da SA2 que chega
+    antes da confirmação **adota** a linha da Central pelo CNPJ (não duplica).
+    Amarração de fornecedor ainda sem chave fica fora da fila da SA5 até o
+    ERP devolver o código.
+  - ERP (BJPLA004, etapa 2a do `U_BJRETORNO`, antes das amarrações):
+    `BJLeForn`/`BJInclFor`. CNPJ/CPF já na SA2 → devolve a chave do
+    existente. CNPJ com a raiz (8 dígitos) de outro fornecedor → mesmo
+    código, próxima loja (como o COMXI010). Senão `GetSXENum("SA2")` e loja
+    inicial. `MATA020` por `MSExecAuto` e marcação da SZZ na mesma transação.
+    **Falta compilar e testar no Protheus.**
+  - Produto novo (SB1) pela Central: não entrou — o pedido foi "produto
+    fornecedor", atendido pela amarração.
 - **DANFE e XML no detalhe (pedido do usuário, 2026-12-12).** Abas DANFE
   (gerado do XML pelo gerador da nota de saída, sem logo) e XML (formatado)
   em qualquer situação. CT-e só XML (não há DACTE). Commit 8e20745f.

@@ -26,6 +26,7 @@ import type { Request, Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import archiver from 'archiver';
 import {
+  documentoFornecedorCadastroSchema,
   documentoRecebidoIgnorarSchema,
   documentoRecebidoLoteIgnorarSchema,
   documentoRecebidoLoteSchema,
@@ -33,6 +34,7 @@ import {
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
 import { CentralNotasService } from './central-notas.service';
+import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 import { DOCUMENTO_XML_MAX_BYTES } from './documento-xml';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -49,6 +51,9 @@ class DocumentoRecebidoQueryDto extends createZodDto(
 ) {}
 class DocumentoRecebidoIgnorarDto extends createZodDto(
   documentoRecebidoIgnorarSchema,
+) {}
+class DocumentoFornecedorCadastroDto extends createZodDto(
+  documentoFornecedorCadastroSchema,
 ) {}
 class DocumentoRecebidoLoteDto extends createZodDto(
   documentoRecebidoLoteSchema,
@@ -104,6 +109,7 @@ export class CentralNotasController {
   constructor(
     private readonly service: CentralNotasService,
     private readonly coleta: SefazColetaService,
+    private readonly fornecedores: FornecedorCentralService,
   ) {}
 
   @ApiOperation({
@@ -205,6 +211,47 @@ export class CentralNotasController {
       'Content-Length': String(buffer.length),
     });
     return new StreamableFile(buffer);
+  }
+
+  @ApiOperation({
+    summary: 'Dados do emitente sem cadastro, lidos do XML',
+    description:
+      'Para conferir antes de cadastrar o fornecedor. Requer central-notas.cadastrar.',
+  })
+  @RequirePermission('central-notas', 'cadastrar')
+  @Get(':id/fornecedor')
+  emitente(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.fornecedores.emitente(user.empresaAtivaId, id);
+  }
+
+  @ApiOperation({
+    summary: 'Cadastrar o fornecedor do documento a partir do XML',
+    description:
+      'Cria o fornecedor aguardando o ERP (que gera o código e devolve pela fila ' +
+      '/integracao/fornecedores/pendentes) e liga a ele os documentos sem cadastro do mesmo ' +
+      'CNPJ/CPF. Requer central-notas.cadastrar (quem pode enviar XML).',
+  })
+  @RequirePermission('central-notas', 'cadastrar')
+  @Post(':id/fornecedor')
+  cadastrarFornecedor(
+    @Param('id') id: string,
+    @Body() dto: DocumentoFornecedorCadastroDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.fornecedores.cadastrar(user.empresaAtivaId, user.id, id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Reenviar ao ERP o fornecedor recusado',
+    description: 'Requer central-notas.cadastrar.',
+  })
+  @RequirePermission('central-notas', 'cadastrar')
+  @Patch(':id/fornecedor/reenviar')
+  reenviarFornecedor(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.fornecedores.reenviar(user.empresaAtivaId, user.id, id);
   }
 
   @ApiOperation({

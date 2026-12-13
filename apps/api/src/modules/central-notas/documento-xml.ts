@@ -367,3 +367,59 @@ export function papelDoFrete(
     ? 'venda'
     : 'compra';
 }
+
+/** O cadastro do emitente lido do XML, para cadastrar o fornecedor (12/12/2026). */
+export type EmitenteCadastro = {
+  cnpjCpf: string;
+  tipoPessoa: 'fisica' | 'juridica';
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  inscricaoEstadual: string | null;
+  /** Logradouro e número, como o ERP guarda em A2_END ("RUA X, 123"). */
+  endereco: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  /** IBGE, 7 dígitos. */
+  codigoMunicipio: string | null;
+  municipio: string | null;
+  uf: string | null;
+  cep: string | null;
+  telefone: string | null;
+  email: string | null;
+};
+
+/**
+ * `emit` + `enderEmit` da NF-e ou do CT-e (as mesmas tags nos dois). IE
+ * "ISENTO" fica como veio — é o que o ERP espera no A2_INSCR.
+ */
+export function lerEmitente(conteudo: string): EmitenteCadastro {
+  const raiz = lerXml(conteudo);
+  const inf = buscar(raiz, 'infCte') ?? buscar(raiz, 'infNFe');
+  const emit = buscar(inf, 'emit');
+  const end = buscar(emit, 'enderEmit');
+  const doc = so(texto(emit, 'CNPJ') ?? texto(emit, 'CPF'));
+  const nome = texto(emit, 'xNome');
+  if (!emit || !doc || !nome) {
+    throw new DocumentoXmlInvalidoError(
+      'XML sem CNPJ/CPF ou nome do emitente.',
+    );
+  }
+  const lgr = texto(end, 'xLgr');
+  const nro = texto(end, 'nro');
+  return {
+    cnpjCpf: doc,
+    tipoPessoa: doc.length === 11 ? 'fisica' : 'juridica',
+    razaoSocial: nome,
+    nomeFantasia: texto(emit, 'xFant'),
+    inscricaoEstadual: texto(emit, 'IE'),
+    endereco: lgr ? (nro ? `${lgr}, ${nro}` : lgr) : null,
+    complemento: texto(end, 'xCpl'),
+    bairro: texto(end, 'xBairro'),
+    codigoMunicipio: so(texto(end, 'cMun')),
+    municipio: texto(end, 'xMun'),
+    uf: texto(end, 'UF'),
+    cep: so(texto(end, 'CEP')),
+    telefone: so(texto(end, 'fone')),
+    email: texto(emit, 'email'),
+  };
+}
