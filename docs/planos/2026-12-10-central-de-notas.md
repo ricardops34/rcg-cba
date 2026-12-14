@@ -529,6 +529,11 @@ perfis — permissão que só vive em migration some no próximo seed.
   Etapas virou ícones coloridos com uma legenda só acima da lista. A etapa não
   iniciada ou que não se aplica fica cinza, com o motivo na dica; antes ficava
   vazia e confundia.
+- **Tela no padrão das listagens (decisão do usuário, 2026-12-13).** Saíram os
+  cartões do painel de 12/12. Sem XML, Ciência com erro, Cancelado e lançado e
+  Pré-nota viraram filtros rápidos com contagem; a faixa de idade e os demais
+  filtros ficam na cortina (`FiltersSheet`). A soma em R$ dos não lançados saiu
+  da tela.
 - **"Se a NF já existir nas notas recebidas pelo ERP, marca como lançada"
   (usuário, 2026-12-13):** é a regra que já vale (chave; sem chave, CNPJ +
   número + série). Medido na cópia da produção: das 14.702 NF-e com chave, só

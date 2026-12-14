@@ -31,6 +31,7 @@ componente compartilhado juntos — nunca só uma tela.
 | Tamanho da página lembrado | `useTamanhoPagina` | `hooks/use-tamanho-pagina.ts` |
 | Lista que a API devolve inteira (paginar e ordenar no navegador) | `useListaLocal` | `hooks/use-lista-local.ts` |
 | Filtros da listagem | `FiltersPopover` (botão **Filtros**) | `components/crud/filters-popover.tsx` |
+| Filtros da listagem quando são muitos (cortina, com Limpar e Aplicar) | `FiltersSheet` | `components/crud/filters-sheet.tsx` |
 | Filtro rápido de seleção única | `QuickFilterGroup` / `StatusQuickFilter` | `components/crud/` |
 | Filtro de vendedor | `VendedoresMultiSelect` (busca, vários, nº de clientes) | `components/crud/vendedores-multi-select.tsx` |
 | Escolha de um vendedor | `VendedorSelect` (busca, um só, extras) | `components/crud/vendedor-select.tsx` |
@@ -91,7 +92,13 @@ e **Novo feriado** no mesmo `CrudHeader`.
 ## Filtros
 
 - **Filtros de lista** ficam no botão **Filtros** (`FiltersPopover`), com o
-  ponto indicando filtro ativo e **Limpar filtros** no fim.
+  ponto indicando filtro ativo e **Limpar filtros** no fim. Com muitos campos
+  (mais ou menos oito ou mais), o mesmo botão abre a cortina `FiltersSheet`:
+  um campo por linha, rascunho e **Aplicar** (decisão do usuário, 13/12/2026,
+  na Central de Notas).
+- **Listagem não leva cartões de resumo em cima.** O que pede ação vira filtro
+  rápido com a contagem ao lado; em vermelho quando é erro (mesma decisão).
+- Intervalo tem um rótulo só (**Emitido entre**) e os dois campos na linha.
 - **Seleção única frequente** (Todos/Ativos/Inativos, períodos curtos) usa
   `QuickFilterGroup`, à vista.
 - **Relatórios** usam `PainelFiltros`, com os campos sempre visíveis e o

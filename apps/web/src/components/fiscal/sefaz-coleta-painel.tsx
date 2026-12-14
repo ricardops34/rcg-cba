@@ -30,7 +30,7 @@ export function SefazColetaPainel() {
 
   if (!s.ambiente) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <CloudDownload className="size-4" />
         Busca na SEFAZ desligada. Para trazer as notas emitidas contra a empresa, ligue o parâmetro
         SEFAZ_DFE_AMBIENTE em Administração &gt; Parâmetros.
@@ -39,7 +39,7 @@ export function SefazColetaPainel() {
   }
   if (!s.certificado) {
     return (
-      <p className="flex items-center gap-2 text-sm text-destructive">
+      <p className="flex items-center gap-2 text-xs text-destructive">
         <CloudDownload className="size-4" />
         Busca na SEFAZ ligada, mas sem certificado A1: envie em Administração &gt; Empresas &gt; Certificado.
       </p>
@@ -47,7 +47,7 @@ export function SefazColetaPainel() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       <span className="flex items-center gap-2">
         <CloudDownload className="size-4" />
         SEFAZ
@@ -65,7 +65,7 @@ export function SefazColetaPainel() {
       {s.dataInicial ? (
         <span>Emitidos a partir de {dataCivilBr(s.dataInicial)}</span>
       ) : (
-        <span className="text-amber-700 dark:text-amber-400">
+        <span className="text-warning">
           Sem data inicial: traz tudo o que a SEFAZ ainda guarda (parâmetro SEFAZ_DFE_DATA_INICIAL)
         </span>
       )}

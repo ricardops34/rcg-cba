@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, EyeOff, FileUp, Printer, RotateCcw, Send, X } from "lucide-react";
+import { Download, EyeOff, FileUp, Printer, RotateCcw, Send } from "lucide-react";
 import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
   DocumentoRecebidoGrupo,
-  DocumentoRecebidoLancamentoFiltro,
   DocumentoRecebidoLoteResultado,
   DocumentoRecebidoModelo,
   DocumentoRecebidoResumo,
@@ -23,16 +22,16 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
-import { FiltersPopover } from "@/components/crud/filters-popover";
-import { FornecedorCombobox } from "@/components/crud/fornecedor-combobox";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
 import { limitesDoMes, mesAtual, SeletorMes, somarMeses } from "@/components/crud/seletor-mes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CentralNotasPainel, type FiltroPainel } from "@/components/fiscal/central-notas-painel";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  CentralNotasFiltros,
+  SEM_FILTROS_CENTRAL,
+  type FiltrosCentral,
+} from "@/components/fiscal/central-notas-filtros";
 import { EtapasDocumento, LegendaEtapas } from "@/components/fiscal/documento-etapas";
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
@@ -45,103 +44,52 @@ import {
   ORIGEM_DOCUMENTO_LABEL,
 } from "@/components/fiscal/documento-recebido-status";
 
-const ATENCAO_LABEL: Record<DocumentoRecebidoAtencao, string> = {
-  ate_7: "Não lançados até 7 dias",
-  de_8_a_30: "Não lançados de 8 a 30 dias",
-  acima_30: "Não lançados acima de 30 dias",
-  ciencia_erro: "Ciência com erro",
-  sem_xml: "Não lançados sem XML",
-  cancelado_lancado: "Cancelados e lançados no ERP",
-  pre_nota: "Pré-notas a classificar",
-};
+type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30">;
 
-const LANCAMENTO_LABEL: Record<DocumentoRecebidoLancamentoFiltro, string> = {
-  pronto: "Pronto para lançar (tudo amarrado)",
-  falta_amarrar: "Falta amarrar item",
-  sem_fornecedor: "Emitente sem cadastro",
-  com_pedido: "Cita pedido de compra",
-};
+/** O que pede ação, à vista na barra de filtros rápidos; clicar de novo tira. */
+const PENDENCIAS: { valor: Atencao; rotulo: string; contar: (r: DocumentoRecebidoResumo) => number; alerta?: boolean }[] = [
+  { valor: "sem_xml", rotulo: "Sem XML", contar: (r) => r.semXml },
+  { valor: "ciencia_erro", rotulo: "Ciência com erro", contar: (r) => r.ciencia.erros, alerta: true },
+  { valor: "cancelado_lancado", rotulo: "Cancelado e lançado", contar: (r) => r.canceladosLancados, alerta: true },
+  { valor: "pre_nota", rotulo: "Pré-nota a classificar", contar: (r) => r.preNota.quantidade },
+];
 
-const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
-
-/** Filtros do botão Filtros; vazio = sem filtro. */
-type FiltrosExtras = {
-  lancamento: string;
-  origem: string;
-  xml: string;
-  uf: string;
-  valorDe: string;
-  valorAte: string;
-  recebidoDe: string;
-  recebidoAte: string;
+/** O grupo que cada pendência pressupõe; null = qualquer um. */
+const GRUPO_DA_PENDENCIA: Record<Atencao, DocumentoRecebidoGrupo | null> = {
+  sem_xml: "nao_lancado",
+  ciencia_erro: null,
+  cancelado_lancado: "cancelado",
+  pre_nota: "lancado",
 };
-const SEM_EXTRAS: FiltrosExtras = {
-  lancamento: "",
-  origem: "",
-  xml: "",
-  uf: "",
-  valorDe: "",
-  valorAte: "",
-  recebidoDe: "",
-  recebidoAte: "",
-};
-
-/** Select do popover de filtros com a opção "Todos" (valor vazio). */
-function SelectFiltro({
-  rotulo,
-  valor,
-  onChange,
-  opcoes,
-}: {
-  rotulo: string;
-  valor: string;
-  onChange: (v: string) => void;
-  opcoes: { valor: string; rotulo: string }[];
-}) {
-  return (
-    <div className="space-y-2">
-      <FieldLabel>{rotulo}</FieldLabel>
-      <Select value={valor || "todos"} onValueChange={(v) => onChange(v === "todos" ? "" : v)}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder="Todos" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="todos">Todos</SelectItem>
-          {opcoes.map((o) => (
-            <SelectItem key={o.valor} value={o.valor}>
-              {o.rotulo}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
 
 function Idade({ d }: { d: DocumentoRecebido }) {
   if (d.idadeDias === null) return <span className="text-muted-foreground">—</span>;
   if (d.grupo !== "nao_lancado") return <span className="tabular-nums text-muted-foreground">{d.idadeDias} d</span>;
   return (
-    <span
-      className={cn(
-        "inline-flex min-w-12 justify-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-        d.idadeDias > 30
-          ? "bg-destructive/10 text-destructive"
-          : d.idadeDias > 7
-            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-      )}
+    <Badge
+      variant={d.idadeDias > 30 ? "destructive" : d.idadeDias > 7 ? "warning" : "success"}
+      className="min-w-12 tabular-nums"
     >
       {d.idadeDias} d
+    </Badge>
+  );
+}
+
+/** Número ao lado do rótulo de um filtro rápido; some enquanto carrega. */
+function Contagem({ n, alerta }: { n: number | undefined; alerta?: boolean }) {
+  if (n === undefined) return null;
+  return (
+    <span className={cn("ml-1 tabular-nums", alerta ? "font-semibold text-destructive" : "text-muted-foreground")}>
+      {n.toLocaleString("pt-BR")}
     </span>
   );
 }
 
 // Central de Notas (docs/planos/2026-12-10-central-de-notas.md): documentos
 // fiscais emitidos contra a empresa — XML enviado na tela, vindo do ERP e
-// coletado na SEFAZ. Painel com o que pede ação em cima (decisão do usuário,
-// 12/12/2026: "Central XML", não só uma listagem), lista com as etapas de
-// cada documento e ações em lote.
+// coletado na SEFAZ. Listagem no padrão das telas, sem cartões (decisão do
+// usuário, 13/12/2026, no lugar do painel de 12/12): o que pede ação são
+// filtros rápidos com contagem, e o resto fica na cortina de Filtros.
 export default function CentralNotasPage() {
   const queryClient = useQueryClient();
   const podeEnviar = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
@@ -151,52 +99,66 @@ export default function CentralNotasPage() {
   const [pageSize, setPageSize] = useTamanhoPagina(20);
   const [sortBy, setSortBy] = useState("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [filtroPainel, setFiltroPainel] = useState<FiltroPainel>({ grupo: "nao_lancado", atencao: undefined });
+  const [grupo, setGrupo] = useState<DocumentoRecebidoGrupo | undefined>("nao_lancado");
+  const [pendencia, setPendencia] = useState<Atencao | undefined>(undefined);
   const [modelo, setModelo] = useState<DocumentoRecebidoModelo | undefined>(undefined);
-  const [fornecedorId, setFornecedorId] = useState<string | null>(null);
   // Mês de emissão: abre sempre no atual (pedido do usuário, 13/12/2026).
   // null = todos os meses, ou o intervalo digitado nos Filtros.
   const [mes, setMes] = useState<string | null>(() => mesAtual());
-  const [emissaoDe, setEmissaoDe] = useState("");
-  const [emissaoAte, setEmissaoAte] = useState("");
-  const [extras, setExtras] = useState<FiltrosExtras>(SEM_EXTRAS);
-  const mudarExtra = (campo: keyof FiltrosExtras, valor: string) => {
-    setExtras((e) => ({ ...e, [campo]: valor }));
-    setSelecionados([]);
-    setPage(1);
-  };
+  const [filtrosCortina, setFiltrosCortina] = useState<FiltrosCentral>(SEM_FILTROS_CENTRAL);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [ignorandoLote, setIgnorandoLote] = useState(false);
   const [processando, setProcessando] = useState(false);
 
-  const { grupo, atencao } = filtroPainel;
+  const { idade, emissaoDe, emissaoAte, ...demaisFiltros } = filtrosCortina;
+  // A faixa de idade só existe para o que não foi lançado.
+  const atencao: DocumentoRecebidoAtencao | undefined = pendencia ?? (idade || undefined);
 
-  const periodo = mes ? limitesDoMes(mes) : { de: emissaoDe, ate: emissaoAte };
-  const mudarMes = (m: string | null) => {
-    setMes(m);
-    setEmissaoDe("");
-    setEmissaoAte("");
+  const voltarAoInicio = () => {
     setSelecionados([]);
     setPage(1);
   };
-  // Intervalo digitado nos Filtros vale no lugar do mês.
-  const mudarEmissao = (de: string, ate: string) => {
-    setEmissaoDe(de);
-    setEmissaoAte(ate);
-    setMes(de || ate ? null : mesAtual());
-    setSelecionados([]);
-    setPage(1);
+  const periodo = mes ? limitesDoMes(mes) : { de: emissaoDe, ate: emissaoAte };
+  const mudarMes = (m: string | null) => {
+    setMes(m);
+    setFiltrosCortina((f) => ({ ...f, emissaoDe: "", emissaoAte: "" }));
+    voltarAoInicio();
+  };
+  const aplicarCortina = (f: FiltrosCentral) => {
+    const tinhaIntervalo = !!emissaoDe || !!emissaoAte;
+    setFiltrosCortina(f);
+    // Intervalo digitado vale no lugar do mês; sem ele, volta ao mês atual.
+    if (f.emissaoDe || f.emissaoAte) setMes(null);
+    else if (tinhaIntervalo) setMes(mesAtual());
+    if (f.idade) {
+      setGrupo("nao_lancado");
+      setPendencia(undefined);
+    }
+    voltarAoInicio();
+  };
+  const semIdade = () => setFiltrosCortina((f) => ({ ...f, idade: "" }));
+  const mudarGrupo = (g: DocumentoRecebidoGrupo | undefined) => {
+    setGrupo(g);
+    setPendencia(undefined);
+    if (g !== "nao_lancado") semIdade();
+    voltarAoInicio();
+  };
+  const mudarPendencia = (p: Atencao) => {
+    const tirar = pendencia === p;
+    setPendencia(tirar ? undefined : p);
+    setGrupo(tirar ? "nao_lancado" : (GRUPO_DA_PENDENCIA[p] ?? undefined));
+    semIdade();
+    voltarAoInicio();
   };
 
   const filtros = {
     ...(search ? { search } : {}),
     ...(modelo ? { modelo } : {}),
-    ...(fornecedorId ? { fornecedorId } : {}),
-    ...(periodo?.de ? { emissaoDe: periodo.de } : {}),
-    ...(periodo?.ate ? { emissaoAte: periodo.ate } : {}),
-    ...Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== "")),
+    ...(periodo.de ? { emissaoDe: periodo.de } : {}),
+    ...(periodo.ate ? { emissaoAte: periodo.ate } : {}),
+    ...Object.fromEntries(Object.entries(demaisFiltros).filter(([, v]) => v !== "")),
   };
 
   const { data, isLoading, isFetching, refetch, error } = useResourceList<DocumentoRecebido>("central-notas", {
@@ -227,12 +189,6 @@ export default function CentralNotasPage() {
 
   const recarregar = () => {
     void queryClient.invalidateQueries({ queryKey: ["central-notas"] });
-  };
-
-  const mudarFiltroPainel = (f: FiltroPainel) => {
-    setFiltroPainel(f);
-    setSelecionados([]);
-    setPage(1);
   };
 
   const contagem = (g: DocumentoRecebidoGrupo) => resumo?.grupos.find((x) => x.grupo === g);
@@ -285,7 +241,7 @@ export default function CentralNotasPage() {
             <span className="text-xs text-muted-foreground">
               <span className="tabular-nums">{documentoFiscal(d.emitenteDocumento)}</span>
               {p?.codigoErp ? <span className="ml-2 font-mono">{p.codigoErp}</span> : null}
-              {!p && <span className="ml-2 text-amber-700 dark:text-amber-400">sem cadastro</span>}
+              {!p && <span className="ml-2 text-warning">sem cadastro</span>}
               {p?.situacaoErp === "pendente" && <span className="ml-2">aguardando ERP</span>}
               {p?.situacaoErp === "erro" && <span className="ml-2 text-destructive">recusado pelo ERP</span>}
               {d.emitenteUf ? <span className="ml-2">{d.emitenteUf}</span> : null}
@@ -317,26 +273,27 @@ export default function CentralNotasPage() {
       className: "w-10 text-right",
       cell: (d) =>
         d.temXml ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            title="Baixar XML"
-            onClick={(e) => {
-              e.stopPropagation();
-              apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`).catch((err: unknown) =>
-                toast.error(err instanceof ApiError ? err.message : "Não foi possível baixar o XML"),
-              );
-            }}
-          >
-            <Download className="size-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Baixar XML"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`).catch((err: unknown) =>
+                    toast.error(err instanceof ApiError ? err.message : "Não foi possível baixar o XML"),
+                  );
+                }}
+              >
+                <Download className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Baixar XML</TooltipContent>
+          </Tooltip>
         ) : null,
     },
   ];
-
-  const filtroAtivo =
-    !!fornecedorId || !!emissaoDe || !!emissaoAte || Object.values(extras).some((v) => v !== "");
 
   return (
     <div className="space-y-4">
@@ -354,110 +311,7 @@ export default function CentralNotasPage() {
         isRefreshing={isFetching}
         actions={
           <>
-            <FiltersPopover
-              active={filtroAtivo}
-              onClear={() => {
-                setFornecedorId(null);
-                setExtras(SEM_EXTRAS);
-                mudarMes(mesAtual());
-              }}
-            >
-              <SelectFiltro
-                rotulo="Lançamento"
-                valor={extras.lancamento}
-                onChange={(v) => mudarExtra("lancamento", v)}
-                opcoes={(Object.keys(LANCAMENTO_LABEL) as DocumentoRecebidoLancamentoFiltro[]).map((k) => ({
-                  valor: k,
-                  rotulo: LANCAMENTO_LABEL[k],
-                }))}
-              />
-              <div className="space-y-2">
-                <FieldLabel>Fornecedor</FieldLabel>
-                <FornecedorCombobox
-                  value={fornecedorId}
-                  onChange={(f) => {
-                    setFornecedorId(f?.id ?? null);
-                    setPage(1);
-                  }}
-                  placeholder="Todos"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-2">
-                  <FieldLabel>Emissão de</FieldLabel>
-                  <Input
-                    type="date"
-                    value={emissaoDe}
-                    onChange={(e) => mudarEmissao(e.target.value, emissaoAte)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <FieldLabel>Até</FieldLabel>
-                  <Input
-                    type="date"
-                    value={emissaoAte}
-                    onChange={(e) => mudarEmissao(emissaoDe, e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-2">
-                  <FieldLabel>Chegou de</FieldLabel>
-                  <Input type="date" value={extras.recebidoDe} onChange={(e) => mudarExtra("recebidoDe", e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <FieldLabel>Até</FieldLabel>
-                  <Input type="date" value={extras.recebidoAte} onChange={(e) => mudarExtra("recebidoAte", e.target.value)} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-2">
-                  <FieldLabel>Valor de</FieldLabel>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    inputMode="decimal"
-                    value={extras.valorDe}
-                    onChange={(e) => mudarExtra("valorDe", e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <FieldLabel>Até</FieldLabel>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    inputMode="decimal"
-                    value={extras.valorAte}
-                    onChange={(e) => mudarExtra("valorAte", e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <SelectFiltro
-                  rotulo="UF"
-                  valor={extras.uf}
-                  onChange={(v) => mudarExtra("uf", v)}
-                  opcoes={UFS.map((u) => ({ valor: u, rotulo: u }))}
-                />
-                <SelectFiltro
-                  rotulo="Origem"
-                  valor={extras.origem}
-                  onChange={(v) => mudarExtra("origem", v)}
-                  opcoes={Object.entries(ORIGEM_DOCUMENTO_LABEL).map(([valor, rotulo]) => ({ valor, rotulo }))}
-                />
-                <SelectFiltro
-                  rotulo="XML"
-                  valor={extras.xml}
-                  onChange={(v) => mudarExtra("xml", v)}
-                  opcoes={[
-                    { valor: "com", rotulo: "Com XML" },
-                    { valor: "sem", rotulo: "Sem XML" },
-                  ]}
-                />
-              </div>
-            </FiltersPopover>
+            <CentralNotasFiltros filtros={filtrosCortina} onAplicar={aplicarCortina} />
             {podeEnviar && (
               <Button onClick={() => setEnviando(true)}>
                 <FileUp className="size-4" />
@@ -468,68 +322,33 @@ export default function CentralNotasPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-2">
         <SeletorMes value={mes} onChange={mudarMes} />
-        {!mes && (emissaoDe || emissaoAte) && (
-          <span className="text-xs text-muted-foreground">
-            Emissão {emissaoDe ? `de ${dataCivilBr(emissaoDe)} ` : ""}
-            {emissaoAte ? `até ${dataCivilBr(emissaoAte)}` : ""}
-          </span>
-        )}
-        {anteriores && anteriores.quantidade > 0 && fimAnterior && (
-          <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores ({moeda(anteriores.valor)})
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto p-0 text-xs"
-              onClick={() => {
-                mudarEmissao("", fimAnterior);
-                mudarFiltroPainel({ grupo: "nao_lancado", atencao: undefined });
-              }}
-            >
-              Ver
-            </Button>
-          </span>
-        )}
-      </div>
-
-      <CentralNotasPainel resumo={resumo} filtro={filtroPainel} onFiltro={mudarFiltroPainel} />
-
-      <SefazColetaPainel />
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
         <QuickFilterGroup>
-          {GRUPOS_DOCUMENTO.map((g) => {
-            const c = contagem(g.value);
-            return (
-              <QuickFilterButton
-                key={g.value}
-                active={grupo === g.value && !atencao}
-                onClick={() => mudarFiltroPainel({ grupo: g.value, atencao: undefined })}
-              >
-                {g.label}
-                {c ? <span className="ml-1 tabular-nums text-muted-foreground">{c.quantidade}</span> : null}
-              </QuickFilterButton>
-            );
-          })}
-          <QuickFilterButton
-            active={!grupo && !atencao}
-            onClick={() => mudarFiltroPainel({ grupo: undefined, atencao: undefined })}
-          >
+          {GRUPOS_DOCUMENTO.map((g) => (
+            <QuickFilterButton
+              key={g.value}
+              active={grupo === g.value && !pendencia}
+              onClick={() => mudarGrupo(g.value)}
+            >
+              {g.label}
+              <Contagem n={contagem(g.value)?.quantidade} />
+            </QuickFilterButton>
+          ))}
+          <QuickFilterButton active={!grupo && !pendencia} onClick={() => mudarGrupo(undefined)}>
             Todos
           </QuickFilterButton>
         </QuickFilterGroup>
-
         <QuickFilterGroup>
           <QuickFilterButton
             active={!modelo}
             onClick={() => {
               setModelo(undefined);
-              setPage(1);
+              voltarAoInicio();
             }}
           >
-            Todos <span className="ml-1 tabular-nums text-muted-foreground">{totalModelos}</span>
+            Todos os modelos
+            <Contagem n={totalModelos} />
           </QuickFilterButton>
           {(Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[])
             .filter((m) => m === modelo || porModelo(m) > 0)
@@ -539,30 +358,56 @@ export default function CentralNotasPage() {
                 active={modelo === m}
                 onClick={() => {
                   setModelo(m);
-                  setPage(1);
+                  voltarAoInicio();
                 }}
               >
-                {MODELO_DOCUMENTO_LABEL[m]} <span className="ml-1 tabular-nums text-muted-foreground">{porModelo(m)}</span>
+                {MODELO_DOCUMENTO_LABEL[m]}
+                <Contagem n={porModelo(m)} />
               </QuickFilterButton>
             ))}
         </QuickFilterGroup>
+        <QuickFilterGroup>
+          {PENDENCIAS.map((p) => {
+            const n = resumo ? p.contar(resumo) : undefined;
+            return (
+              <QuickFilterButton key={p.valor} active={pendencia === p.valor} onClick={() => mudarPendencia(p.valor)}>
+                {p.rotulo}
+                <Contagem n={n} alerta={p.alerta && !!n} />
+              </QuickFilterButton>
+            );
+          })}
+        </QuickFilterGroup>
       </div>
 
-      {atencao && (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Mostrando</span>
-          <Badge variant="secondary" className="gap-1 pr-1">
-            {ATENCAO_LABEL[atencao]}
-            <button
-              type="button"
-              aria-label="Tirar o filtro"
-              className="rounded-sm p-0.5 hover:bg-background"
-              onClick={() => mudarFiltroPainel({ grupo: "nao_lancado", atencao: undefined })}
-            >
-              <X className="size-3" />
-            </button>
-          </Badge>
-        </div>
+      {(anteriores?.quantidade || (!mes && (emissaoDe || emissaoAte))) && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          {!mes && (emissaoDe || emissaoAte) && (
+            <span>
+              Emissão{emissaoDe ? ` de ${dataCivilBr(emissaoDe)}` : ""}
+              {emissaoAte ? ` até ${dataCivilBr(emissaoAte)}` : ""}
+            </span>
+          )}
+          {anteriores && anteriores.quantidade > 0 && fimAnterior && (
+            <>
+              <span>
+                {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores (
+                {moeda(anteriores.valor)})
+              </span>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-xs"
+                onClick={() => {
+                  setGrupo("nao_lancado");
+                  setPendencia(undefined);
+                  aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoAte: fimAnterior });
+                }}
+              >
+                Ver
+              </Button>
+            </>
+          )}
+        </p>
       )}
 
       {selecionados.length > 0 && (
@@ -646,6 +491,7 @@ export default function CentralNotasPage() {
         </div>
       )}
 
+      <SefazColetaPainel />
       <LegendaEtapas />
 
       <EntityTable

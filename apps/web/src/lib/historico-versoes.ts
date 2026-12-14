@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "A tela segue o padrão das outras listagens: os cartões deram lugar a filtros rápidos com a contagem, e os Filtros abrem em cortina lateral, com Limpar e Aplicar. A idade dos não lançados virou filtro.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-2131",
     notas: [
       {
