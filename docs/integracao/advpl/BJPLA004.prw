@@ -1098,6 +1098,8 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 	Local oStmt  := Nil
 	Local cJson  := ""
 	Local cDiag  := ""
+	Local nMaxRe := 100
+	Local nRefez := 0
 
 	lGet := U_BJHTTP("GET", "/integracao/clientes/alteracoes" + "?pageSize=100&page=1", "", @cResp, @nHttp, @cErro)
 
@@ -1107,7 +1109,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 	MakeDir("\bjpla\erros")
 	MakeDir("\bjpla\erros\" + cEmpAnt)
 	cDiag := DToC(Date()) + " " + Time() + CRLF + ;
-		"Versao  : BJLeAltCli com reaplicacao da SZZ (20/10/2026)" + CRLF + ;
+		"Versao  : BJLeAltCli com conferencia na SA1 (14/12/2026)" + CRLF + ;
 		"Filial  : " + cFilAnt + " / SZZ = [" + xFilial("SZZ") + "]" + CRLF + ;
 		"Sucesso : " + cValToChar(lGet) + CRLF + ;
 		"HTTP    : " + cValToChar(nHttp) + CRLF + ;
@@ -1153,6 +1155,9 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 
 	// 2. Pendentes e com erro na SZZ que a plataforma nao devolveu agora. Os que a plataforma
 	// devolveu ja foram tratados acima, com o valor atual do cadastro.
+	// No maximo nMaxRe por ciclo, da tentativa mais antiga para a mais nova: em
+	// 14/12/2026 eram 1.092 (empresa 01) e 535 (02) refeitas a cada ciclo, o
+	// retorno levava mais de meia hora e o orcamento aprovado esperava.
 	cQuery := "SELECT SZZ.R_E_C_N_O_ AS REC "
 	cQuery += "  FROM " + RetSqlName("SZZ") + " SZZ "
 	cQuery += " WHERE SZZ.D_E_L_E_T_ = ' ' "
@@ -1160,7 +1165,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 	cQuery += "   AND SZZ.ZZ_ENTID   = ? "
 	cQuery += "   AND SZZ.ZZ_TIPO    = ? "
 	cQuery += "   AND SZZ.ZZ_STATUS IN ('1', '3') "
-	cQuery += " ORDER BY SZZ.ZZ_CODIGO, SZZ.ZZ_SEQUEN "
+	cQuery += " ORDER BY SZZ.ZZ_DTEXEC, SZZ.ZZ_HREXEC, SZZ.ZZ_CODIGO, SZZ.ZZ_SEQUEN "
 
 	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
 	oStmt:SetString(1, xFilial("SZZ"))
@@ -1184,6 +1189,10 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 
 	For nX := 1 To Len(aRecs)
 
+		If nRefez >= nMaxRe
+			Exit   // o resto fica para os proximos ciclos
+		EndIf
+
 		SZZ->(dbGoTo(aRecs[nX]))
 		cJson := SZZ->ZZ_JSON
 
@@ -1194,6 +1203,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 				cDiag += "  recno " + cValToChar(aRecs[nX]) + " id " + oItem:GetJsonObject("id") + ": chamando BJAplicCli" + CRLF
 				MemoWrite("\bjpla\erros\" + cEmpAnt + "\ultimo_get_alteracoes.txt", cDiag)
 				aTotal[1] += 1
+				nRefez    += 1
 				BJAplicCli(oItem, @aTotal, cSeqMae)
 			Else
 				cDiag += "  recno " + cValToChar(aRecs[nX]) + ": ja veio no GET, tratado acima" + CRLF
@@ -1240,6 +1250,8 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 	Local nColErro  := 4
 	Local lJaAplic  := .F.
 	Local lOk       := .F.
+	Local lIgual    := .F.
+	Local nRecSA1   := 0
 	Local cQuery    := ""
 	Local cAlias    := ""
 	Local oStmt     := Nil
@@ -1406,6 +1418,8 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 
 		If !SA1->(dbSeek(xFilial("SA1") + PadR(cCliente, TamSX3("A1_COD")[1]) + PadR(cLoja, nTamLoj)))
 			cErro := "Cliente " + cChvCli + " nao encontrado na SA1."
+		Else
+			nRecSA1 := SA1->(Recno())
 		EndIf
 
 	EndIf
@@ -1424,13 +1438,36 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 		If Len(aCampos) == 0
 			cErro    := "Alteracao sem nenhum campo reconhecido no de-para."
 			nColErro := 3
+		Else
+			// A SA1 ja tem todos os valores: nao ha o que gravar. Encerra a
+			// mensagem sem chamar o CRMA980 (14/12/2026).
+			lIgual := BJCliIgual(aCampos, .F.)
+		EndIf
+
+	EndIf
+
+	If lIgual
+
+		SZZ->(dbGoTo(nRecSZZ))
+
+		If RecLock("SZZ", .F.)
+			SZZ->ZZ_STATUS := "2"   // executada
+			SZZ->ZZ_HTTP   := 0
+			SZZ->ZZ_DTEXEC := Date()
+			SZZ->ZZ_HREXEC := Time()
+			SZZ->ZZ_RETORN := "Cliente " + cChvCli + " ja estava com estes valores na SA1."
+			SZZ->ZZ_CHVDES := cChvCli
+			SZZ->(MsUnlock())
+			lOk := .T.
+		Else
+			cErro := "Cliente ja atualizado, mas a mensagem " + cSeq + " nao pode ser marcada."
 		EndIf
 
 	EndIf
 
 	// A gravacao na SA1 e a marcacao da mensagem andam juntas: se uma falha, a outra volta.
 	// Nada de tela aqui (PAT-008) e nenhuma saida por Return/Exit de dentro da transacao.
-	If !lJaAplic .And. Empty(cErro)
+	If !lJaAplic .And. !lIgual .And. Empty(cErro)
 
 		// Rastro em disco (\bjpla\erros\...\cliente_<id>_rastro.txt): se a thread parar dentro
 		// do CRMA980, o arquivo mostra que chegou ate la e com quais campos. Gravado antes
@@ -1497,6 +1534,14 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 					EndIf
 				EndIf
 
+				// O retorno .F. sem nenhum erro nao prova recusa: em 14/12/2026 as
+				// conferidas voltavam assim com o valor ja na SA1. Vale o que esta na tabela.
+				If !lOk .And. Empty(cErro)
+					dbSelectArea("SA1")
+					SA1->(dbGoTo(nRecSA1))
+					lOk := BJCliIgual(aCampos, .T.)
+				EndIf
+
 				If !lOk .And. Empty(cErro)
 					cErro := "CRMA980 recusou a alteracao sem detalhamento."
 				EndIf
@@ -1551,6 +1596,11 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 
 		End Transaction
 
+	EndIf
+
+	// Nunca confirmar na plataforma o que nao se sabe gravado
+	If !lJaAplic .And. !lOk .And. Empty(cErro)
+		cErro := "Alteracao sem confirmacao de gravacao na SA1."
 	EndIf
 
 	// Falha em qualquer etapa acima: a mensagem fica com erro na SZZ, visivel no monitor
@@ -1772,6 +1822,52 @@ Static Function BJCposCli(oAlt, aMapa)
 	Next nX
 
 Return aCampos
+
+/*/{Protheus.doc} BJCliIgual
+Confere se a SA1 posicionada ja tem os valores da alteracao. Texto e comparado
+no tamanho do campo, que e como fica gravado.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   14/12/2026
+@param   aCampos, array  , {{campo, valor, Nil}, ...} montado pelo BJCposCli
+@param   lMaiusc, logical, .T. ignora maiuscula/minuscula (o ERP grava em maiuscula)
+@return  logical, .T. quando todos os campos conferem
+/*/
+Static Function BJCliIgual(aCampos, lMaiusc)
+
+	Local lRet   := .T.
+	Local nX     := 0
+	Local xAtual := Nil
+	Local xNovo  := Nil
+
+	For nX := 1 To Len(aCampos)
+
+		xAtual := SA1->(FieldGet(FieldPos(aCampos[nX][1])))
+		xNovo  := aCampos[nX][2]
+
+		If ValType(xAtual) == "N" .And. ValType(xNovo) == "C"
+			xNovo := Val(xNovo)
+		EndIf
+
+		If ValType(xAtual) == "C" .And. ValType(xNovo) == "C"
+			xAtual := AllTrim(xAtual)
+			xNovo  := AllTrim(SubStr(xNovo, 1, TamSX3(aCampos[nX][1])[1]))
+
+			If lMaiusc
+				xAtual := Upper(xAtual)
+				xNovo  := Upper(xNovo)
+			EndIf
+		EndIf
+
+		If ValType(xAtual) != ValType(xNovo)
+			lRet := .F.
+		ElseIf !(xAtual == xNovo)
+			lRet := .F.
+		EndIf
+
+	Next nX
+
+Return lRet
 
 /*/{Protheus.doc} BJInclCli
 Inclui na SA1 (CRMA980) um cliente criado na plataforma e devolve a ela a chave
@@ -2124,6 +2220,11 @@ Static Function BJInclCli(oAlt, aTotal, cSeqMae)
 			EndIf
 		EndIf
 
+	EndIf
+
+	// Nunca confirmar na plataforma o que nao se sabe gravado
+	If !lJaInclu .And. !lOk .And. Empty(cErro)
+		cErro := "Inclusao sem confirmacao de gravacao na SA1."
 	EndIf
 
 	// Falha em qualquer etapa acima: a mensagem fica com erro na SZZ, visivel no monitor
