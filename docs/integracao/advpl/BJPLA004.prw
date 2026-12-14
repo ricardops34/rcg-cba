@@ -1109,7 +1109,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 	MakeDir("\bjpla\erros")
 	MakeDir("\bjpla\erros\" + cEmpAnt)
 	cDiag := DToC(Date()) + " " + Time() + CRLF + ;
-		"Versao  : BJLeAltCli com conferencia na SA1 (14/12/2026)" + CRLF + ;
+		"Versao  : BJLeAltCli com MSExecAuto e conferencia na SA1 (14/12/2026)" + CRLF + ;
 		"Filial  : " + cFilAnt + " / SZZ = [" + xFilial("SZZ") + "]" + CRLF + ;
 		"Sucesso : " + cValToChar(lGet) + CRLF + ;
 		"HTTP    : " + cValToChar(nHttp) + CRLF + ;
@@ -1257,13 +1257,13 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 	Local oStmt     := Nil
 	Local aMapa     := {}
 	Local aCampos   := {}
-	Local aErroMVC  := {}
+	Local aAuto     := {}
+	Local aAI0      := {}
 	Local aLog      := {}
 	Local nX        := 0
 	Local nHifens   := 0
 	Local nTamSeq   := TamSX3("ZZ_SEQUEN")[1]
 	Local nTamLoj   := TamSX3("A1_LOJA")[1]
-	Local oModel    := Nil
 	Local oErrExec  := Nil
 	Local bErro     := Nil
 	Local cResp     := ""
@@ -1498,60 +1498,45 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 
 			Begin Sequence
 
-				oModel := FWLoadModel("CRMA980")
+				// MSExecAuto com codigo e loja, como nos demais fontes que gravam a SA1
+				// (UPD_SA1, portal_erp). O FWMVCRotAuto direto voltava .F. sem erro e nao
+				// gravava: conferido na SA1 em 14/12/2026 (endereco, telefone e contatos vazios).
+				aAdd(aAuto, {"A1_COD" , SA1->A1_COD , Nil})
+				aAdd(aAuto, {"A1_LOJA", SA1->A1_LOJA, Nil})
+				For nX := 1 To Len(aCampos)
+					aAdd(aAuto, aCampos[nX])
+				Next nX
 
-				If oModel == Nil
-					cErro := "Nao foi possivel carregar o modelo CRMA980. Confira se MV_MVCSA1 esta ligado."
-					Break
-				EndIf
-
-				lOk := FWMVCRotAuto(oModel, "SA1", MODEL_OPERATION_UPDATE, {{"SA1MASTER", aCampos}}, .F., .T.)
+				MSExecAuto({|x, y, z| CRMA980(x, y, z)}, aAuto, 4, aAI0)
 
 				If lMsErroAuto
-					lOk  := .F.
 					aLog := GetAutoGRLog()
 					For nX := 1 To Len(aLog)
 						cErro += AllTrim(StrTran(StrTran(aLog[nX], Chr(13), " "), Chr(10), " ")) + " | "
 					Next nX
-				EndIf
-
-				// No MVC a recusa de uma validacao (campo obrigatorio, CNAE fora da CC3)
-				// fica no proprio modelo e nem sempre chega ao log da rotina automatica.
-				// Tem que ser lida antes do DeActivate(). [4] campo, [6] mensagem, [7] solucao, [8] valor.
-				If !lOk .And. Empty(cErro)
-					aErroMVC := oModel:GetErrorMessage()
-					If ValType(aErroMVC) == "A" .And. Len(aErroMVC) >= 6 .And. !Empty(aErroMVC[6])
-						If !Empty(aErroMVC[4])
-							cErro += "Campo " + AllTrim(cValToChar(aErroMVC[4])) + ": "
-						EndIf
-						cErro += AllTrim(cValToChar(aErroMVC[6]))
-						If Len(aErroMVC) >= 7 .And. !Empty(aErroMVC[7])
-							cErro += " Solucao: " + AllTrim(cValToChar(aErroMVC[7]))
-						EndIf
-						If Len(aErroMVC) >= 8 .And. !Empty(aErroMVC[8])
-							cErro += " Valor: " + AllTrim(cValToChar(aErroMVC[8]))
-						EndIf
+					If Empty(cErro)
+						cErro := "CRMA980 recusou a alteracao sem detalhamento."
 					EndIf
-				EndIf
-
-				// O retorno .F. sem nenhum erro nao prova recusa: em 14/12/2026 as
-				// conferidas voltavam assim com o valor ja na SA1. Vale o que esta na tabela.
-				If !lOk .And. Empty(cErro)
+				Else
+					// Sem erro nao basta: so vale como gravado o que esta na SA1
 					dbSelectArea("SA1")
 					SA1->(dbGoTo(nRecSA1))
 					lOk := BJCliIgual(aCampos, .T.)
-				EndIf
 
-				If !lOk .And. Empty(cErro)
-					cErro := "CRMA980 recusou a alteracao sem detalhamento."
+					If !lOk
+						cErro := "CRMA980 terminou sem erro, mas a SA1 nao ficou com o valor enviado em:"
+						For nX := 1 To Len(aCampos)
+							If !BJCliIgual({aCampos[nX]}, .T.)
+								cErro += " " + aCampos[nX][1]
+							EndIf
+						Next nX
+					EndIf
 				EndIf
 
 			Recover Using oErrExec
 
 				lOk := .F.
 
-				// oErrExec vem do ErrorBlock (erro de execucao); o Break() manual do
-				// modelo nao carregado chega aqui sem ele, ja com cErro preenchido.
 				If Empty(cErro)
 					cErro := "Erro nao tratado ao alterar o cliente pelo CRMA980."
 					If ValType(oErrExec) == "O"
@@ -1565,11 +1550,6 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 
 			cTraco += DToC(Date()) + " " + Time() + " CRMA980 retornou: lOk=" + cValToChar(lOk) + " lMsErroAuto=" + cValToChar(lMsErroAuto) + " erro=" + cErro + CRLF
 			MemoWrite(cArqTraco, cTraco)
-
-			If oModel != Nil
-				oModel:DeActivate()
-				oModel:Destroy()
-			EndIf
 
 			If lOk
 

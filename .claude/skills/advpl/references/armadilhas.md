@@ -14,6 +14,9 @@ antes de escrever.
   `oModel:GetErrorMessage()` (array: [4] campo, [6] mensagem, [7] solução,
   [8] valor). Leia **antes** do `DeActivate()`/`Destroy()` — depois some. Ver
   `BJAplicCli` no BJPLA004 (o trecho que lê `GetErrorMessage()`).
+- **SA1: alterar por `MSExecAuto` + `CRMA980(x,y,z)`, com `A1_COD` e `A1_LOJA`.** O
+  `FWMVCRotAuto` direto voltava `.F.` sem erro nenhum e nao gravava (14/12/2026,
+  1.627 alteracoes paradas). E "sem erro" nao prova gravacao: releia a tabela.
 - **`MV_MVCSA1` desligado** = `FWLoadModel("CRMA980")` devolve Nil.
 - **Recover sem `Using`** perde a descrição do erro. `Recover Using oErr` e
   `oErr:Description` — mas o `Break()` manual chega sem objeto
