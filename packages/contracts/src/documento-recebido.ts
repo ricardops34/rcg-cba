@@ -110,6 +110,20 @@ export const notaNoErpSchema = z.object({
   /** A nota gerou contas a pagar; null = o ERP não informou. */
   geraDuplicata: z.boolean().nullable(),
   duplicata: z.string().nullable(),
+  /** Parcelas do contas a pagar; null = o ERP não informou. */
+  parcelas: z
+    .array(
+      z.object({
+        parcela: z.string(),
+        vencimento: z.string().nullable(),
+        vencimentoReal: z.string().nullable(),
+        valor: z.number(),
+        saldo: z.number(),
+        dtBaixa: z.string().nullable(),
+        natureza: codigoDescricaoSchema,
+      }),
+    )
+    .nullable(),
   vlrBruto: z.number(),
   vlrIcms: z.number(),
   vlrIcmsSt: z.number(),

@@ -1382,6 +1382,18 @@ export type IntegracaoNotaEntradaItem = z.infer<
   typeof integracaoNotaEntradaItemSchema
 >;
 
+/** Parcela do contas a pagar gerada pela nota de entrada (SE2). */
+export const integracaoNotaEntradaParcelaSchema = z.object({
+  parcela: z.string().trim().max(5).default("").describe("E2_PARCELA; vazia na parcela única"),
+  vencimento: dataCivilSchema.nullable().optional().describe("E2_VENCTO"),
+  vencimentoReal: dataCivilSchema.nullable().optional().describe("E2_VENCREA — em dia útil"),
+  valor: z.coerce.number().default(0),
+  saldo: z.coerce.number().default(0).describe("Quanto falta pagar; zero = paga"),
+  dtBaixa: dataCivilSchema.nullable().optional().describe("Data da última baixa"),
+  natureza: z.string().trim().max(20).nullable().optional().describe("Natureza financeira (código)"),
+});
+export type IntegracaoNotaEntradaParcela = z.infer<typeof integracaoNotaEntradaParcelaSchema>;
+
 export const integracaoNotaEntradaCreateSchema = z.object({
   chave: z
     .string()
@@ -1442,6 +1454,12 @@ export const integracaoNotaEntradaCreateSchema = z.object({
     .describe(
       "F1_DUPL — número da duplicata gerada; vazio ou null = a nota não gerou financeiro",
     ),
+  parcelas: z
+    .array(integracaoNotaEntradaParcelaSchema)
+    .max(200)
+    .nullable()
+    .optional()
+    .describe("Parcelas do contas a pagar; a lista enviada substitui a anterior. Vazia = sem título"),
   ativo: z.boolean().default(true),
   itens: z
     .array(integracaoNotaEntradaItemSchema)

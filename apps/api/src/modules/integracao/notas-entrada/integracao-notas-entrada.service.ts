@@ -29,6 +29,10 @@ import { religarDocumentosDaNota } from '../../central-notas/religar-nota-entrad
 import { criarFilhos, sincronizarFilhos } from '../common/sincronizar-filhos';
 import { recalcularClassificacao } from './classificacao-nota-entrada';
 import {
+  parcelasDaIntegracao,
+  parcelasParaGravar,
+} from './parcelas-nota-entrada';
+import {
   CFOPS_RETORNO_COMODATO,
   itemEhComodato,
   recalcularComodatoDaNota,
@@ -85,6 +89,7 @@ export class IntegracaoNotasEntradaService {
       vlrDespesa: row.vlrDespesa,
       chaveNfe: row.chaveNfe,
       duplicata: row.duplicata,
+      parcelas: parcelasDaIntegracao(row.parcelas),
       dtNfe: row.dtNfe,
       mensagem: row.mensagem,
       statusErp: row.statusErp,
@@ -389,6 +394,7 @@ export class IntegracaoNotasEntradaService {
         statusErp: input.statusErp ?? null,
         natureza: input.natureza || null,
         ...dadosDuplicata(input.duplicata),
+        parcelas: parcelasParaGravar(input.parcelas),
         ativo: input.ativo,
         updatedBy: autor,
       };
@@ -575,6 +581,9 @@ export class IntegracaoNotasEntradaService {
             ? { natureza: input.natureza || null }
             : {}),
           ...dadosDuplicata(input.duplicata),
+          ...(input.parcelas !== undefined
+            ? { parcelas: parcelasParaGravar(input.parcelas) }
+            : {}),
           ...(input.ativo !== undefined ? { ativo: input.ativo } : {}),
           updatedBy: autor,
           ...itensUpdate,

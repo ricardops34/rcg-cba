@@ -4387,6 +4387,11 @@ model NotaEntrada {
   // pré-nota (MATA140) é justamente a nota sem TES.
   statusErp     String?
   classificacao String?
+  // Parcelas do contas a pagar (SE2), como o ERP manda a cada envio da nota:
+  // [{parcela, vencimento, vencimentoReal, valor, saldo, dtBaixa, natureza}].
+  // Dentro da nota, sem tabela própria (decisão do usuário, 14/12/2026). null =
+  // o ERP ainda não manda; [] = a nota não tem título.
+  parcelas      Json?
   // Natureza financeira (código), quando a SF1 tem o campo.
   natureza      String?
 

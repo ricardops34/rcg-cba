@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { NotaNoErp } from "@plataforma/contracts";
 import { dataCivilBr } from "@/lib/data";
 import { moeda, numero } from "@/lib/formato";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -29,6 +30,11 @@ function Codigo({ valor }: { valor: CodigoDescricao }) {
       {valor.descricao && <span className="block text-xs text-muted-foreground">{valor.descricao}</span>}
     </>
   );
+}
+
+function SituacaoParcela({ valor, saldo }: { valor: number; saldo: number }) {
+  if (saldo <= 0) return <Badge variant="success">Paga</Badge>;
+  return <Badge variant={saldo < valor ? "warning" : "outline"}>{saldo < valor ? "Paga em parte" : "Em aberto"}</Badge>;
 }
 
 /** A nota lançada, como o ERP devolveu: classificação, financeiro, impostos e itens. */
@@ -59,6 +65,42 @@ export function NotaNoErpDetalhe({ nota }: { nota: NotaNoErp }) {
           <Info label="Vl. Total" value={moeda(nota.vlrBruto)} />
         </CardContent>
       </Card>
+
+      {nota.parcelas && nota.parcelas.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">Contas a pagar</p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Parcela</TableHead>
+                <TableHead>Vencimento</TableHead>
+                <TableHead>Natureza</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
+                <TableHead className="text-right">Saldo</TableHead>
+                <TableHead>Baixa</TableHead>
+                <TableHead>Situação</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {nota.parcelas.map((p, i) => (
+                <TableRow key={`${p.parcela}-${i}`}>
+                  <TableCell className="font-mono text-xs">{p.parcela || "Única"}</TableCell>
+                  <TableCell className="tabular-nums">{dataCivilBr(p.vencimentoReal ?? p.vencimento)}</TableCell>
+                  <TableCell>
+                    <Codigo valor={p.natureza} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{moeda(p.valor)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{moeda(p.saldo)}</TableCell>
+                  <TableCell className="tabular-nums">{dataCivilBr(p.dtBaixa)}</TableCell>
+                  <TableCell>
+                    <SituacaoParcela valor={p.valor} saldo={p.saldo} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {semTes && <p className="text-xs text-muted-foreground">O ERP ainda não enviou a TES dos itens desta nota.</p>}
 

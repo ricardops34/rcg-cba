@@ -1,5 +1,6 @@
 import type { NotaNoErp } from '@plataforma/contracts';
 import type { TenantTx } from '../../common/prisma/prisma.service';
+import { lerParcelas } from '../integracao/notas-entrada/parcelas-nota-entrada';
 
 const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
@@ -56,8 +57,12 @@ export async function notaNoErp(
       cadastro(distintos(nota.itens.map((i) => i.centroCusto))),
     ),
   );
+  const parcelas = lerParcelas(nota.parcelas);
+  const daParcela = distintos((parcelas ?? []).map((p) => p.natureza));
   const natureza = porCodigo(
-    await tx.natureza.findMany(cadastro(distintos([nota.natureza]))),
+    await tx.natureza.findMany(
+      cadastro(distintos([nota.natureza, ...daParcela])),
+    ),
   );
 
   // O código no fornecedor (SA5) ou no cliente, na devolução (SA7).
@@ -93,9 +98,14 @@ export async function notaNoErp(
       codigo: nota.condicaoPagamento.codigoErp ?? '',
       descricao: nota.condicaoPagamento.descricao,
     },
-    natureza: natureza(nota.natureza),
+    // A natureza costuma estar só no título: vale a dele quando é uma só.
+    natureza: natureza(
+      nota.natureza ?? (daParcela.length === 1 ? daParcela[0] : null),
+    ),
     geraDuplicata: nota.geraDuplicata,
     duplicata: nota.duplicata,
+    parcelas:
+      parcelas?.map((p) => ({ ...p, natureza: natureza(p.natureza) })) ?? null,
     vlrBruto: nota.vlrBruto,
     vlrIcms: nota.vlrIcms,
     vlrIcmsSt: nota.vlrIcmsSt,

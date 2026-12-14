@@ -42,7 +42,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Central de Notas",
         texto:
-          "Aba No ERP no documento lançado: TES, natureza, condição, centro de custo, impostos, pedido, se gerou contas a pagar e o código do produto no fornecedor.",
+          "Aba No ERP no documento lançado: TES, natureza, condição, centro de custo, impostos, pedido, parcelas do contas a pagar com saldo e baixa, e o código do produto no fornecedor.",
       },
     ],
   },

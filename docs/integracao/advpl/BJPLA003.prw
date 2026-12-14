@@ -4996,7 +4996,7 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 	Default lEnvDel   := .T.
 
 	cQuery := "SELECT SF1.R_E_C_N_O_ AS REC_CAB, F1_FILIAL, F1_DOC, F1_SERIE, F1_FORNECE, F1_LOJA, F1_FORMUL, SF1.D_E_L_E_T_ AS DELETADO, "
-	cQuery += "       F1_TIPO, F1_ESPECIE, F1_EMISSAO, F1_CHVNFE, F1_VALBRUT, F1_DUPL, "
+	cQuery += "       F1_TIPO, F1_ESPECIE, F1_EMISSAO, F1_CHVNFE, F1_VALBRUT, F1_DUPL, F1_PREFIXO, "
 	cQuery += "       D1_FILIAL, D1_DOC, D1_SERIE, D1_FORNECE, D1_LOJA, D1_ITEM, D1_COD, "
 	cQuery += "       D1_QUANT, D1_TOTAL, D1_CF, SD1.D_E_L_E_T_ AS ITEM_DELETADO "
 
@@ -5135,11 +5135,29 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 			// Quem decide e o cabecalho: nota e documento fechado, e o que muda nela
 			// muda a SF1. O JOIN traz todos os itens, entao o payload vai sempre
 			// completo - cabecalho e itens -, nao um pedaco.
-			cQuery += "   AND SF1.S_T_A_M_P_ >= '" + cMarca + "' "
+			// A excecao e o contas a pagar (decisao do usuario, 14/12/2026): as
+			// parcelas vao dentro da nota, e a baixa ou a troca de vencimento muda
+			// so a SE2. Sem o EXISTS o saldo ficaria parado na plataforma. O titulo
+			// excluido tambem conta: e o que tira a parcela da nota.
+			cQuery += "   AND (SF1.S_T_A_M_P_ >= '" + cMarca + "' "
 
 			If !Empty(cMarcaFim)
 				cQuery += "   AND SF1.S_T_A_M_P_ <= '" + cMarcaFim + "' "
 			EndIf
+
+			cQuery += "     OR (SF1.F1_DUPL <> ' ' AND EXISTS (SELECT 1 FROM " + RetSQLName("SE2") + " TIT "
+			cQuery += "         WHERE TIT.E2_FILIAL  = '" + FWxFilial("SE2") + "' "
+			cQuery += "           AND TIT.E2_PREFIXO = SF1.F1_PREFIXO "
+			cQuery += "           AND TIT.E2_NUM     = SF1.F1_DUPL "
+			cQuery += "           AND TIT.E2_FORNECE = SF1.F1_FORNECE "
+			cQuery += "           AND TIT.E2_LOJA    = SF1.F1_LOJA "
+			cQuery += "           AND TIT.S_T_A_M_P_ >= '" + cMarca + "' "
+
+			If !Empty(cMarcaFim)
+				cQuery += "           AND TIT.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+			EndIf
+
+			cQuery += "     ))) "
 
 		EndIf
 	EndIf
@@ -5226,6 +5244,15 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 			// como o F2_DUPL na saida. Vai sempre, mesmo vazio - vazio e "nao
 			// gerou"; omitido a plataforma trataria como "nao sei".
 			oJson["duplicata"]     := AllTrim((cAlias)->F1_DUPL) // SF1.F1_DUPL -> notaEntrada.duplicata/geraDuplicata
+
+			// Parcelas do contas a pagar (decisao do usuario, 14/12/2026). Vai
+			// sempre: lista vazia e informacao ("sem titulo"), e omitida a
+			// plataforma entende "integracao antiga".
+			If Empty((cAlias)->F1_DUPL) .Or. AllTrim((cAlias)->F1_TIPO) == "D"
+				oJson["parcelas"] := {}
+			Else
+				oJson["parcelas"] := BJParcSE2((cAlias)->F1_PREFIXO, (cAlias)->F1_DUPL, (cAlias)->F1_FORNECE, (cAlias)->F1_LOJA) // SE2 -> notas_entrada.parcelas
+			EndIf
 
 			oJson["dtEmissao"] := Nil
 			If !Empty((cAlias)->F1_EMISSAO)
@@ -5458,6 +5485,79 @@ User Function BJMAPNFE(cMarca, cChave, cMarcaFim, lEnvDel)
 
 	(cAlias)->(dbCloseArea())
 	oStmt:Destroy()
+
+Return aRet
+
+/*/{Protheus.doc} BJParcSE2
+Parcelas do contas a pagar geradas pela nota de entrada - SE2.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   14/12/2026
+@param   cPrefix, character, F1_PREFIXO da nota
+@param   cDupl  , character, F1_DUPL - numero do titulo
+@param   cFornec, character, F1_FORNECE
+@param   cLoja  , character, F1_LOJA
+@return  array, Um JsonObject por parcela; vazio se a nota nao tem titulo
+/*/
+Static Function BJParcSE2(cPrefix, cDupl, cFornec, cLoja)
+
+	Local aRet   := {}
+	Local aArea  := GetArea()
+	Local cAlias := ""
+	Local cQuery := ""
+	Local oStmt  := Nil
+	Local oParc  := Nil
+
+	// So o titulo da nota (MVNOTAFIS), como o nfesefaz le as duplicatas da
+	// entrada: imposto retido e abatimento sao outros titulos, com outro tipo.
+	cQuery := "SELECT E2_PARCELA, E2_VENCTO, E2_VENCREA, E2_VALOR, E2_SALDO, E2_BAIXA, E2_NATUREZ "
+	cQuery += "  FROM " + RetSQLName("SE2") + " SE2 "
+	cQuery += " WHERE SE2.D_E_L_E_T_ = ' ' "
+	cQuery += "   AND SE2.E2_FILIAL  = ? "
+	cQuery += "   AND SE2.E2_PREFIXO = ? "
+	cQuery += "   AND SE2.E2_NUM     = ? "
+	cQuery += "   AND SE2.E2_FORNECE = ? "
+	cQuery += "   AND SE2.E2_LOJA    = ? "
+	cQuery += "   AND SE2.E2_TIPO    = ? "
+	cQuery += " ORDER BY SE2.E2_VENCREA, SE2.E2_PARCELA "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, FWxFilial("SE2"))
+	oStmt:SetString(2, cPrefix)
+	oStmt:SetString(3, cDupl)
+	oStmt:SetString(4, cFornec)
+	oStmt:SetString(5, cLoja)
+	oStmt:SetString(6, MVNOTAFIS)
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		oParc := JsonObject():New()
+		oParc["parcela"]  := AllTrim((cAlias)->E2_PARCELA)   // SE2.E2_PARCELA -> parcelas[].parcela
+		oParc["valor"]    := (cAlias)->E2_VALOR              // SE2.E2_VALOR   -> parcelas[].valor
+		oParc["saldo"]    := (cAlias)->E2_SALDO              // SE2.E2_SALDO   -> parcelas[].saldo
+		oParc["natureza"] := AllTrim((cAlias)->E2_NATUREZ)   // SE2.E2_NATUREZ -> parcelas[].natureza
+
+		If !Empty((cAlias)->E2_VENCTO)
+			oParc["vencimento"] := FWDateTo8601(SToD((cAlias)->E2_VENCTO))       // SE2.E2_VENCTO  -> parcelas[].vencimento
+		EndIf
+		If !Empty((cAlias)->E2_VENCREA)
+			oParc["vencimentoReal"] := FWDateTo8601(SToD((cAlias)->E2_VENCREA))  // SE2.E2_VENCREA -> parcelas[].vencimentoReal
+		EndIf
+		If !Empty((cAlias)->E2_BAIXA)
+			oParc["dtBaixa"] := FWDateTo8601(SToD((cAlias)->E2_BAIXA))           // SE2.E2_BAIXA   -> parcelas[].dtBaixa
+		EndIf
+
+		aAdd(aRet, oParc)
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+	RestArea(aArea)
 
 Return aRet
 
