@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Central de Notas",
         texto:
-          "Botão na linha para ver, imprimir e baixar o DANFE ou DACTE. Lançada e Classificada viraram uma etapa só: verde quando a nota está lançada, amarela quando ainda é pré-nota.",
+          "Botão na linha para ver, imprimir e baixar o DANFE ou DACTE. Lançada e Classificada viraram uma etapa só: verde quando a nota existe no ERP, amarela quando não existe.",
       },
     ],
   },

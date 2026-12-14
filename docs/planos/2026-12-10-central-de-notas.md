@@ -6,6 +6,9 @@
 
 ## O que é
 
+> **A ideia principal:** achar o documento que existe na SEFAZ e não existe no
+> ERP. Toda decisão de tela parte daí.
+
 Uma central na plataforma para **todo documento fiscal eletrônico emitido
 contra a empresa**: NF-e, CT-e, NFS-e e os demais. Ela:
 
@@ -534,10 +537,11 @@ perfis — permissão que só vive em migration some no próximo seed.
   Pré-nota viraram filtros rápidos com contagem; a faixa de idade e os demais
   filtros ficam na cortina (`FiltersSheet`). A soma em R$ dos não lançados saiu
   da tela.
-- **Nota lançada é nota classificada (regra do usuário, 2026-12-13).** São
-  quatro etapas: Lançada fica verde com a nota de entrada (também quando o ERP
-  não informa a classificação) e amarela na pré-nota. O grupo Lançados ainda
-  inclui as pré-notas, com o filtro rápido próprio.
+- **Finalidade da Central (usuário, 2026-12-13): mostrar o documento que existe
+  na SEFAZ e não existe no ERP.** Nota que está no ERP está lançada e
+  classificada, sem separar a pré-nota. São quatro etapas: Lançada fica verde
+  quando há nota de entrada e amarela quando não há. Saiu o filtro rápido
+  Pré-nota a classificar; o detalhe ainda mostra a informação, se o ERP mandar.
 - **DANFE/DACTE na linha (pedido do usuário, 2026-12-13):** abre numa janela,
   com imprimir e baixar; sem o XML completo o botão fica apagado.
 - **"Se a NF já existir nas notas recebidas pelo ERP, marca como lançada"

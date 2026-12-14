@@ -52,13 +52,11 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
                     ? "Não se aplica: frete de compra é lançado no ERP"
                     : "Ainda não enviada pela Central",
               },
-    // Lançada é a nota classificada (regra do usuário, 13/12/2026). Pré-nota
-    // ainda pede trabalho; sem a informação do ERP, vale como lançada.
-    lancada: !d.notaEntrada
-      ? { estado: "pendente", dica: "Sem nota de entrada no ERP" }
-      : d.notaEntrada.classificacao === "pre_nota"
-        ? { estado: "pendente", dica: `Pré-nota ${d.notaEntrada.numero}: falta classificar no ERP` }
-        : { estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` },
+    // A Central existe para achar o que está na SEFAZ e não está no ERP
+    // (usuário, 13/12/2026): se está lá, está lançada, sem separar pré-nota.
+    lancada: d.notaEntrada
+      ? { estado: "ok", dica: `No ERP, nota de entrada ${d.notaEntrada.numero}` }
+      : { estado: "pendente", dica: "Não existe no ERP" },
   };
 }
 

@@ -46,14 +46,13 @@ import {
   ORIGEM_DOCUMENTO_LABEL,
 } from "@/components/fiscal/documento-recebido-status";
 
-type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30">;
+type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30" | "pre_nota">;
 
 /** O que pede ação, à vista na barra de filtros rápidos; clicar de novo tira. */
 const PENDENCIAS: { valor: Atencao; rotulo: string; contar: (r: DocumentoRecebidoResumo) => number; alerta?: boolean }[] = [
   { valor: "sem_xml", rotulo: "Sem XML", contar: (r) => r.semXml },
   { valor: "ciencia_erro", rotulo: "Ciência com erro", contar: (r) => r.ciencia.erros, alerta: true },
   { valor: "cancelado_lancado", rotulo: "Cancelado e lançado", contar: (r) => r.canceladosLancados, alerta: true },
-  { valor: "pre_nota", rotulo: "Pré-nota a classificar", contar: (r) => r.preNota.quantidade },
 ];
 
 /** O grupo que cada pendência pressupõe; null = qualquer um. */
@@ -61,7 +60,6 @@ const GRUPO_DA_PENDENCIA: Record<Atencao, DocumentoRecebidoGrupo | null> = {
   sem_xml: "nao_lancado",
   ciencia_erro: null,
   cancelado_lancado: "cancelado",
-  pre_nota: "lancado",
 };
 
 function Idade({ d }: { d: DocumentoRecebido }) {
