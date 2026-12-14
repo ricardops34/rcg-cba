@@ -49,13 +49,13 @@ export const decimal = (v: number | null | undefined, casas = 2) =>
 export const percentual = (v: number | null | undefined) => `${decimal(v)}%`;
 
 /** "2025-06-10T13:27:10-04:00" → "10/06/2025", sem passar por fuso. */
-const dataBr = (v: string | null | undefined) => {
+export const dataBr = (v: string | null | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? '');
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
 };
 
 /** "2025-06-10T13:27:10-04:00" → "13:27:10"; só data, vazio. */
-const horaBr = (v: string | null | undefined) =>
+export const horaBr = (v: string | null | undefined) =>
   /T(\d{2}:\d{2}:\d{2})/.exec(v ?? '')?.[1] ?? '';
 
 /** Fuso do horário do XML ("-04:00"), como o ERP imprime no leiaute da NT 2026.010. */
@@ -71,7 +71,7 @@ export const documento = (v: string | null | undefined) => {
   return v ?? '';
 };
 
-const cep = (v: string | null | undefined) => {
+export const cep = (v: string | null | undefined) => {
   const d = (v ?? '').replace(/\D/g, '');
   return d.length === 8 ? d.replace(/(\d{5})(\d{3})/, '$1-$2') : (v ?? '');
 };
@@ -81,7 +81,7 @@ const numeroNota = (v: string | null | undefined) =>
   v ? `N. ${v.replace(/^0+/, '').padStart(9, '0')}` : 'N.';
 
 /** A chave sai impressa em blocos de quatro — é assim que se confere no portal. */
-const chaveFormatada = (chave: string) =>
+export const chaveFormatada = (chave: string) =>
   chave.replace(/(\d{4})(?=\d)/g, '$1 ');
 
 /** Rótulos do modFrete como o DANFE do ERP os escreve. */
@@ -211,7 +211,7 @@ export function secao(doc: jsPDF, y: number, titulo: string) {
  * Existe porque a 2ª via circula por WhatsApp: sem o carimbo, o PDF de uma
  * nota cancelada é visualmente igual ao de uma nota válida.
  */
-function carimbo(doc: jsPDF, texto: string) {
+export function carimbo(doc: jsPDF, texto: string) {
   doc.saveGraphicsState();
   doc.setTextColor(190, 190, 190);
   doc.setFont('helvetica', 'bold');
@@ -963,22 +963,31 @@ export function montarDanfePdf(
   return bytesDoPdf(doc);
 }
 
-/** Vários DANFEs num PDF só, para imprimir de uma vez; cada um com a sua folha 1. */
-export async function montarDanfesPdf(nfes: NfeDados[]): Promise<Buffer> {
+/**
+ * Vários documentos (DANFE, DACTE) num PDF só, para imprimir de uma vez. Cada
+ * um começa em página nova e conta as próprias folhas.
+ */
+export async function juntarNumPdf(
+  desenhos: ((doc: jsPDF) => void)[],
+): Promise<Buffer> {
   const doc = novoPdf();
-  for (const [i, nfe] of nfes.entries()) {
+  for (const [i, desenhar] of desenhos.entries()) {
     if (i > 0) {
       doc.addPage();
       // Montar é síncrono: devolve a vez entre um e outro para a API não parar.
       await new Promise((r) => setImmediate(r));
     }
-    desenharDanfe(doc, nfe, {});
+    desenhar(doc);
   }
   return bytesDoPdf(doc);
 }
 
 /** Desenha a partir da página atual, que é a última e está em branco. */
-function desenharDanfe(doc: jsPDF, nfe: NfeDados, opcoes: DanfePdfOpcoes) {
+export function desenharDanfe(
+  doc: jsPDF,
+  nfe: NfeDados,
+  opcoes: DanfePdfOpcoes = {},
+) {
   // NT 2026.010: nota emitida a partir de 01/12/2026 sai no leiaute da
   // Reforma Tributária (danfe-rtc.ts); as anteriores, no de sempre.
   if (usaLeiauteRtc(nfe)) return desenharDanfeRtc(doc, nfe, opcoes);

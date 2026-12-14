@@ -257,9 +257,10 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'DANFE da NF-e (PDF gerado do XML)',
+    summary: 'DANFE ou DACTE (PDF gerado do XML)',
     description:
-      'Para ver na tela (inline). Só NF-e com XML. Requer central-notas.visualizar.',
+      'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e. 409 no CT-e OS, que tem outro ' +
+      'leiaute. Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')
   @Get(':id/danfe')
@@ -268,7 +269,7 @@ export class CentralNotasController {
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { nome, conteudo } = await this.service.danfe(
+    const { nome, conteudo } = await this.service.impresso(
       user.empresaAtivaId,
       id,
     );
@@ -306,9 +307,9 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'DANFEs dos documentos marcados, num PDF só',
+    summary: 'DANFEs e DACTEs dos documentos marcados, num PDF só',
     description:
-      'Para imprimir de uma vez. Só NF-e com XML; os demais ficam de fora. O nome do arquivo ' +
+      'Para imprimir de uma vez. Só os que têm XML; os demais ficam de fora. O nome do arquivo ' +
       'traz a quantidade. Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')
@@ -318,13 +319,13 @@ export class CentralNotasController {
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { quantidade, conteudo } = await this.service.danfesLote(
+    const { quantidade, conteudo } = await this.service.impressosLote(
       user.empresaAtivaId,
       dto.ids,
     );
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="danfes-${quantidade}.pdf"`,
+      'Content-Disposition': `inline; filename="documentos-${quantidade}.pdf"`,
       'Content-Length': String(conteudo.length),
     });
     return new StreamableFile(conteudo);

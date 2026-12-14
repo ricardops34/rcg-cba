@@ -1,5 +1,5 @@
 import { extrairNfe, lerXml, NfeXmlInvalidoError } from './nfe-xml';
-import { montarDanfePdf, montarDanfesPdf } from './danfe-pdf';
+import { desenharDanfe, juntarNumPdf, montarDanfePdf } from './danfe-pdf';
 
 /**
  * NF-e reduzida, mas com as armadilhas reais do arquivo que o ERP manda:
@@ -199,7 +199,9 @@ describe('montarDanfePdf', () => {
 
   it('em lote, junta os dois leiautes, cada DANFE contando as próprias folhas', async () => {
     const pdf = texto(
-      await montarDanfesPdf([extrairNfe(XML), extrairNfe(XML_RTC)]),
+      await juntarNumPdf(
+        [XML, XML_RTC].map((x) => (doc) => desenharDanfe(doc, extrairNfe(x))),
+      ),
     );
     expect(pdf.match(/FOLHA 01\/01/g)).toHaveLength(2);
     expect(pdf).not.toContain('FOLHA 02');

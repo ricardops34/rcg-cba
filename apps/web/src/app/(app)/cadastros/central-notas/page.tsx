@@ -586,18 +586,18 @@ export default function CentralNotasPage() {
             disabled={processando}
             onClick={() =>
               lote(async () => {
-                const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "danfes.pdf", {
+                const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "documentos.pdf", {
                   ids: selecionados,
                 });
                 imprimirPdf(blob);
                 const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
                 if (fora > 0) {
-                  toast.info(`${fora} fora da impressão: CT-e ou NF-e ainda sem XML.`);
+                  toast.info(`${fora} fora da impressão: documento ainda sem XML ou CT-e OS.`);
                 }
               })
             }
           >
-            <Printer className="size-4" /> Imprimir DANFEs
+            <Printer className="size-4" /> Imprimir DANFE/DACTE
           </Button>
           {podeEnviar && (
             <Button

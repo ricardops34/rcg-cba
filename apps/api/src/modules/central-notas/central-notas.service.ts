@@ -29,8 +29,9 @@ import {
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
 import { notasDoCte } from './notas-do-cte';
-import { montarDanfePdf, montarDanfesPdf } from '../notas-saida/danfe-pdf';
-import { extrairNfe, NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
+import { juntarNumPdf } from '../notas-saida/danfe-pdf';
+import { desenhoDoDocumento } from './impresso';
+import { NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
 import {
   type DocumentoLido,
   ehContraEmpresa,
@@ -287,6 +288,13 @@ const SORT_FIELDS = new Set([
 ]);
 
 /** Central de Notas: documentos fiscais recebidos (fase 2). */
+/** O que a impressão (DANFE/DACTE) precisa do documento. */
+const IMPRESSO_SELECT = {
+  modelo: true,
+  situacaoSefaz: true,
+  xml: { select: { conteudo: true } },
+} satisfies Prisma.DocumentoRecebidoSelect;
+
 @Injectable()
 export class CentralNotasService {
   private readonly logger = new Logger(CentralNotasService.name);
@@ -642,39 +650,33 @@ export class CentralNotasService {
   }
 
   /**
-   * DANFE do XML recebido, para ver na tela — o mesmo gerador da nota de
-   * saída, sem logo (o documento é do fornecedor). Só NF-e: CT-e não tem
-   * DACTE na plataforma.
+   * DANFE ou DACTE do XML recebido, para ver na tela — sem logo (o documento
+   * é do fornecedor ou da transportadora).
    */
-  async danfe(
+  async impresso(
     empresaId: string,
     id: string,
   ): Promise<{ nome: string; conteudo: Buffer }> {
     const doc = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.findFirst({
         where: { id, empresaId, deletedAt: null },
-        select: {
-          modelo: true,
-          numero: true,
-          chave: true,
-          xml: { select: { conteudo: true } },
-        },
+        select: { ...IMPRESSO_SELECT, numero: true, chave: true },
       }),
     );
     if (!doc) throw new NotFoundException('Documento não encontrado');
-    if (doc.modelo !== '55') {
-      throw new BadRequestException('O DANFE é só da NF-e.');
-    }
     if (!doc.xml) {
       throw new NotFoundException('XML não disponível para este documento');
     }
     try {
-      const pdf = montarDanfePdf(extrairNfe(doc.xml.conteudo));
-      return { nome: `danfe-${doc.numero ?? doc.chave}.pdf`, conteudo: pdf };
+      const tipo = doc.modelo === '55' ? 'danfe' : 'dacte';
+      return {
+        nome: `${tipo}-${doc.numero ?? doc.chave}.pdf`,
+        conteudo: await juntarNumPdf([desenhoDoDocumento(doc)!]),
+      };
     } catch (erro) {
       if (erro instanceof NfeXmlInvalidoError) {
         throw new ConflictException(
-          `O XML deste documento não pôde ser lido: ${erro.message}`,
+          `O XML deste documento não pôde ser impresso: ${erro.message}`,
         );
       }
       throw erro;
@@ -1305,32 +1307,35 @@ export class CentralNotasService {
   }
 
   /**
-   * Lote: os DANFEs das NF-e marcadas num PDF só, para imprimir. CT-e, quem
-   * não tem XML e XML ilegível ficam de fora — a tela avisa quantos.
+   * Lote: os DANFEs e DACTEs dos marcados num PDF só, para imprimir. Quem não
+   * tem XML, XML ilegível e CT-e OS ficam de fora — a tela avisa quantos.
    */
-  async danfesLote(empresaId: string, ids: string[]) {
+  async impressosLote(empresaId: string, ids: string[]) {
     const rows = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.findMany({
-        where: { id: { in: ids }, empresaId, deletedAt: null, modelo: '55' },
-        select: { xml: { select: { conteudo: true } } },
-        orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
+        where: { id: { in: ids }, empresaId, deletedAt: null },
+        select: IMPRESSO_SELECT,
+        orderBy: [{ modelo: 'asc' }, { dtEmissao: 'asc' }, { numero: 'asc' }],
       }),
     );
-    const nfes = rows.flatMap((r) => {
-      if (!r.xml) return [];
+    const desenhos = rows.flatMap((r) => {
       try {
-        return [extrairNfe(r.xml.conteudo)];
+        const desenho = desenhoDoDocumento(r);
+        return desenho ? [desenho] : [];
       } catch (erro) {
         if (erro instanceof NfeXmlInvalidoError) return [];
         throw erro;
       }
     });
-    if (!nfes.length) {
+    if (!desenhos.length) {
       throw new BadRequestException(
-        'Nenhum dos documentos marcados é NF-e com XML.',
+        'Nenhum dos documentos marcados tem XML para imprimir.',
       );
     }
-    return { quantidade: nfes.length, conteudo: await montarDanfesPdf(nfes) };
+    return {
+      quantidade: desenhos.length,
+      conteudo: await juntarNumPdf(desenhos),
+    };
   }
 
   /** Lote: os XML dos marcados que têm XML, para o zip. */

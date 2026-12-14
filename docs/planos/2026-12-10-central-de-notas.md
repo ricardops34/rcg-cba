@@ -580,9 +580,13 @@ perfis — permissão que só vive em migration some no próximo seed.
      entrada ou da Central (`notas-do-cte.ts`), com valor, link e o % do frete
      sobre as notas. **Ligado às entregas:** o CT-e mostra a situação da
      entrega de cada nota de saída, e a trilha do orçamento, o número do CT-e.
-  2. **DACTE:** ver e imprimir, um ou vários.
+  2. **DACTE** — feito (`cte-xml.ts`, `dacte-pdf.ts`): aba no detalhe e
+     impressão em lote junto com DANFE; QR Code do XML (`qrcode`). CT-e OS
+     não (outro leiaute). A NT 2025.001 v1.12 não cita o DACTE: IBS/CBS não
+     são impressos.
   3. **Frete de compra no ERP:** conhecimento vinculado à nota de entrada.
      AdvPL novo; confirmar a rotina (`MATA116` ou a que a base usa).
+     **Respondido em 2026-12-13: MATA116.**
   4. **Controle de fretes:** por transportadora e período, % sobre as vendas,
      por cliente, CT-e repetido e nota de transportadora sem CT-e.
   5. **XML de CT-e que já existem no ERP:** o `U_BJMAPSDS` (BJPLA003) já lê os

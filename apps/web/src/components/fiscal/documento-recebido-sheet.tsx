@@ -442,7 +442,9 @@ export function DocumentoRecebidoSheet({
                   {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
                   {ehCte && <TabsTrigger value="partes">Notas e partes</TabsTrigger>}
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
-                  {d.temXml && !ehCte && <TabsTrigger value="danfe">DANFE</TabsTrigger>}
+                  {d.temXml && d.modelo !== "67" && (
+                    <TabsTrigger value="danfe">{ehCte ? "DACTE" : "DANFE"}</TabsTrigger>
+                  )}
                   {d.temXml && <TabsTrigger value="xml">XML</TabsTrigger>}
                 </TabsList>
 
@@ -595,9 +597,9 @@ export function DocumentoRecebidoSheet({
 
                 {/* O documento e o XML para ver na tela, em qualquer situação —
                     não lançado, lançado ou classificado (pedido do usuário, 12/12/2026). */}
-                {d.temXml && !ehCte && (
+                {d.temXml && d.modelo !== "67" && (
                   <TabsContent value="danfe">
-                    <DanfeVisualizacao documentoId={d.id} nomePadrao={`danfe-${d.numero ?? d.chave}.pdf`} />
+                    <DanfeVisualizacao documentoId={d.id} nomePadrao={`${ehCte ? "dacte" : "danfe"}-${d.numero ?? d.chave}.pdf`} />
                   </TabsContent>
                 )}
                 {d.temXml && (

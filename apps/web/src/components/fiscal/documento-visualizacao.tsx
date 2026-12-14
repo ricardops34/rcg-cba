@@ -32,7 +32,7 @@ export function formatarXml(xml: string): string {
     .join("\n");
 }
 
-/** O DANFE gerado do XML, aberto dentro da cortina (Central de Notas). */
+/** O DANFE ou DACTE gerado do XML, aberto dentro da cortina (Central de Notas). */
 export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: string; nomePadrao: string }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["central-notas", documentoId, "danfe"],
@@ -43,7 +43,7 @@ export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: st
   useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
 
   if (isLoading) return <Skeleton className="h-[70vh] w-full rounded-xl" />;
-  if (error) return <p className="text-sm text-destructive">{erroDe(error, "Não foi possível gerar o DANFE")}</p>;
+  if (error) return <p className="text-sm text-destructive">{erroDe(error, "Não foi possível gerar o documento")}</p>;
   if (!data || !url) return null;
   return (
     <div className="space-y-2">
@@ -59,14 +59,14 @@ export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: st
           size="sm"
           onClick={() =>
             apiDownload(`/central-notas/${documentoId}/danfe`, nomePadrao).catch((e: unknown) =>
-              toast.error(erroDe(e, "Não foi possível baixar o DANFE")),
+              toast.error(erroDe(e, "Não foi possível baixar o documento")),
             )
           }
         >
           <Download className="size-4" /> Baixar PDF
         </Button>
       </div>
-      <iframe title="DANFE" src={url} className="h-[70vh] w-full rounded-md border" />
+      <iframe title="Documento" src={url} className="h-[70vh] w-full rounded-md border" />
     </div>
   );
 }

@@ -30,6 +30,22 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "DACTE do CT-e para ver, baixar e imprimir. Na lista, Imprimir DANFE/DACTE junta notas e conhecimentos marcados num PDF só.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Central de Notas",
+        texto: "O DANFE de nota cancelada na SEFAZ sai com o carimbo de cancelada.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-1952",
     notas: [
       {
