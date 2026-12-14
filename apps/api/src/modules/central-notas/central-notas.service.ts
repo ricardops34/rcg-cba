@@ -28,6 +28,7 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
+import { notaNoErp } from './nota-no-erp';
 import { notasDoCte } from './notas-do-cte';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
 import { desenhoDoDocumento } from './impresso';
@@ -629,6 +630,7 @@ export class CentralNotasService {
           ),
           duplicatas: lido?.duplicatas ?? [],
           informacoesComplementares: lido?.informacoesComplementares ?? null,
+          notaErp: await notaNoErp(tx, empresaId, r.notaEntradaId),
         },
       };
     });

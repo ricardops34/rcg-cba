@@ -538,10 +538,19 @@ perfis — permissão que só vive em migration some no próximo seed.
   filtros ficam na cortina (`FiltersSheet`). A soma em R$ dos não lançados saiu
   da tela.
 - **Finalidade da Central (usuário, 2026-12-13): mostrar o documento que existe
-  na SEFAZ e não existe no ERP.** Nota que está no ERP está lançada e
-  classificada, sem separar a pré-nota. São quatro etapas: Lançada fica verde
-  quando há nota de entrada e amarela quando não há. Saiu o filtro rápido
-  Pré-nota a classificar; o detalhe ainda mostra a informação, se o ERP mandar.
+  na SEFAZ e não existe no ERP.** "Não lançados" é o que não está no ERP, nem
+  como pré-nota.
+- **Fluxo (usuário, 2026-12-13): recebemos o XML → enviamos ao ERP na SDS/SDT →
+  no ERP vira pré-nota → classifica e vira nota.** As etapas da lista são
+  essas: XML, Ciência, Enviada ao ERP, Pré-nota e Nota classificada. Nota sem a
+  informação da TES vale como classificada. Pré-nota tem selo e filtro rápido.
+- **O que volta do ERP na nota lançada (usuário, 2026-12-13): TES, financeiro,
+  natureza, amarração produto × fornecedor etc.** Aba **No ERP** no detalhe, com
+  o que a integração já grava (SF1/SD1 e SA5): condição, natureza, se gerou
+  contas a pagar e o número do título, impostos; por item TES, CFOP, centro de
+  custo, armazém, pedido e código no fornecedor. Depende do BJPLA003 compilado e
+  do reenvio das notas. **Aberto:** as parcelas do contas a pagar (SE2:
+  vencimento, valor, saldo, baixa) não vêm do ERP; precisa de onde gravar.
 - **DANFE/DACTE na linha (pedido do usuário, 2026-12-13):** abre numa janela,
   com imprimir e baixar; sem o XML completo o botão fica apagado.
 - **"Se a NF já existir nas notas recebidas pelo ERP, marca como lançada"

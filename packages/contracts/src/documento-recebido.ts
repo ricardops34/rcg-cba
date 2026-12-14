@@ -95,6 +95,51 @@ export const notaTransportadaSchema = z.object({
 });
 export type NotaTransportada = z.infer<typeof notaTransportadaSchema>;
 
+const codigoDescricaoSchema = z.object({ codigo: z.string(), descricao: z.string().nullable() }).nullable();
+
+/**
+ * O que o ERP devolveu da nota lançada (SF1/SD1): TES, natureza, condição,
+ * financeiro, impostos e o produto de cada item. Campo nulo = o ERP não
+ * mandou. A descrição falta quando o cadastro (TES, natureza) não foi carregado.
+ */
+export const notaNoErpSchema = z.object({
+  id: z.string().uuid(),
+  dtEntrada: z.string().nullable(),
+  condicaoPagamento: codigoDescricaoSchema,
+  natureza: codigoDescricaoSchema,
+  /** A nota gerou contas a pagar; null = o ERP não informou. */
+  geraDuplicata: z.boolean().nullable(),
+  duplicata: z.string().nullable(),
+  vlrBruto: z.number(),
+  vlrIcms: z.number(),
+  vlrIcmsSt: z.number(),
+  vlrIpi: z.number(),
+  vlrFrete: z.number(),
+  vlrDesconto: z.number(),
+  itens: z.array(
+    z.object({
+      id: z.string().uuid(),
+      item: z.number().int().nullable(),
+      produto: z.object({ codigoErp: z.string().nullable(), descricao: z.string() }).nullable(),
+      /** Código do produto no fornecedor, pela amarração. */
+      codigoParceiro: z.string().nullable(),
+      tes: codigoDescricaoSchema,
+      cfop: z.string().nullable(),
+      centroCusto: codigoDescricaoSchema,
+      armazem: codigoDescricaoSchema,
+      pedidoCompra: z.string().nullable(),
+      itemPedidoCompra: z.string().nullable(),
+      quantidade: z.number(),
+      vlrUnitario: z.number(),
+      vlrTotal: z.number(),
+      vlrIcms: z.number(),
+      vlrIcmsSt: z.number(),
+      vlrIpi: z.number(),
+    }),
+  ),
+});
+export type NotaNoErp = z.infer<typeof notaNoErpSchema>;
+
 export const documentoRecebidoSchema = z.object({
   id: z.string().uuid(),
   chave: z.string(),
@@ -166,6 +211,8 @@ export const documentoRecebidoSchema = z.object({
       notasTransportadas: z.array(notaTransportadaSchema),
       duplicatas: z.array(z.object({ numero: z.string().nullable(), vencimento: z.string().nullable(), valor: z.number() })),
       informacoesComplementares: z.string().nullable(),
+      /** A nota de entrada como o ERP a devolveu; null = não existe no ERP. */
+      notaErp: notaNoErpSchema.nullable(),
     })
     .optional(),
 });

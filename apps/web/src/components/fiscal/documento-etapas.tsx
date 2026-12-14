@@ -1,12 +1,12 @@
 "use client";
 
-import { FileCheck2, FileCode2, Send, ShieldCheck, type LucideIcon } from "lucide-react";
+import { FileCheck2, FileCode2, FilePen, Send, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { DocumentoRecebido } from "@plataforma/contracts";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Estado = "ok" | "pendente" | "erro" | "neutro";
-type ChaveEtapa = "xml" | "ciencia" | "erp" | "lancada";
+type ChaveEtapa = "xml" | "ciencia" | "erp" | "prenota" | "nota";
 
 const COR: Record<Estado, string> = {
   ok: "text-success",
@@ -20,7 +20,8 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
   { chave: "xml", rotulo: "XML", Icone: FileCode2 },
   { chave: "ciencia", rotulo: "Ciência", Icone: ShieldCheck },
   { chave: "erp", rotulo: "Enviada ao ERP", Icone: Send },
-  { chave: "lancada", rotulo: "Lançada", Icone: FileCheck2 },
+  { chave: "prenota", rotulo: "Pré-nota", Icone: FilePen },
+  { chave: "nota", rotulo: "Nota classificada", Icone: FileCheck2 },
 ];
 
 /** Situação de cada etapa do documento; neutro = não iniciada ou não se aplica. */
@@ -52,11 +53,17 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
                     ? "Não se aplica: frete de compra é lançado no ERP"
                     : "Ainda não enviada pela Central",
               },
-    // A Central existe para achar o que está na SEFAZ e não está no ERP
-    // (usuário, 13/12/2026): se está lá, está lançada, sem separar pré-nota.
-    lancada: d.notaEntrada
-      ? { estado: "ok", dica: `No ERP, nota de entrada ${d.notaEntrada.numero}` }
+    // O fluxo no ERP (usuário, 13/12/2026): o XML enviado vira pré-nota, que é
+    // classificada e vira nota. Sem a informação da TES, a nota que existe lá
+    // vale como classificada.
+    prenota: d.notaEntrada
+      ? { estado: "ok", dica: `No ERP, documento ${d.notaEntrada.numero}` }
       : { estado: "pendente", dica: "Não existe no ERP" },
+    nota: !d.notaEntrada
+      ? { estado: "neutro", dica: "Só depois da pré-nota" }
+      : d.notaEntrada.classificacao === "pre_nota"
+        ? { estado: "pendente", dica: "Pré-nota: falta classificar no ERP" }
+        : { estado: "ok", dica: "Classificada no ERP" },
   };
 }
 

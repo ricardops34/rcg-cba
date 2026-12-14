@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { CteNotas } from "./cte-notas";
+import { NotaNoErpDetalhe } from "./nota-no-erp";
 import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
 import { FornecedorCadastroDialog } from "./fornecedor-cadastro-dialog";
 import {
@@ -442,6 +443,7 @@ export function DocumentoRecebidoSheet({
                   {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
                   {ehCte && <TabsTrigger value="partes">Notas e partes</TabsTrigger>}
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
+                  {d.detalhe?.notaErp && <TabsTrigger value="erp">No ERP</TabsTrigger>}
                   {d.temXml && d.modelo !== "67" && (
                     <TabsTrigger value="danfe">{ehCte ? "DACTE" : "DANFE"}</TabsTrigger>
                   )}
@@ -594,6 +596,12 @@ export function DocumentoRecebidoSheet({
                     <Info label="Informações complementares" value={d.detalhe.informacoesComplementares} />
                   )}
                 </TabsContent>
+
+                {d.detalhe?.notaErp && (
+                  <TabsContent value="erp">
+                    <NotaNoErpDetalhe nota={d.detalhe.notaErp} />
+                  </TabsContent>
+                )}
 
                 {/* O documento e o XML para ver na tela, em qualquer situação —
                     não lançado, lançado ou classificado (pedido do usuário, 12/12/2026). */}

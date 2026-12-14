@@ -46,13 +46,14 @@ import {
   ORIGEM_DOCUMENTO_LABEL,
 } from "@/components/fiscal/documento-recebido-status";
 
-type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30" | "pre_nota">;
+type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30">;
 
 /** O que pede ação, à vista na barra de filtros rápidos; clicar de novo tira. */
 const PENDENCIAS: { valor: Atencao; rotulo: string; contar: (r: DocumentoRecebidoResumo) => number; alerta?: boolean }[] = [
   { valor: "sem_xml", rotulo: "Sem XML", contar: (r) => r.semXml },
   { valor: "ciencia_erro", rotulo: "Ciência com erro", contar: (r) => r.ciencia.erros, alerta: true },
   { valor: "cancelado_lancado", rotulo: "Cancelado e lançado", contar: (r) => r.canceladosLancados, alerta: true },
+  { valor: "pre_nota", rotulo: "Pré-nota a classificar", contar: (r) => r.preNota.quantidade },
 ];
 
 /** O grupo que cada pendência pressupõe; null = qualquer um. */
@@ -60,6 +61,7 @@ const GRUPO_DA_PENDENCIA: Record<Atencao, DocumentoRecebidoGrupo | null> = {
   sem_xml: "nao_lancado",
   ciencia_erro: null,
   cancelado_lancado: "cancelado",
+  pre_nota: "lancado",
 };
 
 function Idade({ d }: { d: DocumentoRecebido }) {
@@ -298,7 +300,11 @@ export default function CentralNotasPage() {
       header: "Situação",
       cell: (d) => (
         <span className="flex flex-wrap gap-1">
-          <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
+          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "pre_nota" ? (
+            <Badge variant="warning">Pré-nota</Badge>
+          ) : (
+            <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
+          )}
           {d.grupo === "cancelado" && d.notaEntrada && <Badge variant="destructive">Lançado no ERP</Badge>}
         </span>
       ),
