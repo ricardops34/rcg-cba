@@ -9,7 +9,12 @@ describe('IntegracaoPedidosService — pedido digitado no ERP', () => {
   const apiKeyId = 'chave-1';
 
   function montar(
-    existente: { id: string; origem: string; deletedAt?: Date | null } | null,
+    existente: {
+      id: string;
+      origem: string;
+      deletedAt?: Date | null;
+      situacaoErp?: string | null;
+    } | null,
   ) {
     const tx = {
       orcamento: {
@@ -145,6 +150,31 @@ describe('IntegracaoPedidosService — pedido digitado no ERP', () => {
     expect(tx.orcamento.update.mock.calls[0][0].data).not.toHaveProperty(
       'clienteId',
     );
+  });
+
+  it('a data da situação só anda quando a situação muda', async () => {
+    const igual = montar({
+      id: 'orcamento-1',
+      origem: 'vendedor',
+      situacaoErp: 'faturado',
+    });
+    await igual.service.atualizar(empresaId, apiKeyId, pedido);
+    const repetido = igual.tx.orcamento.update.mock.calls[0][0].data;
+    expect(repetido.situacaoErp).toBe('faturado');
+    expect(repetido).not.toHaveProperty('situacaoErpEm');
+    expect(repetido).not.toHaveProperty('historicoErp');
+
+    const mudou = montar({
+      id: 'orcamento-1',
+      origem: 'vendedor',
+      situacaoErp: 'liberado',
+    });
+    await mudou.service.atualizar(empresaId, apiKeyId, pedido);
+    const { data } = mudou.tx.orcamento.update.mock.calls[0][0];
+    expect(data.situacaoErpEm).toBeInstanceOf(Date);
+    expect(data.historicoErp).toEqual([
+      expect.objectContaining({ evento: 'situacao', situacao: 'faturado' }),
+    ]);
   });
 
   it('sem orçamento e sem cliente/vendedor/emissão continua 404', async () => {

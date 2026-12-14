@@ -13,6 +13,7 @@ import type {
   IntegracaoPedidoCreate,
   IntegracaoPedidoLoteItem,
 } from '@plataforma/contracts';
+import { anotarErp } from '../../orcamentos/historico-erp';
 import { autorIntegracao } from '../common/autor-integracao';
 import { processarLote } from '../common/processar-lote';
 import { resolverCliente } from '../common/resolver-cliente';
@@ -42,6 +43,29 @@ function transportadoraDoPedido(pedido: IntegracaoPedidoCreate) {
  * orçamento de origem `erp` que espelha o pedido
  * (docs/planos/2026-09-30-historico-pedidos-erp.md).
  */
+/**
+ * Situação do pedido e a data dela. O ERP manda o mesmo pedido várias vezes
+ * (as janelas de coleta se sobrepõem): a data só anda quando a situação muda,
+ * senão viraria a hora da última mensagem.
+ */
+function mudancaDeSituacao(
+  atual: { situacaoErp: IntegracaoPedido['situacaoErp']; historicoErp: unknown },
+  situacao: NonNullable<IntegracaoPedido['situacaoErp']>,
+  pedido: string | null,
+  em: Date,
+) {
+  if (atual.situacaoErp === situacao) return { situacaoErp: situacao };
+  return {
+    situacaoErp: situacao,
+    situacaoErpEm: em,
+    historicoErp: anotarErp(
+      atual.historicoErp,
+      { evento: 'situacao', situacao, pedido },
+      em,
+    ),
+  };
+}
+
 @Injectable()
 export class IntegracaoPedidosService {
   constructor(private readonly prisma: PrismaService) {}
@@ -92,8 +116,7 @@ export class IntegracaoPedidosService {
       const atualizado = await tx.orcamento.update({
         where: { id: orcamento.id },
         data: {
-          situacaoErp: 'cancelado',
-          situacaoErpEm: agora,
+          ...mudancaDeSituacao(orcamento, 'cancelado', null, agora),
           updatedBy: autor,
           ...(orcamento.origem === 'erp'
             ? { deletedAt: agora, deletedBy: autor, ativo: false }
@@ -131,9 +154,17 @@ export class IntegracaoPedidosService {
         id: string;
         origem: string;
         deletedAt: Date | null;
+        situacaoErp: IntegracaoPedido['situacaoErp'];
+        historicoErp: unknown;
       } | null = await tx.orcamento.findFirst({
         where: { empresaId, chave: pedido.chave },
-        select: { id: true, origem: true, deletedAt: true },
+        select: {
+          id: true,
+          origem: true,
+          deletedAt: true,
+          situacaoErp: true,
+          historicoErp: true,
+        },
       });
       // Pedido da plataforma sem a chave vinculada: acha o orçamento pelo id que
       // o ERP gravou no pedido e liga os dois aqui. Nunca vira histórico novo —
@@ -164,8 +195,12 @@ export class IntegracaoPedidosService {
       const atualizado = await tx.orcamento.update({
         where: { id: orcamento.id },
         data: {
-          situacaoErp: pedido.situacao,
-          situacaoErpEm: new Date(),
+          ...mudancaDeSituacao(
+            orcamento,
+            pedido.situacao,
+            pedido.codigoErp ?? null,
+            new Date(),
+          ),
           comQuebra: pedidoTemQuebra(itensOrcamento, pedido.itens),
           notasErp: pedido.notas,
           itensErp: pedido.itens,
@@ -232,9 +267,15 @@ export class IntegracaoPedidosService {
         data: { chave: item.chave },
       });
     }
+    const historicoErp = anotarErp(
+      orcamento.historicoErp,
+      { evento: 'recebido', pedido: pedido.codigoErp ?? null },
+      new Date(),
+    );
     await tx.orcamento.update({
       where: { id: orcamento.id },
       data: {
+        historicoErp,
         chave: pedido.chave,
         codigoErp: pedido.codigoErp ?? null,
         erroIntegracao: null,
@@ -242,7 +283,13 @@ export class IntegracaoPedidosService {
         updatedBy: autor,
       },
     });
-    return { id: orcamento.id, origem: orcamento.origem, deletedAt: null };
+    return {
+      id: orcamento.id,
+      origem: orcamento.origem,
+      deletedAt: null,
+      situacaoErp: orcamento.situacaoErp,
+      historicoErp,
+    };
   }
 
   /**
@@ -457,6 +504,7 @@ export class IntegracaoPedidosService {
         deletedAt: true,
         situacaoErp: true,
         comQuebra: true,
+        historicoErp: true,
       },
     });
     if (!orcamento || (orcamento.deletedAt && orcamento.origem !== 'erp')) {

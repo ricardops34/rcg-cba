@@ -5017,6 +5017,9 @@ model Orcamento {
   erroIntegracaoEm    DateTime?
   notasErp            Json?
   itensErp            Json?
+  // [{ evento, em, situacao?, pedido?, detalhe? }]: quando o ERP recebeu, recusou
+  // e mudou a situação do pedido. Ver modules/orcamentos/historico-erp.ts.
+  historicoErp        Json?
   // Transportadora do pedido no ERP (C5_TRANSP), para mostrar antes de faturar.
   // Depois de faturado vale a da nota (notas_saida).
   transportadoraNome      String?

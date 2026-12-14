@@ -82,6 +82,7 @@ import {
 import { useLargurasColunas } from "@/components/crud/larguras-colunas";
 import { OrcamentoTimeline } from "@/components/crud/orcamento-timeline";
 import { OrcamentoEntregas } from "@/components/crud/orcamento-entregas";
+import { datasDoPedido, OrcamentoDatasErp } from "@/components/crud/orcamento-datas-erp";
 import { OrcamentoTrilhaEntrega } from "@/components/crud/orcamento-trilha-entrega";
 import { OrcamentoHistorico } from "@/components/crud/orcamento-historico";
 import {
@@ -3262,10 +3263,12 @@ export function OrcamentoFormContent({
                       </div>
                     </Field>
                   )}
-                  {registro.situacaoErpEm && (
-                    <Field>
-                      <FieldLabel>Situação do pedido atualizada em</FieldLabel>
-                      <div className="text-sm">{dataHoraBr(registro.situacaoErpEm)}</div>
+                  {datasDoPedido(registro).length > 0 && (
+                    <Field className="sm:col-span-2">
+                      <FieldLabel>Datas do envio ao ERP</FieldLabel>
+                      <div className="rounded-lg border px-3 py-2 text-sm sm:max-w-md">
+                        <OrcamentoDatasErp orcamento={registro} />
+                      </div>
                     </Field>
                   )}
                   <Field>

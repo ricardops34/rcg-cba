@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Data e hora da aprovação, do recebimento pelo ERP e de cada mudança de situação do pedido: na coluna Integração da listagem, na aba Aprovação e integração e no Histórico do orçamento. Nos pedidos antigos, o recebimento aparece como não registrado.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-2227",
     notas: [
       {

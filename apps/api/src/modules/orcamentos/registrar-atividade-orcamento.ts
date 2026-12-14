@@ -1,5 +1,10 @@
 import { Prisma } from '@prisma/client';
-import { numeroOrcamento } from '@plataforma/contracts';
+import {
+  numeroOrcamento,
+  SITUACAO_INTEGRACAO_ROTULO,
+  type EventoErpOrcamento,
+} from '@plataforma/contracts';
+import { lerHistoricoErp } from './historico-erp';
 import type { TenantTx } from '../../common/prisma/prisma.service';
 import { concluirAtividadeRetorno } from './criar-atividade-retorno';
 import {
@@ -361,6 +366,14 @@ function autorDoHistorico(
   return 'Atendimento automático';
 }
 
+function tituloEventoErp(e: EventoErpOrcamento): string {
+  if (e.evento === 'recusado') return 'Pedido recusado pelo ERP';
+  const pedido = e.pedido ? ` — pedido ${e.pedido}` : '';
+  if (e.evento === 'recebido') return `Recebido pelo ERP${pedido}`;
+  const rotulo = e.situacao ? SITUACAO_INTEGRACAO_ROTULO[e.situacao] : '';
+  return `Situação no ERP: ${rotulo}${pedido}`;
+}
+
 /**
  * Histórico completo do orçamento — tudo o que aconteceu com ele, em ordem:
  * cadastro, alterações (com os campos), PDF, envio, link, decisão do cliente,
@@ -390,7 +403,20 @@ export async function historicoOrcamento(
     take: 500,
   });
   const nomes = await nomesDosAutores(tx, atividades);
-  return atividades.map((a) => ({
+  const orcamento = await tx.orcamento.findFirst({
+    where: { id: orcamentoId, empresaId },
+    select: { historicoErp: true },
+  });
+  const doErp = lerHistoricoErp(orcamento?.historicoErp).map((e, i) => ({
+    id: `erp-${i}`,
+    titulo: tituloEventoErp(e),
+    detalhe: e.detalhe ?? null,
+    em: new Date(e.em),
+    por: 'ERP',
+    pendente: false,
+    localizacao: null,
+  }));
+  const daPlataforma = atividades.map((a) => ({
     id: a.id,
     titulo: a.titulo,
     detalhe: a.descricao,
@@ -415,6 +441,9 @@ export async function historicoOrcamento(
             }
           : null,
   }));
+  return [...daPlataforma, ...doErp].sort(
+    (a, b) => b.em.getTime() - a.em.getTime(),
+  );
 }
 
 /**

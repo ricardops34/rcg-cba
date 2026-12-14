@@ -1089,6 +1089,15 @@ export class OrcamentosService {
           empresaId,
           numero: await proximoNumeroOrcamento(tx, empresaId),
           vlrTotal,
+          // Cadastrado já aprovado: a data da aprovação é a do cadastro.
+          ...(header.status === 'aprovado'
+            ? {
+                clienteDecisao: 'aprovado',
+                clienteDecididoEm: new Date(),
+                clienteDecisaoCanal: 'sistema',
+                decididoPorUsuarioId: user.id,
+              }
+            : {}),
           createdBy: user.id,
           updatedBy: user.id,
           itens: { create: itensData },

@@ -28,6 +28,7 @@ import type {
 import { calcularItensOrcamento } from '../../orcamentos/calcular-itens-orcamento';
 import { criarAtividadeRetorno } from '../../orcamentos/criar-atividade-retorno';
 import { proximoNumeroOrcamento } from '../../orcamentos/proximo-numero-orcamento';
+import { anotarErp } from '../../orcamentos/historico-erp';
 import { autorIntegracao } from '../common/autor-integracao';
 import {
   camposDaDecisao,
@@ -327,6 +328,11 @@ export class IntegracaoOrcamentosService {
           // Uma recusa anterior do ERP deixa de valer: o pedido saiu.
           erroIntegracao: null,
           erroIntegracaoEm: null,
+          historicoErp: anotarErp(
+            existente.historicoErp,
+            { evento: 'recebido', pedido: dto.codigoErp ?? null },
+            new Date(),
+          ),
           updatedBy: autor,
         },
       });
@@ -362,7 +368,7 @@ export class IntegracaoOrcamentosService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const existente = await tx.orcamento.findFirst({
         where: { id, empresaId, deletedAt: null },
-        select: { chave: true, status: true },
+        select: { chave: true, status: true, historicoErp: true },
       });
       if (!existente) throw new NotFoundException('Orçamento não encontrado');
       if (existente.chave != null) {
@@ -371,11 +377,17 @@ export class IntegracaoOrcamentosService {
       if (existente.status !== 'aprovado') {
         throw new ConflictException('Só orçamentos aprovados vão ao ERP');
       }
+      const agora = new Date();
       const atualizado = await tx.orcamento.update({
         where: { id },
         data: {
           erroIntegracao: dto.mensagem,
-          erroIntegracaoEm: new Date(),
+          erroIntegracaoEm: agora,
+          historicoErp: anotarErp(
+            existente.historicoErp,
+            { evento: 'recusado', detalhe: dto.mensagem },
+            agora,
+          ),
           updatedBy: autor,
         },
         include: INCLUDE,

@@ -36,6 +36,19 @@ export const situacaoErpOrcamentoSchema = z.enum([
 ]);
 export type SituacaoErpOrcamento = z.infer<typeof situacaoErpOrcamentoSchema>;
 
+/**
+ * Momento do pedido no ERP, gravado pela integração com a hora da plataforma:
+ * o ERP recebeu (gerou o pedido), recusou, ou o pedido mudou de situação.
+ */
+export const eventoErpOrcamentoSchema = z.object({
+  evento: z.enum(["recebido", "recusado", "situacao"]),
+  em: z.string().datetime(),
+  situacao: situacaoErpOrcamentoSchema.nullish(),
+  pedido: z.string().nullish(),
+  detalhe: z.string().nullish(),
+});
+export type EventoErpOrcamento = z.infer<typeof eventoErpOrcamentoSchema>;
+
 /** Nota fiscal do pedido, como o ERP a informa. */
 export const notaErpOrcamentoSchema = z.object({
   numero: z.string(),
@@ -353,6 +366,8 @@ export const orcamentoSchema = z.object({
   erroIntegracaoEm: z.string().datetime().nullable(),
   notasErp: z.array(notaErpOrcamentoSchema).nullable(),
   itensErp: z.array(itemErpOrcamentoSchema).nullable(),
+  // Nulo no orçamento anterior a 2026-12-14: as datas não eram gravadas.
+  historicoErp: z.array(eventoErpOrcamentoSchema).nullish(),
   // Transportadora do pedido no ERP, antes de faturar.
   transportadoraNome: z.string().nullish(),
   transportadoraDocumento: z.string().nullish(),

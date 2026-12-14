@@ -1,5 +1,6 @@
 "use client";
 
+import { OrcamentoDatasErp } from "@/components/crud/orcamento-datas-erp";
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -469,7 +470,12 @@ export default function OrcamentosPage() {
             <TooltipTrigger asChild>
               <Icone className={`size-4 ${indicador.cor}`} />
             </TooltipTrigger>
-            <TooltipContent>{indicador.legenda}</TooltipContent>
+            <TooltipContent className="max-w-sm">
+              <div className="space-y-1.5">
+                <p className="font-medium">{indicador.legenda}</p>
+                <OrcamentoDatasErp orcamento={o} />
+              </div>
+            </TooltipContent>
           </Tooltip>
         );
       },
