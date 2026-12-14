@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "As cinco etapas aparecem sempre. A que não começou ou não se aplica fica em cinza, com o motivo ao passar o mouse.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-2120",
     notas: [
       {

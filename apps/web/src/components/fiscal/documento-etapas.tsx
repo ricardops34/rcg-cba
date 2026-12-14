@@ -5,13 +5,14 @@ import type { DocumentoRecebido } from "@plataforma/contracts";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-type Estado = "ok" | "pendente" | "erro";
+type Estado = "ok" | "pendente" | "erro" | "neutro";
 type ChaveEtapa = "xml" | "ciencia" | "erp" | "lancada" | "classificada";
 
 const COR: Record<Estado, string> = {
   ok: "text-success",
   pendente: "text-warning",
   erro: "text-destructive",
+  neutro: "text-muted-foreground/35",
 };
 
 /** As etapas, na ordem da coluna e da legenda. */
@@ -23,8 +24,8 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
   { chave: "classificada", rotulo: "Classificada", Icone: Stamp },
 ];
 
-/** Situação de cada etapa do documento; ausente = não se aplica a ele. */
-function situacoes(d: DocumentoRecebido): Partial<Record<ChaveEtapa, { estado: Estado; dica: string }>> {
+/** Situação de cada etapa do documento; neutro = não iniciada ou não se aplica. */
+function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; dica: string }> {
   return {
     xml: d.temXml
       ? { estado: "ok", dica: "XML completo recebido" }
@@ -36,7 +37,7 @@ function situacoes(d: DocumentoRecebido): Partial<Record<ChaveEtapa, { estado: E
           ? { estado: "ok", dica: "Ciência da Operação registrada" }
           : d.manifestacao === "pendente"
             ? { estado: "pendente", dica: "Ciência da Operação a enviar" }
-            : undefined,
+            : { estado: "neutro", dica: "Não se aplica a este documento" },
     erp:
       d.envioErp === "erro"
         ? { estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
@@ -44,7 +45,14 @@ function situacoes(d: DocumentoRecebido): Partial<Record<ChaveEtapa, { estado: E
           ? { estado: "ok", dica: d.envioErpMensagem ?? "XML gravado no ERP" }
           : d.envioErp === "pendente"
             ? { estado: "pendente", dica: "Na fila, aguardando o ERP buscar" }
-            : undefined,
+            : {
+                estado: "neutro",
+                dica: d.notaEntrada
+                  ? "Lançada direto no ERP, sem envio pela Central"
+                  : d.papelFrete === "compra"
+                    ? "Não se aplica: frete de compra é lançado no ERP"
+                    : "Ainda não enviada pela Central",
+              },
     lancada: d.notaEntrada
       ? { estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` }
       : { estado: "pendente", dica: "Sem nota de entrada no ERP" },
@@ -53,13 +61,16 @@ function situacoes(d: DocumentoRecebido): Partial<Record<ChaveEtapa, { estado: E
         ? { estado: "ok", dica: "Classificada no ERP" }
         : d.notaEntrada?.classificacao === "pre_nota"
           ? { estado: "pendente", dica: "Pré-nota: falta classificar no ERP" }
-          : undefined,
+          : {
+              estado: "neutro",
+              dica: d.notaEntrada ? "O ERP não informou a classificação" : "Só depois do lançamento",
+            },
   };
 }
 
 /**
- * As etapas como ícones coloridos, cada uma sempre na mesma posição — a que
- * não se aplica fica vazia. O nome e as cores estão na `LegendaEtapas`; o
+ * As etapas como ícones coloridos, cada uma sempre na mesma posição — a não
+ * iniciada ou que não se aplica fica cinza. O nome e as cores estão na `LegendaEtapas`; o
  * detalhe, na dica do ícone.
  */
 export function EtapasDocumento({ d }: { d: DocumentoRecebido }) {
@@ -68,7 +79,6 @@ export function EtapasDocumento({ d }: { d: DocumentoRecebido }) {
     <span className="flex items-center gap-2">
       {ETAPAS.map(({ chave, rotulo, Icone }) => {
         const etapa = s[chave];
-        if (!etapa) return <span key={chave} className="size-4 shrink-0" />;
         return (
           <Tooltip key={chave}>
             <TooltipTrigger asChild>
@@ -102,6 +112,7 @@ export function LegendaEtapas() {
           ["ok", "feito"],
           ["pendente", "pendente"],
           ["erro", "com erro"],
+          ["neutro", "não iniciada ou não se aplica"],
         ] as const
       ).map(([estado, rotulo]) => (
         <span key={estado} className="flex items-center gap-1">
