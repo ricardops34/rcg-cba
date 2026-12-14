@@ -2,7 +2,7 @@
 
 Pedido do usuário em 2026-12-14: analisar <https://transitions.dev> e
 <https://reactbits.dev> para melhorar o visual. **Situação: aprovados os
-itens 1, 2 e 5; os itens 3, 4 e 6 o usuário decide depois de ver.**
+itens 1, 2 e 5, já aplicados (9abccf36, falta ver na tela e publicar); os itens 3, 4 e 6 o usuário decide depois de ver.**
 
 ## Os dois sites
 
@@ -38,8 +38,9 @@ propósito (ver `globals.css`); decidir se o resto segue igual.
 ## Ajuste pelas recomendações de Emil Kowalski
 
 O usuário indicou <https://github.com/emilkowalski/skills> (autor do Sonner, a
-biblioteca de avisos que já usamos). Licença MIT. Lidos quatro dos guias; nada
-foi instalado. A regra central é a frequência: o que se usa o dia todo não
+biblioteca de avisos que já usamos). Licença MIT. Lidos quatro dos guias;
+copiados dois para `.claude/skills` em 13/12, com ok do usuário:
+`emil-design-eng` e `review-animations`, com as decisões do projeto no topo. A regra central é a frequência: o que se usa o dia todo não
 anima. O que mudou aqui:
 
 - **Abas não deslizam.** São trocadas o dia todo; o movimento pareceria demora.
