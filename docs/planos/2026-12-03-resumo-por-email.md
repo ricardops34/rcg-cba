@@ -144,3 +144,15 @@ Decisões do usuário: resumo e acompanhamento das metas só saem em dia útil
   no fim de semana, as metas são as do mês que fechou.
 - Saiu `RESUMO_SO_DIAS_UTEIS` (migration `20261207120000`).
 - Não vale para o aniversário (vai no dia) nem para o teste pedido na tela.
+
+## Revisão das Oportunidades da Carteira (13/12/2026)
+
+- **Cliente que também é fornecedor não entra** (pedido do usuário): mesmo
+  CNPJ/CPF de um fornecedor ativo. Vale nas três abas, no resumo por e-mail e no
+  comodato do Acompanhamento da equipe (`clientes/cliente-fornecedor-sql.ts`).
+  Outra filial do mesmo grupo não conta.
+- **Vendedor vazio**: no comodato era defeito (a lista era cortada em 100
+  clientes antes do filtro de vendedor, e o filtro casava pelo nome); na chance
+  de compra e no risco é o critério. A tela passou a mostrar a carteira e por que
+  os outros clientes ficaram de fora (`motivoDeFora`).
+- Critérios de chance e de risco não mudaram.

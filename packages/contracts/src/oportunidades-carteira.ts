@@ -48,6 +48,10 @@ export interface OportunidadesCarteira {
   /** Janela de "não atendido" (a mesma da cobertura do resumo). */
   janelaDias: number;
   clientes: OportunidadeCliente[];
+  /** Clientes ativos da carteira (no comodato: os que têm equipamento). */
+  carteira: number;
+  /** Por que os outros não estão na lista: "4 compraram menos de 3 vezes". */
+  fora: { motivo: string; clientes: number }[];
   /** Explicação do critério, para a tela. */
   criterio: string;
 }

@@ -189,6 +189,23 @@ export default function OportunidadesCarteiraPage() {
         </div>
       )}
 
+      {/* Antes da tabela: lista vazia sem o motivo parecia defeito (13/12/2026). */}
+      {r && (
+        <div className="space-y-1 text-xs text-muted-foreground">
+          {r.criterio && <p>{r.criterio}</p>}
+          {r.fora.length > 0 && (
+            <p>
+              <span className="font-medium text-foreground">
+                {tipo === "comodato"
+                  ? `${numero(r.carteira)} com equipamento em comodato. Fora da lista:`
+                  : `${numero(r.carteira)} na carteira. Fora da lista:`}
+              </span>{" "}
+              {r.fora.map((f) => `${numero(f.clientes)} ${f.motivo}`).join(" · ")}.
+            </p>
+          )}
+        </div>
+      )}
+
       <EntityTable
         key={tipo}
         columns={tipo === "comodato" ? colunasComodato : colunasVenda(VALOR_LABEL[tipo])}
@@ -196,7 +213,7 @@ export default function OportunidadesCarteiraPage() {
         rowKey={(c) => c.clienteId}
         isLoading={consulta.isLoading}
         error={consulta.error}
-        emptyMessage="Nenhum cliente neste critério."
+        emptyMessage="Nenhum cliente neste critério. Veja acima por que os outros ficaram de fora."
         onRowClick={(c) => setPosicaoId(c.clienteId)}
         storageKey={`oportunidades-carteira-${tipo === "comodato" ? "comodato" : "venda"}`}
         mobileCard={(c) => (
@@ -215,7 +232,6 @@ export default function OportunidadesCarteiraPage() {
         {...lista.tabela}
       />
 
-      {r?.criterio && <p className="text-xs text-muted-foreground">{r.criterio}</p>}
       <PosicaoClienteSheet clienteId={posicaoId} onOpenChange={(aberto) => !aberto && setPosicaoId(null)} />
     </div>
   );

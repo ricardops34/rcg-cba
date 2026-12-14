@@ -44,6 +44,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "Aba No ERP no documento lançado: TES, natureza, condição, centro de custo, impostos, pedido, parcelas do contas a pagar com saldo e baixa, e o código do produto no fornecedor.",
       },
+      {
+        tipo: "melhoria",
+        modulo: "Oportunidades da Carteira",
+        texto:
+          "Cliente que também é fornecedor não aparece mais na lista nem entra nas contagens do resumo por e-mail. A tela mostra o critério e por que os outros clientes da carteira ficaram de fora.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Oportunidades da Carteira",
+        texto:
+          "Comodato sem venda: ao filtrar por vendedor, a lista podia vir vazia ou incompleta em carteiras grandes.",
+      },
     ],
   },
   {

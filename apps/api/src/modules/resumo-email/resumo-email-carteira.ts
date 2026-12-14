@@ -4,6 +4,7 @@ import {
   corteDeVenda,
   JOIN_CATEGORIA_DO_ITEM_SQL,
 } from '../../common/vendas/venda-analitica';
+import { clienteTambemFornecedorSql } from '../clientes/cliente-fornecedor-sql';
 
 /**
  * Números da carteira para o resumo por e-mail: venda por mês e os sinais de
@@ -82,6 +83,7 @@ export interface HistoricoCliente {
  * Clientes ativos da carteira que compraram nos últimos 12 meses, com o
  * histórico resumido e se foram contatados na janela da cobertura. O
  * critério de contato é o mesmo do Acompanhamento da equipe (cobertura).
+ * Cliente que também é fornecedor não entra (13/12/2026).
  */
 export async function historicoDaCarteira(
   tx: TenantTx,
@@ -136,6 +138,7 @@ export async function historicoDaCarteira(
       JOIN compras co ON co."clienteId" = c."id"
      WHERE c."empresaId" = ${empresaId} AND c."deletedAt" IS NULL AND c."ativo" = true
        AND c."vendedorId" IN (${Prisma.join(vendedorIds)})
+       AND NOT (${clienteTambemFornecedorSql(empresaId)})
   `;
   return linhas.map((l) => ({
     ...l,
@@ -173,10 +176,7 @@ export function sinalDoCliente(
   hoje = new Date(),
 ): SinalCliente {
   const diasDesde = Math.floor((hoje.getTime() - h.ultima.getTime()) / DIA);
-  const ciclo =
-    h.compras >= 3
-      ? (h.ultima.getTime() - h.primeira.getTime()) / DIA / (h.compras - 1)
-      : null;
+  const ciclo = cicloDeCompra(h);
   const risco =
     h.meses >= 4 && ciclo !== null && diasDesde >= Math.max(2 * ciclo, 45);
   const regular = ciclo !== null && ciclo > 0 && ciclo <= 120;
@@ -188,6 +188,40 @@ export function sinalDoCliente(
     risco,
     valorMensal: h.valor / 12,
   };
+}
+
+/** Intervalo médio entre os dias de compra; nulo com menos de 3 compras. */
+export function cicloDeCompra(h: HistoricoCliente): number | null {
+  return h.compras >= 3
+    ? (h.ultima.getTime() - h.primeira.getTime()) / DIA / (h.compras - 1)
+    : null;
+}
+
+/**
+ * Por que o cliente ficou fora da lista (nulo = está nela). Serve à tela
+ * explicar a carteira vazia, com as mesmas contas de `sinalDoCliente`.
+ */
+export function motivoDeFora(
+  tipo: 'chance' | 'risco',
+  h: HistoricoCliente,
+  janelaDias: number,
+  hoje = new Date(),
+): string | null {
+  const s = sinalDoCliente(h, hoje);
+  if (tipo === 'risco') {
+    if (s.risco) return null;
+    return h.meses < 4
+      ? 'compraram em menos de 4 meses do último ano'
+      : 'estão sem comprar há menos que o dobro do intervalo habitual';
+  }
+  if (s.oportunidade) return null;
+  if (s.risco) return 'já estão em Risco de perda';
+  const ciclo = cicloDeCompra(h);
+  if (ciclo === null) return 'compraram menos de 3 vezes em 12 meses';
+  if (ciclo > 120) return 'compram com intervalo maior que 120 dias';
+  if (Math.floor((hoje.getTime() - h.ultima.getTime()) / DIA) < ciclo)
+    return 'ainda estão dentro do intervalo habitual de compra';
+  return `foram atendidos nos últimos ${janelaDias} dias`;
 }
 
 /** Por vendedor: quantos com chance de compra (e o potencial), quantos em risco (e o valor). */

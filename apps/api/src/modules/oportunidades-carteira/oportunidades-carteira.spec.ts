@@ -17,9 +17,10 @@ import { historicoDaCarteira } from '../resumo-email/resumo-email-carteira';
 const user = { id: 'u1' } as unknown as AuthenticatedUser;
 const dias = (n: number) => new Date(Date.now() - n * 86_400_000);
 
-function montar() {
+function montar(acompanhamento: object = {}) {
   const ok = <T>(v: T) => Promise.resolve(v);
   const tx = {
+    $queryRaw: () => ok([{ carteira: 10, fornecedores: 2 }]),
     vendedor: {
       findMany: () => ok([{ id: 'v1', nome: 'RUBENS', nomeReduzido: null }]),
     },
@@ -51,7 +52,7 @@ function montar() {
   const parametros = { obterNumero: () => ok(30) };
   return new OportunidadesCarteiraService(
     prisma as never,
-    {} as never,
+    acompanhamento as never,
     parametros as never,
   );
 }
@@ -104,5 +105,33 @@ describe('OportunidadesCarteiraService', () => {
       ['MERCADO B', 2000, 30],
       ['PADARIA A', 1000, 30],
     ]);
+    // 10 na carteira: 2 na lista, 1 atendido, 2 fornecedores, 5 sem compra.
+    expect(r.carteira).toBe(10);
+    expect(r.fora).toEqual([
+      { motivo: 'não compraram nos últimos 12 meses', clientes: 5 },
+      { motivo: 'também são fornecedores', clientes: 2 },
+      { motivo: 'foram atendidos nos últimos 30 dias', clientes: 1 },
+    ]);
+  });
+
+  it('comodato: pede a lista sem corte e filtra pelo vendedor', async () => {
+    const comodato = jest.fn().mockResolvedValue({
+      periodoDias: 30,
+      linhas: [
+        { vendedorId: 'v1', vendedor: 'ANA', comComodato: 3 },
+        { vendedorId: 'v2', vendedor: 'ANA', comComodato: 9 },
+      ],
+      detalhe: [
+        { clienteId: 'c1', vendedorId: 'v1', vendedor: 'ANA', cliente: 'A' },
+        { clienteId: 'c2', vendedorId: 'v2', vendedor: 'ANA', cliente: 'B' },
+      ],
+    });
+    const r = await montar({ comodato }).listar('emp', user, {
+      tipo: 'comodato',
+      vendedorIds: ['v1'],
+    });
+    expect(comodato).toHaveBeenCalledWith('emp', user, null);
+    expect(r.clientes.map((c) => c.clienteId)).toEqual(['c1']);
+    expect(r.carteira).toBe(3);
   });
 });

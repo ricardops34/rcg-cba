@@ -4,7 +4,10 @@ import type {
   AcompanhamentoLinha,
   AcompanhamentoResposta,
 } from '@plataforma/contracts';
-import { PrismaService, type TenantTx } from '../../common/prisma/prisma.service';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import { corteDeVenda } from '../../common/vendas/venda-analitica';
@@ -13,6 +16,7 @@ import {
   comodatoEmPoderSql,
   comodatoSemConsumoSql,
 } from '../clientes/comodato-sql';
+import { clienteTambemFornecedorSql } from '../clientes/cliente-fornecedor-sql';
 
 /** As leituras são agregações grandes: a transação padrão (5 s) não basta. */
 const TEMPO_MAXIMO_MS = 60_000;
@@ -109,10 +113,15 @@ export class AcompanhamentoService {
     peso?: string,
     casas = 1,
   ): number | null {
-    const com = linhas.filter((l) => l[campo] !== null && (!peso || n(l[peso]) > 0));
+    const com = linhas.filter(
+      (l) => l[campo] !== null && (!peso || n(l[peso]) > 0),
+    );
     if (com.length === 0) return null;
     const pesoTotal = com.reduce((s, l) => s + (peso ? n(l[peso]) : 1), 0);
-    const soma = com.reduce((s, l) => s + n(l[campo]) * (peso ? n(l[peso]) : 1), 0);
+    const soma = com.reduce(
+      (s, l) => s + n(l[campo]) * (peso ? n(l[peso]) : 1),
+      0,
+    );
     return arred(soma / Math.max(1, pesoTotal), casas);
   }
 
@@ -133,7 +142,11 @@ export class AcompanhamentoService {
     dias: number,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
       const desde = new Date(Date.now() - dias * DIA_MS);
 
@@ -347,7 +360,11 @@ export class AcompanhamentoService {
     dias: number,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
       const desde = new Date(Date.now() - dias * DIA_MS);
 
@@ -429,7 +446,11 @@ export class AcompanhamentoService {
     user: AuthenticatedUser,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(CADASTRO_DIAS);
       const desde = new Date(Date.now() - CADASTRO_DIAS * DIA_MS);
 
@@ -515,7 +536,11 @@ export class AcompanhamentoService {
     dias: number,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
       const venda = await corteDeVenda(tx, empresaId);
       const hoje = Date.now();
@@ -561,7 +586,9 @@ export class AcompanhamentoService {
           mixAtual: atual,
           mixAnterior: anterior,
           variacao:
-            atual !== null && anterior !== null ? arred(atual - anterior, 2) : null,
+            atual !== null && anterior !== null
+              ? arred(atual - anterior, 2)
+              : null,
           subiram: n(l.subiram),
           cairam: n(l.cairam),
         });
@@ -600,7 +627,11 @@ export class AcompanhamentoService {
     dias: number,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
       const desde = new Date(Date.now() - dias * DIA_MS);
 
@@ -692,7 +723,11 @@ export class AcompanhamentoService {
     dias: number,
   ): Promise<AcompanhamentoResposta> {
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
       const desde = new Date(Date.now() - dias * DIA_MS);
 
@@ -807,10 +842,16 @@ export class AcompanhamentoService {
   async comodato(
     empresaId: string,
     user: AuthenticatedUser,
+    /** Nulo = todos: quem filtra por vendedor depois não pode receber a lista cortada. */
+    limiteDetalhe: number | null = 100,
   ): Promise<AcompanhamentoResposta> {
     const dias = COMODATO_DIAS_SEM_CONSUMO;
     return this.execucao(empresaId, async (tx) => {
-      const { vendedores, ids } = await this.vendedoresDoEscopo(tx, empresaId, user);
+      const { vendedores, ids } = await this.vendedoresDoEscopo(
+        tx,
+        empresaId,
+        user,
+      );
       if (ids.length === 0) return this.vazio(dias);
 
       const clientes = await tx.$queryRaw<Linha[]>`
@@ -828,6 +869,7 @@ export class AcompanhamentoService {
          WHERE c."empresaId" = ${empresaId} AND c."deletedAt" IS NULL AND c."ativo" = true
            AND c."vendedorId" IN (${Prisma.join(ids)})
            AND ${comodatoEmPoderSql(empresaId)}
+           AND NOT (${clienteTambemFornecedorSql(empresaId)})
       `;
       const porVendedor = new Map<string, Linha>();
       for (const c of clientes) {
@@ -853,10 +895,11 @@ export class AcompanhamentoService {
       const detalhe = clientes
         .filter((c) => c.semCompra || c.semAplicaveis)
         .sort((a, b) => Number(!!b.semCompra) - Number(!!a.semCompra))
-        .slice(0, 100)
+        .slice(0, limiteDetalhe ?? undefined)
         .map((c) => ({
-          // Para a tela de Oportunidades da Carteira abrir o cliente.
+          // Para a tela de Oportunidades da Carteira abrir o cliente e filtrar.
           clienteId: String(c.id),
+          vendedorId: String(c.vendedorId),
           cliente: String(c.nomeFantasia || c.razaoSocial),
           vendedor: nomeDe.get(String(c.vendedorId)) ?? '',
           ultimaCompra: c.ultimaCompra
@@ -867,7 +910,7 @@ export class AcompanhamentoService {
         }));
       return {
         periodoDias: dias,
-        nota: `Janela fixa de ${dias} dias (a mesma do aviso "sem consumo" da Posição de Cliente). "Sem compra" = nenhuma nota de venda do cliente na janela; "sem aplicáveis" = não comprou nenhum produto aplicável aos equipamentos que ele tem.`,
+        nota: `Janela fixa de ${dias} dias (a mesma do aviso "sem consumo" da Posição de Cliente). "Sem compra" = nenhuma nota de venda do cliente na janela; "sem aplicáveis" = não comprou nenhum produto aplicável aos equipamentos que ele tem. Cliente que também é fornecedor não entra.`,
         linhas: lista,
         total: this.somar(lista, ['comComodato', 'semCompra', 'semAplicaveis']),
         detalhe,
