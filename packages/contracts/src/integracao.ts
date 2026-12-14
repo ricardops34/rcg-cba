@@ -3153,7 +3153,7 @@ export const integracaoDocumentoRecebidoResumoSchema = z.object({
   serie: z.string().trim().max(5).optional().describe("DS_SERIE"),
   dtEmissao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("DS_EMISSA (AAAA-MM-DD)"),
   emitenteDocumento: z.string().regex(/^\d{11,14}$/).optional().describe("DS_CNPJ do emitente"),
-  emitenteNome: z.string().trim().max(200).optional().describe("DS_NOMEFOR"),
+  emitenteNome: z.string().trim().max(200).optional().describe("DS_XNOME"),
   motivo: z.string().trim().max(500).describe("Por que o XML não foi enviado (ex.: arquivo não encontrado)"),
 });
 export type IntegracaoDocumentoRecebidoResumo = z.infer<typeof integracaoDocumentoRecebidoResumoSchema>;

@@ -4491,6 +4491,7 @@ User Function BJMAPSDS(cMarca, cChave, cMarcaFim, lEnvDel)
 	Local cXml    := ""
 	Local cEmissa := ""
 	Local lXMod   := .F.
+	Local lXNome  := .F.
 	Local oStmt   := Nil
 	Local oJson   := Nil
 	Local oResumo := Nil
@@ -4505,7 +4506,18 @@ User Function BJMAPSDS(cMarca, cChave, cMarcaFim, lEnvDel)
 	dbSelectArea("SDS")
 	lXMod := SDS->(FieldPos("DS_XMOD")) > 0
 
-	cQuery := "SELECT DS_FILIAL, DS_CHAVENF, DS_ARQUIVO, DS_EMISSA, DS_CNPJ, DS_DOC, DS_SERIE, DS_NOMEFOR "
+	// Nome do emitente: DS_NOMEFOR nao existe na tabela e derrubava a coleta
+	// ("Invalid column name", 14/12/2026). O nome gravado e o DS_XNOME, campo
+	// do importador; sem ele, o resumo vai sem o nome.
+	lXNome := SDS->(FieldPos("DS_XNOME")) > 0
+
+	cQuery := "SELECT DS_FILIAL, DS_CHAVENF, DS_ARQUIVO, DS_EMISSA, DS_CNPJ, DS_DOC, DS_SERIE "
+
+	If lXNome
+		cQuery += ", DS_XNOME "
+	Else
+		cQuery += ", ' ' DS_XNOME "
+	EndIf
 
 	If lXMod
 		cQuery += ", DS_XMOD "
@@ -4582,8 +4594,8 @@ User Function BJMAPSDS(cMarca, cChave, cMarcaFim, lEnvDel)
 				oResumo["emitenteDocumento"] := AllTrim((cAlias)->DS_CNPJ)      // DS_CNPJ
 			EndIf
 
-			If !Empty((cAlias)->DS_NOMEFOR)
-				oResumo["emitenteNome"] := AllTrim((cAlias)->DS_NOMEFOR)        // DS_NOMEFOR
+			If !Empty((cAlias)->DS_XNOME)
+				oResumo["emitenteNome"] := AllTrim((cAlias)->DS_XNOME)          // DS_XNOME
 			EndIf
 
 			oResumo["motivo"] := "Arquivo " + AllTrim((cAlias)->DS_ARQUIVO) + " nao encontrado no servidor do ERP."
