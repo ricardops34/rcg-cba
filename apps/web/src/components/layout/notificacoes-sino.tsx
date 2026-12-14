@@ -136,6 +136,14 @@ export function NotificacoesSino() {
 
   const total = data?.total ?? 0;
 
+  // Quantas vezes o número subiu com a tela aberta; a primeira carga não conta.
+  const [visto, setVisto] = useState<number | null>(null);
+  const [chegadas, setChegadas] = useState(0);
+  if (data && visto !== total) {
+    setVisto(total);
+    if (visto !== null && total > visto) setChegadas(chegadas + 1);
+  }
+
   // Hora de um atendimento agendado: abre a conversa na tela, sem esperar o
   // clique. Só o que venceu há pouco — o aviso antigo que sobrou de ontem não
   // pode tirar a pessoa do que está fazendo — e uma vez por aviso por aba.
@@ -183,9 +191,10 @@ export function NotificacoesSino() {
           className="relative"
           aria-label={total ? `Notificações (${total})` : "Notificações"}
         >
-          <Bell className="size-4.5" />
+          {/* A chave nova refaz o elemento, e a animação toca a cada aviso que chega. */}
+          <Bell key={`sino-${chegadas}`} className={cn("size-4.5", chegadas > 0 && "sino-toca")} />
           {total > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-semibold text-white">
+            <span key={total} className="selo-aparece absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-semibold text-white">
               {total > 99 ? "99+" : total}
             </span>
           )}

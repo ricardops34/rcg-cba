@@ -7,6 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Curvas do movimento: menus, janelas e botões; e a das cortinas laterais. */
+  --ease-suave: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-cortina: cubic-bezier(0.32, 0.72, 0, 1);
   --font-sans: "Segoe UI", Roboto, Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
   --font-heading: var(--font-sans);
@@ -232,4 +235,75 @@
   from {
     transform: scaleX(0);
   }
+}
+
+/*
+  Movimento das respostas da tela (docs/planos/2026-12-14-movimento-visual.md).
+  Curto, só com transform/opacity, e nada no que se usa o dia todo (trocar
+  de aba, navegar, atalho de teclado). Sem regra de prefers-reduced-motion pela
+  mesma razão da barra animada, acima.
+*/
+[data-slot="field"]:has(> [data-slot="field-error"]) {
+  animation: campo-treme 280ms ease-in-out;
+}
+@keyframes campo-treme {
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+/* Aviso de sucesso: o círculo aparece e o "certo" é desenhado. */
+.icone-sucesso {
+  animation: surge 260ms var(--ease-suave) both;
+}
+.icone-sucesso path {
+  stroke-dasharray: 10;
+  animation: risca 260ms ease-out 160ms both;
+}
+@keyframes risca {
+  from {
+    stroke-dashoffset: 10;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes surge {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.sino-toca {
+  transform-origin: 50% 10%;
+  animation: sino-toca 600ms ease-in-out;
+}
+@keyframes sino-toca {
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-11deg);
+  }
+  60% {
+    transform: rotate(7deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+}
+.selo-aparece,
+.trilha-etapa {
+  animation: surge 260ms var(--ease-suave) both;
+}
+.trilha-linha {
+  transform-origin: left center;
+  animation: barra-cresce 260ms ease-out both;
 }

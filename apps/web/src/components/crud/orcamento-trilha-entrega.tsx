@@ -21,6 +21,9 @@ interface Etapa {
   alerta?: boolean;
 }
 
+/** A linha se preenche uma etapa por vez, da esquerda para a direita. */
+const atraso = (i: number) => ({ animationDelay: `${i * 70}ms` });
+
 /** A nota que mais pede atenção: o pedido só está entregue quando todas foram. */
 function notaDaTrilha(notas: EntregaNota[]): EntregaNota | undefined {
   for (const situacao of ORDEM_ATENCAO_ENTREGA) {
@@ -105,16 +108,18 @@ export function OrcamentoTrilhaEntrega({ registro }: { registro: Orcamento }) {
                 aria-hidden
                 className={cn(
                   "absolute top-3.5 right-1/2 w-full border-t-2",
-                  e.feita ? "border-success" : "border-dashed border-border",
+                  e.feita ? "trilha-linha border-success" : "border-dashed border-border",
                 )}
+                style={atraso(i)}
               />
             )}
             <span
               className={cn(
                 "relative z-10 flex size-7 items-center justify-center rounded-full border-2 bg-card",
-                e.feita && "border-success bg-success text-white",
-                e.alerta && "border-destructive text-destructive",
+                e.feita && "trilha-etapa border-success bg-success text-white",
+                e.alerta && "trilha-etapa border-destructive text-destructive",
               )}
+              style={atraso(i)}
             >
               {e.feita && <Check className="size-4" strokeWidth={3} />}
               {e.alerta && <TriangleAlert className="size-3.5" />}

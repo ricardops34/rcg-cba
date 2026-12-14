@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Aparência",
+        texto:
+          "Movimento mais suave em cortinas, janelas e menus. O botão responde ao clique, o campo com erro treme de leve, o sino toca quando chega aviso e a trilha da entrega se preenche até a etapa atual.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-2103",
     notas: [
       {
