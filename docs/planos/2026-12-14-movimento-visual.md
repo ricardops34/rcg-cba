@@ -1,8 +1,8 @@
 # Movimento e acabamento visual
 
 Pedido do usuário em 2026-12-14: analisar <https://transitions.dev> e
-<https://reactbits.dev> para melhorar o visual. **Situação: análise feita;
-aguardando o usuário escolher o que entra.**
+<https://reactbits.dev> para melhorar o visual. **Situação: aprovados os
+itens 1, 2 e 5; os itens 3, 4 e 6 o usuário decide depois de ver.**
 
 ## Os dois sites
 
@@ -34,3 +34,23 @@ computador simples e cansam quem usa o dia todo.
 Cuidados: até 200–300 ms; só `transform` e `opacity`; nada de animar linha de
 tabela grande. Movimento reduzido: hoje os gráficos ignoram a preferência de
 propósito (ver `globals.css`); decidir se o resto segue igual.
+
+## Ajuste pelas recomendações de Emil Kowalski
+
+O usuário indicou <https://github.com/emilkowalski/skills> (autor do Sonner, a
+biblioteca de avisos que já usamos). Licença MIT. Lidos quatro dos guias; nada
+foi instalado. A regra central é a frequência: o que se usa o dia todo não
+anima. O que mudou aqui:
+
+- **Abas não deslizam.** São trocadas o dia todo; o movimento pareceria demora.
+- **Números dos painéis não contam ao abrir** (item 4). Se entrar, só quando o
+  valor muda porque o usuário trocou o filtro.
+- **Botão** encolhe de leve ao ser pressionado (97%), em todas as telas.
+- **Curvas:** uma para menus, janelas e botões, outra para as cortinas. Abrir é
+  um pouco mais lento que fechar.
+- **Trilha de entrega:** 70 ms entre uma etapa e outra.
+- **Movimento reduzido:** o guia manda respeitar a preferência do sistema; aqui
+  segue a decisão de 20/11/2026 de não seguir, registrada no `globals.css`.
+
+O botão de salvar que vira confirmação ficou de fora: o aviso de sucesso já
+cumpre esse papel, e o ícone dele passa a ser desenhado.
