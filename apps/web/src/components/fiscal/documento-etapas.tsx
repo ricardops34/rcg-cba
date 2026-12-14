@@ -1,12 +1,12 @@
 "use client";
 
-import { FileCheck2, FileCode2, Send, ShieldCheck, Stamp, type LucideIcon } from "lucide-react";
+import { FileCheck2, FileCode2, Send, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { DocumentoRecebido } from "@plataforma/contracts";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Estado = "ok" | "pendente" | "erro" | "neutro";
-type ChaveEtapa = "xml" | "ciencia" | "erp" | "lancada" | "classificada";
+type ChaveEtapa = "xml" | "ciencia" | "erp" | "lancada";
 
 const COR: Record<Estado, string> = {
   ok: "text-success",
@@ -21,7 +21,6 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
   { chave: "ciencia", rotulo: "Ciência", Icone: ShieldCheck },
   { chave: "erp", rotulo: "Enviada ao ERP", Icone: Send },
   { chave: "lancada", rotulo: "Lançada", Icone: FileCheck2 },
-  { chave: "classificada", rotulo: "Classificada", Icone: Stamp },
 ];
 
 /** Situação de cada etapa do documento; neutro = não iniciada ou não se aplica. */
@@ -48,23 +47,18 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
             : {
                 estado: "neutro",
                 dica: d.notaEntrada
-                  ? "Lançada direto no ERP, sem envio pela Central"
+                  ? "Não foi preciso: a nota já está lançada no ERP"
                   : d.papelFrete === "compra"
                     ? "Não se aplica: frete de compra é lançado no ERP"
                     : "Ainda não enviada pela Central",
               },
-    lancada: d.notaEntrada
-      ? { estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` }
-      : { estado: "pendente", dica: "Sem nota de entrada no ERP" },
-    classificada:
-      d.notaEntrada?.classificacao === "classificada"
-        ? { estado: "ok", dica: "Classificada no ERP" }
-        : d.notaEntrada?.classificacao === "pre_nota"
-          ? { estado: "pendente", dica: "Pré-nota: falta classificar no ERP" }
-          : {
-              estado: "neutro",
-              dica: d.notaEntrada ? "O ERP não informou a classificação" : "Só depois do lançamento",
-            },
+    // Lançada é a nota classificada (regra do usuário, 13/12/2026). Pré-nota
+    // ainda pede trabalho; sem a informação do ERP, vale como lançada.
+    lancada: !d.notaEntrada
+      ? { estado: "pendente", dica: "Sem nota de entrada no ERP" }
+      : d.notaEntrada.classificacao === "pre_nota"
+        ? { estado: "pendente", dica: `Pré-nota ${d.notaEntrada.numero}: falta classificar no ERP` }
+        : { estado: "ok", dica: `Nota de entrada ${d.notaEntrada.numero}` },
   };
 }
 

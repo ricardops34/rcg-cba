@@ -534,6 +534,12 @@ perfis — permissão que só vive em migration some no próximo seed.
   Pré-nota viraram filtros rápidos com contagem; a faixa de idade e os demais
   filtros ficam na cortina (`FiltersSheet`). A soma em R$ dos não lançados saiu
   da tela.
+- **Nota lançada é nota classificada (regra do usuário, 2026-12-13).** São
+  quatro etapas: Lançada fica verde com a nota de entrada (também quando o ERP
+  não informa a classificação) e amarela na pré-nota. O grupo Lançados ainda
+  inclui as pré-notas, com o filtro rápido próprio.
+- **DANFE/DACTE na linha (pedido do usuário, 2026-12-13):** abre numa janela,
+  com imprimir e baixar; sem o XML completo o botão fica apagado.
 - **"Se a NF já existir nas notas recebidas pelo ERP, marca como lançada"
   (usuário, 2026-12-13):** é a regra que já vale (chave; sem chave, CNPJ +
   número + série). Medido na cópia da produção: das 14.702 NF-e com chave, só

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, EyeOff, FileUp, Printer, RotateCcw, Send } from "lucide-react";
+import { Download, EyeOff, FileText, FileUp, Printer, RotateCcw, Send } from "lucide-react";
 import type {
   DocumentoRecebido,
   DocumentoRecebidoAtencao,
@@ -26,6 +26,7 @@ import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-fil
 import { limitesDoMes, mesAtual, SeletorMes, somarMeses } from "@/components/crud/seletor-mes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   CentralNotasFiltros,
@@ -34,6 +35,7 @@ import {
 } from "@/components/fiscal/central-notas-filtros";
 import { EtapasDocumento, LegendaEtapas } from "@/components/fiscal/documento-etapas";
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
+import { DanfeVisualizacao } from "@/components/fiscal/documento-visualizacao";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
 import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
 import {
@@ -75,6 +77,42 @@ function Idade({ d }: { d: DocumentoRecebido }) {
   );
 }
 
+const nomeImpresso = (d: DocumentoRecebido) => (d.modelo === "55" ? "DANFE" : "DACTE");
+
+/** Botão de ícone na linha; impedido, fica apagado e a dica diz por quê. */
+function BotaoLinha({
+  rotulo,
+  impedimento,
+  onClick,
+  children,
+}: {
+  rotulo: string;
+  impedimento: string | null;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={rotulo}
+          aria-disabled={!!impedimento}
+          className={cn(impedimento && "cursor-not-allowed opacity-35")}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!impedimento) onClick();
+          }}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{impedimento ?? rotulo}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Número ao lado do rótulo de um filtro rápido; some enquanto carrega. */
 function Contagem({ n, alerta }: { n: number | undefined; alerta?: boolean }) {
   if (n === undefined) return null;
@@ -107,6 +145,7 @@ export default function CentralNotasPage() {
   const [mes, setMes] = useState<string | null>(() => mesAtual());
   const [filtrosCortina, setFiltrosCortina] = useState<FiltrosCentral>(SEM_FILTROS_CENTRAL);
   const [detalheId, setDetalheId] = useState<string | null>(null);
+  const [impresso, setImpresso] = useState<DocumentoRecebido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [ignorandoLote, setIgnorandoLote] = useState(false);
@@ -270,28 +309,35 @@ export default function CentralNotasPage() {
     {
       header: "",
       id: "acoes",
-      className: "w-10 text-right",
-      cell: (d) =>
-        d.temXml ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Baixar XML"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`).catch((err: unknown) =>
-                    toast.error(err instanceof ApiError ? err.message : "Não foi possível baixar o XML"),
-                  );
-                }}
-              >
-                <Download className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Baixar XML</TooltipContent>
-          </Tooltip>
-        ) : null,
+      className: "w-20 text-right",
+      cell: (d) => (
+        <span className="flex justify-end gap-1">
+          <BotaoLinha
+            rotulo={`Ver ${nomeImpresso(d)}`}
+            impedimento={
+              d.modelo === "67"
+                ? "CT-e OS ainda não tem impressão"
+                : d.temXml
+                  ? null
+                  : `Sem o XML completo não há ${nomeImpresso(d)}`
+            }
+            onClick={() => setImpresso(d)}
+          >
+            <FileText className="size-4" />
+          </BotaoLinha>
+          <BotaoLinha
+            rotulo="Baixar XML"
+            impedimento={d.temXml ? null : "O XML completo ainda não chegou"}
+            onClick={() =>
+              void apiDownload(`/central-notas/${d.id}/xml`, `${d.chave}.xml`).catch((err: unknown) =>
+                toast.error(err instanceof ApiError ? err.message : "Não foi possível baixar o XML"),
+              )
+            }
+          >
+            <Download className="size-4" />
+          </BotaoLinha>
+        </span>
+      ),
     },
   ];
 
@@ -533,6 +579,24 @@ export default function CentralNotasPage() {
         onOpenChange={(open) => !open && setDetalheId(null)}
         onAlterado={recarregar}
       />
+      <Dialog open={!!impresso} onOpenChange={(open) => !open && setImpresso(null)}>
+        <DialogContent className="sm:max-w-4xl">
+          {impresso && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {nomeImpresso(impresso)} {impresso.numero ?? ""}
+                </DialogTitle>
+                <DialogDescription>{impresso.emitenteNome ?? "—"}</DialogDescription>
+              </DialogHeader>
+              <DanfeVisualizacao
+                documentoId={impresso.id}
+                nomePadrao={`${nomeImpresso(impresso).toLowerCase()}-${impresso.numero ?? impresso.chave}.pdf`}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <EnviarXmlDialog open={enviando} onOpenChange={setEnviando} onEnviado={recarregar} />
       <IgnorarDialog
         open={ignorandoLote}

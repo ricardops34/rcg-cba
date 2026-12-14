@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "Botão na linha para ver, imprimir e baixar o DANFE ou DACTE. Lançada e Classificada viraram uma etapa só: verde quando a nota está lançada, amarela quando ainda é pré-nota.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.13-2137",
     notas: [
       {
