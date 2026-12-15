@@ -35,7 +35,8 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       {
         tipo: "melhoria",
         modulo: "Resumo por e-mail",
-        texto: "E-mails da Central de Notas: cada documento mostra também o fornecedor.",
+        texto:
+          "E-mails da Central de Notas: cada documento mostra também o fornecedor, e o resumo só traz o quadro de NF-e ou de CT-e quando o envio ao ERP daquele tipo está ligado ou teve documento no período.",
       },
       {
         tipo: "melhoria",

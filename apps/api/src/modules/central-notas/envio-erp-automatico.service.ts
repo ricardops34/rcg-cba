@@ -15,8 +15,8 @@ import { lerDataInicial } from './sefaz/sefaz-coleta.service';
  * NFS-e (ERP_ENVIO_AUTO_NFSE) já existe no cadastro e ainda não é lido: a
  * Central não recebe NFS-e (fase 6).
  */
-const PARAMETRO_NFE = 'ERP_ENVIO_AUTO_NFE';
-const PARAMETRO_CTE = 'ERP_ENVIO_AUTO_CTE';
+export const PARAMETRO_NFE = 'ERP_ENVIO_AUTO_NFE';
+export const PARAMETRO_CTE = 'ERP_ENVIO_AUTO_CTE';
 const PARAMETRO_DESDE = 'ERP_ENVIO_AUTO_DESDE';
 
 const INTERVALO_MS = 5 * 60_000;

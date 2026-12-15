@@ -2,8 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AnexoEmail } from '../../common/mail/mail.service';
 import { filtroDoGrupo } from '../central-notas/central-notas.service';
+import {
+  PARAMETRO_CTE,
+  PARAMETRO_NFE,
+} from '../central-notas/envio-erp-automatico.service';
 import { desenhoDoDocumento } from '../central-notas/impresso';
 import { zipDosXml } from '../central-notas/zip-xml';
+import { ParametrosService } from '../parametros/parametros.service';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
 import {
   carregarAgendaEnvio,
@@ -94,6 +99,7 @@ export class ResumoEmailCentralService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly montagem: ResumoEmailMontagemService,
+    private readonly parametros: ParametrosService,
   ) {}
 
   private periodo(empresaId: string, agora: Date) {
@@ -155,6 +161,16 @@ export class ResumoEmailCentralService {
       tom: 'neutro',
       selo: moeda(l.reduce((s, d) => s + d.valorTotal, 0)),
     });
+    // Cartão só do tipo com o envio ao ERP ligado (pedido do usuário,
+    // 15/12/2026) — ou que teve documento, enviado à mão pela tela. A NFS-e
+    // entra quando a Central passar a recebê-la (fase 6).
+    const ligado = (parametro: string) =>
+      this.parametros.obterBoolean(empresaId, parametro, false);
+    const tipos: Cartao[] = [];
+    if (nfe.length || (await ligado(PARAMETRO_NFE)))
+      tipos.push(cartao('NF-e', nfe));
+    if (cte.length || (await ligado(PARAMETRO_CTE)))
+      tipos.push(cartao('CT-e', cte));
     const corpo = `
       <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Documentos enviados ao ERP</div>
       <div style="font-size:14px;color:${COR.suave};margin-top:4px">
@@ -162,7 +178,7 @@ export class ResumoEmailCentralService {
       </div>
       ${
         docs.length
-          ? `${cartoes([cartao('NF-e', nfe), cartao('CT-e', cte)])}
+          ? `${cartoes(tipos)}
              ${tabela('NF-e', nfe)}${tabela('CT-e', cte)}`
           : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Nenhum documento enviado ao ERP no período.</p>`
       }

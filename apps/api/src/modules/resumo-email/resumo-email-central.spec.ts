@@ -45,7 +45,7 @@ const doc = (o: object = {}) => ({
   ...o,
 });
 
-const servico = (docs: object[]) => {
+const servico = (docs: object[], ligados: string[] = []) => {
   const tx = {
     documentoRecebido: {
       findMany: jest.fn(() => Promise.resolve(docs)),
@@ -59,6 +59,10 @@ const servico = (docs: object[]) => {
     {
       envelope: (_: string, corpo: string) =>
         Promise.resolve({ html: corpo, anexos: [] }),
+    } as never,
+    {
+      obterBoolean: (_: string, p: string) =>
+        Promise.resolve(ligados.includes(p)),
     } as never,
   );
   return { s, tx };
@@ -171,6 +175,15 @@ describe('Resumo por e-mail — Central de Notas', () => {
         }) as unknown,
       }),
     );
+  });
+
+  it('cartão só do tipo com envio ligado ou com documento', async () => {
+    const html = async (docs: object[], ligados: string[]) =>
+      (await servico(docs, ligados).s.montar('emp', terca)).html;
+    expect(await html([doc()], [])).not.toContain('CT-e');
+    expect(await html([doc()], ['ERP_ENVIO_AUTO_CTE'])).toContain('CT-e');
+    // Enviado à mão, com o automático desligado: aconteceu, então aparece.
+    expect(await html([doc({ modelo: '57' })], [])).toContain('CT-e');
   });
 
   it('nome de cliente e de pessoa física não vai por e-mail', async () => {
