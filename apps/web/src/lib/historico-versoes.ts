@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Consultas",
+        texto:
+          "Vendas por Cliente, Produto, Categoria e CNAE mostram a coluna Vendedor quando há mais de um vendedor no resultado, com uma linha para cada um. O Excel sai com uma planilha por vendedor no mesmo arquivo.",
+      },
+      {
         tipo: "novidade",
         modulo: "Posição de Cliente",
         texto:

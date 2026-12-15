@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { booleanQueryParam } from "./common";
 
 /**
  * Consultas gerenciais de venda (módulo Consultas). Todas têm o mesmo formato
@@ -75,6 +76,16 @@ export const vendedorIdsSchema = z.preprocess(
   z.array(z.string().uuid()).max(MAX_VENDEDORES_FILTRO).optional(),
 );
 
+/**
+ * `?porVendedor=true` separa cada linha por vendedor (2026-12-15): o mesmo
+ * cliente, produto, categoria ou CNAE aparece uma vez por vendedor que o
+ * vendeu, com `vendedor` preenchido. As telas pedem sempre; o assistente não,
+ * porque quer o total de cada produto ou cliente. A soma geral não muda.
+ */
+const porVendedorFields = { porVendedor: booleanQueryParam };
+
+export const SEM_VENDEDOR_LABEL = "(Sem vendedor)";
+
 const periodoFields = {
   anoInicial: anoSchema,
   mesInicial: mesSchema,
@@ -128,6 +139,7 @@ export function validarPeriodo(
 export const consultaVendasClienteQuerySchema = z
   .object({
     ...periodoFields,
+    ...porVendedorFields,
     vendedorIds: vendedorIdsSchema,
     // Omitido = usa o parâmetro da empresa.
     baseVendedor: baseVendedorSchema.optional(),
@@ -147,6 +159,7 @@ export type ConsultaVendasVendedorQuery = z.infer<
 export const consultaVendasProdutoQuerySchema = z
   .object({
     ...periodoFields,
+    ...porVendedorFields,
     vendedorIds: vendedorIdsSchema,
     baseVendedor: baseVendedorSchema.optional(),
     categoriaId: z.string().uuid().optional(),
@@ -169,6 +182,13 @@ export const consultaVendasLinhaSchema = z.object({
   id: z.string().uuid(),
   codigo: z.string().nullable().describe("Código ERP do cliente/produto/vendedor"),
   descricao: z.string(),
+  vendedor: z
+    .object({ id: z.string().uuid().nullable(), nome: z.string() })
+    .optional()
+    .describe(
+      "Vendedor da linha, só com porVendedor=true (nas árvores, só no nível raiz). " +
+        "id nulo = venda sem vendedor",
+    ),
   valores: z.array(z.number()),
   total: z.number(),
   media: z
@@ -423,6 +443,7 @@ export const SEM_SUBCATEGORIA_LABEL = "(Sem subcategoria)";
 export const consultaVendasCategoriaQuerySchema = z
   .object({
     ...periodoFields,
+    ...porVendedorFields,
     vendedorIds: vendedorIdsSchema,
     baseVendedor: baseVendedorSchema.optional(),
     /** Recorta uma categoria raiz; a árvore então nasce só com ela. */
@@ -499,6 +520,7 @@ export const SEM_CNAE_LABEL = "(Sem CNAE)";
 export const consultaVendasCnaeQuerySchema = z
   .object({
     ...periodoFields,
+    ...porVendedorFields,
     vendedorIds: vendedorIdsSchema,
     baseVendedor: baseVendedorSchema.optional(),
     /** Recorta um CNAE; a árvore então nasce só com ele. */
@@ -538,6 +560,8 @@ export type ConsultaVendasCnaeResultado = z.infer<
 export const consultaVendasCnaeDetalheQuerySchema = z
   .object({
     ...periodoFields,
+    /** Só a venda sem vendedor — o detalhe da linha "(Sem vendedor)". */
+    semVendedor: booleanQueryParam,
     vendedorIds: vendedorIdsSchema,
     baseVendedor: baseVendedorSchema.optional(),
     /** SEM_CNAE_ID vale aqui — é o nó "(Sem CNAE)" da árvore. */

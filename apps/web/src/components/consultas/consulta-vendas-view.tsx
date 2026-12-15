@@ -24,6 +24,13 @@ import {
 } from "@/lib/consulta-export";
 import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
+import {
+  chaveDaLinha,
+  mostraVendedor,
+  ordenarLinhas,
+  useLinhasAosPoucos,
+  type OrdenarPor,
+} from "@/components/consultas/por-vendedor";
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,13 +53,6 @@ const descontoFmt = (v: number | null | undefined) =>
   v == null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 export type { FiltroExtra };
-
-/**
- * Colunas ordenáveis: a identificação (nome/descrição), o total do período e a
- * média — ordenar por média responde "quem compra mais por vez", que é outra
- * pergunta que a ordem por total não responde.
- */
-type OrdenarPor = "descricao" | "total" | "media";
 
 /**
  * Tela das Consultas de venda: filtros numa cortina lateral, tabela pivô (uma
@@ -105,10 +105,12 @@ export function ConsultaVendasView({
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["consultas", rota, queryPadrao],
-    queryFn: () => apiFetch<ConsultaVendasResultado>(rota, { query: queryPadrao }),
+    queryFn: () => apiFetch<ConsultaVendasResultado>(rota, { query: { ...queryPadrao, porVendedor: "true" } }),
   });
   // Quantidade e desconto médio só onde a API os traz (consulta por produto).
   const comDetalhe = !!data?.linhas.some((l) => l.quantidade !== undefined);
+
+  const comVendedor = !!data && mostraVendedor(data);
 
   // Um nome cabe no resumo; vários viram contagem, senão a linha estoura.
   const nomeVendedorFiltrado =
@@ -125,16 +127,7 @@ export function ConsultaVendasView({
       : null;
 
   const ordenar = useCallback(
-    (linhas: ConsultaVendasLinha[]) => {
-      const ordenadas = [...linhas].sort((a, b) =>
-        sortBy === "descricao"
-          ? a.descricao.localeCompare(b.descricao, "pt-BR")
-          : sortBy === "media"
-            ? a.media - b.media
-            : a.total - b.total,
-      );
-      return sortOrder === "desc" ? ordenadas.reverse() : ordenadas;
-    },
+    (linhas: ConsultaVendasLinha[]) => ordenarLinhas(linhas, sortBy, sortOrder),
     [sortBy, sortOrder],
   );
 
@@ -148,11 +141,13 @@ export function ConsultaVendasView({
       ? data.linhas.filter(
           (l) =>
             l.descricao.toLowerCase().includes(termo) ||
-            (l.codigo ?? "").toLowerCase().includes(termo),
+            (l.codigo ?? "").toLowerCase().includes(termo) ||
+            (l.vendedor?.nome ?? "").toLowerCase().includes(termo),
         )
       : data.linhas;
     return ordenar(filtradas);
   }, [data, busca, ordenar]);
+  const { visiveis, botao: botaoMostrarMais } = useLinhasAosPoucos(linhasVisiveis);
 
   const alternarOrdem = (coluna: OrdenarPor) => {
     if (sortBy === coluna) {
@@ -161,7 +156,7 @@ export function ConsultaVendasView({
       setSortBy(coluna);
       // Nome começa de A a Z; valor começa do maior — é o que se espera de
       // cada um.
-      setSortOrder(coluna === "descricao" ? "asc" : "desc");
+      setSortOrder(coluna === "descricao" || coluna === "vendedor" ? "asc" : "desc");
     }
   };
 
@@ -176,10 +171,17 @@ export function ConsultaVendasView({
       rotuloEntidade,
       empresaNome,
       logoUrl,
+      comVendedor,
     };
     try {
       if (formato === "pdf") await exportarConsultaPdf(params);
-      else await exportarConsultaExcel(params);
+      else {
+        await exportarConsultaExcel({
+          ...params,
+          // Uma planilha por vendedor, no mesmo arquivo.
+          linhasPorVendedor: comVendedor ? data.linhas : undefined,
+        });
+      }
     } catch {
       toast.error("Não foi possível gerar o arquivo.");
     }
@@ -294,7 +296,7 @@ export function ConsultaVendasView({
               <Table
                 className="w-full table-fixed"
                 style={{
-                  minWidth: Math.max(790, 290 + data.colunas.length * 88) + (comDetalhe ? 150 : 0),
+                  minWidth: Math.max(790, 290 + data.colunas.length * 88) + (comDetalhe ? 150 : 0) + (comVendedor ? 150 : 0),
                 }}
               >
                 <TableHeader className="sticky top-0 z-10 bg-card">
@@ -306,6 +308,15 @@ export function ConsultaVendasView({
                       order={sortOrder}
                       onClick={() => alternarOrdem("descricao")}
                     />
+                    {comVendedor && (
+                      <SortableTableHead
+                        label="Vendedor"
+                        className="w-[150px] px-1.5"
+                        active={sortBy === "vendedor"}
+                        order={sortOrder}
+                        onClick={() => alternarOrdem("vendedor")}
+                      />
+                    )}
                     {data.colunas.map((c) => (
                       <TableHead
                         key={c.label}
@@ -343,8 +354,8 @@ export function ConsultaVendasView({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {linhasVisiveis.map((l) => (
-                    <TableRow key={l.id}>
+                  {visiveis.map((l) => (
+                    <TableRow key={chaveDaLinha(l)}>
                       {/* `whitespace-normal` desfaz o `whitespace-nowrap` que
                           TableCell aplica por padrão: como white-space é
                           herdado, sem isso o `break-words` do parágrafo não
@@ -360,6 +371,11 @@ export function ConsultaVendasView({
                           </p>
                         )}
                       </TableCell>
+                      {comVendedor && (
+                        <TableCell className="px-1.5 align-top text-xs whitespace-normal">
+                          {l.vendedor?.nome}
+                        </TableCell>
+                      )}
                       {l.valores.map((v, i) => (
                         <TableCell
                           key={i}
@@ -400,6 +416,7 @@ export function ConsultaVendasView({
                 <tfoot className="sticky bottom-0 z-10 bg-card">
                   <TableRow className="font-medium">
                     <TableCell className="px-2 text-xs">Total geral</TableCell>
+                    {comVendedor && <TableCell />}
                     {data.totais.map((v, i) => (
                       <TableCell
                         key={i}
@@ -427,6 +444,7 @@ export function ConsultaVendasView({
                 </tfoot>
               </Table>
             </div>
+            {botaoMostrarMais}
           </CardContent>
         </Card>
       )}

@@ -43,6 +43,7 @@ import {
   SEM_CNAE_LABEL,
   SEM_SUBCATEGORIA_ID,
   SEM_SUBCATEGORIA_LABEL,
+  SEM_VENDEDOR_LABEL,
   colunasDoPeriodo,
   descontoMedioPonderado,
   emMeses,
@@ -51,8 +52,14 @@ import {
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { ParametrosService } from '../parametros/parametros.service';
 
+/** Presente nas linhas cruas só quando a consulta separa por vendedor. */
+interface VendedorDaLinha {
+  vendedorId?: string | null;
+  vendedorNome?: string | null;
+}
+
 /** Linha crua do banco: uma por (entidade, ano, mês). O pivô é feito aqui. */
-interface LinhaAgregada {
+interface LinhaAgregada extends VendedorDaLinha {
   id: string;
   codigo: string | null;
   descricao: string;
@@ -69,7 +76,7 @@ interface LinhaAgregada {
  * dois ancestrais ao lado. Categoria e subcategoria vêm de LEFT JOIN, então
  * são nulas quando o produto não as tem no cadastro.
  */
-interface LinhaArvore {
+interface LinhaArvore extends VendedorDaLinha {
   categoriaId: string | null;
   categoriaCodigo: string | null;
   categoriaDescricao: string | null;
@@ -92,7 +99,7 @@ interface LinhaArvore {
  * vem de LEFT JOIN em cliente_cnaes/cnaes (é do cliente, não do produto) —
  * nulo quando o cliente não tem CNAE cadastrado.
  */
-interface LinhaArvoreCnae {
+interface LinhaArvoreCnae extends VendedorDaLinha {
   cnaeId: string | null;
   cnaeCodigo: string | null;
   cnaeDescricao: string | null;
@@ -116,6 +123,8 @@ interface NoEmMontagem {
   id: string;
   codigo: string | null;
   descricao: string;
+  /** Só na raiz, e só quando a consulta separa por vendedor. */
+  vendedor?: ConsultaVendasLinha['vendedor'];
   valores: number[];
   total: number;
   filhos: Map<string, NoEmMontagem>;
@@ -216,6 +225,46 @@ export class ConsultasService {
   }
 
   /**
+   * Trechos de SQL que separam a linha por vendedor, ou vazios quando a
+   * consulta não pediu. LEFT JOIN e sem filtrar vendedor excluído: separar não
+   * pode tirar venda do total.
+   */
+  private separacaoPorVendedor(colunaVendedor: Prisma.Sql, separar?: boolean) {
+    if (!separar) {
+      return {
+        colunas: Prisma.empty,
+        join: Prisma.empty,
+        grupo: Prisma.empty,
+      };
+    }
+    return {
+      colunas: Prisma.sql`,
+          vl."id" AS "vendedorId",
+          COALESCE(vl."nomeReduzido", vl."nome") AS "vendedorNome"`,
+      join: Prisma.sql`LEFT JOIN "vendedores" vl ON vl."id" = ${colunaVendedor}`,
+      grupo: Prisma.sql`, vl."id", vl."nomeReduzido", vl."nome"`,
+    };
+  }
+
+  /** Vendedor da linha crua; `undefined` quando a consulta não separa. */
+  private vendedorDaLinha(
+    linha: VendedorDaLinha,
+  ): ConsultaVendasLinha['vendedor'] {
+    if (linha.vendedorId === undefined) return undefined;
+    return {
+      id: linha.vendedorId,
+      nome: linha.vendedorNome ?? SEM_VENDEDOR_LABEL,
+    };
+  }
+
+  /** Chave de agrupamento: a entidade e, quando separa, o vendedor. */
+  private chaveDaLinha(id: string, linha: VendedorDaLinha): string {
+    return linha.vendedorId === undefined
+      ? id
+      : `${linha.vendedorId ?? ''}|${id}`;
+  }
+
+  /**
    * O que conta como venda, aqui e no Dashboard/Objetivos — a definição mora
    * em `common/vendas/venda-analitica`, para as três telas responderem a
    * mesma coisa. Cabeçalho (alias `n`: nota que gerou duplicata, nas séries de
@@ -275,17 +324,19 @@ export class ConsultasService {
       const indice = indicePorMes.get(emMeses(linha.ano, linha.mes));
       if (indice === undefined) continue;
 
-      let atual = porEntidade.get(linha.id);
+      const chave = this.chaveDaLinha(linha.id, linha);
+      let atual = porEntidade.get(chave);
       if (!atual) {
         atual = {
           id: linha.id,
           codigo: linha.codigo,
           descricao: linha.descricao,
+          vendedor: this.vendedorDaLinha(linha),
           valores: Array<number>(colunas.length).fill(0),
           total: 0,
           media: 0, // preenchido no fim, com os valores todos somados
         };
-        porEntidade.set(linha.id, atual);
+        porEntidade.set(chave, atual);
       }
       const valor = Number(linha.valor);
       atual.valores[indice] += valor;
@@ -294,27 +345,29 @@ export class ConsultasService {
       // Quantidade e desconto só onde a consulta os traz (por produto).
       if (linha.quantidade !== undefined) {
         atual.quantidade = (atual.quantidade ?? 0) + Number(linha.quantidade);
-        const d = descontoPorEntidade.get(linha.id) ?? {
+        const d = descontoPorEntidade.get(chave) ?? {
           desconto: 0,
           vendido: 0,
         };
         d.desconto += Number(linha.desconto ?? 0);
         d.vendido += valor;
-        descontoPorEntidade.set(linha.id, d);
+        descontoPorEntidade.set(chave, d);
       }
     }
 
-    const linhas = [...porEntidade.values()].sort((a, b) => b.total - a.total);
-    for (const linha of linhas) {
+    const fechadas = [...porEntidade.entries()].sort(
+      ([, a], [, b]) => b.total - a.total,
+    );
+    for (const [chave, linha] of fechadas) {
       linha.media = this.mediaMesesComMovimento(linha.valores, linha.total);
-      const d = descontoPorEntidade.get(linha.id);
+      const d = descontoPorEntidade.get(chave);
       if (d) {
         linha.descontoMedio = descontoMedioPonderado(d.desconto, d.vendido);
       }
     }
     const total = totais.reduce((acc, v) => acc + v, 0);
     return {
-      linhas,
+      linhas: fechadas.map(([, linha]) => linha),
       totais,
       total,
       media: this.mediaMesesComMovimento(totais, total),
@@ -381,6 +434,10 @@ export class ConsultasService {
           ? Prisma.sql`c."vendedorId"`
           : Prisma.sql`n."vendedorId"`;
 
+      const porVendedor = this.separacaoPorVendedor(
+        colunaVendedor,
+        query.porVendedor,
+      );
       const condicoes: Prisma.Sql[] = [
         Prisma.sql`n."empresaId" = ${empresaId}`,
         ...(await this.condicoesDeVenda(tx, empresaId)),
@@ -400,13 +457,14 @@ export class ConsultasService {
           c."razaoSocial" AS "descricao",
           n."ano"         AS "ano",
           n."mes"         AS "mes",
-          SUM(i."vlrTotal")::float8 AS "valor"
+          SUM(i."vlrTotal")::float8 AS "valor"${porVendedor.colunas}
         FROM "notas_saida" n
         JOIN "clientes" c ON c."id" = n."clienteId" AND c."deletedAt" IS NULL
         JOIN "notas_saida_itens" i ON i."notaSaidaId" = n."id"
         ${JOIN_CATEGORIA_DO_ITEM_SQL}
+        ${porVendedor.join}
         WHERE ${Prisma.join(condicoes, ' AND ')}
-        GROUP BY c."id", c."codigoErp", c."razaoSocial", n."ano", n."mes"
+        GROUP BY c."id", c."codigoErp", c."razaoSocial", n."ano", n."mes"${porVendedor.grupo}
       `);
 
       const cabecalho = this.cabecalho(query, base);
@@ -495,6 +553,10 @@ export class ConsultasService {
           ? Prisma.sql`c."vendedorId"`
           : Prisma.sql`i."vendedorId"`;
 
+      const porVendedor = this.separacaoPorVendedor(
+        colunaVendedor,
+        query.porVendedor,
+      );
       const condicoes: Prisma.Sql[] = [
         Prisma.sql`i."empresaId" = ${empresaId}`,
         // Aqui a categoria vem do produto que a consulta já traz (alias `p`),
@@ -523,14 +585,15 @@ export class ConsultasService {
           i."mes"       AS "mes",
           SUM(i."vlrTotal")::float8 AS "valor",
           SUM(i."quantidade")::float8 AS "quantidade",
-          SUM(i."vlrDesconto")::float8 AS "desconto"
+          SUM(i."vlrDesconto")::float8 AS "desconto"${porVendedor.colunas}
         FROM "notas_saida_itens" i
         JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
         JOIN "clientes" c ON c."id" = n."clienteId" AND c."deletedAt" IS NULL
         JOIN "produtos" p ON p."id" = i."produtoId" AND p."deletedAt" IS NULL
         LEFT JOIN "categorias" cat ON cat."id" = p."categoriaId"
+        ${porVendedor.join}
         WHERE ${Prisma.join(condicoes, ' AND ')}
-        GROUP BY p."id", p."codigoErp", p."descricao", i."ano", i."mes"
+        GROUP BY p."id", p."codigoErp", p."descricao", i."ano", i."mes"${porVendedor.grupo}
       `);
 
       const categoria = query.categoriaId
@@ -578,6 +641,10 @@ export class ConsultasService {
           ? Prisma.sql`c."vendedorId"`
           : Prisma.sql`i."vendedorId"`;
 
+      const porVendedor = this.separacaoPorVendedor(
+        colunaVendedor,
+        query.porVendedor,
+      );
       const condicoes: Prisma.Sql[] = [
         Prisma.sql`i."empresaId" = ${empresaId}`,
         // `cat` é a categoria do produto, já no join abaixo — o mesmo atalho
@@ -615,19 +682,20 @@ export class ConsultasService {
           i."mes"         AS "mes",
           SUM(i."vlrTotal")::float8 AS "valor",
           SUM(i."quantidade")::float8 AS "quantidade",
-          SUM(i."vlrDesconto")::float8 AS "desconto"
+          SUM(i."vlrDesconto")::float8 AS "desconto"${porVendedor.colunas}
         FROM "notas_saida_itens" i
         JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
         JOIN "clientes" c ON c."id" = n."clienteId" AND c."deletedAt" IS NULL
         JOIN "produtos" p ON p."id" = i."produtoId" AND p."deletedAt" IS NULL
         LEFT JOIN "categorias" cat ON cat."id" = p."categoriaId"
         LEFT JOIN "categorias" sub ON sub."id" = p."subCategoriaId"
+        ${porVendedor.join}
         WHERE ${Prisma.join(condicoes, ' AND ')}
         GROUP BY
           cat."id", cat."codigoErp", cat."descricao",
           sub."id", sub."codigoErp", sub."descricao",
           p."id", p."codigoErp", p."descricao",
-          i."ano", i."mes"
+          i."ano", i."mes"${porVendedor.grupo}
       `);
 
       const cabecalho = this.cabecalho(query, base);
@@ -684,13 +752,16 @@ export class ConsultasService {
       id: string,
       codigo: string | null,
       descricao: string,
+      chave = id,
+      vendedor?: ConsultaVendasLinha['vendedor'],
     ): NoEmMontagem => {
-      let no = onde.get(id);
+      let no = onde.get(chave);
       if (!no) {
         no = {
           id,
           codigo,
           descricao,
+          vendedor,
           valores: Array<number>(colunas.length).fill(0),
           total: 0,
           quantidade: 0,
@@ -698,7 +769,7 @@ export class ConsultasService {
           vendido: 0,
           filhos: new Map(),
         };
-        onde.set(id, no);
+        onde.set(chave, no);
       }
       return no;
     };
@@ -713,6 +784,8 @@ export class ConsultasService {
         linha.categoriaId ?? SEM_CATEGORIA_ID,
         linha.categoriaCodigo,
         linha.categoriaDescricao ?? SEM_CATEGORIA_LABEL,
+        this.chaveDaLinha(linha.categoriaId ?? SEM_CATEGORIA_ID, linha),
+        this.vendedorDaLinha(linha),
       );
       const subcategoria = obter(
         categoria.filhos,
@@ -769,6 +842,7 @@ export class ConsultasService {
       id: no.id,
       codigo: no.codigo,
       descricao: no.descricao,
+      ...(no.vendedor ? { vendedor: no.vendedor } : {}),
       valores: no.valores,
       total: no.total,
       media: this.mediaMesesComMovimento(no.valores, no.total),
@@ -804,6 +878,10 @@ export class ConsultasService {
           ? Prisma.sql`c."vendedorId"`
           : Prisma.sql`i."vendedorId"`;
 
+      const porVendedor = this.separacaoPorVendedor(
+        colunaVendedor,
+        query.porVendedor,
+      );
       const condicoes: Prisma.Sql[] = [
         Prisma.sql`i."empresaId" = ${empresaId}`,
         ...this.condicaoPeriodo(Prisma.sql`i`, query),
@@ -831,7 +909,7 @@ export class ConsultasService {
           i."mes"         AS "mes",
           SUM(i."vlrTotal")::float8 AS "valor",
           SUM(i."quantidade")::float8 AS "quantidade",
-          SUM(i."vlrDesconto")::float8 AS "desconto"
+          SUM(i."vlrDesconto")::float8 AS "desconto"${porVendedor.colunas}
         FROM "notas_saida_itens" i
         JOIN "notas_saida" n ON n."id" = i."notaSaidaId"
         JOIN "clientes" c ON c."id" = n."clienteId" AND c."deletedAt" IS NULL
@@ -839,11 +917,12 @@ export class ConsultasService {
         LEFT JOIN "categorias" cat ON cat."id" = p."categoriaId"
         LEFT JOIN "cliente_cnaes" cc ON cc."clienteId" = c."id" AND cc."deletedAt" IS NULL
         LEFT JOIN "cnaes" k ON k."id" = cc."cnaeId" AND k."deletedAt" IS NULL
+        ${porVendedor.join}
         WHERE ${Prisma.join(condicoes, ' AND ')}
         GROUP BY
           k."id", k."codigoErp", k."descricao",
           p."id", p."codigoErp", p."descricao",
-          i."ano", i."mes"
+          i."ano", i."mes"${porVendedor.grupo}
       `);
 
       const cabecalho = this.cabecalho(query, base);
@@ -888,13 +967,16 @@ export class ConsultasService {
       id: string,
       codigo: string | null,
       descricao: string,
+      chave = id,
+      vendedor?: ConsultaVendasLinha['vendedor'],
     ): NoEmMontagem => {
-      let no = onde.get(id);
+      let no = onde.get(chave);
       if (!no) {
         no = {
           id,
           codigo,
           descricao,
+          vendedor,
           valores: Array<number>(colunas.length).fill(0),
           total: 0,
           quantidade: 0,
@@ -902,7 +984,7 @@ export class ConsultasService {
           vendido: 0,
           filhos: new Map(),
         };
-        onde.set(id, no);
+        onde.set(chave, no);
       }
       return no;
     };
@@ -917,6 +999,8 @@ export class ConsultasService {
         linha.cnaeId ?? SEM_CNAE_ID,
         linha.cnaeCodigo,
         linha.cnaeDescricao ?? SEM_CNAE_LABEL,
+        this.chaveDaLinha(linha.cnaeId ?? SEM_CNAE_ID, linha),
+        this.vendedorDaLinha(linha),
       );
       const produto = obter(
         cnae.filhos,
@@ -992,6 +1076,7 @@ export class ConsultasService {
           escopo,
           query.vendedorIds,
         ),
+        ...(query.semVendedor ? [Prisma.sql`${colunaVendedor} IS NULL`] : []),
       ];
 
       const linhas = await tx.$queryRaw<

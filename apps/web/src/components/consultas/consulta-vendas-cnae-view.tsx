@@ -27,6 +27,13 @@ import {
 } from "@/lib/consulta-export";
 import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
+import {
+  chaveDaLinha,
+  mostraVendedor,
+  ordenarLinhas,
+  useLinhasAosPoucos,
+  type OrdenarPor,
+} from "@/components/consultas/por-vendedor";
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -68,8 +75,6 @@ const ROTA = "/consultas/vendas-cnae";
 const ROTINA = "consulta-vendas-cnae";
 const TITULO = "Vendas por CNAE";
 
-type OrdenarPor = "descricao" | "total" | "media";
-
 /** Um nó qualquer da árvore (CNAE ou produto), visto só pelo que têm em comum. */
 type No = ConsultaVendasLinha & { filhos?: No[] };
 
@@ -82,12 +87,18 @@ interface LinhaAchatada {
   /** id do CNAE raiz (ou SEM_CNAE_ID) acima desta linha — undefined no próprio nível CNAE. */
   cnaeId: string | undefined;
   no: No;
+  /** O da raiz: os filhos são do mesmo vendedor. */
+  vendedor: ConsultaVendasLinha["vendedor"];
 }
+
+/** Quantos nós diferentes: separado por vendedor, o mesmo aparece mais de uma vez. */
+const distintos = (nos: No[]) => new Set(nos.map((n) => n.id)).size;
 
 /** Casa o termo de busca no que o usuário vê da linha: descrição e código. */
 const casa = (no: No, termo: string) =>
   no.descricao.toLowerCase().includes(termo) ||
-  (no.codigo ?? "").toLowerCase().includes(termo);
+  (no.codigo ?? "").toLowerCase().includes(termo) ||
+  (no.vendedor?.nome ?? "").toLowerCase().includes(termo);
 
 /**
  * Poda a árvore pelo termo de busca, mantendo o caminho inteiro até quem casa
@@ -122,6 +133,7 @@ export function ConsultaVendasCnaeView() {
     produtoId: string;
     cnaeLabel: string;
     produtoLabel: string;
+    vendedor: ConsultaVendasLinha["vendedor"];
   } | null>(null);
 
   const podeExportar = useAuthStore((s) => s.hasPermission)(ROTINA, "exportar");
@@ -159,22 +171,15 @@ export function ConsultaVendasCnaeView() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["consultas", ROTA, queryPadrao],
     queryFn: () =>
-      apiFetch<ConsultaVendasCnaeResultado>(ROTA, { query: queryPadrao }),
+      apiFetch<ConsultaVendasCnaeResultado>(ROTA, { query: { ...queryPadrao, porVendedor: "true" } }),
   });
 
   const ordenar = useCallback(
-    (nos: No[]): No[] => {
-      const ordenados = [...nos].sort((a, b) =>
-        sortBy === "descricao"
-          ? a.descricao.localeCompare(b.descricao, "pt-BR")
-          : sortBy === "media"
-            ? a.media - b.media
-            : a.total - b.total,
-      );
-      return sortOrder === "desc" ? ordenados.reverse() : ordenados;
-    },
+    (nos: No[]): No[] => ordenarLinhas(nos, sortBy, sortOrder),
     [sortBy, sortOrder],
   );
+
+  const comVendedor = !!data && mostraVendedor(data);
 
   const termo = busca.trim().toLowerCase();
   const arvore: No[] = useMemo(() => {
@@ -190,26 +195,29 @@ export function ConsultaVendasCnaeView() {
       nivel: number,
       prefixo: string,
       cnaeId: string | undefined,
+      doPai?: ConsultaVendasLinha["vendedor"],
     ) => {
       for (const no of ordenar(nos)) {
-        const chave = `${prefixo}${no.id}`;
+        const chave = `${prefixo}${chaveDaLinha(no)}`;
         const tipo: "CNAE" | "Produto" = nivel === 0 ? "CNAE" : "Produto";
-        saida.push({ chave, nivel, tipo, cnaeId, no });
+        const vendedor = no.vendedor ?? doPai;
+        saida.push({ chave, nivel, tipo, cnaeId, no, vendedor });
         if (no.filhos && (abertoTudo || expandidos.has(chave))) {
-          descer(no.filhos, nivel + 1, `${chave}/`, nivel === 0 ? no.id : cnaeId);
+          descer(no.filhos, nivel + 1, `${chave}/`, nivel === 0 ? no.id : cnaeId, vendedor);
         }
       }
     };
     descer(arvore, 0, "", undefined);
     return saida;
   }, [arvore, ordenar, expandidos, termo]);
+  const { visiveis, botao: botaoMostrarMais } = useLinhasAosPoucos(linhas);
 
   const chavesExpansiveis = useMemo(() => {
     const chaves: string[] = [];
     const descer = (nos: No[], prefixo: string) => {
       for (const no of nos) {
         if (!no.filhos || no.filhos.length === 0) continue;
-        const chave = `${prefixo}${no.id}`;
+        const chave = `${prefixo}${chaveDaLinha(no)}`;
         chaves.push(chave);
         descer(no.filhos, `${chave}/`);
       }
@@ -234,7 +242,7 @@ export function ConsultaVendasCnaeView() {
       setSortOrder((o) => (o === "asc" ? "desc" : "asc"));
     } else {
       setSortBy(coluna);
-      setSortOrder(coluna === "descricao" ? "asc" : "desc");
+      setSortOrder(coluna === "descricao" || coluna === "vendedor" ? "asc" : "desc");
     }
   };
 
@@ -249,10 +257,11 @@ export function ConsultaVendasCnaeView() {
   const exportar = async (formato: "pdf" | "excel") => {
     if (!data) return;
     const linhasDoArquivo: LinhaExportavel[] = linhas.map(
-      ({ no, nivel, tipo }) => ({
+      ({ no, nivel, tipo, vendedor }) => ({
         id: no.id,
         codigo: no.codigo,
         descricao: no.descricao,
+        vendedor,
         valores: no.valores,
         total: no.total,
         media: no.media,
@@ -267,6 +276,7 @@ export function ConsultaVendasCnaeView() {
       empresaNome,
       logoUrl,
       colunaNivel: "Nível",
+      comVendedor,
       contextoExtra: [
         tudoExpandido
           ? "Árvore inteira"
@@ -275,7 +285,13 @@ export function ConsultaVendasCnaeView() {
     };
     try {
       if (formato === "pdf") await exportarConsultaPdf(params);
-      else await exportarConsultaExcel(params);
+      else {
+        await exportarConsultaExcel({
+          ...params,
+          // Uma planilha por vendedor, no mesmo arquivo.
+          linhasPorVendedor: comVendedor ? data.linhas : undefined,
+        });
+      }
     } catch {
       toast.error("Não foi possível gerar o arquivo.");
     }
@@ -292,13 +308,20 @@ export function ConsultaVendasCnaeView() {
   // Parâmetros do drill-down: período/vendedor/base iguais aos da árvore,
   // trocando só o CNAE (o do nó clicado, não o do filtro da cortina) e o
   // produto.
-  const parametrosDetalhe = (cnaeId: string, produtoId: string) => ({
+  const parametrosDetalhe = (
+    cnaeId: string,
+    produtoId: string,
+    vendedor: ConsultaVendasLinha["vendedor"],
+  ) => ({
     anoInicial: filtros.anoInicial,
     mesInicial: filtros.mesInicial,
     anoFinal: filtros.anoFinal,
     mesFinal: filtros.mesFinal,
+    // A linha é de um vendedor só: o detalhe tem de somar o que ela mostra.
     vendedorIds:
-      filtros.vendedorIds.length > 0 ? filtros.vendedorIds.join(",") : undefined,
+      vendedor?.id ??
+      (filtros.vendedorIds.length > 0 ? filtros.vendedorIds.join(",") : undefined),
+    semVendedor: vendedor && !vendedor.id ? "true" : undefined,
     baseVendedor:
       filtros.baseVendedor === PADRAO_EMPRESA ? undefined : filtros.baseVendedor,
     cnaeId,
@@ -310,7 +333,7 @@ export function ConsultaVendasCnaeView() {
     queryFn: () =>
       apiFetch<ConsultaVendasCnaeDetalheResultado>(`${ROTA}/detalhe`, {
         query: detalhe
-          ? parametrosDetalhe(detalhe.cnaeId, detalhe.produtoId)
+          ? parametrosDetalhe(detalhe.cnaeId, detalhe.produtoId, detalhe.vendedor)
           : {},
       }),
     enabled: !!detalhe,
@@ -417,9 +440,9 @@ export function ConsultaVendasCnaeView() {
         <Card>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">
-              {arvore.length.toLocaleString("pt-BR")} de{" "}
-              {data.linhas.length.toLocaleString("pt-BR")}{" "}
-              {data.linhas.length === 1 ? "CNAE" : "CNAEs"} ·{" "}
+              {distintos(arvore).toLocaleString("pt-BR")} de{" "}
+              {distintos(data.linhas).toLocaleString("pt-BR")}{" "}
+              {distintos(data.linhas) === 1 ? "CNAE" : "CNAEs"} ·{" "}
               {data.baseVendedor === "cliente"
                 ? "vendedor titular do cliente"
                 : "vendedor da nota"}
@@ -432,7 +455,7 @@ export function ConsultaVendasCnaeView() {
               <Table
                 className="w-full table-fixed"
                 style={{
-                  minWidth: Math.max(980, 480 + data.colunas.length * 88),
+                  minWidth: Math.max(980, 480 + data.colunas.length * 88) + (comVendedor ? 150 : 0),
                 }}
               >
                 <TableHeader className="sticky top-0 z-10 bg-card">
@@ -444,6 +467,15 @@ export function ConsultaVendasCnaeView() {
                       order={sortOrder}
                       onClick={() => alternarOrdem("descricao")}
                     />
+                    {comVendedor && (
+                      <SortableTableHead
+                        label="Vendedor"
+                        className="w-[150px] px-1.5"
+                        active={sortBy === "vendedor"}
+                        order={sortOrder}
+                        onClick={() => alternarOrdem("vendedor")}
+                      />
+                    )}
                     {data.colunas.map((c) => (
                       <TableHead
                         key={c.label}
@@ -482,7 +514,7 @@ export function ConsultaVendasCnaeView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {linhas.map(({ chave, nivel, tipo, cnaeId, no }) => {
+                  {visiveis.map(({ chave, nivel, tipo, cnaeId, no, vendedor }) => {
                     const expansivel = !!no.filhos && no.filhos.length > 0;
                     const aberto = termo.length > 0 || expandidos.has(chave);
                     return (
@@ -525,6 +557,11 @@ export function ConsultaVendasCnaeView() {
                             </div>
                           </div>
                         </TableCell>
+                        {comVendedor && (
+                          <TableCell className="px-1.5 align-top text-xs font-normal whitespace-normal">
+                            {vendedor?.nome}
+                          </TableCell>
+                        )}
                         {no.valores.map((v, i) => (
                           <TableCell
                             key={i}
@@ -574,6 +611,7 @@ export function ConsultaVendasCnaeView() {
                                       (l) => l.nivel === 0 && l.no.id === cnaeId,
                                     )?.no.descricao ?? "",
                                   produtoLabel: no.descricao,
+                                  vendedor,
                                 })
                               }
                             >
@@ -588,6 +626,7 @@ export function ConsultaVendasCnaeView() {
                 <tfoot className="sticky bottom-0 z-10 bg-card">
                   <TableRow className="font-medium">
                     <TableCell className="px-2 text-xs">Total geral</TableCell>
+                    {comVendedor && <TableCell />}
                     {data.totais.map((v, i) => (
                       <TableCell
                         key={i}
@@ -616,6 +655,7 @@ export function ConsultaVendasCnaeView() {
                 </tfoot>
               </Table>
             </div>
+            {botaoMostrarMais}
           </CardContent>
         </Card>
       )}
@@ -624,7 +664,15 @@ export function ConsultaVendasCnaeView() {
         <DialogContent className="max-h-[80vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {detalhe ? `${detalhe.cnaeLabel} · ${detalhe.produtoLabel}` : ""}
+              {detalhe
+                ? [
+                    detalhe.cnaeLabel,
+                    detalhe.produtoLabel,
+                    comVendedor ? detalhe.vendedor?.nome : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : ""}
             </DialogTitle>
           </DialogHeader>
           {detalheQuery.isLoading ? (

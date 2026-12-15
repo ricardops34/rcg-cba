@@ -58,6 +58,14 @@ export interface ExportParams {
    * a mesma venda três vezes.
    */
   colunaNivel?: string;
+  /** Mais de um vendedor no resultado: o PDF ganha a coluna Vendedor. */
+  comVendedor?: boolean;
+  /**
+   * Só o Excel: presente, sai uma planilha por vendedor em vez de uma só. São
+   * as linhas de primeiro nível do resultado inteiro, de onde vem o total de
+   * cada vendedor — `resultado.linhas` pode trazer só o que está na tela.
+   */
+  linhasPorVendedor?: ConsultaVendasLinha[];
 }
 
 /** Moeda contábil do Excel: "R$" à esquerda da célula, valor à direita, zero como "-". */
@@ -133,7 +141,7 @@ function descreverFiltros({ resultado, contextoExtra }: ExportParams): string[] 
  * sem espremer os valores a ponto de quebrar a linha.
  */
 export async function exportarConsultaPdf(params: ExportParams): Promise<void> {
-  const { resultado, titulo, rotuloEntidade, empresaNome } = params;
+  const { resultado, titulo, rotuloEntidade, empresaNome, comVendedor } = params;
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const margem = 10;
   let y = margem;
@@ -170,9 +178,10 @@ export async function exportarConsultaPdf(params: ExportParams): Promise<void> {
   const rotulosMes = resultado.colunas.map((c) => c.label);
   autoTable(doc, {
     startY: y + 2,
-    head: [[rotuloEntidade, ...rotulosMes, "Total", "Média"]],
+    head: [[rotuloEntidade, ...(comVendedor ? ["Vendedor"] : []), ...rotulosMes, "Total", "Média"]],
     body: resultado.linhas.map((l) => [
       indentar(l) + (l.codigo ? `${l.codigo} · ${l.descricao}` : l.descricao),
+      ...(comVendedor ? [l.vendedor?.nome ?? ""] : []),
       ...l.valores.map(valor),
       valor(l.total),
       valor(l.media),
@@ -180,6 +189,7 @@ export async function exportarConsultaPdf(params: ExportParams): Promise<void> {
     foot: [
       [
         "Total geral",
+        ...(comVendedor ? [""] : []),
         ...resultado.totais.map(valor),
         valor(resultado.total),
         valor(resultado.media),
@@ -189,12 +199,13 @@ export async function exportarConsultaPdf(params: ExportParams): Promise<void> {
     headStyles: { fillColor: [40, 40, 40], fontSize: 6.5 },
     footStyles: { fillColor: [235, 235, 235], textColor: 0, fontStyle: "bold" },
     columnStyles: {
-      0: { cellWidth: 62 },
+      0: { cellWidth: comVendedor ? 46 : 62 },
+      ...(comVendedor ? { 1: { cellWidth: 24 } } : {}),
       // Mês, total e média alinhados à direita: número em coluna estreita só
       // se lê comparado pela unidade.
       ...Object.fromEntries(
         Array.from({ length: rotulosMes.length + 2 }, (_, i) => [
-          i + 1,
+          i + (comVendedor ? 2 : 1),
           { halign: "right" as const },
         ]),
       ),
@@ -214,11 +225,104 @@ export async function exportarConsultaPdf(params: ExportParams): Promise<void> {
   doc.save(nomeArquivo(params, "pdf"));
 }
 
+/** O resultado recortado num vendedor, com os totais dele. */
+function recortarVendedor(
+  resultado: ExportParams["resultado"],
+  raizes: ConsultaVendasLinha[],
+  vendedor: NonNullable<ConsultaVendasLinha["vendedor"]>,
+): ExportParams["resultado"] {
+  const doVendedor = (l: ConsultaVendasLinha) => l.vendedor?.id === vendedor.id;
+  const totais = resultado.colunas.map((_, i) =>
+    raizes.filter(doVendedor).reduce((soma, l) => soma + l.valores[i], 0),
+  );
+  const total = totais.reduce((soma, v) => soma + v, 0);
+  // Mesma média do servidor: só os meses com movimento entram no divisor.
+  const meses = totais.filter((v) => v !== 0).length;
+  return {
+    ...resultado,
+    vendedores: [{ id: vendedor.id ?? "", nome: vendedor.nome }],
+    linhas: resultado.linhas.filter(doVendedor),
+    totais,
+    total,
+    media: meses > 0 ? Math.round((total / meses) * 100) / 100 : 0,
+  };
+}
+
+/**
+ * Nome de planilha que o Excel aceita: até 31 caracteres, sem []:*?/\, sem
+ * apóstrofo nas pontas e único no arquivo (sem diferenciar maiúsculas).
+ */
+export function nomeDePlanilha(nome: string, usados: Set<string>): string {
+  const limpo =
+    nome
+      .replace(/[[\]:*?/\\]/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[' ]+|[' ]+$/g, "") || "Vendedor";
+  for (let n = 1; ; n++) {
+    const sufixo = n === 1 ? "" : ` (${n})`;
+    const candidato = limpo.slice(0, 31 - sufixo.length).replace(/[' ]+$/, "") + sufixo;
+    if (!usados.has(candidato.toLowerCase())) {
+      usados.add(candidato.toLowerCase());
+      return candidato;
+    }
+  }
+}
+
+/**
+ * Arquivo .xlsx da consulta. Com mais de um vendedor (`linhasPorVendedor`), uma
+ * planilha para cada um, em ordem alfabética, cada qual com o total dele; senão,
+ * uma planilha só.
+ */
+export async function exportarConsultaExcel(params: ExportParams): Promise<void> {
+  const livro = await montarConsultaExcel(params, await baixarLogo(params.logoUrl));
+  await baixarLivro(livro, nomeArquivo(params, "xlsx"));
+}
+
+/** Monta o livro, sem baixar — separado para poder ser conferido. */
+export async function montarConsultaExcel(
+  params: ExportParams,
+  logo: Awaited<ReturnType<typeof baixarLogo>>,
+): Promise<ExcelJS.Workbook> {
+  const livro = new ExcelJS.Workbook();
+  livro.creator = params.empresaNome ?? "Plataforma";
+  livro.created = new Date();
+
+  const raizes = params.linhasPorVendedor;
+  if (!raizes) {
+    escreverPlanilha(livro, "Consulta", params, logo);
+    return livro;
+  }
+  const vendedores = new Map(
+    raizes.flatMap((l) => (l.vendedor ? [[l.vendedor.id, l.vendedor] as const] : [])),
+  );
+  const usados = new Set<string>();
+  for (const vendedor of [...vendedores.values()].sort((a, b) =>
+    a.nome.localeCompare(b.nome, "pt-BR"),
+  )) {
+    const resultado = recortarVendedor(params.resultado, raizes, vendedor);
+    // Na árvore o arquivo segue a busca da tela: vendedor sem linha visível
+    // não ganha planilha vazia.
+    if (resultado.linhas.length === 0) continue;
+    escreverPlanilha(
+      livro,
+      nomeDePlanilha(vendedor.nome, usados),
+      { ...params, resultado },
+      logo,
+    );
+  }
+  return livro;
+}
+
 /**
  * Planilha .xlsx com os valores como número (não texto) — a soma e o filtro
  * do Excel só funcionam assim. A formatação de moeda fica na célula.
  */
-export async function exportarConsultaExcel(params: ExportParams): Promise<void> {
+function escreverPlanilha(
+  livro: ExcelJS.Workbook,
+  nome: string,
+  params: ExportParams,
+  logo: Awaited<ReturnType<typeof baixarLogo>>,
+): void {
   const { resultado, titulo, rotuloEntidade } = params;
 
   const arvore = !!params.colunaNivel;
@@ -248,10 +352,7 @@ export async function exportarConsultaExcel(params: ExportParams): Promise<void>
     resultado.media,
   ];
 
-  const livro = new ExcelJS.Workbook();
-  livro.creator = params.empresaNome ?? "Plataforma";
-  livro.created = new Date();
-  const aba = livro.addWorksheet("Consulta");
+  const aba = livro.addWorksheet(nome);
   // A formatação de moeda começa depois das colunas de texto: descrição,
   // código e — na árvore — o nível.
   const primeiraColunaNumerica = arvore ? 3 : 2;
@@ -265,7 +366,6 @@ export async function exportarConsultaExcel(params: ExportParams): Promise<void>
   ];
 
   // Quatro linhas no topo para a logo; sem ela, a tabela sobe.
-  const logo = await baixarLogo(params.logoUrl);
   if (logo) {
     inserirLogo(livro, aba, logo);
     for (let i = 0; i < 4; i++) aba.addRow([]);
@@ -293,6 +393,4 @@ export async function exportarConsultaExcel(params: ExportParams): Promise<void>
   };
   corpo.forEach((l) => escreverLinha(l));
   escreverLinha(rodape, true);
-
-  await baixarLivro(livro, nomeArquivo(params, "xlsx"));
 }

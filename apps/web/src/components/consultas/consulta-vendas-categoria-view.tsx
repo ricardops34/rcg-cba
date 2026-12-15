@@ -28,6 +28,13 @@ import {
 } from "@/lib/consulta-export";
 import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
+import {
+  chaveDaLinha,
+  mostraVendedor,
+  ordenarLinhas,
+  useLinhasAosPoucos,
+  type OrdenarPor,
+} from "@/components/consultas/por-vendedor";
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,8 +67,6 @@ const ROTA = "/consultas/vendas-categoria";
 const ROTINA = "consulta-vendas-categoria";
 const TITULO = "Vendas por Categoria";
 
-type OrdenarPor = "descricao" | "total" | "media";
-
 /** Um nó qualquer da árvore, visto só pelo que todos têm em comum. */
 type No = ConsultaVendasLinha & { filhos?: No[] };
 
@@ -77,6 +82,8 @@ interface LinhaAchatada {
   nivel: number;
   tipo: TipoDeNo;
   no: No;
+  /** O da raiz: os filhos são do mesmo vendedor. */
+  vendedor: ConsultaVendasLinha["vendedor"];
 }
 
 /**
@@ -101,10 +108,14 @@ function suprimirSubcategoriaVazia(
   });
 }
 
+/** Quantos nós diferentes: separado por vendedor, o mesmo aparece mais de uma vez. */
+const distintos = (nos: No[]) => new Set(nos.map((n) => n.id)).size;
+
 /** Casa o termo de busca no que o usuário vê da linha: descrição e código. */
 const casa = (no: No, termo: string) =>
   no.descricao.toLowerCase().includes(termo) ||
-  (no.codigo ?? "").toLowerCase().includes(termo);
+  (no.codigo ?? "").toLowerCase().includes(termo) ||
+  (no.vendedor?.nome ?? "").toLowerCase().includes(termo);
 
 /**
  * Poda a árvore pelo termo de busca, mantendo o caminho inteiro até quem casa.
@@ -213,22 +224,15 @@ export function ConsultaVendasCategoriaView() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["consultas", ROTA, queryPadrao],
     queryFn: () =>
-      apiFetch<ConsultaVendasCategoriaResultado>(ROTA, { query: queryPadrao }),
+      apiFetch<ConsultaVendasCategoriaResultado>(ROTA, { query: { ...queryPadrao, porVendedor: "true" } }),
   });
 
   const ordenar = useCallback(
-    (nos: No[]): No[] => {
-      const ordenados = [...nos].sort((a, b) =>
-        sortBy === "descricao"
-          ? a.descricao.localeCompare(b.descricao, "pt-BR")
-          : sortBy === "media"
-            ? a.media - b.media
-            : a.total - b.total,
-      );
-      return sortOrder === "desc" ? ordenados.reverse() : ordenados;
-    },
+    (nos: No[]): No[] => ordenarLinhas(nos, sortBy, sortOrder),
     [sortBy, sortOrder],
   );
+
+  const comVendedor = !!data && mostraVendedor(data);
 
   const termo = busca.trim().toLowerCase();
   const arvore: No[] = useMemo(() => {
@@ -245,20 +249,27 @@ export function ConsultaVendasCategoriaView() {
   const linhas = useMemo(() => {
     const abertoTudo = termo.length > 0;
     const saida: LinhaAchatada[] = [];
-    const descer = (nos: No[], nivel: number, prefixo: string) => {
+    const descer = (
+      nos: No[],
+      nivel: number,
+      prefixo: string,
+      doPai?: ConsultaVendasLinha["vendedor"],
+    ) => {
       for (const no of ordenar(nos)) {
-        const chave = `${prefixo}${no.id}`;
+        const chave = `${prefixo}${chaveDaLinha(no)}`;
         const tipo: TipoDeNo =
           nivel === 0 ? "Categoria" : no.filhos ? "Subcategoria" : "Produto";
-        saida.push({ chave, nivel, tipo, no });
+        const vendedor = no.vendedor ?? doPai;
+        saida.push({ chave, nivel, tipo, no, vendedor });
         if (no.filhos && (abertoTudo || expandidos.has(chave))) {
-          descer(no.filhos, nivel + 1, `${chave}/`);
+          descer(no.filhos, nivel + 1, `${chave}/`, vendedor);
         }
       }
     };
     descer(arvore, 0, "");
     return saida;
   }, [arvore, ordenar, expandidos, termo]);
+  const { visiveis, botao: botaoMostrarMais } = useLinhasAosPoucos(linhas);
 
   /** Todas as chaves que abrem alguma coisa — o botão "Expandir tudo". */
   const chavesExpansiveis = useMemo(() => {
@@ -266,7 +277,7 @@ export function ConsultaVendasCategoriaView() {
     const descer = (nos: No[], prefixo: string) => {
       for (const no of nos) {
         if (!no.filhos || no.filhos.length === 0) continue;
-        const chave = `${prefixo}${no.id}`;
+        const chave = `${prefixo}${chaveDaLinha(no)}`;
         chaves.push(chave);
         descer(no.filhos, `${chave}/`);
       }
@@ -291,7 +302,7 @@ export function ConsultaVendasCategoriaView() {
       setSortOrder((o) => (o === "asc" ? "desc" : "asc"));
     } else {
       setSortBy(coluna);
-      setSortOrder(coluna === "descricao" ? "asc" : "desc");
+      setSortOrder(coluna === "descricao" || coluna === "vendedor" ? "asc" : "desc");
     }
   };
 
@@ -313,10 +324,11 @@ export function ConsultaVendasCategoriaView() {
   const exportar = async (formato: "pdf" | "excel") => {
     if (!data) return;
     const linhasDoArquivo: LinhaExportavel[] = linhas.map(
-      ({ no, nivel, tipo }) => ({
+      ({ no, nivel, tipo, vendedor }) => ({
         id: no.id,
         codigo: no.codigo,
         descricao: no.descricao,
+        vendedor,
         valores: no.valores,
         total: no.total,
         media: no.media,
@@ -331,6 +343,7 @@ export function ConsultaVendasCategoriaView() {
       empresaNome,
       logoUrl,
       colunaNivel: "Nível",
+      comVendedor,
       contextoExtra: [
         ...(data.subCategoria
           ? [`Subcategoria: ${data.subCategoria.descricao}`]
@@ -342,7 +355,13 @@ export function ConsultaVendasCategoriaView() {
     };
     try {
       if (formato === "pdf") await exportarConsultaPdf(params);
-      else await exportarConsultaExcel(params);
+      else {
+        await exportarConsultaExcel({
+          ...params,
+          // Uma planilha por vendedor, no mesmo arquivo.
+          linhasPorVendedor: comVendedor ? data.linhas : undefined,
+        });
+      }
     } catch {
       toast.error("Não foi possível gerar o arquivo.");
     }
@@ -459,9 +478,9 @@ export function ConsultaVendasCategoriaView() {
         <Card>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">
-              {arvore.length.toLocaleString("pt-BR")} de{" "}
-              {data.linhas.length.toLocaleString("pt-BR")}{" "}
-              {data.linhas.length === 1 ? "categoria" : "categorias"} ·{" "}
+              {distintos(arvore).toLocaleString("pt-BR")} de{" "}
+              {distintos(data.linhas).toLocaleString("pt-BR")}{" "}
+              {distintos(data.linhas) === 1 ? "categoria" : "categorias"} ·{" "}
               {data.baseVendedor === "cliente"
                 ? "vendedor titular do cliente"
                 : "vendedor da nota"}
@@ -474,7 +493,7 @@ export function ConsultaVendasCategoriaView() {
               <Table
                 className="w-full table-fixed"
                 style={{
-                  minWidth: Math.max(980, 480 + data.colunas.length * 88),
+                  minWidth: Math.max(980, 480 + data.colunas.length * 88) + (comVendedor ? 150 : 0),
                 }}
               >
                 <TableHeader className="sticky top-0 z-10 bg-card">
@@ -486,6 +505,15 @@ export function ConsultaVendasCategoriaView() {
                       order={sortOrder}
                       onClick={() => alternarOrdem("descricao")}
                     />
+                    {comVendedor && (
+                      <SortableTableHead
+                        label="Vendedor"
+                        className="w-[150px] px-1.5"
+                        active={sortBy === "vendedor"}
+                        order={sortOrder}
+                        onClick={() => alternarOrdem("vendedor")}
+                      />
+                    )}
                     {data.colunas.map((c) => (
                       <TableHead
                         key={c.label}
@@ -523,7 +551,7 @@ export function ConsultaVendasCategoriaView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {linhas.map(({ chave, nivel, no }) => {
+                  {visiveis.map(({ chave, nivel, no, vendedor }) => {
                     const expansivel = !!no.filhos && no.filhos.length > 0;
                     const aberto = termo.length > 0 || expandidos.has(chave);
                     return (
@@ -578,6 +606,11 @@ export function ConsultaVendasCategoriaView() {
                             </div>
                           </div>
                         </TableCell>
+                        {comVendedor && (
+                          <TableCell className="px-1.5 align-top text-xs font-normal whitespace-normal">
+                            {vendedor?.nome}
+                          </TableCell>
+                        )}
                         {no.valores.map((v, i) => (
                           <TableCell
                             key={i}
@@ -619,6 +652,7 @@ export function ConsultaVendasCategoriaView() {
                 <tfoot className="sticky bottom-0 z-10 bg-card">
                   <TableRow className="font-medium">
                     <TableCell className="px-2 text-xs">Total geral</TableCell>
+                    {comVendedor && <TableCell />}
                     {data.totais.map((v, i) => (
                       <TableCell
                         key={i}
@@ -646,6 +680,7 @@ export function ConsultaVendasCategoriaView() {
                 </tfoot>
               </Table>
             </div>
+            {botaoMostrarMais}
           </CardContent>
         </Card>
       )}
