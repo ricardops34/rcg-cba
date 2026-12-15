@@ -114,15 +114,25 @@ export class AniversariantesCadastroService {
     input: AniversarianteSalvar,
   ): Promise<AniversarianteCadastro> {
     return this.prisma.withTenant(empresaId, async (tx) => {
-      await this.achar(tx, empresaId, id);
+      const atual = await this.achar(tx, empresaId, id);
       const vinculo = await this.resolverVinculo(tx, empresaId, input);
+      // A data de quem usa o sistema é dela: soltar o registro seria excluí-lo
+      // por outro caminho, e passá-lo a outra pessoa levaria junto o ano.
+      if (atual.usuarioId && vinculo.usuarioId !== atual.usuarioId)
+        throw new BadRequestException(
+          'O aniversário de quem usa o sistema não muda de pessoa. Corrija a data ou cadastre a outra pessoa à parte.',
+        );
       await this.garantirSemRepetir(tx, vinculo, id);
-      // O ano, se a pessoa informou a data completa, fica como está.
+      // O ano, se a pessoa informou a data completa, fica como está — menos
+      // quando o registro passa a ser de outra.
+      const outraPessoa =
+        !!atual.vendedorId && vinculo.vendedorId !== atual.vendedorId;
       return apresentar(
         await tx.aniversariante.update({
           where: { id },
           data: {
             ...vinculo,
+            ...(outraPessoa ? { ano: null } : {}),
             setor: input.setor || null,
             dia: input.dia,
             mes: input.mes,
@@ -225,7 +235,7 @@ export class AniversariantesCadastroService {
   private async achar(tx: TenantTx, empresaId: string, id: string) {
     const atual = await tx.aniversariante.findFirst({
       where: { AND: [{ id }, pessoasDaEmpresa(empresaId)] },
-      select: { id: true, usuarioId: true },
+      select: { id: true, usuarioId: true, vendedorId: true },
     });
     if (!atual) throw new NotFoundException('Aniversariante não encontrado');
     return atual;

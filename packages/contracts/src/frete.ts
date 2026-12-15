@@ -13,7 +13,7 @@ export const fretesQuerySchema = z
     de: dataIso,
     ate: dataIso,
     /** `chave` de FreteTransportadora; as vendas continuam as da empresa. */
-    transportadora: z.string().trim().min(1).optional(),
+    transportadora: z.string().trim().min(1).max(200).optional(),
   })
   .refine((q) => q.de <= q.ate, { message: "A data inicial é maior que a final", path: ["ate"] })
   .refine((q) => Date.parse(q.ate) - Date.parse(q.de) <= ENTREGAS_MAX_DIAS * 86_400_000, {

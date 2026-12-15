@@ -158,10 +158,10 @@ export class FretesService {
         ];
         const notas = await this.notas(tx, empresaId, chaves);
         const todos = montarCtes(
-          await this.completarCarga(tx, doPeriodo),
+          await this.completarCarga(tx, empresaId, doPeriodo),
           notas,
           (k) => notaDaChave(k).numero,
-          await this.repetidos(tx, contratado, chaves),
+          await this.repetidos(tx, empresaId, contratado, chaves),
         );
         const daEscolhida = (l: { transportadoraChave: string }) =>
           !query.transportadora ||
@@ -196,7 +196,7 @@ export class FretesService {
    */
   private async completarCarga<
     T extends { id: string; temXml: boolean } & CargaLida,
-  >(tx: TenantTx, ctes: T[]): Promise<T[]> {
+  >(tx: TenantTx, empresaId: string, ctes: T[]): Promise<T[]> {
     const faltam = ctes.filter(
       (c) =>
         c.temXml &&
@@ -208,14 +208,19 @@ export class FretesService {
     for (let i = 0; i < faltam.length; i += LOTE_XML) {
       const xmls = await tx.documentoRecebidoXml.findMany({
         where: {
+          empresaId,
           documentoId: { in: faltam.slice(i, i + LOTE_XML).map((c) => c.id) },
         },
         select: { documentoId: true, conteudo: true },
       });
       for (const x of xmls) {
-        const { carga } = lerDocumentoFiscal(x.conteudo);
-        if (Object.values(carga).some((v) => v !== null))
-          lidas.set(x.documentoId, carga);
+        try {
+          const { carga } = lerDocumentoFiscal(x.conteudo);
+          if (Object.values(carga).some((v) => v !== null))
+            lidas.set(x.documentoId, carga);
+        } catch {
+          // XML ilegível fica sem carga: um arquivo ruim não derruba a tela.
+        }
       }
     }
     if (!lidas.size) return ctes;
@@ -227,7 +232,7 @@ export class FretesService {
       SET "pesoKg" = v."pesoKg", "volumes" = v."volumes", "cubagemM3" = v."cubagemM3"
       FROM jsonb_to_recordset(${linhas}::jsonb)
         AS v("id" text, "pesoKg" float8, "volumes" float8, "cubagemM3" float8)
-      WHERE d."id" = v."id"`;
+      WHERE d."id" = v."id" AND d."empresaId" = ${empresaId}`;
     return ctes.map((c) => ({ ...c, ...lidas.get(c.id) }));
   }
 
@@ -261,6 +266,7 @@ export class FretesService {
   /** O par pode estar fora do período: procura pelas notas, não pela data. */
   private async repetidos(
     tx: TenantTx,
+    empresaId: string,
     contratado: Prisma.DocumentoRecebidoWhereInput,
     chaves: string[],
   ) {
@@ -273,16 +279,13 @@ export class FretesService {
     if (!suspeitos.length) return new Map<string, string[]>();
     // tpCTe 0 é o normal; complemento, anulação e substituto repetem a nota
     // de propósito. Só o XML diz qual é.
-    const xmls = await tx.documentoRecebidoXml.findMany({
-      where: { documentoId: { in: suspeitos } },
-      select: { documentoId: true, conteudo: true },
-    });
-    const fora = new Set(
-      xmls
-        .filter((x) => /<tpCTe>\s*[1-9]/.test(x.conteudo))
-        .map((x) => x.documentoId),
-    );
-    return acharRepetidos(todos, fora);
+    // Procurado no banco, para não trazer os arquivos à memória.
+    const fora = await tx.$queryRaw<{ documentoId: string }[]>`
+      SELECT "documentoId" FROM "documento_recebido_xml"
+      WHERE "empresaId" = ${empresaId}
+        AND "documentoId" IN (${Prisma.join(suspeitos)})
+        AND "conteudo" ~ '<tpCTe>[[:space:]]*[1-9]'`;
+    return acharRepetidos(todos, new Set(fora.map((f) => f.documentoId)));
   }
 
   /** O mesmo corte de venda dos painéis (common/vendas). */
