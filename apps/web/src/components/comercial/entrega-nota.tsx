@@ -39,7 +39,14 @@ export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null })
 }
 
 /** Quem entrega, a situação e a linha do tempo da transportadora. */
-export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
+export function EntregaDetalhe({
+  entrega,
+  rastreioDesligado = false,
+}: {
+  entrega: Entrega;
+  /** A empresa não consulta as transportadoras: o andamento não vai chegar. */
+  rastreioDesligado?: boolean;
+}) {
   const eventos = [...(entrega.entregaEventos ?? [])].reverse();
   const comprovante = eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
   const recebedor = eventos.find((e) => e.recebedor)?.recebedor;
@@ -94,7 +101,9 @@ export function EntregaDetalhe({ entrega }: { entrega: Entrega }) {
           {entrega.rastreioErro ??
             (entrega.rastreioEm
               ? "A transportadora ainda não informou o andamento desta nota."
-              : "O andamento desta nota ainda não foi consultado.")}
+              : rastreioDesligado
+                ? "O rastreio das transportadoras está desligado nesta empresa. O administrador liga em Administração > Parâmetros (RASTREIO_ENTREGA_ATIVO)."
+                : "O andamento desta nota ainda não foi consultado.")}
         </p>
       )}
       {porTransportadora && entrega.rastreioEm && (

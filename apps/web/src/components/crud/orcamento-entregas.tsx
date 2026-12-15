@@ -18,7 +18,13 @@ export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
 }
 
 /** Uma nota do pedido com o andamento da entrega. */
-export function EntregaDaNota({ nota }: { nota: EntregaNota }) {
+export function EntregaDaNota({
+  nota,
+  rastreioDesligado,
+}: {
+  nota: EntregaNota;
+  rastreioDesligado?: boolean;
+}) {
   return (
     <div className="space-y-2 rounded-lg border px-3 py-2.5">
       <p className="text-xs text-muted-foreground">
@@ -26,7 +32,7 @@ export function EntregaDaNota({ nota }: { nota: EntregaNota }) {
         {nota.serie ? `/${nota.serie}` : ""} ·{" "}
         {nota.emitidaEm ? horaDaTransportadora(nota.emitidaEm) : dataCivilBr(nota.dtEmissao)}
       </p>
-      <EntregaDetalhe entrega={nota} />
+      <EntregaDetalhe entrega={nota} rastreioDesligado={rastreioDesligado} />
     </div>
   );
 }
@@ -63,7 +69,8 @@ export function OrcamentoEntregas({
         </p>
       )}
       {data?.notas.map((nota) => (
-        <EntregaDaNota key={nota.id} nota={nota} />
+        // Nota com transportadora e sem acompanhamento: só com o rastreio desligado.
+        <EntregaDaNota key={nota.id} nota={nota} rastreioDesligado={!data.acompanhar} />
       ))}
     </Field>
   );
