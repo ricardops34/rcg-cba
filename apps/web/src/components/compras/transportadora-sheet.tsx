@@ -113,7 +113,7 @@ export function TransportadoraSheet({
                 {temPermissao("entregas", "visualizar") && (
                   <Button asChild variant="outline" size="sm">
                     <Link
-                      href={`/comercial/entregas?transportadora=${encodeURIComponent(
+                      href={`/administrativo/entregas?transportadora=${encodeURIComponent(
                         t.cnpjCpf ?? t.nome.toUpperCase(),
                       )}`}
                     >

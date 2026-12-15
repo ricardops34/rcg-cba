@@ -137,7 +137,7 @@ export default function CentralNotasPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useTamanhoPagina(20);
-  const [sortBy, setSortBy] = useState("");
+  const [sortBy, setSortBy] = useState("dtEmissao");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [grupo, setGrupo] = useState<DocumentoRecebidoGrupo | undefined>("nao_lancado");
   const [pendencia, setPendencia] = useState<Atencao | undefined>(undefined);

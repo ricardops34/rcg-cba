@@ -136,7 +136,7 @@ const semFrete = <T,>(c: ColunaRelatorio<T>[], mostra: boolean) =>
   mostra ? c : c.filter((x) => x.campo !== "vlrFrete" && x.campo !== "percFrete");
 
 /**
- * Comercial > Entregas (15/12/2026): da emissão à entrega, as notas que vão
+ * Administrativo > Entregas (15/12/2026): da emissão à entrega, as notas que vão
  * por transportadora, e o resumo de cada uma. A API devolve o período inteiro;
  * busca, filtros rápidos e ordenação são aqui.
  */

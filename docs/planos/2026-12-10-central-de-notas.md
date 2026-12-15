@@ -617,8 +617,8 @@ perfis — permissão que só vive em migration some no próximo seed.
   3. **Frete de compra no ERP:** conhecimento vinculado à nota de entrada.
      AdvPL novo; confirmar a rotina (`MATA116` ou a que a base usa).
      **Respondido em 2026-12-13: MATA116.**
-  4. **Controle de fretes:** por transportadora e período, % sobre as vendas,
-     por cliente, CT-e repetido e nota de transportadora sem CT-e.
+  4. **Controle de fretes** — feito em 2026-12-15: ver
+     `2026-12-15-fretes-contratados.md`.
   5. **XML de CT-e que já existem no ERP:** o `U_BJMAPSDS` (BJPLA003) já lê os
      da SDS, com arquivo em `CTE\<CNPJ>\ENTRADA\LIDO`; falta compilar, dar o
      escopo na chave e gerar com período. CT-e sem linha na SDS fica de fora.

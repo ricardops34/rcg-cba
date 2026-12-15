@@ -57,6 +57,12 @@ export type ItemLido = {
   pedidoItem: string | null;
 };
 
+export type CargaLida = {
+  pesoKg: number | null;
+  volumes: number | null;
+  cubagemM3: number | null;
+};
+
 export type DocumentoLido = {
   chave: string;
   modelo: ModeloDocumento;
@@ -84,6 +90,8 @@ export type DocumentoLido = {
   partes: ParteLida[];
   /** CT-e: chaves das NF-e transportadas. */
   referenciados: string[];
+  /** CT-e: o que o transportador declarou da carga. */
+  carga: CargaLida;
   duplicatas: {
     numero: string | null;
     vencimento: string | null;
@@ -211,6 +219,7 @@ function lerNfe(raiz: NoXml, infNFe: NoXml): DocumentoLido {
     itens,
     partes: [],
     referenciados: [],
+    carga: cargaDoCte(null),
     duplicatas: filhos(buscar(infNFe, 'cobr'), 'dup').map((d) => ({
       numero: texto(d, 'nDup'),
       vencimento: dia(texto(d, 'dVenc')),
@@ -251,6 +260,41 @@ function tomador(
         municipio: null,
         uf: null,
       };
+}
+
+/**
+ * Peso, volumes e cubagem do `infCarga/infQ`. A unidade é código (`cUnid`:
+ * 00 M3, 01 KG, 02 TON, 03 unidade), mas o tipo (`tpMed`) é texto livre e o
+ * mesmo CT-e traz vários pesos: vale o da balança, nunca o cubado se houver
+ * outro, que é só a base de cobrança.
+ */
+function cargaDoCte(infCarga: NoXml | null): CargaLida {
+  const medidas = filhos(infCarga, 'infQ')
+    .map((q) => ({
+      unidade: texto(q, 'cUnid'),
+      tipo: (texto(q, 'tpMed') ?? '').toUpperCase(),
+      quantidade: n0(q, 'qCarga'),
+    }))
+    .filter((m) => m.quantidade > 0);
+  const preferencia = (tipo: string) =>
+    /CUB/.test(tipo)
+      ? 3
+      : /BASE|TAXA|CALC/.test(tipo)
+        ? 2
+        : /BRUTO|REAL|AFERIDO/.test(tipo)
+          ? 0
+          : 1;
+  const peso = medidas
+    .filter((m) => m.unidade === '01' || m.unidade === '02')
+    .sort((a, b) => preferencia(a.tipo) - preferencia(b.tipo))[0];
+  const unidades = medidas.filter((m) => m.unidade === '03');
+  return {
+    pesoKg: peso ? peso.quantidade * (peso.unidade === '02' ? 1000 : 1) : null,
+    volumes:
+      (unidades.find((m) => /VOL/.test(m.tipo)) ?? unidades[0])?.quantidade ??
+      null,
+    cubagemM3: medidas.find((m) => m.unidade === '00')?.quantidade ?? null,
+  };
 }
 
 function lerCte(raiz: NoXml, infCte: NoXml): DocumentoLido {
@@ -301,6 +345,7 @@ function lerCte(raiz: NoXml, infCte: NoXml): DocumentoLido {
     itens: [],
     partes: [...partes, toma],
     referenciados,
+    carga: cargaDoCte(buscar(infCte, 'infCarga')),
     duplicatas: [],
     informacoesComplementares: texto(buscar(infCte, 'compl'), 'xObs'),
   };

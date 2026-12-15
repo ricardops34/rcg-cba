@@ -147,10 +147,13 @@ function filtroDaAtencao(
       return {
         AND: [filtroDoGrupo('cancelado'), { notaEntradaId: { not: null } }],
       };
+    // Só NF-e passa por pré-nota: frete e serviço entram direto (usuário,
+    // 15/12/2026).
     case 'pre_nota':
       return {
         AND: [
           filtroDoGrupo('lancado'),
+          { modelo: '55' },
           { notaEntrada: { classificacao: 'pre_nota' } },
         ],
       };
@@ -247,8 +250,10 @@ function paraTela(r: Linha): DocumentoRecebido {
     envioErpMensagem: r.envioErpMensagem,
     notaEntrada: r.notaEntrada && {
       ...r.notaEntrada,
-      classificacao: r.notaEntrada
-        .classificacao as DocumentoRecebidoClassificacao | null,
+      // Frete e serviço não têm pré-nota para classificar.
+      classificacao: (r.modelo === '55'
+        ? r.notaEntrada.classificacao
+        : null) as DocumentoRecebidoClassificacao | null,
     },
     createdAt: r.createdAt.toISOString(),
   };
@@ -450,12 +455,17 @@ export class CentralNotasService {
       if (query.grupo) and.push(filtroDoGrupo(query.grupo));
       if (query.atencao) and.push(filtroDaAtencao(query.atencao));
       const where: Prisma.DocumentoRecebidoWhereInput = { AND: and };
-      // Sem ordenação escolhida, NF-e antes de CT-e (usuário, 15/12/2026) e, em
-      // cada um, a menor emissão primeiro: a mais velha é a mais grave.
+      // Sem ordenação escolhida, a menor emissão primeiro (a mais velha é a
+      // mais grave); no mesmo dia, NF-e antes de CT-e. Separar por modelo antes
+      // da data fazia a lista parecer fora de ordem (usuário, 15/12/2026).
       const orderBy: Prisma.DocumentoRecebidoOrderByWithRelationInput[] =
         query.sortBy && SORT_FIELDS.has(query.sortBy)
-          ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { numero: 'asc' }]
-          : [{ modelo: 'asc' }, { dtEmissao: 'asc' }, { numero: 'asc' }];
+          ? [
+              { [query.sortBy]: query.sortOrder ?? 'asc' },
+              { modelo: 'asc' },
+              { numero: 'asc' },
+            ]
+          : [{ dtEmissao: 'asc' }, { modelo: 'asc' }, { numero: 'asc' }];
       const [rows, total] = await Promise.all([
         tx.documentoRecebido.findMany({
           where,
@@ -895,6 +905,7 @@ export class CentralNotasService {
       situacaoSefaz: lido.situacaoSefaz,
       documentosReferenciados: lido.referenciados,
       papelFrete: papelDoFrete(lido, cnpjEmpresa),
+      ...lido.carga,
     };
   }
 

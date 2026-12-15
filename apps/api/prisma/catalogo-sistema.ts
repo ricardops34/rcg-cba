@@ -45,6 +45,7 @@ export const MODULO = {
   gerencial: 'seed-modulo-gerencial',
   cadastros: 'seed-modulo-cadastros',
   consultas: 'seed-modulo-consultas',
+  administrativo: 'seed-modulo-administrativo',
   relatorios: 'seed-modulo-relatorios',
 } as const;
 
@@ -64,9 +65,17 @@ export const MODULOS = [
   { id: MODULO.gerencial, nome: 'Gerencial', icone: 'users-round', ordem: 4 },
   { id: MODULO.consultas, nome: 'Consultas', icone: 'chart-column', ordem: 4 },
   { id: MODULO.cadastros, nome: 'Cadastros', icone: 'database', ordem: 5 },
+  // Rotinas da retaguarda: aprovação de cadastro, Central de Notas, compras e
+  // frete (docs/planos/2026-12-15-modulo-administrativo.md).
+  {
+    id: MODULO.administrativo,
+    nome: 'Administrativo',
+    icone: 'clipboard-list',
+    ordem: 6,
+  },
   // Relatórios com filtros, tela, PDF e Excel — Gerente, Administrativo e
   // administradores (docs/planos/2026-10-13-modulo-relatorios.md).
-  { id: MODULO.relatorios, nome: 'Relatórios', icone: 'file-text', ordem: 6 },
+  { id: MODULO.relatorios, nome: 'Relatórios', icone: 'file-text', ordem: 7 },
 ];
 
 /**
@@ -312,17 +321,6 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'clientes',
     // Cadastro de Clientes mora em Cadastros (junto de Tabelas de Preço,
     // Condições de Pagamento etc.), não em Comercial, que é operação.
-    moduloId: MODULO.cadastros,
-  },
-  // Fila de aprovação do cadastro: rotina própria porque aprovar é papel
-  // distinto de editar (a permissão que decide se a edição grava ou entra na
-  // fila é `clientes.aprovar`).
-  {
-    id: 'seed-menu-clientes-alteracoes',
-    nome: 'Alterações de Cliente',
-    rota: '/cadastros/clientes-alteracoes',
-    icone: 'file-clock',
-    codigo: 'clientes-alteracoes',
     moduloId: MODULO.cadastros,
   },
   {
@@ -705,11 +703,51 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'titulos-receber',
     moduloId: MODULO.cadastros,
   },
-  // O outro lado do estoque, e espelho do ERP pelo mesmo motivo das duas
-  // acima. Notas de Entrada também é mestre-detalhe: os itens vêm no detalhe
+  // Módulo Administrativo, na ordem do menu.
+  // Fila de aprovação do cadastro: rotina própria porque aprovar é papel
+  // distinto de editar (a permissão que decide se a edição grava ou entra na
+  // fila é `clientes.aprovar`).
+  {
+    id: 'seed-menu-clientes-alteracoes',
+    nome: 'Alterações de Cliente',
+    rota: '/cadastros/clientes-alteracoes',
+    icone: 'file-clock',
+    codigo: 'clientes-alteracoes',
+    moduloId: MODULO.administrativo,
+  },
+  {
+    // Central de Notas 2a: documentos fiscais recebidos (XML de NF-e/CT-e).
+    // Base existente: migration 20261211120000_central_notas_documentos_recebidos.
+    id: 'seed-menu-central-notas',
+    nome: 'Central de Notas',
+    rota: '/cadastros/central-notas',
+    icone: 'inbox',
+    codigo: 'central-notas',
+    moduloId: MODULO.administrativo,
+  },
+  {
+    id: 'seed-menu-notas-entrada',
+    nome: 'Notas de Entrada',
+    rota: '/cadastros/notas-entrada',
+    icone: 'file-input',
+    codigo: 'notas-entrada',
+    moduloId: MODULO.administrativo,
+  },
+  {
+    // Central de Notas 1c: espelho da SC7, read-only.
+    id: 'seed-menu-pedidos-compra',
+    nome: 'Pedidos de Compra',
+    rota: '/cadastros/pedidos-compra',
+    icone: 'shopping-cart',
+    codigo: 'pedidos-compra',
+    moduloId: MODULO.administrativo,
+  },
+  // O outro lado do estoque, e espelho do ERP pelo mesmo motivo de Notas de
+  // Saída e Títulos a Receber. Notas de Entrada também é mestre-detalhe: os itens vêm no detalhe
   // (GET /notas-entrada/:id), sem menu/rotina própria.
   //
-  // Nenhuma das duas entra em VENDEDOR_PERMISSOES / SUPERVISAO_PERMISSOES, e
+  // Nenhuma das duas entra em VENDEDOR_PERMISSOES / SUPERVISAO_PERMISSOES (o
+  // Gerente recebe à parte, por MODULO_ADMINISTRATIVO_PERMISSOES), e
   // isso é decisão, não esquecimento: a nota de entrada carrega o custo de
   // compra, e quem enxerga custo enxerga a margem de tudo que vende.
   {
@@ -718,7 +756,7 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/fornecedores',
     icone: 'truck',
     codigo: 'fornecedores',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
   },
   // Espelho da SA4; aqui só o prazo de entrega se edita. Base existente:
   // migration 20261215200000_transportadoras_entregas.
@@ -728,7 +766,35 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/transportadoras',
     icone: 'truck',
     codigo: 'transportadoras',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
+  },
+  {
+    id: 'seed-menu-entregas',
+    nome: 'Entregas',
+    rota: '/administrativo/entregas',
+    icone: 'package-check',
+    codigo: 'entregas',
+    moduloId: MODULO.administrativo,
+  },
+  // Custo da empresa inteira: os perfis são os da Central de Notas, sem vendas.
+  // Base existente: migration 20261215233000_modulo_administrativo.
+  {
+    id: 'seed-menu-fretes',
+    nome: 'Fretes',
+    rota: '/administrativo/fretes',
+    icone: 'receipt-text',
+    codigo: 'fretes',
+    moduloId: MODULO.administrativo,
+  },
+  {
+    // Central de Notas 1b: SA5 (produto x fornecedor) e SA7 (produto x
+    // cliente). Editável — a alteração volta ao ERP pela fila de pendentes.
+    id: 'seed-menu-amarracoes-produto',
+    nome: 'Amarração de Produtos',
+    rota: '/cadastros/amarracoes-produto',
+    icone: 'link',
+    codigo: 'amarracoes-produto',
+    moduloId: MODULO.administrativo,
   },
   // Aniversário de quem trabalha na empresa, com ou sem acesso ao sistema. Base
   // existente: migration 20261215230000_aniversariantes.
@@ -738,23 +804,7 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/aniversariantes',
     icone: 'cake',
     codigo: 'aniversariantes',
-    moduloId: MODULO.cadastros,
-  },
-  {
-    id: 'seed-menu-entregas',
-    nome: 'Entregas',
-    rota: '/comercial/entregas',
-    icone: 'truck',
-    codigo: 'entregas',
-    moduloId: MODULO.comercial,
-  },
-  {
-    id: 'seed-menu-notas-entrada',
-    nome: 'Notas de Entrada',
-    rota: '/cadastros/notas-entrada',
-    icone: 'file-input',
-    codigo: 'notas-entrada',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
   },
   // Cadastros fiscais da Central de Notas (docs/planos/2026-12-10-central-de-notas.md):
   // espelhos read-only do ERP, para Administrador, Diretor e Administrativo.
@@ -765,7 +815,7 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/tes',
     icone: 'file-cog',
     codigo: 'tes',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
   },
   {
     id: 'seed-menu-naturezas',
@@ -773,7 +823,7 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/naturezas',
     icone: 'wallet',
     codigo: 'naturezas',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
   },
   {
     id: 'seed-menu-centros-custo',
@@ -781,36 +831,7 @@ export const MENUS: DefinicaoMenu[] = [
     rota: '/cadastros/centros-custo',
     icone: 'landmark',
     codigo: 'centros-custo',
-    moduloId: MODULO.cadastros,
-  },
-  {
-    // Central de Notas 1b: SA5 (produto x fornecedor) e SA7 (produto x
-    // cliente). Editável — a alteração volta ao ERP pela fila de pendentes.
-    id: 'seed-menu-amarracoes-produto',
-    nome: 'Amarração de Produtos',
-    rota: '/cadastros/amarracoes-produto',
-    icone: 'link',
-    codigo: 'amarracoes-produto',
-    moduloId: MODULO.cadastros,
-  },
-  {
-    // Central de Notas 1c: espelho da SC7, read-only.
-    id: 'seed-menu-pedidos-compra',
-    nome: 'Pedidos de Compra',
-    rota: '/cadastros/pedidos-compra',
-    icone: 'shopping-cart',
-    codigo: 'pedidos-compra',
-    moduloId: MODULO.cadastros,
-  },
-  {
-    // Central de Notas 2a: documentos fiscais recebidos (XML de NF-e/CT-e).
-    // Base existente: migration 20261211120000_central_notas_documentos_recebidos.
-    id: 'seed-menu-central-notas',
-    nome: 'Central de Notas',
-    rota: '/cadastros/central-notas',
-    icone: 'inbox',
-    codigo: 'central-notas',
-    moduloId: MODULO.cadastros,
+    moduloId: MODULO.administrativo,
   },
   // Consultas gerenciais: uma rotina por tela, para que a permissão de
   // exportar possa ser dada em uma e não na outra.
@@ -1018,9 +1039,6 @@ export const VENDEDOR_PERMISSOES: Record<string, Acao[]> = {
   'oportunidades-carteira': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'notas-saida': ['visualizar'],
-  // Entregas das notas da própria carteira (15/12/2026). Espelha a migration
-  // 20261215200000_transportadoras_entregas.
-  entregas: ['visualizar'],
   produtos: ['visualizar'],
   'tabelas-preco': ['visualizar'],
   // Seletor de condição de pagamento no orçamento (GET /condicoes-pagamento
@@ -1166,41 +1184,45 @@ export const RELATORIOS_PERMISSOES: Record<string, Acao[]> = {
   'relatorio-estoque-compra': ['visualizar', 'exportar'],
 };
 
+/**
+ * O módulo Administrativo inteiro: administradores, Diretor, Gerente e
+ * Administrativo (decisão do usuário, 2026-12-15). Supervisor e Vendedor não.
+ * Base existente: migrations 20261215233000_modulo_administrativo e
+ * 20261215235000_perm_modulo_administrativo_gerente.
+ */
+export const MODULO_ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
+  'clientes-alteracoes': ['visualizar'],
+  'central-notas': ['visualizar', 'cadastrar', 'editar'],
+  // Espelhos read-only do ERP: só têm rota de visualização na API (mesmo
+  // motivo do titulos-receber/notas-saida em VENDEDOR_PERMISSOES).
+  'notas-entrada': ['visualizar'],
+  'pedidos-compra': ['visualizar'],
+  fornecedores: ['visualizar'],
+  transportadoras: ['visualizar', 'editar'],
+  entregas: ['visualizar'],
+  fretes: ['visualizar'],
+  'amarracoes-produto': ['visualizar', 'cadastrar', 'editar', 'excluir'],
+  aniversariantes: ['visualizar', 'cadastrar', 'editar', 'excluir', 'importar'],
+  tes: ['visualizar'],
+  naturezas: ['visualizar'],
+  'centros-custo': ['visualizar'],
+};
+
 export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   ...RELATORIOS_PERMISSOES,
+  ...MODULO_ADMINISTRATIVO_PERMISSOES,
   clientes: ['visualizar', 'cadastrar', 'editar', 'aprovar'],
   // Posição de Cliente completa (2026-12-15). Espelha a migration
   // 20261215120000_perm_administrativo_posicao_cliente.
   'posicao-cliente': ['visualizar'],
   orcamentos: ['visualizar', 'cadastrar', 'editar'],
   atividades: ['visualizar', 'cadastrar'],
-  'clientes-alteracoes': ['visualizar'],
   produtos: ['visualizar', 'cadastrar', 'editar'],
   'tabelas-preco': ['visualizar', 'cadastrar', 'editar'],
   'condicoes-pagamento': ['visualizar', 'cadastrar', 'editar'],
   categorias: ['visualizar', 'cadastrar', 'editar'],
   armazens: ['visualizar', 'cadastrar', 'editar'],
   'regras-desconto': ['visualizar', 'cadastrar', 'editar'],
-  // Espelho read-only do ERP: só têm rota de visualização na API (mesmo
-  // motivo do titulos-receber/notas-saida em VENDEDOR_PERMISSOES).
-  fornecedores: ['visualizar'],
-  transportadoras: ['visualizar', 'editar'],
-  aniversariantes: [
-    'visualizar',
-    'cadastrar',
-    'editar',
-    'excluir',
-    'importar',
-  ],
-  entregas: ['visualizar'],
-  'notas-entrada': ['visualizar'],
-  // Central de Notas (2026-12-10): o Administrativo é um dos três perfis dela.
-  tes: ['visualizar'],
-  naturezas: ['visualizar'],
-  'centros-custo': ['visualizar'],
-  'amarracoes-produto': ['visualizar', 'cadastrar', 'editar', 'excluir'],
-  'pedidos-compra': ['visualizar'],
-  'central-notas': ['visualizar', 'cadastrar', 'editar'],
   'notas-saida': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'dashboard-comercial': ['visualizar'],

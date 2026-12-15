@@ -23,7 +23,7 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
   { chave: "ciencia", rotulo: "Ciência", Icone: ShieldCheck },
   { chave: "erp", rotulo: "Enviada ao ERP", Icone: Send },
   { chave: "prenota", rotulo: "Pré-nota", Icone: FilePen },
-  { chave: "nota", rotulo: "Nota classificada", Icone: FileCheck2 },
+  { chave: "nota", rotulo: "Nota classificada ou lançada", Icone: FileCheck2 },
 ];
 
 /**
@@ -34,6 +34,8 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
  */
 function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; dica: string }> {
   const doErp = d.origem === "erp";
+  // Frete e serviço são lançados direto, sem pré-nota (usuário, 15/12/2026).
+  const temPreNota = d.modelo === "55";
   return {
     xml: d.temXml
       ? { estado: "ok", dica: "XML completo recebido" }
@@ -66,16 +68,31 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
                     : "Ainda não enviada pela Central",
               },
     // O fluxo no ERP (usuário, 13/12/2026): o XML enviado vira pré-nota, que é
-    // classificada e vira nota. Sem a informação da TES, a nota que existe lá
+    // classificada e vira nota. É o mesmo cadastro lá: classificada quer dizer
+    // completa, e por isso sempre tem a pré-nota feita (usuário, 15/12/2026).
+    // Sem a informação da TES, a nota que existe lá
     // vale como classificada.
-    prenota: d.notaEntrada
-      ? { estado: "ok", dica: `No ERP, documento ${d.notaEntrada.numero}` }
+    prenota: !temPreNota
+      ? { estado: "neutro", dica: "Não se aplica: este documento é lançado direto no ERP" }
+      : d.notaEntrada
+      ? {
+          estado: "ok",
+          dica:
+            d.notaEntrada.classificacao === "pre_nota"
+              ? `No ERP, documento ${d.notaEntrada.numero}`
+              : `Feita: o documento ${d.notaEntrada.numero} já está classificado no ERP`,
+        }
       : { estado: "pendente", dica: "Não existe no ERP" },
     nota: !d.notaEntrada
-      ? { estado: "neutro", dica: "Só depois da pré-nota" }
+      ? temPreNota
+        ? { estado: "neutro", dica: "Só depois da pré-nota" }
+        : { estado: "pendente", dica: "Ainda não lançado no ERP" }
       : d.notaEntrada.classificacao === "pre_nota"
         ? { estado: "pendente", dica: "Pré-nota: falta classificar no ERP" }
-        : { estado: "ok", dica: "Classificada no ERP" },
+        : {
+            estado: "ok",
+            dica: temPreNota ? "Classificada no ERP" : `Lançado no ERP, documento ${d.notaEntrada.numero}`,
+          },
   };
 }
 

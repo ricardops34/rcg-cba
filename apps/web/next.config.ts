@@ -29,6 +29,12 @@ const nextConfig: NextConfig = {
         destination: "/gerencial/equipamentos-comodato/:path*",
         permanent: true,
       },
+      // Entregas saiu do Comercial para o módulo Administrativo.
+      {
+        source: "/comercial/entregas/:path*",
+        destination: "/administrativo/entregas/:path*",
+        permanent: true,
+      },
       // Sugestão de Compra saiu de Consultas para o Gerencial — inclusive as
       // notificações já gravadas, que guardam a rota antiga.
       {

@@ -138,6 +138,30 @@ describe('lerDocumentoFiscal — CT-e', () => {
     expect(ehContraEmpresa(doc, EMPRESA)).toBe(true);
   });
 
+  it('lê a carga: peso da balança antes do cubado, tonelada em kg', () => {
+    const q = (u: string, t: string, n: string) =>
+      `<infQ><cUnid>${u}</cUnid><tpMed>${t}</tpMed><qCarga>${n}</qCarga></infQ>`;
+    const ler = (infQ: string) =>
+      lerDocumentoFiscal(
+        cte('3', []).replace(
+          '<infCTeNorm>',
+          `<infCTeNorm><infCarga><vCarga>1.00</vCarga>${infQ}</infCarga>`,
+        ),
+      ).carga;
+    expect(
+      ler(
+        q('01', 'PESO CUBADO', '900.0000') +
+          q('01', 'PESO BASE DE CALCULO', '800.0000') +
+          q('01', 'PESO REAL', '250.5000') +
+          q('03', 'PALETES', '2.0000') +
+          q('03', 'VOLUMES', '18.0000') +
+          q('00', 'M3', '1.2500'),
+      ),
+    ).toEqual({ pesoKg: 250.5, volumes: 18, cubagemM3: 1.25 });
+    expect(ler(q('02', 'PESO BRUTO', '1.5000')).pesoKg).toBe(1500);
+    expect(ler(q('01', 'PESO BRUTO', '0.0000')).pesoKg).toBeNull();
+  });
+
   it('não é contra a empresa quando ela não é a tomadora', () => {
     const doc = lerDocumentoFiscal(cte('0', [CHAVE_NFE]));
     expect(doc.destinatario.documento).toBe('99888777000166');

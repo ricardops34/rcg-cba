@@ -209,6 +209,7 @@ export class EntregasService {
               dtEmissao: true,
               valorTotal: true,
               documentosReferenciados: true,
+              destinatarioDocumento: true,
             },
             orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
           })
@@ -220,6 +221,16 @@ export class EntregasService {
 
       let frete = new Map<string, number>();
       if (mostraFrete && ctes.length) {
+        // CT-e de frete contratado pelo cliente também chega, e não é custo
+        // da empresa (mesma regra de Administrativo > Fretes).
+        const { cnpj } = await tx.empresa.findUniqueOrThrow({
+          where: { id: empresaId },
+          select: { cnpj: true },
+        });
+        const raiz = cnpj.replace(/\D/g, '').slice(0, 8);
+        const pagos = ctes.filter(
+          (c) => c.destinatarioDocumento?.startsWith(raiz) ?? true,
+        );
         // As outras notas do CT-e entram no rateio mesmo fora do período.
         const valores = await tx.notaSaida.findMany({
           where: {
@@ -230,7 +241,7 @@ export class EntregasService {
           select: { chaveNfe: true, vlrBruto: true },
         });
         frete = ratearFrete(
-          ctes.map((c) => ({
+          pagos.map((c) => ({
             valorTotal: c.valorTotal,
             chaves: c.documentosReferenciados,
           })),

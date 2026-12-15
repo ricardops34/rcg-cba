@@ -58,7 +58,7 @@ const apresentar = (a: Linha): AniversarianteCadastro => ({
   updatedAt: a.updatedAt.toISOString(),
 });
 
-/** Tela Cadastros > Aniversariantes. */
+/** Tela Administrativo > Aniversariantes. */
 @Injectable()
 export class AniversariantesCadastroService {
   constructor(private readonly prisma: PrismaService) {}

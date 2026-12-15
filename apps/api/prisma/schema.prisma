@@ -4226,6 +4226,11 @@ model DocumentoRecebido {
   // por ela) — decisão do usuário, 2026-12-10.
   documentosReferenciados String[] @default([])
   papelFrete              String?
+  // CT-e: a carga declarada (infCarga/infQ). O que chegou antes de 15/12/2026
+  // é lido do XML guardado na primeira consulta da tela de Fretes.
+  pesoKg                  Float?
+  volumes                 Float?
+  cubagemM3               Float?
 
   // Envio do XML ao ERP (SDS/SDT), pedido na tela (13/12/2026): null = nunca
   // pedido | 'pendente' (na fila) | 'gravado' | 'erro'. `envioErpPedidoEm` é

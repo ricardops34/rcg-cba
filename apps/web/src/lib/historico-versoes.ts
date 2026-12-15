@@ -34,9 +34,33 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Administrativo",
+        texto:
+          "Novo módulo Administrativo no menu, com as rotinas da retaguarda: Alterações de Cliente, Central de Notas, Notas de Entrada, Pedidos de Compra, Fornecedores, Transportadoras, Entregas, Fretes, Amarração de Produtos, Aniversariantes, TES, Naturezas e Centros de Custo. Fica disponível para administradores, Diretor, Gerente e Administrativo. Entregas deixa de aparecer para Vendedor e Supervisor, que continuam vendo o andamento da entrega dentro do orçamento.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Central de Notas",
+        texto:
+          "A lista abre ordenada pela emissão, da mais antiga para a mais nova, com NF-e e CT-e juntos. Para ver um tipo só, use os botões NF-e e CT-e.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Central de Notas",
+        texto:
+          "Etapas: o CT-e não passa por pré-nota. Ela aparece como não aplicável, e a última etapa mostra se o frete já foi lançado no ERP. O filtro Pré-nota a classificar traz só NF-e.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Fretes",
+        texto:
+          "Nova tela em Administrativo > Fretes: um dashboard com indicadores e gráficos, atalhos de período e comparação com o período anterior ou com o ano anterior, e as consultas do frete pago pelos CT-e por transportadora, cliente e mês, com peso, volumes, cubagem, valor por quilo e percentual sobre as notas e as vendas. Aponta CT-e repetido para a mesma nota e notas de transportadora que ainda não têm CT-e.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Aniversariantes",
         texto:
-          "Novo cadastro em Cadastros > Aniversariantes, com dia e mês de quem trabalha na empresa, inclusive quem não usa o sistema. Aceita importação por planilha (Nome, Data e Setor). Todos aparecem no cartão da tela inicial; o e-mail de felicitação continua só para quem é usuário.",
+          "Novo cadastro em Administrativo > Aniversariantes, com dia e mês de quem trabalha na empresa, inclusive quem não usa o sistema. Aceita importação por planilha (Nome, Data e Setor). Todos aparecem no cartão da tela inicial; o e-mail de felicitação continua só para quem é usuário.",
       },
       {
         tipo: "melhoria",

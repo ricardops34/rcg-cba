@@ -149,3 +149,4 @@ export * from "./roteiro";
 export * from "./push";
 export * from "./entrega";
 export * from "./aniversariante";
+export * from "./frete";

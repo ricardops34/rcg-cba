@@ -17,7 +17,7 @@ usuários do sistema.**
   (`apps/api/src/common/usuarios/aniversario.ts`).
 - **ERP:** vale para o vendedor sem usuário. A data de quem tem usuário é a que
   a pessoa informou; o ERP só completa a que falta, e vazio não apaga.
-- **Tela** Cadastros > Aniversariantes, para administradores, Diretor e
+- **Tela** Administrativo > Aniversariantes, para administradores, Diretor e
   Administrativo, com importação por planilha (Nome, Data, Setor). Nome igual ao
   de um usuário ou vendedor já entra ligado; quem tem data não muda.
 - Sem vínculo, aparece só no cartão da tela inicial. Não se guarda e-mail, CPF

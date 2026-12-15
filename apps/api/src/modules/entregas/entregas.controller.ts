@@ -11,6 +11,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
 import {
   entregasQuerySchema,
+  fretesQuerySchema,
   transportadoraPrazoSchema,
   transportadoraQuerySchema,
 } from '@plataforma/contracts';
@@ -23,9 +24,11 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { EntregasService } from './entregas.service';
+import { FretesService } from './fretes.service';
 import { TransportadorasService } from './transportadoras.service';
 
 class EntregasQueryDto extends createZodDto(entregasQuerySchema) {}
+class FretesQueryDto extends createZodDto(fretesQuerySchema) {}
 class TransportadoraQueryDto extends createZodDto(transportadoraQuerySchema) {}
 class TransportadoraPrazoDto extends createZodDto(transportadoraPrazoSchema) {}
 
@@ -48,6 +51,28 @@ export class EntregasController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.consultar(user.empresaAtivaId, user, query);
+  }
+}
+
+@ApiTags('fretes')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@Controller('fretes')
+export class FretesController {
+  constructor(private readonly service: FretesService) {}
+
+  @ApiOperation({
+    summary: 'Fretes contratados no período',
+    description:
+      'CT-e pagos pela empresa sobre as notas de saída, por transportadora, cliente e mês, e as notas sem CT-e. Requer fretes.visualizar.',
+  })
+  @RequirePermission('fretes', 'visualizar')
+  @Get()
+  consultar(
+    @Query() query: FretesQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.consultar(user.empresaAtivaId, query);
   }
 }
 

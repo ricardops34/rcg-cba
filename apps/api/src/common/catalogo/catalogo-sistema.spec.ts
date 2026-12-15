@@ -1,5 +1,7 @@
 import {
   MENUS,
+  MODULO,
+  MODULO_ADMINISTRATIVO_PERMISSOES,
   MODULOS,
   ROTINAS_SEM_TELA,
   SUPERVISAO_PERMISSOES,
@@ -62,6 +64,14 @@ describe('catálogo do sistema', () => {
     ].filter((codigo) => !existentes.has(codigo));
 
     expect([...new Set(inexistentes)]).toEqual([]);
+  });
+
+  it('a lista do módulo Administrativo cobre todos os menus dele', () => {
+    // Gerente e Administrativo recebem o módulo inteiro por essa lista.
+    const menus = MENUS.filter((m) => m.moduloId === MODULO.administrativo);
+    expect(Object.keys(MODULO_ADMINISTRATIVO_PERMISSOES).sort()).toEqual(
+      menus.map((m) => m.codigo).sort(),
+    );
   });
 
   it('Supervisor e Gerente têm tudo do Vendedor', () => {

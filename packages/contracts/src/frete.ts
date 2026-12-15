@@ -1,0 +1,131 @@
+import { z } from "zod";
+import { ENTREGAS_MAX_DIAS } from "./entrega";
+
+// Administrativo > Fretes (docs/planos/2026-12-15-fretes-contratados.md): os CT-e
+// pagos pela empresa sobre as notas de saída. Nada disto é gravado: sai dos
+// CT-e da Central de Notas e das notas de saída.
+
+const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
+
+/** Emissão do CT-e; nas notas sem CT-e e nas vendas, a emissão da nota. */
+export const fretesQuerySchema = z
+  .object({
+    de: dataIso,
+    ate: dataIso,
+    /** `chave` de FreteTransportadora; as vendas continuam as da empresa. */
+    transportadora: z.string().trim().min(1).optional(),
+  })
+  .refine((q) => q.de <= q.ate, { message: "A data inicial é maior que a final", path: ["ate"] })
+  .refine((q) => Date.parse(q.ate) - Date.parse(q.de) <= ENTREGAS_MAX_DIAS * 86_400_000, {
+    message: "Escolha um período de até um ano",
+    path: ["de"],
+  });
+export type FretesQuery = z.infer<typeof fretesQuerySchema>;
+
+/** Quem recebe a nota: cliente ou, na devolução de compra, fornecedor (sem `id`). */
+export interface FreteParceiro {
+  id: string | null;
+  codigoErp: string | null;
+  nome: string;
+  municipio: string | null;
+  uf: string | null;
+}
+
+export interface FreteNota {
+  numero: string;
+  /** Nulo: a nota não está na plataforma. */
+  id: string | null;
+  valor: number | null;
+  parceiro: FreteParceiro | null;
+}
+
+/**
+ * O que o CT-e declara da carga; nulo quando nenhum informou. `freteKg` é o
+ * frete dos que informaram o peso, por quilo.
+ */
+export interface FreteCarga {
+  pesoKg: number | null;
+  volumes: number | null;
+  cubagemM3: number | null;
+  freteKg: number | null;
+}
+
+export interface FreteCte extends FreteCarga {
+  id: string;
+  numero: string;
+  serie: string | null;
+  /** Data civil AAAA-MM-DD. */
+  dtEmissao: string;
+  transportadoraChave: string;
+  transportadoraNome: string;
+  /** Vazio: o CT-e não cita nota nenhuma (complemento, por exemplo). */
+  notas: FreteNota[];
+  vlrFrete: number;
+  /** Soma das notas; nula se alguma não está na plataforma. */
+  vlrNotas: number | null;
+  percFrete: number | null;
+  /** Outros CT-e da mesma transportadora para as mesmas notas: possível cobrança dupla. */
+  repetidoCom: string[];
+  /** Tem documento de entrada no ERP. */
+  lancado: boolean;
+}
+
+export interface FreteTransportadora extends FreteCarga {
+  chave: string;
+  nome: string;
+  documento: string | null;
+  ctes: number;
+  notas: number;
+  vlrFrete: number;
+  mediaCte: number;
+  vlrNotas: number;
+  percFrete: number | null;
+  repetidos: number;
+}
+
+export interface FreteCliente extends FreteCarga {
+  chave: string;
+  /** Nulo: CT-e sem nota, ou nota que não está na plataforma. */
+  parceiro: FreteParceiro | null;
+  notas: number;
+  vlrFrete: number;
+  vlrNotas: number;
+  percFrete: number | null;
+  /** Vendas do período, com ou sem CT-e. */
+  vlrVendas: number;
+  percVendas: number | null;
+}
+
+export interface FreteMes extends FreteCarga {
+  /** AAAA-MM. */
+  mes: string;
+  ctes: number;
+  vlrFrete: number;
+  vlrVendas: number;
+  percVendas: number | null;
+}
+
+/** Nota com frete por conta da empresa e transportadora, sem CT-e recebido. */
+export interface FreteNotaSemCte {
+  notaId: string;
+  numero: string;
+  serie: string | null;
+  dtEmissao: string;
+  dias: number;
+  parceiro: FreteParceiro | null;
+  transportadoraChave: string;
+  transportadoraNome: string;
+  vlrNota: number;
+}
+
+export interface FretesResultado {
+  ctes: FreteCte[];
+  /** Todas do período, mesmo com uma escolhida no filtro. */
+  transportadoras: FreteTransportadora[];
+  clientes: FreteCliente[];
+  meses: FreteMes[];
+  semCte: FreteNotaSemCte[];
+  vlrFrete: number;
+  vlrVendas: number;
+  percVendas: number | null;
+}
