@@ -154,6 +154,17 @@ function filtroDaAtencao(
           { notaEntrada: { classificacao: 'pre_nota' } },
         ],
       };
+    // Falta mandar: nunca foi ou deu erro. Fora o que já está na fila, o que
+    // veio do ERP e o que não vai por aqui (CT-e OS e frete de compra).
+    case 'nao_enviado_erp':
+      return {
+        AND: [
+          filtroDoGrupo('nao_lancado'),
+          { origem: { not: 'erp' }, modelo: { in: ['55', '57'] } },
+          { OR: [{ envioErp: null }, { envioErp: 'erro' }] },
+          { OR: [{ papelFrete: null }, { papelFrete: { not: 'compra' } }] },
+        ],
+      };
   }
 }
 
@@ -439,17 +450,17 @@ export class CentralNotasService {
       if (query.grupo) and.push(filtroDoGrupo(query.grupo));
       if (query.atencao) and.push(filtroDaAtencao(query.atencao));
       const where: Prisma.DocumentoRecebidoWhereInput = { AND: and };
-      const campo =
+      // Sem ordenação escolhida, NF-e antes de CT-e (usuário, 15/12/2026) e, em
+      // cada um, a menor emissão primeiro: a mais velha é a mais grave.
+      const orderBy: Prisma.DocumentoRecebidoOrderByWithRelationInput[] =
         query.sortBy && SORT_FIELDS.has(query.sortBy)
-          ? query.sortBy
-          : 'dtEmissao';
-      // Sem ordenação escolhida, o mais velho primeiro: é o mais grave.
-      const ordem = query.sortBy ? (query.sortOrder ?? 'asc') : 'asc';
+          ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { numero: 'asc' }]
+          : [{ modelo: 'asc' }, { dtEmissao: 'asc' }, { numero: 'asc' }];
       const [rows, total] = await Promise.all([
         tx.documentoRecebido.findMany({
           where,
           include: INCLUDE,
-          orderBy: [{ [campo]: ordem }, { numero: 'asc' }],
+          orderBy: [...orderBy, { id: 'asc' }],
           ...paginationToSkipTake(query),
         }),
         tx.documentoRecebido.count({ where }),
@@ -497,6 +508,7 @@ export class CentralNotasService {
         de8a30,
         acima30,
         semXml,
+        naoEnviadosErp,
         preNota,
         cienciaPendentes,
         cienciaErros,
@@ -506,6 +518,7 @@ export class CentralNotasService {
         somar(filtroDaAtencao('de_8_a_30')),
         somar(filtroDaAtencao('acima_30')),
         contar(filtroDaAtencao('sem_xml')),
+        contar(filtroDaAtencao('nao_enviado_erp')),
         somar(filtroDaAtencao('pre_nota')),
         contar({ manifestacao: 'pendente' }),
         contar(filtroDaAtencao('ciencia_erro')),
@@ -526,6 +539,7 @@ export class CentralNotasService {
         idade: { ate7: cv(ate7), de8a30: cv(de8a30), acima30: cv(acima30) },
         ciencia: { pendentes: cienciaPendentes, erros: cienciaErros },
         semXml,
+        naoEnviadosErp,
         preNota: cv(preNota),
         porModelo: porModelo.map((m) => ({
           modelo: m.modelo as DocumentoRecebidoModelo,

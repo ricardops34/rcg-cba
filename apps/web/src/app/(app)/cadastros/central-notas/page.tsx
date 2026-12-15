@@ -50,6 +50,7 @@ type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_
 
 /** O que pede ação, à vista na barra de filtros rápidos; clicar de novo tira. */
 const PENDENCIAS: { valor: Atencao; rotulo: string; contar: (r: DocumentoRecebidoResumo) => number; alerta?: boolean }[] = [
+  { valor: "nao_enviado_erp", rotulo: "Não enviados ao ERP", contar: (r) => r.naoEnviadosErp },
   { valor: "sem_xml", rotulo: "Sem XML", contar: (r) => r.semXml },
   { valor: "ciencia_erro", rotulo: "Ciência com erro", contar: (r) => r.ciencia.erros, alerta: true },
   { valor: "cancelado_lancado", rotulo: "Cancelado e lançado", contar: (r) => r.canceladosLancados, alerta: true },
@@ -58,6 +59,7 @@ const PENDENCIAS: { valor: Atencao; rotulo: string; contar: (r: DocumentoRecebid
 
 /** O grupo que cada pendência pressupõe; null = qualquer um. */
 const GRUPO_DA_PENDENCIA: Record<Atencao, DocumentoRecebidoGrupo | null> = {
+  nao_enviado_erp: "nao_lancado",
   sem_xml: "nao_lancado",
   ciencia_erro: null,
   cancelado_lancado: "cancelado",
@@ -427,38 +429,41 @@ export default function CentralNotasPage() {
             );
           })}
         </QuickFilterGroup>
-      </div>
-
-      {(anteriores?.quantidade || (!mes && (emissaoDe || emissaoAte))) && (
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          {!mes && (emissaoDe || emissaoAte) && (
-            <span>
-              Emissão{emissaoDe ? ` de ${dataCivilBr(emissaoDe)}` : ""}
-              {emissaoAte ? ` até ${dataCivilBr(emissaoAte)}` : ""}
-            </span>
-          )}
-          {anteriores && anteriores.quantidade > 0 && fimAnterior && (
-            <>
+        {(anteriores?.quantidade || (!mes && (emissaoDe || emissaoAte))) && (
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {!mes && (emissaoDe || emissaoAte) && (
               <span>
-                {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores (
-                {moeda(anteriores.valor)})
+                Emissão{emissaoDe ? ` de ${dataCivilBr(emissaoDe)}` : ""}
+                {emissaoAte ? ` até ${dataCivilBr(emissaoAte)}` : ""}
               </span>
-              <Button
-                variant="link"
-                size="sm"
-                className="h-auto p-0 text-xs"
-                onClick={() => {
-                  setGrupo("nao_lancado");
-                  setPendencia(undefined);
-                  aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoAte: fimAnterior });
-                }}
-              >
-                Ver
-              </Button>
-            </>
-          )}
-        </p>
-      )}
+            )}
+            {anteriores && anteriores.quantidade > 0 && fimAnterior && (
+              <>
+                <span>
+                  {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores (
+                  {moeda(anteriores.valor)})
+                </span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-xs"
+                  onClick={() => {
+                    setGrupo("nao_lancado");
+                    setPendencia(undefined);
+                    aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoAte: fimAnterior });
+                  }}
+                >
+                  Ver
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <SefazColetaPainel />
+          <LegendaEtapas />
+        </div>
+      </div>
 
       {selecionados.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
@@ -540,9 +545,6 @@ export default function CentralNotasPage() {
           </Button>
         </div>
       )}
-
-      <SefazColetaPainel />
-      <LegendaEtapas />
 
       <EntityTable
         columns={colunas}

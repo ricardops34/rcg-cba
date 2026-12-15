@@ -415,7 +415,7 @@ export class ResumoEmailMontagemService {
    * Nenhum link no e-mail (decisão do usuário, 03/12/2026) — nem o do rodapé
    * padrão da plataforma: fica o texto, sai o <a>.
    */
-  private async envelope(
+  async envelope(
     empresaId: string,
     corpo: string,
     badge: string,

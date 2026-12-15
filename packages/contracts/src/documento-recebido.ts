@@ -247,6 +247,7 @@ export const documentoRecebidoAtencaoSchema = z.enum([
   "sem_xml",
   "cancelado_lancado",
   "pre_nota",
+  "nao_enviado_erp",
 ]);
 export type DocumentoRecebidoAtencao = z.infer<typeof documentoRecebidoAtencaoSchema>;
 
@@ -294,6 +295,8 @@ export const documentoRecebidoResumoSchema = z.object({
   ciencia: z.object({ pendentes: z.number().int(), erros: z.number().int() }),
   /** Não lançados sem o XML completo. */
   semXml: z.number().int(),
+  /** Não lançados que ainda podem ser enviados ao ERP (nunca foram, ou deu erro). */
+  naoEnviadosErp: z.number().int(),
   /** Lançados como pré-nota, esperando classificação no ERP. */
   preNota: contagemValorSchema,
   /** Por modelo, no grupo pedido (as abas NF-e / CT-e), sem o filtro de modelo. */

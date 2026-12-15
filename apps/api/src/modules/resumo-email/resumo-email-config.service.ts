@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   RESUMO_ITENS,
+  type CentralEmailConfig,
   type MetasEmailConfig,
   type ResumoEmailConfig,
   type ResumoItem,
@@ -44,6 +45,10 @@ export const P = {
   metasHora: 'RESUMO_METAS_HORA',
   metasDiaMeio: 'RESUMO_METAS_DIA_MEIO',
   metasDiasFinais: 'RESUMO_METAS_DIAS_FINAIS',
+  // Migration 20261215180000_resumo_email_central (15/12/2026).
+  centralAtivo: 'RESUMO_CENTRAL_ATIVO',
+  centralHora: 'RESUMO_CENTRAL_HORA',
+  centralUsuarios: 'RESUMO_CENTRAL_USUARIOS',
 } as const;
 
 const DESCRICAO: Record<
@@ -165,8 +170,26 @@ const DESCRICAO: Record<
     descricao:
       'E-mail de acompanhamento das metas: envio diário nos N últimos dias úteis do mês',
   },
+  [P.centralAtivo]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: NF-e e CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML',
+  },
+  [P.centralHora]: {
+    tipo: 'texto',
+    tamanho: 5,
+    descricao: 'E-mail da Central de Notas: hora do envio (HH:MM)',
+  },
+  [P.centralUsuarios]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
 };
 
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const horaOu = (v: string | null, padrao: string) =>
   v && HORA_OK.test(v) ? v : padrao;
@@ -443,6 +466,15 @@ export class ResumoEmailConfigService {
         diaMeio: Math.min(28, Math.max(1, await n(P.metasDiaMeio, 15))),
         diasFinais: Math.min(10, Math.max(1, await n(P.metasDiasFinais, 5))),
       },
+      central: {
+        ativo: await b(P.centralAtivo, false),
+        hora: horaOu(await t(P.centralHora), '08:00'),
+        // Só o que é id: o parâmetro também pode ser editado à mão.
+        usuarioIds: ((await t(P.centralUsuarios)) ?? '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter((x) => UUID.test(x)),
+      },
     };
   }
 
@@ -469,6 +501,9 @@ export class ResumoEmailConfigService {
       [P.metasHora]: c.metas.hora,
       [P.metasDiaMeio]: String(c.metas.diaMeio),
       [P.metasDiasFinais]: String(c.metas.diasFinais),
+      [P.centralAtivo]: String(c.central.ativo),
+      [P.centralHora]: c.central.hora,
+      [P.centralUsuarios]: [...new Set(c.central.usuarioIds)].join(','),
     };
     await this.prisma.withTenant(empresaId, async (tx) => {
       for (const [parametro, conteudo] of Object.entries(valores)) {
@@ -652,6 +687,45 @@ export class ResumoEmailConfigService {
           aniversario: mesDia(u.dataNascimento),
         });
     return [...porPessoa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+
+  /**
+   * Quem pode receber o e-mail da Central de Notas: todo usuário ativo da
+   * empresa, fora o suporte da plataforma. É também a barreira do envio: quem
+   * foi escolhido e depois saiu da empresa deixa de receber.
+   */
+  async usuariosDaEmpresa(
+    tx: TenantTx,
+    empresaId: string,
+  ): Promise<Aniversariante[]> {
+    const vinculos = await tx.usuarioEmpresa.findMany({
+      where: {
+        empresaId,
+        ativo: true,
+        deletedAt: null,
+        usuario: {
+          ativo: true,
+          deletedAt: null,
+          perfil: { administraPlataforma: false },
+        },
+      },
+      select: { usuario: { select: { id: true, nome: true, email: true } } },
+    });
+    return vinculos
+      .map(({ usuario: u }) => ({
+        publico: 'usuario' as const,
+        usuarioId: u.id,
+        nome: u.nome,
+        email: u.email?.trim() || null,
+        vendedorId: null,
+        aniversario: null,
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome));
+  }
+
+  /** Chave do e-mail da Central que vence agora (`CX2026-12-15`), ou null. */
+  centralDevido(central: CentralEmailConfig, agora: Date, agenda: AgendaEnvio) {
+    return agenda.naHora(agora, central.hora) ? `CX${diaLocal(agora)}` : null;
   }
 
   /**

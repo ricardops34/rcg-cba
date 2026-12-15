@@ -33,6 +33,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Resumo da Central de Notas: as NF-e e os CT-e enviados ao ERP no dia anterior, com número, série, valor e chave, e os DANFEs, DACTEs e XML anexados. Ligue e escolha quem recebe em Administração > Resumo por e-mail.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "Mais espaço para a lista: a situação da SEFAZ e a legenda das etapas viraram botões ao lado dos filtros. A lista abre com as NF-e primeiro, da menor emissão para a maior. O documento que veio do ERP já aparece com a Ciência e o envio ao ERP feitos. Novo filtro rápido: Não enviados ao ERP.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Consultas",
         texto:

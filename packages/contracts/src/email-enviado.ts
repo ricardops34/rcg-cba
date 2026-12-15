@@ -3,7 +3,7 @@
  * os e-mails mandados a clientes e os automáticos da equipe, um registro por
  * destinatário, com a situação do envio. Recorte pela hierarquia no servidor.
  */
-export const EMAIL_ENVIADO_TIPOS = ["nota", "boleto", "cobranca", "resumo", "metas"] as const;
+export const EMAIL_ENVIADO_TIPOS = ["nota", "boleto", "cobranca", "resumo", "metas", "central"] as const;
 export type EmailEnviadoTipo = (typeof EMAIL_ENVIADO_TIPOS)[number];
 export const EMAIL_ENVIADO_TIPO_LABEL: Record<EmailEnviadoTipo, string> = {
   nota: "DANFE e XML",
@@ -11,6 +11,7 @@ export const EMAIL_ENVIADO_TIPO_LABEL: Record<EmailEnviadoTipo, string> = {
   cobranca: "Cobrança",
   resumo: "Resumo comercial",
   metas: "Acompanhamento de metas",
+  central: "Central de Notas",
 };
 
 /**

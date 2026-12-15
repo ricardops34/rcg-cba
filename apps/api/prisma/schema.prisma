@@ -7160,7 +7160,7 @@ model ResumoEmailEnvio {
 model EmailEnviado {
   id          String   @id @default(uuid())
   empresaId   String
-  /// nota | boleto | cobranca | resumo | metas
+  /// nota | boleto | cobranca | resumo | metas | central
   tipo        String
   /// enviando | enviado | aberto | lido | respondido | devolvido | falhou | sem_email
   status      String

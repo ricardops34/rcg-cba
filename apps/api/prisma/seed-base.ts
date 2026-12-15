@@ -325,6 +325,30 @@ const PARAMETROS_PADRAO = [
     descricao:
       'E-mail de acompanhamento das metas: envio diário nos N últimos dias úteis do mês',
   },
+  // Espelha a migration 20261215180000_resumo_email_central.
+  {
+    parametro: 'RESUMO_CENTRAL_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'E-mail da Central de Notas: NF-e e CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML',
+  },
+  {
+    parametro: 'RESUMO_CENTRAL_HORA',
+    tipo: 'texto' as const,
+    tamanho: 5,
+    conteudo: '08:00',
+    descricao: 'E-mail da Central de Notas: hora do envio (HH:MM)',
+  },
+  {
+    parametro: 'RESUMO_CENTRAL_USUARIOS',
+    tipo: 'texto' as const,
+    tamanho: null,
+    conteudo: '',
+    descricao:
+      'E-mail da Central de Notas: quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.
   {

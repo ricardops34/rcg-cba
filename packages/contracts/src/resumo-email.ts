@@ -71,14 +71,16 @@ export const RESUMO_DESTINO_LABEL: Record<ResumoDestino, string> = {
 /**
  * Os e-mails automáticos desta tela (04/12/2026): o resumo comercial, a
  * felicitação de aniversário (todo usuário ativo com a data de nascimento) e o
- * acompanhamento das metas (meio do mês e últimos dias úteis).
+ * acompanhamento das metas (meio do mês e últimos dias úteis). Desde 15/12/2026,
+ * também o da Central de Notas, aos usuários escolhidos na tela.
  */
-export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas"] as const;
+export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central"] as const;
 export type ResumoEmailTipo = (typeof RESUMO_EMAIL_TIPOS)[number];
 export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   resumo: "Resumo comercial",
   aniversario: "Aniversário",
   metas: "Acompanhamento de metas",
+  central: "Central de Notas (enviados ao ERP)",
 };
 
 const horaSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
@@ -107,6 +109,18 @@ export const metasEmailSchema = z.object({
   diasFinais: z.number().int().min(1).max(10),
 });
 export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
+
+/**
+ * Central de Notas (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e
+ * os CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML anexados, aos
+ * usuários escolhidos. Dia sem documento enviado não gera e-mail.
+ */
+export const centralEmailSchema = z.object({
+  ativo: z.boolean(),
+  hora: horaSchema,
+  usuarioIds: z.array(z.string().uuid()).max(100),
+});
+export type CentralEmailConfig = z.infer<typeof centralEmailSchema>;
 
 const envioSchema = z.object({
   periodicidade: resumoPeriodicidadeSchema,
@@ -140,6 +154,7 @@ export const resumoEmailConfigSchema = z
     coberturaDias: z.number().int().min(7).max(365),
     aniversario: aniversarioEmailSchema,
     metas: metasEmailSchema,
+    central: centralEmailSchema,
   })
   .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
     message: "Dia da semana de segunda a sexta",
@@ -162,8 +177,15 @@ export interface ResumoEmailEstado {
     nome: string;
     email: string | null;
   }[];
-  /** Próximos envios previstos: o resumo, por público, e o das metas. */
-  proximos: { vendedor: string | null; equipe: string | null; metas: string | null };
+  /** Próximos envios previstos: o resumo, por público, o das metas e o da Central. */
+  proximos: {
+    vendedor: string | null;
+    equipe: string | null;
+    metas: string | null;
+    central: string | null;
+  };
+  /** Quem pode ser escolhido para o e-mail da Central: usuários ativos da empresa. */
+  usuarios: { publico: ResumoDestino; usuarioId: string; nome: string; email: string | null }[];
   /** Quem recebe a felicitação de aniversário: usuários ativos com a data. */
   aniversario: {
     publico: ResumoDestino;

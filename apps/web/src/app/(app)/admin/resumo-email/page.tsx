@@ -41,6 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { FilterMultiSelect } from "@/components/crud/filter-multi-select";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { useListaLocal } from "@/hooks/use-lista-local";
 
@@ -212,12 +213,18 @@ export default function ResumoEmailPage() {
   const [tipo, setTipo] = useState<ResumoEmailTipo>("resumo");
   const [escolhido, setEscolhido] = useState("");
   const [previa, setPrevia] = useState<ResumoEmailPrevia | null>(null);
+  // Central de Notas: os escolhidos, entre os usuários ativos da empresa.
+  const recebemCentral = (estado.data?.usuarios ?? []).filter((u) =>
+    cfg?.central.usuarioIds.includes(u.usuarioId),
+  );
   // Aniversário: todo usuário ativo com a data; resumo e metas: quem recebe o resumo.
-  const pessoasDoTipo = (t: ResumoEmailTipo) =>
-    (t === "aniversario"
-      ? estado.data?.aniversario
-      : estado.data?.destinatarios.filter((d) => t === "resumo" || d.publico !== "diretoria")) ??
-    [];
+  const pessoasDoTipo = (t: ResumoEmailTipo): ResumoEmailEstado["usuarios"] => {
+    if (t === "central") return recebemCentral;
+    if (t === "aniversario") return estado.data?.aniversario ?? [];
+    return (estado.data?.destinatarios ?? []).filter(
+      (d) => t === "resumo" || d.publico !== "diretoria",
+    );
+  };
   const pessoa = pessoasDoTipo(tipo).find((d) => `${d.publico}:${d.usuarioId}` === escolhido);
   const verPrevia = useMutation({
     mutationFn: () =>
@@ -339,7 +346,8 @@ export default function ResumoEmailPage() {
                 <span>
                   <span className="font-medium">Envio automático do resumo comercial</span>
                   <FieldDescription>
-                    Desligado, ninguém recebe o resumo. Aniversário e metas ligam à parte, abaixo.
+                    Desligado, ninguém recebe o resumo. Aniversário, metas e Central de Notas ligam à
+                    parte, abaixo.
                   </FieldDescription>
                 </span>
                 <Switch
@@ -571,6 +579,78 @@ export default function ResumoEmailPage() {
                 </p>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <label className="flex items-center justify-between gap-4">
+                  <span>
+                    <CardTitle className="text-base">Central de Notas</CardTitle>
+                    <span className="text-sm text-muted-foreground">
+                      NF-e e CT-e enviados ao ERP no dia anterior: número, série, valor e chave, com
+                      os DANFEs, DACTEs e XML anexados. Próximo envio:{" "}
+                      {cfg.central.ativo ? quando(e.proximos.central) : "desligado"}.
+                    </span>
+                  </span>
+                  <Switch
+                    checked={cfg.central.ativo}
+                    disabled={!podeEditar}
+                    onCheckedChange={(v) => muda({ central: { ...cfg.central, ativo: v } })}
+                  />
+                </label>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <FieldLabel>Hora do envio</FieldLabel>
+                  <Input
+                    type="time"
+                    value={cfg.central.hora}
+                    disabled={!podeEditar}
+                    onChange={(ev) => muda({ central: { ...cfg.central, hora: ev.target.value } })}
+                    className="w-32"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <FieldLabel>Quem recebe</FieldLabel>
+                  {podeEditar && (
+                    <FilterMultiSelect
+                      value={recebemCentral.map((u) => u.usuarioId)}
+                      onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
+                      options={e.usuarios.map((u) => ({
+                        value: u.usuarioId,
+                        label: u.nome,
+                        searchText: u.email ?? "",
+                      }))}
+                      placeholder="Nenhum usuário"
+                      searchPlaceholder="Buscar usuário..."
+                      emptyMessage="Nenhum usuário encontrado."
+                    />
+                  )}
+                  {recebemCentral.length ? (
+                    <ul className="space-y-0.5 pt-1 text-sm">
+                      {recebemCentral.map((u) => (
+                        <li key={u.usuarioId}>
+                          {u.nome}{" "}
+                          {u.email ? (
+                            <span className="text-muted-foreground">· {u.email}</span>
+                          ) : (
+                            <span className="text-destructive">· sem e-mail</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <FieldDescription className={cfg.central.ativo ? "text-destructive" : undefined}>
+                      Escolha ao menos um usuário: sem isso, nada é enviado.
+                    </FieldDescription>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Vai em dia útil, no horário de atendimento da empresa; na segunda, cobre de sexta a
+                  domingo. Dia sem documento enviado ao ERP não gera e-mail. Os anexos trazem os
+                  dados completos das notas: escolha só quem pode vê-los.
+                </p>
+              </CardContent>
+            </Card>
           </div>
 
           {podeEditar && (
@@ -669,7 +749,8 @@ export default function ResumoEmailPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 O teste vai para o seu e-mail, com o e-mail da pessoa escolhida. O destino de cada
-                pessoa é o e-mail do cadastro de vendedor; vazio, o e-mail do usuário.
+                pessoa é o e-mail do cadastro de vendedor; vazio, o e-mail do usuário. O da Central
+                de Notas vai para o e-mail do usuário.
               </p>
               {previa && (
                 <div className="space-y-2">

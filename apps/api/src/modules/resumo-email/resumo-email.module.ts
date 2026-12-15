@@ -6,6 +6,7 @@ import { AcompanhamentoModule } from '../acompanhamento/acompanhamento.module';
 import { ResumoEmailController } from './resumo-email.controller';
 import { ResumoEmailConfigService } from './resumo-email-config.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
+import { ResumoEmailCentralService } from './resumo-email-central.service';
 import { ResumoEmailEnvioService } from './resumo-email-envio.service';
 
 /**
@@ -24,6 +25,7 @@ import { ResumoEmailEnvioService } from './resumo-email-envio.service';
   providers: [
     ResumoEmailConfigService,
     ResumoEmailMontagemService,
+    ResumoEmailCentralService,
     ResumoEmailEnvioService,
   ],
 })

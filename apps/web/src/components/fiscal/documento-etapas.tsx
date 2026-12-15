@@ -1,8 +1,10 @@
 "use client";
 
-import { FileCheck2, FileCode2, FilePen, Send, ShieldCheck, type LucideIcon } from "lucide-react";
+import { CircleHelp, FileCheck2, FileCode2, FilePen, Send, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { DocumentoRecebido } from "@plataforma/contracts";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Estado = "ok" | "pendente" | "erro" | "neutro";
@@ -24,8 +26,14 @@ const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
   { chave: "nota", rotulo: "Nota classificada", Icone: FileCheck2 },
 ];
 
-/** Situação de cada etapa do documento; neutro = não iniciada ou não se aplica. */
+/**
+ * Situação de cada etapa do documento; neutro = não iniciada ou não se aplica.
+ * O que veio do ERP já está na importação de lá: a Ciência e o envio contam
+ * como feitos (usuário, 15/12/2026). Pré-nota e nota, não — estar na
+ * importação ainda não é estar lançado.
+ */
 function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; dica: string }> {
+  const doErp = d.origem === "erp";
   return {
     xml: d.temXml
       ? { estado: "ok", dica: "XML completo recebido" }
@@ -37,7 +45,9 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
           ? { estado: "ok", dica: "Ciência da Operação registrada" }
           : d.manifestacao === "pendente"
             ? { estado: "pendente", dica: "Ciência da Operação a enviar" }
-            : { estado: "neutro", dica: "Não se aplica a este documento" },
+            : doErp && d.modelo === "55"
+              ? { estado: "ok", dica: "Não foi preciso: a nota veio do ERP" }
+              : { estado: "neutro", dica: "Não se aplica a este documento" },
     erp:
       d.envioErp === "erro"
         ? { estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
@@ -45,7 +55,9 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
           ? { estado: "ok", dica: d.envioErpMensagem ?? "XML gravado no ERP" }
           : d.envioErp === "pendente"
             ? { estado: "pendente", dica: "Na fila, aguardando o ERP buscar" }
-            : {
+            : doErp
+              ? { estado: "ok", dica: "O documento veio do ERP: já está lá" }
+              : {
                 estado: "neutro",
                 dica: d.notaEntrada
                   ? "Não foi preciso: a nota já está lançada no ERP"
@@ -95,29 +107,39 @@ export function EtapasDocumento({ d }: { d: DocumentoRecebido }) {
   );
 }
 
-/** Legenda única da coluna Etapas, acima da lista, como a da Posição de Cliente. */
+/** Legenda da coluna Etapas, num botão ao lado dos filtros para não ocupar linha. */
 export function LegendaEtapas() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      <span className="font-medium">Etapas:</span>
-      {ETAPAS.map(({ chave, rotulo, Icone }) => (
-        <span key={chave} className="flex items-center gap-1">
-          <Icone className="size-4" /> {rotulo}
-        </span>
-      ))}
-      <span className="font-medium">Cores:</span>
-      {(
-        [
-          ["ok", "feito"],
-          ["pendente", "pendente"],
-          ["erro", "com erro"],
-          ["neutro", "não iniciada ou não se aplica"],
-        ] as const
-      ).map(([estado, rotulo]) => (
-        <span key={estado} className="flex items-center gap-1">
-          <span className={cn("size-2.5 rounded-full bg-current", COR[estado])} /> {rotulo}
-        </span>
-      ))}
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="font-normal">
+          <CircleHelp className="size-4" />
+          Etapas
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 space-y-3 text-sm">
+        <div className="space-y-1">
+          {ETAPAS.map(({ chave, rotulo, Icone }) => (
+            <p key={chave} className="flex items-center gap-2">
+              <Icone className="size-4 text-muted-foreground" /> {rotulo}
+            </p>
+          ))}
+        </div>
+        <div className="space-y-1 border-t pt-3">
+          {(
+            [
+              ["ok", "Feito"],
+              ["pendente", "Pendente"],
+              ["erro", "Com erro"],
+              ["neutro", "Não iniciada ou não se aplica"],
+            ] as const
+          ).map(([estado, rotulo]) => (
+            <p key={estado} className="flex items-center gap-2">
+              <span className={cn("mx-0.5 size-3 rounded-full bg-current", COR[estado])} /> {rotulo}
+            </p>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

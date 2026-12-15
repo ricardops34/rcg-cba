@@ -24,7 +24,6 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
-import archiver from 'archiver';
 import {
   documentoFornecedorCadastroSchema,
   documentoRecebidoIgnorarSchema,
@@ -34,6 +33,7 @@ import {
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
 import { CentralNotasService } from './central-notas.service';
+import { zipDosXml } from './zip-xml';
 import { DocumentoErpService } from './documento-erp.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
@@ -62,23 +62,6 @@ class DocumentoRecebidoLoteDto extends createZodDto(
 class DocumentoRecebidoLoteIgnorarDto extends createZodDto(
   documentoRecebidoLoteIgnorarSchema,
 ) {}
-
-/** Junta os XML num zip em memória (no máximo 200 de até 5 MB, comprimidos). */
-async function zipDosXml(
-  arquivos: { nome: string; conteudo: string }[],
-): Promise<Buffer> {
-  const zip = archiver('zip', { zlib: { level: 6 } });
-  const partes: Buffer[] = [];
-  zip.on('data', (b: Buffer) => partes.push(b));
-  const fim = new Promise<void>((ok, falha) => {
-    zip.on('end', () => ok());
-    zip.on('error', falha);
-  });
-  for (const a of arquivos) zip.append(a.conteudo, { name: a.nome });
-  await zip.finalize();
-  await fim;
-  return Buffer.concat(partes);
-}
 
 /** Até 50 XML por envio, 5 MB cada; em memória (o arquivo vai para o banco). */
 const uploadXml = {

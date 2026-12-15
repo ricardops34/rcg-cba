@@ -1,0 +1,249 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import type { AnexoEmail } from '../../common/mail/mail.service';
+import { desenhoDoDocumento } from '../central-notas/impresso';
+import { zipDosXml } from '../central-notas/zip-xml';
+import { juntarNumPdf } from '../notas-saida/danfe-pdf';
+import {
+  carregarAgendaEnvio,
+  diaLocal,
+  offsetLocal,
+  type AgendaEnvio,
+} from './resumo-email-config.service';
+import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
+import { COR, cartoes, esc, type Cartao } from './resumo-email-visual';
+
+/** Na codificação do e-mail o anexo cresce um terço: 15 MB viram uns 20. */
+const LIMITE_ANEXOS = 15 * 1024 * 1024;
+/** O mesmo limite da impressão em lote da tela: montar o PDF ocupa a API. */
+const LIMITE_IMPRESSOS = 200;
+
+const moeda = (v: number) =>
+  v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBr = (ymd: string) => ymd.split('-').reverse().join('/');
+const plural = (n: number, um: string, varios: string) =>
+  `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * O que o resumo de hoje cobre: do último dia de envio até ontem — na terça, a
+ * segunda; na segunda, de sexta a domingo. `ate` é exclusivo.
+ */
+export function periodoDaCentral(agora: Date, agenda: AgendaEnvio) {
+  const hoje = diaLocal(agora);
+  const ontem = new Date(Date.parse(`${hoje}T00:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const primeiro = agenda.anterior(hoje) ?? ontem;
+  const meiaNoite = (dia: string) =>
+    new Date(`${dia}T00:00:00${offsetLocal(new Date(`${dia}T12:00:00Z`))}`);
+  return {
+    desde: meiaNoite(primeiro),
+    ate: meiaNoite(hoje),
+    texto:
+      primeiro === ontem
+        ? dataBr(ontem)
+        : `${dataBr(primeiro)} a ${dataBr(ontem)}`,
+    sufixo: primeiro === ontem ? ontem : `${primeiro}_a_${ontem}`,
+  };
+}
+
+interface Documento {
+  chave: string;
+  modelo: string;
+  numero: string | null;
+  serie: string | null;
+  valorTotal: number;
+  situacaoSefaz: string | null;
+  xml: { conteudo: string } | null;
+}
+
+/**
+ * Resumo da Central de Notas
+ * (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e os CT-e que o
+ * ERP confirmou ter recebido no dia anterior, com os DANFEs/DACTEs e os XML
+ * anexados. O corpo leva só número, série, valor e chave, como pedido: o nome
+ * do emitente fica nos anexos e no sistema.
+ */
+@Injectable()
+export class ResumoEmailCentralService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly montagem: ResumoEmailMontagemService,
+  ) {}
+
+  private periodo(empresaId: string, agora: Date) {
+    return this.prisma.withTenant(empresaId, async (tx) =>
+      periodoDaCentral(agora, await carregarAgendaEnvio(tx, empresaId)),
+    );
+  }
+
+  private filtro(empresaId: string, p: { desde: Date; ate: Date }) {
+    return {
+      empresaId,
+      deletedAt: null,
+      modelo: { in: ['55', '57'] },
+      envioErp: 'gravado',
+      envioErpEm: { gte: p.desde, lt: p.ate },
+    };
+  }
+
+  /** Sem documento no período não há e-mail a mandar. */
+  async temDocumentos(empresaId: string, agora: Date) {
+    const p = await this.periodo(empresaId, agora);
+    const n = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.count({ where: this.filtro(empresaId, p) }),
+    );
+    return n > 0;
+  }
+
+  async montar(
+    empresaId: string,
+    agora = new Date(),
+  ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
+    const p = await this.periodo(empresaId, agora);
+    const docs: Documento[] = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findMany({
+        where: this.filtro(empresaId, p),
+        select: {
+          chave: true,
+          modelo: true,
+          numero: true,
+          serie: true,
+          valorTotal: true,
+          situacaoSefaz: true,
+          xml: { select: { conteudo: true } },
+        },
+        orderBy: [{ modelo: 'asc' }, { numero: 'asc' }, { id: 'asc' }],
+      }),
+    );
+    const nfe = docs.filter((d) => d.modelo === '55');
+    const cte = docs.filter((d) => d.modelo === '57');
+    const { anexos, avisos } = await this.anexos(docs, p.sufixo);
+
+    const cartao = (rotulo: string, l: Documento[]): Cartao => ({
+      rotulo,
+      valor: String(l.length),
+      tom: 'neutro',
+      selo: moeda(l.reduce((s, d) => s + d.valorTotal, 0)),
+    });
+    const corpo = `
+      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Documentos enviados ao ERP</div>
+      <div style="font-size:14px;color:${COR.suave};margin-top:4px">
+        Central de Notas · <strong style="color:${COR.texto}">${esc(p.texto)}</strong>
+      </div>
+      ${
+        docs.length
+          ? `${cartoes([cartao('NF-e', nfe), cartao('CT-e', cte)])}
+             ${tabela('NF-e', nfe)}${tabela('CT-e', cte)}`
+          : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Nenhum documento enviado ao ERP no período.</p>`
+      }
+      ${avisos
+        .map(
+          (a) =>
+            `<div style="margin-top:12px;font-size:12px;color:${COR.texto};background:#fef3c7;border-radius:8px;padding:10px 12px">${esc(a)}</div>`,
+        )
+        .join('')}
+      <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
+        Resumo automático dos documentos que o ERP confirmou ter recebido. O detalhe está no sistema, em
+        <strong style="color:${COR.texto}">Cadastros &gt; Central de Notas</strong>.
+      </div>`;
+    const envelope = await this.montagem.envelope(
+      empresaId,
+      corpo,
+      'Central de Notas',
+    );
+    return {
+      assunto: `[CENTRAL DE NOTAS] ${plural(docs.length, 'documento enviado', 'documentos enviados')} ao ERP — ${p.texto}`,
+      html: envelope.html,
+      anexos: [...envelope.anexos, ...anexos],
+    };
+  }
+
+  /**
+   * Um PDF com todos os DANFEs e DACTEs e um zip com os XML. O que não couber
+   * no e-mail fica de fora, e o corpo avisa: mensagem grande demais seria
+   * recusada inteira pelo servidor.
+   */
+  private async anexos(
+    docs: Documento[],
+    sufixo: string,
+  ): Promise<{ anexos: AnexoEmail[]; avisos: string[] }> {
+    const anexos: AnexoEmail[] = [];
+    const avisos: string[] = [];
+    const naTela = 'Baixe pela Central de Notas.';
+
+    const xmls = docs.flatMap((d) =>
+      d.xml ? [{ nome: `${d.chave}.xml`, conteudo: d.xml.conteudo }] : [],
+    );
+    if (xmls.length < docs.length)
+      avisos.push(
+        `${plural(docs.length - xmls.length, 'documento está', 'documentos estão')} sem XML na Central.`,
+      );
+    if (!xmls.length) return { anexos, avisos };
+    const zip = await zipDosXml(xmls);
+    let livre = LIMITE_ANEXOS;
+    if (zip.length <= livre) {
+      livre -= zip.length;
+      anexos.push({
+        nome: `xml_${sufixo}.zip`,
+        conteudo: zip,
+        mime: 'application/zip',
+      });
+    } else avisos.push(`Os XML passaram do tamanho de um e-mail. ${naTela}`);
+
+    if (xmls.length > LIMITE_IMPRESSOS) {
+      avisos.push(
+        `São mais de ${LIMITE_IMPRESSOS} documentos: os DANFEs e DACTEs não foram anexados. ${naTela}`,
+      );
+      return { anexos, avisos };
+    }
+    const desenhos = docs.flatMap((d) => {
+      try {
+        const desenho = desenhoDoDocumento(d);
+        return desenho ? [desenho] : [];
+      } catch {
+        return []; // XML ilegível: entra na contagem do aviso.
+      }
+    });
+    if (desenhos.length < xmls.length)
+      avisos.push(
+        `${plural(xmls.length - desenhos.length, 'documento ficou', 'documentos ficaram')} sem o DANFE ou DACTE, porque o XML não pôde ser lido.`,
+      );
+    if (!desenhos.length) return { anexos, avisos };
+    const pdf = await juntarNumPdf(desenhos);
+    if (pdf.length <= livre)
+      anexos.unshift({
+        nome: `danfe_dacte_${sufixo}.pdf`,
+        conteudo: pdf,
+        mime: 'application/pdf',
+      });
+    else
+      avisos.push(
+        `Os DANFEs e DACTEs passaram do tamanho de um e-mail. ${naTela}`,
+      );
+    return { anexos, avisos };
+  }
+}
+
+/** Número, série e valor, com a chave na linha de baixo (cabe no celular). */
+function tabela(titulo: string, docs: Documento[]) {
+  if (!docs.length) return '';
+  const borda = `border-top:1px solid ${COR.borda}`;
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
+    <tr><td colspan="3" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">${titulo}</td></tr>
+    <tr style="color:${COR.suave}">
+      <td style="padding:4px 14px">Número</td>
+      <td style="padding:4px 8px">Série</td>
+      <td align="right" style="padding:4px 14px">Valor</td>
+    </tr>
+    ${docs
+      .map(
+        (d) => `<tr>
+      <td style="padding:6px 14px 0;${borda}"><strong>${esc(d.numero ?? '—')}</strong></td>
+      <td style="padding:6px 8px 0;${borda}">${esc(d.serie ?? '—')}</td>
+      <td align="right" style="padding:6px 14px 0;white-space:nowrap;${borda}">${esc(moeda(d.valorTotal))}</td>
+    </tr><tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${esc(d.chave)}</td></tr>`,
+      )
+      .join('')}
+  </table>`;
+}

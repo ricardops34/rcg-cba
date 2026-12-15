@@ -33,6 +33,7 @@ import {
   type Aniversariante,
 } from './resumo-email-config.service';
 import { momentoLocal } from '../../common/horario/horario-trabalho';
+import { ResumoEmailCentralService } from './resumo-email-central.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -46,12 +47,14 @@ const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
-/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, o resto resumo. */
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
     return 'aniversario';
   if (periodo.startsWith('MT') || periodo.startsWith('teste:metas:'))
     return 'metas';
+  if (periodo.startsWith('CX') || periodo.startsWith('teste:central:'))
+    return 'central';
   return 'resumo';
 }
 
@@ -104,6 +107,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ResumoEmailConfigService,
     private readonly montagem: ResumoEmailMontagemService,
     private readonly emailsEnviados: EmailsEnviadosService,
+    private readonly central: ResumoEmailCentralService,
   ) {}
 
   onModuleInit() {
@@ -143,7 +147,13 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   private async varrerEmpresa(empresaId: string, agora: Date, inicio: number) {
     const cfg = await this.config.ler(empresaId);
     // Cada e-mail liga e desliga sozinho (04/12/2026).
-    if (!cfg.ativo && !cfg.aniversario.ativo && !cfg.metas.ativo) return;
+    if (
+      !cfg.ativo &&
+      !cfg.aniversario.ativo &&
+      !cfg.metas.ativo &&
+      !cfg.central.ativo
+    )
+      return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
     if (!(await this.podeEnviar(empresaId, smtp))) return;
 
@@ -219,6 +229,36 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           this.conteudo(empresaId, dest, cfg, 'metas', agora),
         );
       }
+
+    // Central de Notas: todo dia de envio em que houve documento gravado no
+    // ERP (`CX2026-12-15`), aos usuários escolhidos na tela.
+    const periodoCentral = cfg.central.ativo
+      ? this.config.centralDevido(cfg.central, agora, agenda)
+      : null;
+    if (
+      periodoCentral &&
+      cfg.central.usuarioIds.length &&
+      (await this.central.temDocumentos(empresaId, agora))
+    ) {
+      const usuarios = await this.prisma.withTenant(empresaId, (tx) =>
+        this.config.usuariosDaEmpresa(tx, empresaId),
+      );
+      // O e-mail é o mesmo para todos: os anexos são montados uma vez só, e
+      // só se alguém ainda não recebeu.
+      let pronto: ReturnType<ResumoEmailCentralService['montar']> | undefined;
+      for (const dest of usuarios) {
+        if (!podeSair()) break;
+        if (!cfg.central.usuarioIds.includes(dest.usuarioId)) continue;
+        await this.enviar(
+          empresaId,
+          dest,
+          periodoCentral,
+          false,
+          smtp,
+          () => (pronto ??= this.central.montar(empresaId, agora)),
+        );
+      }
+    }
   }
 
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
@@ -236,6 +276,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         dest,
         cfg.aniversario.mensagem,
       );
+    if (tipo === 'central') return this.central.montar(empresaId, agora);
     if (!ehDestinatario(dest))
       throw new BadRequestException('Esta pessoa só recebe o aniversário.');
     if (tipo === 'metas')
@@ -361,11 +402,12 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   async estado(empresaId: string): Promise<ResumoEmailEstado> {
     const config = await this.config.ler(empresaId);
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
-    const { destinatarios, aniversariantes, agenda } =
+    const { destinatarios, aniversariantes, usuarios, agenda } =
       await this.prisma.withTenant(empresaId, async (tx) => {
         const destinatarios = await this.config.destinatarios(tx, empresaId);
         return {
           destinatarios,
+          usuarios: await this.config.usuariosDaEmpresa(tx, empresaId),
           aniversariantes: await this.config.aniversariantes(
             tx,
             empresaId,
@@ -395,7 +437,22 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         metas: config.metas.ativo
           ? this.config.proximoMetas(config.metas, agora, agenda)
           : null,
+        // Todo dia de envio, como o resumo diário.
+        central: config.central.ativo
+          ? this.config.proximo(
+              { periodicidade: 'diaria', dia: 1 },
+              config.central.hora,
+              agora,
+              agenda,
+            )
+          : null,
       },
+      usuarios: usuarios.map((d) => ({
+        publico: d.publico,
+        usuarioId: d.usuarioId,
+        nome: d.nome,
+        email: d.email,
+      })),
       aniversario: aniversariantes.map((d) => ({
         publico: d.publico,
         usuarioId: d.usuarioId,
@@ -417,7 +474,9 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       (tx) =>
         tipo === 'aniversario'
           ? this.config.aniversariantes(tx, empresaId)
-          : this.config.destinatarios(tx, empresaId),
+          : tipo === 'central'
+            ? this.config.usuariosDaEmpresa(tx, empresaId)
+            : this.config.destinatarios(tx, empresaId),
     );
     const d = lista.find(
       (x) => x.usuarioId === usuarioId && x.publico === publico,
