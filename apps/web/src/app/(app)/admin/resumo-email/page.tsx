@@ -183,6 +183,14 @@ function EnvioEditor({
   );
 }
 
+/** Uma aba por e-mail; o ponto mostra, sem abrir, quais estão ligados. */
+const ABAS_CONFIG: { valor: string; rotulo: string; ligado: (c: ResumoEmailConfig) => boolean }[] = [
+  { valor: "resumo", rotulo: "Resumo comercial", ligado: (c) => c.ativo },
+  { valor: "aniversario", rotulo: "Aniversário", ligado: (c) => c.aniversario.ativo },
+  { valor: "metas", rotulo: "Metas", ligado: (c) => c.metas.ativo },
+  { valor: "central", rotulo: "Central de Notas", ligado: (c) => c.central.ativo || c.central.mensal },
+];
+
 export default function ResumoEmailPage() {
   const queryClient = useQueryClient();
   const podeEditar = useAuthStore((s) => s.hasPermission("resumo-email", "editar"));
@@ -212,6 +220,7 @@ export default function ResumoEmailPage() {
   // Prévia e teste: escolhe uma pessoa da lista.
   const [tipo, setTipo] = useState<ResumoEmailTipo>("resumo");
   const [escolhido, setEscolhido] = useState("");
+  const [aba, setAba] = useState("resumo");
   const [previa, setPrevia] = useState<ResumoEmailPrevia | null>(null);
   // Central de Notas: os escolhidos, entre os usuários ativos da empresa.
   const recebemCentral = (estado.data?.usuarios ?? []).filter((u) =>
@@ -332,14 +341,23 @@ export default function ResumoEmailPage() {
         </Card>
       )}
 
-      <Tabs defaultValue="config">
+      <Tabs value={aba} onValueChange={setAba}>
         <TabsList>
-          <TabsTrigger value="config">Configuração</TabsTrigger>
+          {ABAS_CONFIG.map((a) => (
+            <TabsTrigger key={a.valor} value={a.valor}>
+              {a.rotulo}
+              {a.ligado(cfg) && (
+                <span className="size-1.5 rounded-full bg-success" title="Ligado">
+                  <span className="sr-only">(ligado)</span>
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
           <TabsTrigger value="previa">Destinatários e prévia</TabsTrigger>
           <TabsTrigger value="historico">Histórico</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="config" className="space-y-4">
+        <TabsContent value="resumo" className="space-y-4">
           <Card>
             <CardContent className="space-y-4 p-4">
               <label className="flex items-center justify-between gap-4">
@@ -347,7 +365,7 @@ export default function ResumoEmailPage() {
                   <span className="font-medium">Envio automático do resumo comercial</span>
                   <FieldDescription>
                     Desligado, ninguém recebe o resumo. Aniversário, metas e Central de Notas ligam à
-                    parte, abaixo.
+                    parte, cada um na sua aba.
                   </FieldDescription>
                 </span>
                 <Switch
@@ -434,255 +452,245 @@ export default function ResumoEmailPage() {
               onChange={(v) => muda({ equipe: v })}
             />
           </div>
+        </TabsContent>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <CardTitle className="text-base">Aniversário</CardTitle>
-                    <span className="text-sm text-muted-foreground">
-                      Feliz aniversário a todo usuário ativo com a data de nascimento, na manhã do
-                      dia. A data vem do cadastro de Vendedores; sem ela, a do usuário.
-                    </span>
+        <TabsContent value="aniversario">
+          <Card>
+            <CardHeader className="pb-2">
+              <label className="flex items-center justify-between gap-4">
+                <span>
+                  <CardTitle className="text-base">Aniversário</CardTitle>
+                  <span className="text-sm text-muted-foreground">
+                    Feliz aniversário a todo usuário ativo com a data de nascimento, na manhã do
+                    dia. A data vem do cadastro de Vendedores; sem ela, a do usuário.
                   </span>
-                  <Switch
-                    checked={cfg.aniversario.ativo}
-                    disabled={!podeEditar}
-                    onCheckedChange={(v) => muda({ aniversario: { ...cfg.aniversario, ativo: v } })}
-                  />
-                </label>
-              </CardHeader>
-              <CardContent className="space-y-4">
+                </span>
+                <Switch
+                  checked={cfg.aniversario.ativo}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) => muda({ aniversario: { ...cfg.aniversario, ativo: v } })}
+                />
+              </label>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1">
+                <FieldLabel>Hora do envio</FieldLabel>
+                <Input
+                  type="time"
+                  value={cfg.aniversario.hora}
+                  disabled={!podeEditar}
+                  onChange={(ev) =>
+                    muda({ aniversario: { ...cfg.aniversario, hora: ev.target.value } })
+                  }
+                  className="w-32"
+                />
+              </div>
+              <div className="space-y-1">
+                <FieldLabel>Mensagem</FieldLabel>
+                <Textarea
+                  rows={4}
+                  maxLength={1000}
+                  value={cfg.aniversario.mensagem}
+                  disabled={!podeEditar}
+                  placeholder="Vazio usa a mensagem padrão, em nome da empresa."
+                  onChange={(ev) =>
+                    muda({ aniversario: { ...cfg.aniversario, mensagem: ev.target.value } })
+                  }
+                />
+                <FieldDescription>
+                  {"{nome}"} vira o primeiro nome de quem recebe. Linha em branco separa
+                  parágrafos.
+                </FieldDescription>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">Próximos aniversários</p>
+                {e.aniversariantes.length ? (
+                  <ul className="space-y-0.5 text-sm">
+                    {e.aniversariantes.map((a) => (
+                      <li key={a.usuarioId} className="flex gap-3">
+                        <span className="w-12 tabular-nums text-muted-foreground">{a.dia}</span>
+                        {a.nome}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum usuário ativo tem a data de nascimento informada.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="metas">
+          <Card>
+            <CardHeader className="pb-2">
+              <label className="flex items-center justify-between gap-4">
+                <span>
+                  <CardTitle className="text-base">Acompanhamento de metas</CardTitle>
+                  <span className="text-sm text-muted-foreground">
+                    O vendedor recebe a meta dele; supervisor e gerente, a equipe (total e cada
+                    vendedor). Próximo envio: {cfg.metas.ativo ? quando(e.proximos.metas) : "desligado"}.
+                  </span>
+                </span>
+                <Switch
+                  checked={cfg.metas.ativo}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) => muda({ metas: { ...cfg.metas, ativo: v } })}
+                />
+              </label>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-1">
                   <FieldLabel>Hora do envio</FieldLabel>
                   <Input
                     type="time"
-                    value={cfg.aniversario.hora}
+                    value={cfg.metas.hora}
                     disabled={!podeEditar}
-                    onChange={(ev) =>
-                      muda({ aniversario: { ...cfg.aniversario, hora: ev.target.value } })
-                    }
+                    onChange={(ev) => muda({ metas: { ...cfg.metas, hora: ev.target.value } })}
                     className="w-32"
                   />
                 </div>
                 <div className="space-y-1">
-                  <FieldLabel>Mensagem</FieldLabel>
-                  <Textarea
-                    rows={4}
-                    maxLength={1000}
-                    value={cfg.aniversario.mensagem}
+                  <FieldLabel>Dia do meio do mês</FieldLabel>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={28}
+                    value={cfg.metas.diaMeio}
                     disabled={!podeEditar}
-                    placeholder="Vazio usa a mensagem padrão, em nome da empresa."
                     onChange={(ev) =>
-                      muda({ aniversario: { ...cfg.aniversario, mensagem: ev.target.value } })
+                      muda({
+                        metas: {
+                          ...cfg.metas,
+                          diaMeio: Math.min(28, Math.max(1, Number(ev.target.value) || 15)),
+                        },
+                      })
                     }
+                    className="w-24"
                   />
-                  <FieldDescription>
-                    {"{nome}"} vira o primeiro nome de quem recebe. Linha em branco separa
-                    parágrafos.
+                </div>
+                <div className="space-y-1">
+                  <FieldLabel>Últimos dias úteis</FieldLabel>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={cfg.metas.diasFinais}
+                    disabled={!podeEditar}
+                    onChange={(ev) =>
+                      muda({
+                        metas: {
+                          ...cfg.metas,
+                          diasFinais: Math.min(10, Math.max(1, Number(ev.target.value) || 5)),
+                        },
+                      })
+                    }
+                    className="w-24"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Vai no dia {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
+                ou feriado) e todo dia nos {cfg.metas.diasFinais} últimos dias úteis do mês:
+                realizado × meta, quanto falta e quanto vender por dia útil para fechar.
+                Só sai no horário de atendimento da empresa.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="central">
+          <Card>
+            <CardHeader className="pb-2">
+              <label className="flex items-center justify-between gap-4">
+                <span>
+                  <CardTitle className="text-base">Central de Notas</CardTitle>
+                  <span className="text-sm text-muted-foreground">
+                    NF-e e CT-e enviados ao ERP no dia anterior: número, série, valor e chave, com
+                    os DANFEs, DACTEs e XML anexados. Próximo envio:{" "}
+                    {cfg.central.ativo ? quando(e.proximos.central) : "desligado"}.
+                  </span>
+                </span>
+                <Switch
+                  checked={cfg.central.ativo}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) => muda({ central: { ...cfg.central, ativo: v } })}
+                />
+              </label>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <label className="flex items-center justify-between gap-4">
+                <span>
+                  <span className="text-sm font-medium">Mês anterior sem lançamento</span>
+                  <span className="block text-sm text-muted-foreground">
+                    No primeiro dia útil do mês, a lista dos documentos emitidos no mês anterior que
+                    ainda não foram lançados no ERP. Próximo envio:{" "}
+                    {cfg.central.mensal ? quando(e.proximos.centralMensal) : "desligado"}.
+                  </span>
+                </span>
+                <Switch
+                  checked={cfg.central.mensal}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) => muda({ central: { ...cfg.central, mensal: v } })}
+                />
+              </label>
+              <div className="space-y-1">
+                <FieldLabel>Hora do envio</FieldLabel>
+                <Input
+                  type="time"
+                  value={cfg.central.hora}
+                  disabled={!podeEditar}
+                  onChange={(ev) => muda({ central: { ...cfg.central, hora: ev.target.value } })}
+                  className="w-32"
+                />
+              </div>
+              <div className="space-y-1">
+                <FieldLabel>Quem recebe</FieldLabel>
+                {podeEditar && (
+                  <FilterMultiSelect
+                    value={recebemCentral.map((u) => u.usuarioId)}
+                    onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
+                    options={e.usuarios.map((u) => ({
+                      value: u.usuarioId,
+                      label: u.nome,
+                      searchText: u.email ?? "",
+                    }))}
+                    placeholder="Nenhum usuário"
+                    searchPlaceholder="Buscar usuário..."
+                    emptyMessage="Nenhum usuário encontrado."
+                  />
+                )}
+                {recebemCentral.length ? (
+                  <ul className="space-y-0.5 pt-1 text-sm">
+                    {recebemCentral.map((u) => (
+                      <li key={u.usuarioId}>
+                        {u.nome}{" "}
+                        {u.email ? (
+                          <span className="text-muted-foreground">· {u.email}</span>
+                        ) : (
+                          <span className="text-destructive">· sem e-mail</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <FieldDescription
+                    className={cfg.central.ativo || cfg.central.mensal ? "text-destructive" : undefined}
+                  >
+                    Escolha ao menos um usuário: sem isso, nada é enviado.
                   </FieldDescription>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold">Próximos aniversários</p>
-                  {e.aniversariantes.length ? (
-                    <ul className="space-y-0.5 text-sm">
-                      {e.aniversariantes.map((a) => (
-                        <li key={a.usuarioId} className="flex gap-3">
-                          <span className="w-12 tabular-nums text-muted-foreground">{a.dia}</span>
-                          {a.nome}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Nenhum usuário ativo tem a data de nascimento informada.
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <CardTitle className="text-base">Acompanhamento de metas</CardTitle>
-                    <span className="text-sm text-muted-foreground">
-                      O vendedor recebe a meta dele; supervisor e gerente, a equipe (total e cada
-                      vendedor). Próximo envio: {cfg.metas.ativo ? quando(e.proximos.metas) : "desligado"}.
-                    </span>
-                  </span>
-                  <Switch
-                    checked={cfg.metas.ativo}
-                    disabled={!podeEditar}
-                    onCheckedChange={(v) => muda({ metas: { ...cfg.metas, ativo: v } })}
-                  />
-                </label>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-end gap-4">
-                  <div className="space-y-1">
-                    <FieldLabel>Hora do envio</FieldLabel>
-                    <Input
-                      type="time"
-                      value={cfg.metas.hora}
-                      disabled={!podeEditar}
-                      onChange={(ev) => muda({ metas: { ...cfg.metas, hora: ev.target.value } })}
-                      className="w-32"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <FieldLabel>Dia do meio do mês</FieldLabel>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={28}
-                      value={cfg.metas.diaMeio}
-                      disabled={!podeEditar}
-                      onChange={(ev) =>
-                        muda({
-                          metas: {
-                            ...cfg.metas,
-                            diaMeio: Math.min(28, Math.max(1, Number(ev.target.value) || 15)),
-                          },
-                        })
-                      }
-                      className="w-24"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <FieldLabel>Últimos dias úteis</FieldLabel>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={cfg.metas.diasFinais}
-                      disabled={!podeEditar}
-                      onChange={(ev) =>
-                        muda({
-                          metas: {
-                            ...cfg.metas,
-                            diasFinais: Math.min(10, Math.max(1, Number(ev.target.value) || 5)),
-                          },
-                        })
-                      }
-                      className="w-24"
-                    />
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Vai no dia {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
-                  ou feriado) e todo dia nos {cfg.metas.diasFinais} últimos dias úteis do mês:
-                  realizado × meta, quanto falta e quanto vender por dia útil para fechar.
-                  Só sai no horário de atendimento da empresa.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <CardTitle className="text-base">Central de Notas</CardTitle>
-                    <span className="text-sm text-muted-foreground">
-                      NF-e e CT-e enviados ao ERP no dia anterior: número, série, valor e chave, com
-                      os DANFEs, DACTEs e XML anexados. Próximo envio:{" "}
-                      {cfg.central.ativo ? quando(e.proximos.central) : "desligado"}.
-                    </span>
-                  </span>
-                  <Switch
-                    checked={cfg.central.ativo}
-                    disabled={!podeEditar}
-                    onCheckedChange={(v) => muda({ central: { ...cfg.central, ativo: v } })}
-                  />
-                </label>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <label className="flex items-center justify-between gap-4">
-                  <span>
-                    <span className="text-sm font-medium">Mês anterior sem lançamento</span>
-                    <span className="block text-sm text-muted-foreground">
-                      No primeiro dia útil do mês, a lista dos documentos emitidos no mês anterior que
-                      ainda não foram lançados no ERP. Próximo envio:{" "}
-                      {cfg.central.mensal ? quando(e.proximos.centralMensal) : "desligado"}.
-                    </span>
-                  </span>
-                  <Switch
-                    checked={cfg.central.mensal}
-                    disabled={!podeEditar}
-                    onCheckedChange={(v) => muda({ central: { ...cfg.central, mensal: v } })}
-                  />
-                </label>
-                <div className="space-y-1">
-                  <FieldLabel>Hora do envio</FieldLabel>
-                  <Input
-                    type="time"
-                    value={cfg.central.hora}
-                    disabled={!podeEditar}
-                    onChange={(ev) => muda({ central: { ...cfg.central, hora: ev.target.value } })}
-                    className="w-32"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <FieldLabel>Quem recebe</FieldLabel>
-                  {podeEditar && (
-                    <FilterMultiSelect
-                      value={recebemCentral.map((u) => u.usuarioId)}
-                      onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
-                      options={e.usuarios.map((u) => ({
-                        value: u.usuarioId,
-                        label: u.nome,
-                        searchText: u.email ?? "",
-                      }))}
-                      placeholder="Nenhum usuário"
-                      searchPlaceholder="Buscar usuário..."
-                      emptyMessage="Nenhum usuário encontrado."
-                    />
-                  )}
-                  {recebemCentral.length ? (
-                    <ul className="space-y-0.5 pt-1 text-sm">
-                      {recebemCentral.map((u) => (
-                        <li key={u.usuarioId}>
-                          {u.nome}{" "}
-                          {u.email ? (
-                            <span className="text-muted-foreground">· {u.email}</span>
-                          ) : (
-                            <span className="text-destructive">· sem e-mail</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <FieldDescription
-                      className={cfg.central.ativo || cfg.central.mensal ? "text-destructive" : undefined}
-                    >
-                      Escolha ao menos um usuário: sem isso, nada é enviado.
-                    </FieldDescription>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Vai em dia útil, no horário de atendimento da empresa; na segunda, cobre de sexta a
-                  domingo. Dia sem documento enviado ao ERP não gera e-mail. Os anexos trazem os
-                  dados completos das notas: escolha só quem pode vê-los.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {podeEditar && (
-            <div className="flex justify-end gap-2">
-              {rascunho && (
-                <Button variant="outline" onClick={() => setRascunho(null)}>
-                  Descartar alterações
-                </Button>
-              )}
-              <Button disabled={!rascunho || salvar.isPending} onClick={() => salvar.mutate()}>
-                {salvar.isPending && <Loader2 className="size-4 animate-spin" />}
-                Salvar
-              </Button>
-            </div>
-          )}
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Vai em dia útil, no horário de atendimento da empresa; na segunda, cobre de sexta a
+                domingo. Dia sem documento enviado ao ERP não gera e-mail. Os anexos trazem os
+                dados completos das notas: escolha só quem pode vê-los.
+              </p>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="previa" className="space-y-4">
@@ -813,6 +821,21 @@ export default function ResumoEmailPage() {
             {...envios.tabela}
           />
         </TabsContent>
+
+        {/* A configuração é uma só: a alteração de uma aba espera nas outras até salvar. */}
+        {podeEditar && (rascunho || ABAS_CONFIG.some((a) => a.valor === aba)) && (
+          <div className="flex justify-end gap-2">
+            {rascunho && (
+              <Button variant="outline" onClick={() => setRascunho(null)}>
+                Descartar alterações
+              </Button>
+            )}
+            <Button disabled={!rascunho || salvar.isPending} onClick={() => salvar.mutate()}>
+              {salvar.isPending && <Loader2 className="size-4 animate-spin" />}
+              Salvar
+            </Button>
+          </div>
+        )}
       </Tabs>
     </div>
   );
