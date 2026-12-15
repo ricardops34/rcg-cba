@@ -5,9 +5,8 @@ describe('Dados do vendedor na criação do usuário', () => {
     codigoErp: '000123',
     nomeReduzido: ' Ana ',
     telefone: '6533334444',
-    dataNascimento: new Date('1990-05-21T00:00:00Z'),
   };
-  it('copia os campos compatíveis e preserva zeros do código e data civil', () => {
+  it('copia os campos compatíveis e preserva zeros do código', () => {
     expect(dadosDoVendedor([vendedor])).toEqual({
       ...vendedor,
       nomeReduzido: 'Ana',
@@ -28,7 +27,6 @@ describe('Dados do vendedor na criação do usuário', () => {
           codigoErp: null,
           nomeReduzido: '',
           telefone: null,
-          dataNascimento: null,
         },
       ]),
     ).toEqual({ ...vendedor, nomeReduzido: 'Ana', celular: vendedor.telefone });
@@ -40,7 +38,6 @@ describe('Dados do vendedor na criação do usuário', () => {
         {
           ...vendedor,
           codigoErp: '000999',
-          dataNascimento: new Date('1991-05-21T00:00:00Z'),
         },
       ]),
     ).toEqual({
@@ -48,7 +45,6 @@ describe('Dados do vendedor na criação do usuário', () => {
       nomeReduzido: 'Ana',
       codigoErp: null,
       celular: vendedor.telefone,
-      dataNascimento: null,
     });
   });
   it('aceita criação sem vendedor correspondente', () => {
@@ -57,7 +53,6 @@ describe('Dados do vendedor na criação do usuário', () => {
       nomeReduzido: null,
       telefone: null,
       celular: null,
-      dataNascimento: null,
     });
   });
 });

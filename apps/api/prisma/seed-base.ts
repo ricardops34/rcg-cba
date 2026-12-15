@@ -796,6 +796,7 @@ async function limparDados() {
   await prisma.vendedor.updateMany({
     data: { superiorId: null },
   });
+  await prisma.aniversariante.deleteMany();
   await prisma.vendedor.deleteMany();
   await prisma.produto.deleteMany();
   // Depois de produtos e itens, que apontam para a regra.

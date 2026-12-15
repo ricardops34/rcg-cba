@@ -730,6 +730,16 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'transportadoras',
     moduloId: MODULO.cadastros,
   },
+  // Aniversário de quem trabalha na empresa, com ou sem acesso ao sistema. Base
+  // existente: migration 20261215230000_aniversariantes.
+  {
+    id: 'seed-menu-aniversariantes',
+    nome: 'Aniversariantes',
+    rota: '/cadastros/aniversariantes',
+    icone: 'cake',
+    codigo: 'aniversariantes',
+    moduloId: MODULO.cadastros,
+  },
   {
     id: 'seed-menu-entregas',
     nome: 'Entregas',
@@ -1175,6 +1185,13 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   // motivo do titulos-receber/notas-saida em VENDEDOR_PERMISSOES).
   fornecedores: ['visualizar'],
   transportadoras: ['visualizar', 'editar'],
+  aniversariantes: [
+    'visualizar',
+    'cadastrar',
+    'editar',
+    'excluir',
+    'importar',
+  ],
   entregas: ['visualizar'],
   'notas-entrada': ['visualizar'],
   // Central de Notas (2026-12-10): o Administrativo é um dos três perfis dela.

@@ -658,6 +658,17 @@ export async function gerarDemo(
       create: { usuarioId: usuario.id, empresaId, ativo: true },
       update: { ativo: true },
     });
+    // Aniversários nos próximos dias: é o que o cartão da tela inicial lê.
+    const aniversario = {
+      dia: Math.min(hoje.getDate() + i, 28),
+      mes: hoje.getMonth() + 1,
+      ano: 1980 + i,
+    };
+    await db.aniversariante.upsert({
+      where: { usuarioId: usuario.id },
+      create: { empresaId, usuarioId: usuario.id, ...aniversario },
+      update: aniversario,
+    });
     const vendedor = await db.vendedor.create({
       data: {
         empresaId,
@@ -667,13 +678,6 @@ export async function gerarDemo(
         nomeReduzido: pessoa.nome.split(' ')[0],
         email,
         telefone: `6799${entre(1000000, 9999999)}`,
-        // Aniversários nos próximos dias: é o que o cartão da tela inicial lê
-        // (do cadastro de Vendedor, não do de Cliente).
-        dataNascimento: new Date(
-          1980 + i,
-          hoje.getMonth(),
-          Math.min(hoje.getDate() + i, 28),
-        ),
         percComissao: 2 + (i % 3) * 0.5,
         tipo: pessoa.tipo,
         vinculo: 'clt',
@@ -725,11 +729,6 @@ export async function gerarDemo(
         // e sem equipe só sujava a leitura. É exatamente o caso de uso do
         // campo `usaDashboard`.
         usaDashboard: false,
-        dataNascimento: new Date(
-          1979,
-          hoje.getMonth(),
-          Math.min(hoje.getDate() + 4, 28),
-        ),
         ativo: true,
       },
     });

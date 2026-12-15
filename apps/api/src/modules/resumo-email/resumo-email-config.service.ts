@@ -14,6 +14,7 @@ import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
+import { SELECT_ANIVERSARIO, mesDiaDe } from '../../common/usuarios/aniversario';
 import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
 import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
@@ -239,10 +240,6 @@ export type Aniversariante = Omit<Destinatario, 'publico'> & {
 /** É destinatário do resumo (e das metas), não só do aniversário? */
 export const ehDestinatario = (d: Aniversariante): d is Destinatario =>
   d.publico !== 'usuario';
-
-/** "MM-DD" de uma data de nascimento (gravada à meia-noite UTC). */
-const mesDia = (d: Date | null | undefined) =>
-  d ? d.toISOString().slice(5, 10) : null;
 
 /** Deslocamento do fuso da operação num instante ("-04:00"). */
 export function offsetLocal(d: Date) {
@@ -567,7 +564,6 @@ export class ResumoEmailConfigService {
         email: true,
         superiorId: true,
         usuarioId: true,
-        dataNascimento: true,
       },
     });
     const todos = await tx.vendedor.findMany({
@@ -585,7 +581,7 @@ export class ResumoEmailConfigService {
         id: true,
         nome: true,
         email: true,
-        dataNascimento: true,
+        aniversariante: SELECT_ANIVERSARIO,
         perfil: { select: { nome: true } },
       },
     });
@@ -612,8 +608,7 @@ export class ResumoEmailConfigService {
         nome: v.nome,
         email: v.email?.trim() || u.email?.trim() || null,
         vendedorId: v.id,
-        // @db.Date chega à meia-noite UTC: mês e dia pelo UTC.
-        aniversario: mesDia(v.dataNascimento) ?? mesDia(u.dataNascimento),
+        aniversario: mesDiaDe(u.aniversariante),
       });
     }
 
@@ -632,7 +627,12 @@ export class ResumoEmailConfigService {
       },
       select: {
         usuario: {
-          select: { id: true, nome: true, email: true, dataNascimento: true },
+          select: {
+            id: true,
+            nome: true,
+            email: true,
+            aniversariante: SELECT_ANIVERSARIO,
+          },
         },
       },
     });
@@ -644,17 +644,18 @@ export class ResumoEmailConfigService {
           nome: d.usuario.nome,
           email: d.usuario.email?.trim() || null,
           vendedorId: null,
-          aniversario: mesDia(d.usuario.dataNascimento),
+          aniversario: mesDiaDe(d.usuario.aniversariante),
         });
     return lista.sort((a, b) => a.nome.localeCompare(b.nome));
   }
 
   /**
    * Quem recebe a felicitação de aniversário (decisão de 06/12/2026): todo
-   * usuário ativo da empresa com a data de nascimento informada, **uma vez por
-   * pessoa**. Quem já recebe o resumo vai com o público de lá (e a data do
-   * cadastro de Vendedores, se houver); os demais, como `usuario`. Fora o
-   * perfil de suporte da plataforma, que não é gente da empresa.
+   * usuário ativo da empresa com o aniversário informado, **uma vez por pessoa**.
+   * Quem já recebe o resumo vai com o público de lá; os demais, como `usuario`.
+   * Fora o perfil de suporte da plataforma, que não é gente da empresa, e quem
+   * está em Aniversariantes sem usuário do sistema: esse aparece só no cartão da
+   * tela inicial (decisão de 15/12/2026).
    */
   async aniversariantes(
     tx: TenantTx,
@@ -674,13 +675,18 @@ export class ResumoEmailConfigService {
         usuario: {
           ativo: true,
           deletedAt: null,
-          dataNascimento: { not: null },
+          aniversariante: { isNot: null },
           perfil: { administraPlataforma: false },
         },
       },
       select: {
         usuario: {
-          select: { id: true, nome: true, email: true, dataNascimento: true },
+          select: {
+            id: true,
+            nome: true,
+            email: true,
+            aniversariante: SELECT_ANIVERSARIO,
+          },
         },
       },
     });
@@ -693,7 +699,7 @@ export class ResumoEmailConfigService {
           nome: u.nome,
           email: u.email?.trim() || null,
           vendedorId: null,
-          aniversario: mesDia(u.dataNascimento),
+          aniversario: mesDiaDe(u.aniversariante),
         });
     return [...porPessoa.values()].sort((a, b) => a.nome.localeCompare(b.nome));
   }

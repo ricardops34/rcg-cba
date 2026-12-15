@@ -15,6 +15,12 @@ describe('Primeiro acesso', () => {
     $executeRaw: jest.fn(),
     whatsappVinculoFuncionario: { deleteMany: jest.fn() },
     usuario: { findUniqueOrThrow: jest.fn(), update: jest.fn() },
+    aniversariante: {
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+      findMany: jest.fn(),
+      create: jest.fn(),
+    },
     usuarioEmpresa: { findFirst: jest.fn(), update: jest.fn() },
     vendedor: { findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
   };
@@ -29,6 +35,8 @@ describe('Primeiro acesso', () => {
     prisma.withTenant.mockImplementation((_id: string, fn: (client: typeof tx) => unknown) => fn(tx));
     tx.usuario.findUniqueOrThrow.mockResolvedValue({ primeiroAcessoConcluidoEm: null, avatarUrl: null });
     tx.usuarioEmpresa.findFirst.mockResolvedValue({ id: 'vinculo' });
+    tx.aniversariante.updateMany.mockResolvedValue({ count: 0 });
+    tx.aniversariante.findMany.mockResolvedValue([]);
     tx.vendedor.findMany.mockResolvedValue([]);
     const module = await Test.createTestingModule({ providers: [
       AuthService,
@@ -63,16 +71,18 @@ describe('Primeiro acesso', () => {
   });
 
   it('salva sem foto e sincroniza somente campos diferentes do vendedor na empresa ativa', async () => {
-    tx.vendedor.findMany.mockResolvedValue([{ id: 'vendedor', nome: input.nome, telefone: 'antigo', dataNascimento: new Date('1990-05-12T00:00:00Z') }]);
+    tx.vendedor.findMany.mockResolvedValue([{ id: 'vendedor', nome: input.nome, telefone: 'antigo' }]);
     await service.completeFirstAccess('usuario', 'empresa', input);
     expect(prisma.withTenant).toHaveBeenCalledWith('empresa', expect.any(Function));
-    // Telefone e nascimento são do usuário (migration 20260930230000_dados_do_usuario).
+    // O nascimento fica só em aniversariantes (20261215230000).
+    expect(tx.aniversariante.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ usuarioId: 'usuario', empresaId: 'empresa', dia: 12, mes: 5, ano: 1990 }),
+    });
     expect(tx.usuario.update).toHaveBeenCalledWith({
       where: { id: 'usuario' },
       data: {
         nome: input.nome,
         telefone: input.telefoneInstitucional.replace(/\D/g, ''),
-        dataNascimento: new Date('1990-05-12T00:00:00Z'),
         primeiroAcessoConcluidoEm: expect.any(Date),
         updatedBy: 'usuario',
       },
@@ -86,8 +96,8 @@ describe('Primeiro acesso', () => {
       nome: input.nome,
       primeiroAcessoConcluidoEm: new Date(),
       telefone: input.telefoneInstitucional,
-      dataNascimento: new Date('1990-05-12T00:00:00Z'),
     });
+    tx.aniversariante.findUnique.mockResolvedValue({ dia: 12, mes: 5, ano: 1990 });
     await service.completeFirstAccess('usuario', 'empresa', input);
     expect(tx.usuario.update).not.toHaveBeenCalled();
     expect(tx.vendedor.update).not.toHaveBeenCalled();
@@ -98,7 +108,6 @@ describe('Primeiro acesso', () => {
       nome: input.nome,
       primeiroAcessoConcluidoEm: new Date(),
       telefone: null,
-      dataNascimento: null,
     });
 
     await service.completeFirstAccess('usuario', 'empresa', input);
@@ -106,8 +115,8 @@ describe('Primeiro acesso', () => {
     expect(tx.usuario.update).toHaveBeenCalled();
   });
 
-  it('preserva o vendedor quando os três campos já estão iguais', async () => {
-    tx.vendedor.findMany.mockResolvedValue([{ id: 'vendedor', nome: input.nome, telefone: input.telefoneInstitucional, dataNascimento: new Date('1990-05-12T00:00:00Z') }]);
+  it('preserva o vendedor quando o nome já está igual', async () => {
+    tx.vendedor.findMany.mockResolvedValue([{ id: 'vendedor', nome: input.nome, telefone: input.telefoneInstitucional }]);
     await service.completeFirstAccess('usuario', 'empresa', input);
     expect(tx.vendedor.update).not.toHaveBeenCalled();
   });

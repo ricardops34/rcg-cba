@@ -1,5 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  SELECT_ANIVERSARIO_VENDEDOR,
+  aniversarioDoVendedor,
+  mesDiaDe,
+} from '../../common/usuarios/aniversario';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
 import { ObjetivosService } from '../objetivos/objetivos.service';
@@ -110,15 +115,18 @@ export class AgenteResumoDiarioService {
                 empresaId,
                 deletedAt: null,
                 ativo: true,
-                dataNascimento: { not: null },
                 ...(escopo === null ? {} : { id: { in: escopo } }),
               },
-              select: { nome: true, dataNascimento: true },
+              select: {
+                nome: true,
+                usuarioId: true,
+                ...SELECT_ANIVERSARIO_VENDEDOR,
+              },
               orderBy: { nome: 'asc' },
             });
             return pessoas.filter(
               (v) =>
-                v.dataNascimento?.toISOString().slice(5, 10) ===
+                mesDiaDe(aniversarioDoVendedor(v)) ===
                 data.slice(5, 10),
             );
           },

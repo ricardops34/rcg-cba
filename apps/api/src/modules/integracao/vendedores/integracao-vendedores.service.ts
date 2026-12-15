@@ -4,7 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService, Prisma } from '../../../common/prisma/prisma.service';
+import {
+  PrismaService,
+  Prisma,
+  type TenantTx,
+} from '../../../common/prisma/prisma.service';
+import {
+  SELECT_ANIVERSARIO_VENDEDOR,
+  aniversarioDoVendedor,
+  gravarNascimentoDoErp,
+  nascimentoDe,
+} from '../../../common/usuarios/aniversario';
 import {
   buildPaginatedResult,
   paginationToSkipTake,
@@ -31,6 +41,7 @@ import { processarLote } from '../common/processar-lote';
 // superior imediato **é** o supervisor.
 const INCLUDE = {
   superior: { select: { chave: true } },
+  ...SELECT_ANIVERSARIO_VENDEDOR,
 } satisfies Prisma.VendedorInclude;
 type VendedorComSuperior = Prisma.VendedorGetPayload<{
   include: typeof INCLUDE;
@@ -49,7 +60,7 @@ export class IntegracaoVendedoresService {
       nomeReduzido: row.nomeReduzido,
       telefone: row.telefone,
       email: row.email,
-      dataNascimento: row.dataNascimento,
+      dataNascimento: nascimentoDe(aniversarioDoVendedor(row)),
       // O contrato com o ERP continua falando em dois booleanos; internamente
       // o papel virou um campo só (Vendedor.tipo). A conversão fica aqui para
       // não quebrar quem já integra.
@@ -64,6 +75,24 @@ export class IntegracaoVendedoresService {
       createdBy: row.createdBy,
       updatedBy: row.updatedBy,
     };
+  }
+
+  /** A data de nascimento não mora no vendedor (ver common/usuarios/aniversario.ts). */
+  private async comNascimentoDoErp(
+    tx: TenantTx,
+    empresaId: string,
+    vendedor: VendedorComSuperior,
+    data: Date | null | undefined,
+    autor: string,
+  ): Promise<IntegracaoVendedor> {
+    if (!data) return this.paraLeitura(vendedor);
+    await gravarNascimentoDoErp(tx, empresaId, vendedor, data, autor);
+    return this.paraLeitura(
+      await tx.vendedor.findUniqueOrThrow({
+        where: { id: vendedor.id },
+        include: INCLUDE,
+      }),
+    );
   }
 
   findAll(empresaId: string, query: IntegracaoVendedorQuery) {
@@ -162,7 +191,6 @@ export class IntegracaoVendedoresService {
         nomeReduzido: input.nomeReduzido ?? null,
         telefone: input.telefone ?? null,
         email: input.email ?? null,
-        dataNascimento: input.dataNascimento ?? null,
         tipo: input.supervisor ? ('superior' as const) : ('vendedor' as const),
         superiorId: supervisorId,
         percComissao: input.percComissao ?? null,
@@ -181,14 +209,16 @@ export class IntegracaoVendedoresService {
         if (atualizadoUpsert.usuarioId) {
           await gravarWhatsappDoUsuario(tx, atualizadoUpsert.usuarioId, empresaId, atualizadoUpsert.telefone, autor);
         }
-        return { registro: this.paraLeitura(atualizadoUpsert), decisao };
+        const registro = await this.comNascimentoDoErp(tx, empresaId, atualizadoUpsert, input.dataNascimento, autor);
+        return { registro, decisao };
       }
 
       const criado = await tx.vendedor.create({
         data: { ...dados, empresaId, createdBy: autor },
         include: INCLUDE,
       });
-      return { registro: this.paraLeitura(criado), decisao };
+      const registro = await this.comNascimentoDoErp(tx, empresaId, criado, input.dataNascimento, autor);
+      return { registro, decisao };
     });
   }
 
@@ -278,9 +308,6 @@ export class IntegracaoVendedoresService {
             : {}),
           ...(input.telefone !== undefined ? { telefone: input.telefone } : {}),
           ...(input.email !== undefined ? { email: input.email } : {}),
-          ...(input.dataNascimento !== undefined
-            ? { dataNascimento: input.dataNascimento }
-            : {}),
           ...(supervisorId !== undefined ? { superiorId: supervisorId } : {}),
           ...(input.percComissao !== undefined
             ? { percComissao: input.percComissao }
@@ -296,7 +323,7 @@ export class IntegracaoVendedoresService {
       if (atualizado.usuarioId && input.telefone !== undefined) {
         await gravarWhatsappDoUsuario(tx, atualizado.usuarioId, empresaId, atualizado.telefone, autor);
       }
-      return this.paraLeitura(atualizado);
+      return this.comNascimentoDoErp(tx, empresaId, atualizado, input.dataNascimento, autor);
     });
   }
 

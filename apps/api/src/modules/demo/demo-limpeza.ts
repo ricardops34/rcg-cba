@@ -54,6 +54,8 @@ const PRESERVADOS = [
   'ProdutoCampo',
   'EmpresaHorarioAtendimento',
   'Feriado',
+  // quem trabalha na empresa; o do vendedor apagado sai junto com ele (cascade)
+  'Aniversariante',
   // quais módulos e telas esta empresa usa — configuração do menu dela, não
   // dado de negócio: uma demonstração recomeça com os mesmos módulos ligados
   'EmpresaModulo',

@@ -1,4 +1,5 @@
 import { dadosDoVendedor, DADOS_VENDEDOR_SELECT, type DadosVendedor } from '../../common/usuarios/dados-do-vendedor';
+import { juntarAniversarioAoUsuario } from '../../common/usuarios/aniversario';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { liberarModoSistema, PrismaService, type TenantTx } from '../../common/prisma/prisma.service';
@@ -245,7 +246,12 @@ export class GruposEconomicosService {
           create: { usuarioId: usuario.id, empresaId: v.empresaId, createdBy: user.id, updatedBy: user.id },
           update: { ativo: true, deletedAt: null, deletedBy: null, updatedBy: user.id },
         });
-        if (input.novo) await tx.vendedor.updateMany({ where: { empresaId: v.empresaId, email: input.novo.email, usuarioId: null, deletedAt: null }, data: { usuarioId: usuario.id, updatedBy: user.id } });
+        if (input.novo) {
+          const where = { empresaId: v.empresaId, email: input.novo.email, usuarioId: null, deletedAt: null };
+          const ligados = await tx.vendedor.findMany({ where, select: { id: true } });
+          await tx.vendedor.updateMany({ where, data: { usuarioId: usuario.id, updatedBy: user.id } });
+          await juntarAniversarioAoUsuario(tx, ligados.map((l) => l.id), usuario.id, user.id);
+        }
       }
       return usuario;
     }, { timeout: 20_000 });

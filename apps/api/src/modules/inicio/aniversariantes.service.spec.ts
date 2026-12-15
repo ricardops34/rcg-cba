@@ -3,15 +3,23 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AniversariantesService } from './aniversariantes.service';
 
 describe('AniversariantesService', () => {
-  it('consulta usuários ativos da empresa, inclusive quem não é vendedor, sem expor o ano', async () => {
+  it('junta usuário, vendedor e quem não usa o sistema, sem expor o ano', async () => {
     const hoje = new Date();
-    const nascimento = new Date(Date.UTC(1990, hoje.getMonth(), hoje.getDate()));
-    const findMany = jest.fn().mockResolvedValue([{ usuarioId: 'usuario', usuario: { nome: 'Maria', dataNascimento: nascimento } }]);
-    const withTenant = jest.fn().mockImplementation((_id, fn) => fn({ usuarioEmpresa: { findMany } }));
+    const data = { dia: hoje.getDate(), mes: hoje.getMonth() + 1 };
+    const findMany = jest.fn().mockResolvedValue([
+      { id: '1', nome: null, ...data, usuario: { nome: 'Maria' }, vendedor: null },
+      { id: '2', nome: 'Zeca', ...data, usuario: null, vendedor: null },
+      { id: '3', nome: null, ...data, usuario: null, vendedor: { nome: 'Ana' } },
+    ]);
+    const withTenant = jest.fn().mockImplementation((_id, fn) => fn({ aniversariante: { findMany } }));
     const module = await Test.createTestingModule({ providers: [AniversariantesService, { provide: PrismaService, useValue: { withTenant } }] }).compile();
     const result = await module.get(AniversariantesService).listar('empresa');
     expect(withTenant).toHaveBeenCalledWith('empresa', expect.any(Function));
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { empresaId: 'empresa', ativo: true, deletedAt: null, usuario: { ativo: true, deletedAt: null, dataNascimento: { not: null } } } }));
-    expect(result).toEqual([{ id: 'usuario', nome: 'Maria', dia: hoje.getDate(), mes: hoje.getMonth() + 1, emDias: 0 }]);
+    expect(findMany.mock.calls[0][0].select).not.toHaveProperty('ano');
+    expect(result).toEqual([
+      { id: '3', nome: 'Ana', ...data, emDias: 0 },
+      { id: '1', nome: 'Maria', ...data, emDias: 0 },
+      { id: '2', nome: 'Zeca', ...data, emDias: 0 },
+    ]);
   });
 });

@@ -66,7 +66,7 @@ describe('AgenteMeuDiaService', () => {
   describe('tratamento', () => {
     it('usa o nome reduzido do cadastro quando existe', async () => {
       const s = montar({
-        vinculo: { nomeReduzido: 'Cida', dataNascimento: null },
+        vinculo: { nomeReduzido: 'Cida', aniversariante: null },
       });
       expect((await s.montar('e1', usuario())).tratamento).toBe('Cida');
     });
@@ -83,7 +83,11 @@ describe('AgenteMeuDiaService', () => {
       const s = montar({
         vinculo: {
           nomeReduzido: null,
-          dataNascimento: new Date(`1985-${hoje.slice(5)}T00:00:00.000Z`),
+          aniversariante: {
+            dia: Number(hoje.slice(8, 10)),
+            mes: Number(hoje.slice(5, 7)),
+            ano: 1985,
+          },
         },
       });
       expect((await s.montar('e1', usuario())).aniversario).toBe(true);
@@ -91,7 +95,7 @@ describe('AgenteMeuDiaService', () => {
 
     it('sem data de nascimento não inventa aniversário', async () => {
       const s = montar({
-        vinculo: { nomeReduzido: null, dataNascimento: null },
+        vinculo: { nomeReduzido: null, aniversariante: null },
       });
       expect((await s.montar('e1', usuario())).aniversario).toBe(false);
     });
@@ -214,7 +218,7 @@ describe('AgenteMeuDiaService', () => {
 
   it('uma fonte fora do ar não derruba a saudação inteira', async () => {
     const s = montar({
-      vinculo: { nomeReduzido: 'Cida', dataNascimento: null },
+      vinculo: { nomeReduzido: 'Cida', aniversariante: null },
       vendedor: VENDEDOR,
       dashboard: new Error('dashboard fora do ar'),
       feed: { total: 2, itens: [] },

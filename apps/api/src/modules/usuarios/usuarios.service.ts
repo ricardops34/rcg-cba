@@ -1,5 +1,6 @@
 import { gravarWhatsappDoUsuario } from '../../common/usuarios/whatsapp-do-usuario';
 import { dadosDoVendedor, DADOS_VENDEDOR_SELECT } from '../../common/usuarios/dados-do-vendedor';
+import { SELECT_ANIVERSARIO, gravarNascimento, juntarAniversarioAoUsuario, nascimentoDe } from '../../common/usuarios/aniversario';
 import {
   BadRequestException,
   ConflictException,
@@ -113,7 +114,7 @@ export class UsuariosService {
             nomeReduzido: true,
             telefone: true,
             celular: true,
-            dataNascimento: true,
+            aniversariante: SELECT_ANIVERSARIO,
             usuarioEmpresas: {
               where: { empresaId, ativo: true },
               select: { id: true },
@@ -125,8 +126,9 @@ export class UsuariosService {
       ]),
     );
 
-    const data = rows.map(({ usuarioEmpresas, ...usuario }) => ({
+    const data = rows.map(({ usuarioEmpresas, aniversariante, ...usuario }) => ({
       ...usuario,
+      dataNascimento: nascimentoDe(aniversariante),
       // Id do acesso (usuarioEmpresa) a esta empresa, para quem ainda o usa.
       vinculoId: usuarioEmpresas[0]?.id ?? null,
     }));
@@ -148,7 +150,7 @@ export class UsuariosService {
     const ler = (tx: TenantTx) =>
       tx.usuario.findFirst({
         where: { id, deletedAt: null },
-        include: { perfil: true },
+        include: { perfil: true, aniversariante: SELECT_ANIVERSARIO },
       });
     const usuario = empresaAtivaId
       ? await this.prisma.withTenant(empresaAtivaId, ler)
@@ -173,8 +175,12 @@ export class UsuariosService {
       // telas que liam por vínculo seguem funcionando.
       .map((v) => ({ ...v, perfilId: usuario.perfilId, perfil: usuario.perfil }));
 
-    const { senhaHash: _senhaHash, ...safe } = usuario;
-    return { ...safe, usuarioEmpresas: vinculos };
+    const { senhaHash: _senhaHash, aniversariante, ...safe } = usuario;
+    return {
+      ...safe,
+      dataNascimento: nascimentoDe(aniversariante),
+      usuarioEmpresas: vinculos,
+    };
   }
 
   /**
@@ -292,7 +298,7 @@ export class UsuariosService {
       await garantirVagaDeUsuario(tx, empresaId);
       const vendedores = await tx.vendedor.findMany({
         where: { empresaId, email: input.email, usuarioId: null, deletedAt: null },
-        select: DADOS_VENDEDOR_SELECT,
+        select: { id: true, ...DADOS_VENDEDOR_SELECT },
       });
       const usuario = await tx.usuario.create({
         data: {
@@ -341,6 +347,7 @@ export class UsuariosService {
         },
         data: { usuarioId: usuario.id, updatedBy: actorId },
       });
+      await juntarAniversarioAoUsuario(tx, vendedores.map((v) => v.id), usuario.id, actorId);
 
       return usuario;
     });
@@ -561,11 +568,13 @@ export class UsuariosService {
           superiorId,
           codigoErp: input.codigoErp,
           nomeReduzido: input.nomeReduzido,
-          dataNascimento: input.dataNascimento,
           grupoEconomicoId: grupo,
           updatedBy: actorId,
         },
       });
+      if (input.dataNascimento !== undefined) {
+        await gravarNascimento(tx, empresaId, { usuarioId }, input.dataNascimento, actorId);
+      }
       if (input.celular !== undefined || input.telefone !== undefined) {
         await gravarWhatsappDoUsuario(tx, usuarioId, empresaId, input.celular ?? input.telefone ?? null, actorId);
       }

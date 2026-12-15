@@ -33,6 +33,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Aniversariantes",
+        texto:
+          "Novo cadastro em Cadastros > Aniversariantes, com dia e mês de quem trabalha na empresa, inclusive quem não usa o sistema. Aceita importação por planilha (Nome, Data e Setor). Todos aparecem no cartão da tela inicial; o e-mail de felicitação continua só para quem é usuário.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Aniversariantes",
+        texto:
+          "A data de nascimento passa a ficar num lugar só: mudar no perfil, no cadastro do usuário ou no do vendedor vale em todos. A carga do ERP só completa a data de quem usa o sistema e ainda não a informou.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Resumo por e-mail",
         texto:

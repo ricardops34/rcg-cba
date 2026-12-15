@@ -1,3 +1,4 @@
+import { SELECT_ANIVERSARIO_VENDEDOR } from '../../common/usuarios/aniversario';
 import { AgenteResumoDiarioService } from './agente-resumo-diario.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { dataDoResumo } from './dia-operacional';
@@ -136,9 +137,12 @@ describe('Resumo diário automático', () => {
         id: { in: ['s1', 'v1'] },
         deletedAt: null,
         ativo: true,
-        dataNascimento: { not: null },
       },
-      select: { nome: true, dataNascimento: true },
+      select: {
+        nome: true,
+        usuarioId: true,
+        ...SELECT_ANIVERSARIO_VENDEDOR,
+      },
       orderBy: { nome: 'asc' },
     });
   });

@@ -227,6 +227,7 @@ model Empresa {
   feriados                   Feriado[]
   fornecedores               Fornecedor[]
   transportadoras            Transportadora[]
+  aniversariantes Aniversariante[]
   tes                        Tes[]
   naturezas                  Natureza[]
   centrosCusto               CentroCusto[]
@@ -304,7 +305,8 @@ model Usuario {
   atalhosInicio    Json?
   telefone       String?
   celular        String?
-  dataNascimento DateTime?
+  // O nascimento mora em `aniversariantes` (20261215230000); a coluna antiga
+  // continua na tabela, sem uso, até a migration que a apaga.
 
   perfil    Perfil    @relation(fields: [perfilId], references: [id])
   superior  Usuario?  @relation("UsuarioHierarquia", fields: [superiorId], references: [id], onDelete: SetNull)
@@ -361,6 +363,7 @@ model Usuario {
   termosAceites               TermoAceite[]
   tourExecucoes               TourExecucao[]
   usosRotina                  UsoRotina[]
+  aniversariante              Aniversariante?
   suporteConcessoesConcedidas EmpresaSuporteAcesso[]        @relation("SuporteConcedidoPor")
   suporteConcessoesRevogadas  EmpresaSuporteAcesso[]        @relation("SuporteRevogadoPor")
   suporteAcoesRealizadas      EmpresaSuporteLog[]           @relation("SuporteAcoesRealizadas")
@@ -1822,7 +1825,8 @@ model Vendedor {
   nomeReduzido   String?
   telefone       String?
   email          String?
-  dataNascimento DateTime? @db.Date
+  // O nascimento mora em `aniversariantes` (20261215230000); a coluna antiga
+  // continua na tabela, sem uso, até a migration que a apaga.
 
   // Percentual de comissão do vendedor. Mantido pelo ERP (API de integração),
   // somente leitura na tela — mesmo tratamento dos campos de regra de desconto.
@@ -1884,6 +1888,8 @@ model Vendedor {
   regioes              VendedorRegiao[]
   rotasVisita          RotaVisita[]
   emailsEnviados       EmailEnviado[]
+  /// Só do vendedor sem usuário; com usuário, ver usuario.aniversariante.
+  aniversariante       Aniversariante?
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
@@ -1891,6 +1897,35 @@ model Vendedor {
   // Subir e descer a hierarquia é consulta recursiva (ver resolverEscopoVendedores).
   @@index([empresaId, superiorId])
   @@map("vendedores")
+}
+
+/// O aniversário de quem trabalha na empresa, num lugar só: do usuário, do
+/// vendedor sem usuário, ou de quem não usa o sistema (só `nome`). Um vínculo
+/// no máximo, conferido por CHECK; a data vinda de outras telas é gravada por
+/// common/usuarios/aniversario.ts. `ano` só existe quando a pessoa informou a
+/// data completa, e não sai na tela de Aniversariantes nem no cartão do início.
+model Aniversariante {
+  id         String  @id @default(uuid())
+  empresaId  String
+  usuarioId  String? @unique
+  vendedorId String? @unique
+  nome       String?
+  setor      String?
+  dia        Int
+  mes        Int
+  ano        Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?
+  updatedBy String?
+
+  empresa  Empresa   @relation(fields: [empresaId], references: [id])
+  usuario  Usuario?  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  vendedor Vendedor? @relation(fields: [vendedorId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@map("aniversariantes")
 }
 
 enum TipoPessoa {

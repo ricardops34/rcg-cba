@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { SELECT_ANIVERSARIO, mesDiaDe } from '../../common/usuarios/aniversario';
 import { AtividadesService } from '../atividades/atividades.service';
 import { ObjetivosService } from '../objetivos/objetivos.service';
 import { NotificacoesService } from '../notificacoes/notificacoes.service';
@@ -100,7 +101,7 @@ export class AgenteMeuDiaService {
     const vinculo = await this.prisma.withTenant(empresaId, (tx) =>
       tx.usuarioEmpresa.findFirst({
         where: { usuarioId: user.id, empresaId, deletedAt: null },
-        select: { usuario: { select: { nomeReduzido: true, dataNascimento: true } } },
+        select: { usuario: { select: { nomeReduzido: true, aniversariante: SELECT_ANIVERSARIO } } },
       }),
     );
     const pessoa = vinculo?.usuario;
@@ -116,7 +117,7 @@ export class AgenteMeuDiaService {
     return {
       tratamento:
         pessoa?.nomeReduzido?.trim() || user.nome.trim().split(/\s+/)[0],
-      aniversario: this.ehHoje(pessoa?.dataNascimento ?? null),
+      aniversario: this.ehHoje(mesDiaDe(pessoa?.aniversariante)),
       agenda,
       meta,
       recados,
@@ -139,9 +140,8 @@ export class AgenteMeuDiaService {
   }
 
   /** Aniversário compara dia e mês — o ano é o de nascimento. */
-  private ehHoje(data: Date | null): boolean {
-    if (!data) return false;
-    return data.toISOString().slice(5, 10) === dataDoResumo().slice(5, 10);
+  private ehHoje(mesDia: string | null): boolean {
+    return mesDia === dataDoResumo().slice(5, 10);
   }
 
   private async agendaDe(empresaId: string, user: AuthenticatedUser) {

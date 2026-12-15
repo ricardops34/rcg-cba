@@ -111,7 +111,7 @@ const ROTINAS_BASE: AjudaRotina[] = [
       {
         titulo: "Comunicados e aniversariantes",
         texto:
-          "O mural exibe avisos vigentes destinados ao seu perfil. A área de aniversariantes mostra integrantes da equipe que fazem aniversário nos próximos dias.",
+          "O mural exibe avisos vigentes destinados ao seu perfil. A área de aniversariantes mostra quem faz aniversário nos próximos dias, inclusive quem não usa o sistema. A lista é mantida em Cadastros > Aniversariantes.",
       },
       {
         titulo: "Empresa e conta",

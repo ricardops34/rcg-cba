@@ -1,5 +1,11 @@
 import { gravarWhatsappDoUsuario } from '../../common/usuarios/whatsapp-do-usuario';
 import {
+  SELECT_ANIVERSARIO_VENDEDOR,
+  comNascimento,
+  gravarNascimento,
+  juntarAniversarioAoUsuario,
+} from '../../common/usuarios/aniversario';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -129,6 +135,7 @@ export class VendedoresService {
       const [data, total] = await Promise.all([
         tx.vendedor.findMany({
           where,
+          include: SELECT_ANIVERSARIO_VENDEDOR,
           ...paginationToSkipTake(query),
           orderBy: { [sortField]: query.sortOrder },
         }),
@@ -163,7 +170,7 @@ export class VendedoresService {
 
       return buildPaginatedResult(
         data.map((v) => ({
-          ...v,
+          ...comNascimento(v),
           clientesAtivos: carteira.get(v.id)?.ativos ?? 0,
           clientesInativos: carteira.get(v.id)?.inativos ?? 0,
         })),
@@ -177,9 +184,10 @@ export class VendedoresService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const vendedor = await tx.vendedor.findFirst({
         where: { id, empresaId, deletedAt: null },
+        include: SELECT_ANIVERSARIO_VENDEDOR,
       });
       if (!vendedor) throw new NotFoundException('Vendedor não encontrado');
-      return vendedor;
+      return comNascimento(vendedor);
     });
   }
 
@@ -246,23 +254,31 @@ export class VendedoresService {
     user: AuthenticatedUser,
     input: VendedorCreate,
   ) {
+    const { dataNascimento, ...campos } = input;
     return this.prisma.withTenant(empresaId, async (tx) => {
       const criado = await tx.vendedor.create({
         data: {
-          ...(this.espelharDesligado(this.limpar(input)) as object),
+          ...(this.espelharDesligado(this.limpar(campos)) as object),
           empresaId,
           createdBy: user.id,
           updatedBy: user.id,
         } as never,
       });
+      if (dataNascimento) {
+        await gravarNascimento(tx, empresaId, { vendedorId: criado.id }, dataNascimento, user.id);
+      }
       if (criado.usuarioId) {
         const conta = await tx.usuario.findUniqueOrThrow({
           where: { id: criado.usuarioId }, select: { celular: true, telefone: true },
         });
         await gravarWhatsappDoUsuario(tx, criado.usuarioId, empresaId, conta.celular ?? conta.telefone ?? criado.telefone, user.id);
-        return tx.vendedor.findUniqueOrThrow({ where: { id: criado.id } });
       }
-      return criado;
+      return comNascimento(
+        await tx.vendedor.findUniqueOrThrow({
+          where: { id: criado.id },
+          include: SELECT_ANIVERSARIO_VENDEDOR,
+        }),
+      );
     });
   }
 
@@ -272,6 +288,7 @@ export class VendedoresService {
     id: string,
     input: VendedorUpdate,
   ) {
+    const { dataNascimento, ...campos } = input;
     return this.prisma.withTenant(empresaId, async (tx) => {
       const vendedor = await tx.vendedor.findFirst({
         where: { id, empresaId, deletedAt: null },
@@ -288,17 +305,30 @@ export class VendedoresService {
       const atualizado = await tx.vendedor.update({
         where: { id },
         data: {
-          ...(this.espelharDesligado(this.limpar(input)) as object),
+          ...(this.espelharDesligado(this.limpar(campos)) as object),
           updatedBy: user.id,
         } as never,
       });
+      const trocouUsuario = atualizado.usuarioId !== vendedor.usuarioId;
+      if (trocouUsuario && atualizado.usuarioId) {
+        await juntarAniversarioAoUsuario(tx, [id], atualizado.usuarioId, user.id);
+      }
+      // Ao trocar de usuário, o campo vazio é só a tela que ainda não mostrava
+      // a data dele: não apaga.
+      if (dataNascimento !== undefined && (dataNascimento || !trocouUsuario)) {
+        await gravarNascimento(tx, empresaId, { vendedorId: id }, dataNascimento, user.id);
+      }
       if (atualizado.usuarioId && (input.telefone !== undefined || input.usuarioId !== undefined)) {
         const conta = await tx.usuario.findUniqueOrThrow({ where: { id: atualizado.usuarioId }, select: { celular: true, telefone: true } });
         const numero = input.usuarioId !== undefined && input.usuarioId !== vendedor.usuarioId ? conta.celular ?? conta.telefone ?? atualizado.telefone : atualizado.telefone;
         await gravarWhatsappDoUsuario(tx, atualizado.usuarioId, empresaId, numero, user.id);
-        return tx.vendedor.findUniqueOrThrow({ where: { id } });
       }
-      return atualizado;
+      return comNascimento(
+        await tx.vendedor.findUniqueOrThrow({
+          where: { id },
+          include: SELECT_ANIVERSARIO_VENDEDOR,
+        }),
+      );
     });
   }
 
@@ -394,6 +424,7 @@ export class VendedoresService {
           where: { id },
           data: { usuarioId: usuario.id, updatedBy: actorId },
         });
+        await juntarAniversarioAoUsuario(tx, [id], usuario.id, actorId);
 
         return {
           usuario,

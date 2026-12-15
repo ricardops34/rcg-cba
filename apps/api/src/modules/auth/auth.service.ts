@@ -1,5 +1,6 @@
 import { Prisma, type NotificacaoTipo } from '@prisma/client';
 import { gravarWhatsappDoUsuario } from '../../common/usuarios/whatsapp-do-usuario';
+import { gravarNascimento, nascimentoDe } from '../../common/usuarios/aniversario';
 import {
   MOTIVO_DESCONECTADO,
   MOTIVO_NOVO_ACESSO,
@@ -1103,6 +1104,11 @@ export class AuthService {
     const usuario = await this.prisma.usuario.findUniqueOrThrow({
       where: { id: usuarioId },
     });
+    const dataNascimento = nascimentoDe(
+      await this.prisma.withUsuario(usuarioId, (tx) =>
+        tx.aniversariante.findUnique({ where: { usuarioId } }),
+      ),
+    );
     const administradorPersonificando = personificadoPorId
       ? await this.prisma.usuario.findUnique({
           where: { id: personificadoPorId },
@@ -1202,8 +1208,11 @@ export class AuthService {
       whatsapp: usuario.celular ?? usuario.telefone ?? null,
       nomeWhatsapp: usuario.nomeWhatsapp,
       usarNomeWhatsapp: usuario.usarNomeWhatsapp,
-      dataNascimento: usuario.dataNascimento?.toISOString().slice(0, 10) ?? null,
-      mustCompleteFirstAccess: precisaCompletarPrimeiroAcesso(usuario, usuario),
+      dataNascimento: dataNascimento?.toISOString().slice(0, 10) ?? null,
+      mustCompleteFirstAccess: precisaCompletarPrimeiroAcesso(usuario, {
+        telefone: usuario.telefone,
+        dataNascimento,
+      }),
       email: usuario.email,
       // Sem acesso à empresa ativa, nenhuma autoridade (ver buildAccessToken).
       administradorPlataforma: emUso ? perfil.administraPlataforma : false,
@@ -1372,37 +1381,41 @@ export class AuthService {
       });
       if (!vinculo)
         throw new ForbiddenException('Vínculo com a empresa indisponível');
-      if (!precisaCompletarPrimeiroAcesso(usuario, usuario)) return;
+      const dataNascimento = nascimentoDe(
+        await tx.aniversariante.findUnique({ where: { usuarioId } }),
+      );
+      if (
+        !precisaCompletarPrimeiroAcesso(usuario, {
+          telefone: usuario.telefone,
+          dataNascimento,
+        })
+      )
+        return;
       await tx.usuario.update({
         where: { id: usuarioId },
         data: {
           nome: input.nome,
           telefone: input.telefoneInstitucional.replace(/\D/g, ''),
-          dataNascimento: new Date(`${input.dataNascimento}T00:00:00.000Z`),
           primeiroAcessoConcluidoEm: new Date(),
           updatedBy: usuarioId,
         },
       });
+      await gravarNascimento(
+        tx,
+        empresaId,
+        { usuarioId },
+        new Date(`${input.dataNascimento}T00:00:00.000Z`),
+        usuarioId,
+      );
       await gravarWhatsappDoUsuario(tx, usuarioId, empresaId, input.telefoneInstitucional, usuarioId);
       const vendedores = await tx.vendedor.findMany({
         where: { usuarioId, empresaId, deletedAt: null },
       });
       for (const vendedor of vendedores) {
-        const data = {
-          ...(vendedor.nome !== input.nome ? { nome: input.nome } : {}),
-          ...(vendedor.dataNascimento?.toISOString().slice(0, 10) !==
-          input.dataNascimento
-            ? {
-                dataNascimento: new Date(
-                  `${input.dataNascimento}T00:00:00.000Z`,
-                ),
-              }
-            : {}),
-        };
-        if (Object.keys(data).length) {
+        if (vendedor.nome !== input.nome) {
           await tx.vendedor.update({
             where: { id: vendedor.id },
-            data: { ...data, updatedBy: usuarioId },
+            data: { nome: input.nome, updatedBy: usuarioId },
           });
         }
       }
@@ -1476,14 +1489,16 @@ export class AuthService {
     nomeWhatsapp?: string,
     usarNomeWhatsapp?: boolean,
   ) {
-    if (dataNascimento !== undefined) {
-      await this.gravarDataNascimento(
-        usuarioId,
-        empresaAtivaId,
-        dataNascimento,
-      );
-    }
     await this.prisma.withTenant(empresaAtivaId, async (tx) => {
+      if (dataNascimento !== undefined) {
+        await gravarNascimento(
+          tx,
+          empresaAtivaId,
+          { usuarioId },
+          new Date(`${dataNascimento}T00:00:00.000Z`),
+          usuarioId,
+        );
+      }
       // Ligado, o nome que assina as mensagens é obrigatório — a regra é do
       // servidor, a tela só antecipa o aviso.
       if (nomeWhatsapp !== undefined || usarNomeWhatsapp !== undefined) {
@@ -1516,46 +1531,6 @@ export class AuthService {
       });
     });
     return this.me(usuarioId, empresaAtivaId);
-  }
-
-  /**
-   * O usuário é um só no grupo econômico, e a data de nascimento também
-   * (decisão de 30/09/2026): grava no usuário e, como no primeiro acesso, no
-   * cadastro de vendedor ligado a ele em cada empresa do grupo a que ele tem
-   * acesso — esse cadastro é por empresa.
-   */
-  private async gravarDataNascimento(
-    usuarioId: string,
-    empresaAtivaId: string,
-    dataNascimento: string,
-  ) {
-    const data = new Date(`${dataNascimento}T00:00:00.000Z`);
-    await this.prisma.usuario.update({
-      where: { id: usuarioId },
-      data: { dataNascimento: data, updatedBy: usuarioId },
-    });
-    const ativa = await this.prisma.empresa.findUnique({
-      where: { id: empresaAtivaId },
-      select: { grupoEconomicoId: true },
-    });
-    const empresas = ativa
-      ? await this.prisma.empresa.findMany({
-          where: { grupoEconomicoId: ativa.grupoEconomicoId, deletedAt: null },
-          select: { id: true },
-        })
-      : [{ id: empresaAtivaId }];
-    for (const { id: empresaId } of empresas) {
-      await this.prisma.withTenant(empresaId, async (tx) => {
-        const acesso = await tx.usuarioEmpresa.count({
-          where: { usuarioId, empresaId, ativo: true, deletedAt: null },
-        });
-        if (acesso === 0) return;
-        await tx.vendedor.updateMany({
-          where: { usuarioId, empresaId, deletedAt: null },
-          data: { dataNascimento: data, updatedBy: usuarioId },
-        });
-      });
-    }
   }
 
   /**

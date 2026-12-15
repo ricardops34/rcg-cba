@@ -582,17 +582,19 @@ export class TriagemFuncionarioToolsService {
 
     if (opcoes.de === 'equipe') {
       const pessoas = await tx.$queryRaw<
-        { nome: string; nascimento: Date; telefone: string | null }[]
+        { nome: string; dia: number; mes: number; telefone: string | null }[]
       >`
-        SELECT nome, "dataNascimento" AS nascimento, telefone
-        FROM vendedores
-        WHERE "empresaId" = ${empresaId}
-          AND "deletedAt" IS NULL
-          AND ativo
-          AND "dataNascimento" IS NOT NULL
-          AND to_char("dataNascimento", 'MM-DD') = ANY(${chaves})
-          ${escopoSql(escopo, 'id')}
-        ORDER BY to_char("dataNascimento", 'MM-DD')
+        SELECT v.nome, a.dia, a.mes, v.telefone
+        FROM vendedores v
+        JOIN aniversariantes a
+          ON a."usuarioId" = v."usuarioId"
+          OR (v."usuarioId" IS NULL AND a."vendedorId" = v.id)
+        WHERE v."empresaId" = ${empresaId}
+          AND v."deletedAt" IS NULL
+          AND v.ativo
+          AND lpad(a.mes::text, 2, '0') || '-' || lpad(a.dia::text, 2, '0') = ANY(${chaves})
+          ${escopoSql(escopo, 'v.id')}
+        ORDER BY a.mes, a.dia
         LIMIT 50`;
       return {
         de: 'equipe',
@@ -600,10 +602,7 @@ export class TriagemFuncionarioToolsService {
         total: pessoas.length,
         aniversariantes: pessoas.map((p) => ({
           nome: p.nome,
-          dia: p.nascimento.toLocaleDateString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-          }),
+          dia: `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}`,
           telefone: p.telefone,
         })),
       };

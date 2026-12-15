@@ -696,7 +696,6 @@ describe('Aniversário e metas — quando envia', () => {
   });
 
   it('aniversariantes: usuário ativo com data entra uma vez, com o público do resumo se tiver', async () => {
-    const nasc = (mmdd: string) => new Date(`1990-${mmdd}T00:00:00Z`);
     const tx = {
       usuarioEmpresa: {
         findMany: jest.fn(() =>
@@ -707,7 +706,7 @@ describe('Aniversário e metas — quando envia', () => {
                 id: 'u-ana',
                 nome: 'Ana',
                 email: 'a@x.com',
-                dataNascimento: nasc('03-02'),
+                aniversariante: { dia: 2, mes: 3, ano: 1990 },
               },
             },
             {
@@ -715,7 +714,7 @@ describe('Aniversário e metas — quando envia', () => {
                 id: 'u-caio',
                 nome: 'Caio',
                 email: ' c@x.com ',
-                dataNascimento: nasc('07-15'),
+                aniversariante: { dia: 15, mes: 7, ano: null },
               },
             },
           ]),
@@ -752,9 +751,9 @@ describe('Aniversário e metas — quando envia', () => {
     const where = (
       tx.usuarioEmpresa.findMany.mock.calls[0] as unknown[]
     )[0] as {
-      where: { usuario: { perfil: unknown; dataNascimento: unknown } };
+      where: { usuario: { perfil: unknown; aniversariante: unknown } };
     };
     expect(where.where.usuario.perfil).toEqual({ administraPlataforma: false });
-    expect(where.where.usuario.dataNascimento).toEqual({ not: null });
+    expect(where.where.usuario.aniversariante).toEqual({ isNot: null });
   });
 });
