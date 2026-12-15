@@ -35,6 +35,11 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       {
         tipo: "melhoria",
         modulo: "Resumo por e-mail",
+        texto: "E-mails da Central de Notas: cada documento mostra também o fornecedor.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
         texto:
           "Tela organizada em abas, uma por e-mail: Resumo comercial, Aniversário, Metas e Central de Notas. Um ponto verde na aba mostra quais estão ligados.",
       },

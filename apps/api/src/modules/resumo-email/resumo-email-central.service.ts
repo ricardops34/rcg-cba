@@ -74,6 +74,10 @@ interface Documento {
   numero: string | null;
   serie: string | null;
   valorTotal: number;
+  emitenteNome: string | null;
+  emitenteDocumento: string | null;
+  fornecedorId: string | null;
+  clienteId: string | null;
   situacaoSefaz: string | null;
   xml: { conteudo: string } | null;
 }
@@ -82,8 +86,8 @@ interface Documento {
  * Resumo da Central de Notas
  * (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e os CT-e que o
  * ERP confirmou ter recebido no dia anterior, com os DANFEs/DACTEs e os XML
- * anexados. O corpo leva só número, série, valor e chave, como pedido: o nome
- * do emitente fica nos anexos e no sistema.
+ * anexados. O corpo leva número, série, valor, chave e o fornecedor (pedido do
+ * usuário, 15/12/2026; ver `nomeDoEmitente`).
  */
 @Injectable()
 export class ResumoEmailCentralService {
@@ -128,6 +132,10 @@ export class ResumoEmailCentralService {
         select: {
           chave: true,
           modelo: true,
+          emitenteNome: true,
+          emitenteDocumento: true,
+          fornecedorId: true,
+          clienteId: true,
           numero: true,
           serie: true,
           valorTotal: true,
@@ -219,6 +227,10 @@ export class ResumoEmailCentralService {
         select: {
           chave: true,
           modelo: true,
+          emitenteNome: true,
+          emitenteDocumento: true,
+          fornecedorId: true,
+          clienteId: true,
           numero: true,
           serie: true,
           dtEmissao: true,
@@ -352,12 +364,27 @@ export class ResumoEmailCentralService {
 }
 
 /**
- * Número, série e valor, com a chave (e a emissão, no mensal) na linha de
- * baixo: cabe no celular.
+ * O fornecedor como sai no e-mail. Nome de cliente (nota de devolução) e de
+ * pessoa física não vão por e-mail (LGPD, regra do usuário): fica a indicação.
+ */
+export function nomeDoEmitente(
+  d: Pick<
+    Documento,
+    'emitenteNome' | 'emitenteDocumento' | 'fornecedorId' | 'clienteId'
+  >,
+) {
+  if (d.clienteId && !d.fornecedorId) return 'Devolução de cliente';
+  if (d.emitenteDocumento?.length === 11) return 'Pessoa física';
+  return d.emitenteNome ?? '—';
+}
+
+/**
+ * Número, série e valor; embaixo, o fornecedor e a chave (e a emissão, no
+ * mensal): cabe no celular.
  */
 function tabela(
   titulo: string,
-  docs: (Pick<Documento, 'chave' | 'numero' | 'serie' | 'valorTotal'> & {
+  docs: (Omit<Documento, 'modelo' | 'situacaoSefaz' | 'xml'> & {
     dtEmissao?: Date | null;
   })[],
 ) {
@@ -376,7 +403,8 @@ function tabela(
       <td style="padding:6px 14px 0;${borda}"><strong>${esc(d.numero ?? '—')}</strong></td>
       <td style="padding:6px 8px 0;${borda}">${esc(d.serie ?? '—')}</td>
       <td align="right" style="padding:6px 14px 0;white-space:nowrap;${borda}">${esc(moeda(d.valorTotal))}</td>
-    </tr><tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${d.dtEmissao ? `${dataBr(d.dtEmissao.toISOString().slice(0, 10))} · ` : ''}${esc(d.chave)}</td></tr>`,
+    </tr><tr><td colspan="3" style="padding:2px 14px 0">${esc(nomeDoEmitente(d))}</td></tr>
+    <tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${d.dtEmissao ? `${dataBr(d.dtEmissao.toISOString().slice(0, 10))} · ` : ''}${esc(d.chave)}</td></tr>`,
       )
       .join('')}
   </table>`;

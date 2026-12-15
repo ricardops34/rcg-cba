@@ -36,6 +36,10 @@ const doc = (o: object = {}) => ({
   numero: '4567',
   serie: '1',
   valorTotal: 130.5,
+  emitenteNome: 'DISTRIBUIDORA TESTE',
+  emitenteDocumento: '99888777000166',
+  fornecedorId: null,
+  clienteId: null,
   situacaoSefaz: 'autorizada',
   xml: { conteudo: NFE },
   ...o,
@@ -110,13 +114,21 @@ describe('Resumo por e-mail — Central de Notas', () => {
     });
   });
 
-  it('mensal: lista só o não lançado, sem anexos nem nome do emitente', async () => {
+  it('mensal: lista só o não lançado, com o fornecedor e sem anexos', async () => {
     const { s, tx } = servico([
       doc({ dtEmissao: new Date('2026-11-05T00:00:00Z'), envioErp: null }),
       doc({ modelo: '57', numero: '88', dtEmissao: null, envioErp: 'gravado' }),
     ]);
     const r = await s.montarMensal('emp', terca);
-    for (const t of ['4567', '88', '05/11/2026', 'NF-e', 'CT-e', CHAVE])
+    for (const t of [
+      '4567',
+      '88',
+      '05/11/2026',
+      'NF-e',
+      'CT-e',
+      CHAVE,
+      'DISTRIBUIDORA TESTE',
+    ])
       expect(r.html).toContain(t);
     expect(r.assunto).toContain(
       '2 documentos de novembro de 2026 sem lançamento no ERP',
@@ -142,7 +154,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
     const r = await s.montar('emp', terca);
     for (const t of ['4567', CHAVE, '130,50', '14/12/2026'])
       expect(r.html).toContain(t);
-    expect(r.html).not.toContain('DISTRIBUIDORA');
+    expect(r.html).toContain('DISTRIBUIDORA TESTE');
     expect(r.assunto).toContain('1 documento enviado ao ERP');
     expect(r.anexos.map((a) => a.nome)).toEqual([
       'danfe_dacte_2026-12-14.pdf',
@@ -159,6 +171,21 @@ describe('Resumo por e-mail — Central de Notas', () => {
         }) as unknown,
       }),
     );
+  });
+
+  it('nome de cliente e de pessoa física não vai por e-mail', async () => {
+    const { s } = servico([
+      doc({ emitenteNome: 'CLIENTE X', clienteId: 'c' }),
+      doc({ emitenteNome: 'JOSE Y', emitenteDocumento: '12345678901' }),
+    ]);
+    for (const { html } of [
+      await s.montar('emp', terca),
+      await s.montarMensal('emp', terca),
+    ]) {
+      expect(html).not.toMatch(/CLIENTE X|JOSE Y/);
+      expect(html).toContain('Devolução de cliente');
+      expect(html).toContain('Pessoa física');
+    }
   });
 
   it('XML ilegível não derruba o e-mail: avisa e manda o resto', async () => {
