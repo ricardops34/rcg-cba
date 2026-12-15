@@ -54,7 +54,7 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
       d.envioErp === "erro"
         ? { estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
         : d.envioErp === "gravado"
-          ? { estado: "ok", dica: d.envioErpMensagem ?? "XML gravado no ERP" }
+          ? { estado: "ok", dica: "Enviado" }
           : d.envioErp === "pendente"
             ? { estado: "pendente", dica: "Na fila, aguardando o ERP buscar" }
             : doErp

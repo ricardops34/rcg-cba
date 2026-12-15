@@ -418,9 +418,8 @@ export function DocumentoRecebidoSheet({
                           d.envioErp === "pendente" ? (
                             "Na fila, aguardando o ERP buscar"
                           ) : d.envioErp === "gravado" ? (
-                            `Gravado${d.envioErpEm ? ` em ${new Date(d.envioErpEm).toLocaleString("pt-BR")}` : ""}${
-                              d.envioErpMensagem ? ` — ${d.envioErpMensagem}` : ""
-                            }`
+                            // Só o status: se já estava lá ou foi gravado agora, dá no mesmo (usuário, 15/12/2026).
+                            `Enviado${d.envioErpEm ? ` em ${new Date(d.envioErpEm).toLocaleString("pt-BR")}` : ""}`
                           ) : (
                             <span className="text-destructive">
                               Recusado pelo ERP: {d.envioErpMensagem ?? "sem motivo"}

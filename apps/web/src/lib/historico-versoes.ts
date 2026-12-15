@@ -51,6 +51,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
           "Etapas: o CT-e não passa por pré-nota. Ela aparece como não aplicável, e a última etapa mostra se o frete já foi lançado no ERP. O filtro Pré-nota a classificar traz só NF-e.",
       },
       {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "Envio ao ERP: documento que já estava lá aparece só como Enviado, com a data. O motivo continua aparecendo quando o ERP recusa.",
+      },
+      {
         tipo: "novidade",
         modulo: "Fretes",
         texto:
