@@ -1109,7 +1109,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 	MakeDir("\bjpla\erros")
 	MakeDir("\bjpla\erros\" + cEmpAnt)
 	cDiag := DToC(Date()) + " " + Time() + CRLF + ;
-		"Versao  : BJLeAltCli com MSExecAuto e conferencia na SA1 (14/12/2026)" + CRLF + ;
+		"Versao  : BJLeAltCli com MSExecAuto, conferencia na SA1 e ERP mantido nas antigas (15/12/2026)" + CRLF + ;
 		"Filial  : " + cFilAnt + " / SZZ = [" + xFilial("SZZ") + "]" + CRLF + ;
 		"Sucesso : " + cValToChar(lGet) + CRLF + ;
 		"HTTP    : " + cValToChar(nHttp) + CRLF + ;
@@ -1204,7 +1204,7 @@ Static Function BJLeAltCli(aTotal, cSeqMae)
 				MemoWrite("\bjpla\erros\" + cEmpAnt + "\ultimo_get_alteracoes.txt", cDiag)
 				aTotal[1] += 1
 				nRefez    += 1
-				BJAplicCli(oItem, @aTotal, cSeqMae)
+				BJAplicCli(oItem, @aTotal, cSeqMae, .T.)
 			Else
 				cDiag += "  recno " + cValToChar(aRecs[nX]) + ": ja veio no GET, tratado acima" + CRLF
 			EndIf
@@ -1235,9 +1235,10 @@ foi aplicada. Fluxo unico, de cima para baixo:
 @param   oAlt   , object   , Alteracao devolvida pela API (item de clientes/alteracoes)
 @param   aTotal , array    , [Referencia] Totalizadores: [1] lidos [2] aplicados [3] ignorados [4] erros
 @param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@param   lAntiga, logical  , .T. quando a mensagem e antiga, refeita da SZZ: o que o ERP ja tem preenchido fica
 @return  Nil
 /*/
-Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
+Static Function BJAplicCli(oAlt, aTotal, cSeqMae, lAntiga)
 
 	Local cIdPlat   := ""
 	Local cChvCli   := ""
@@ -1274,6 +1275,9 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 	Local cTxtLog   := ""
 	Local cArqTraco := ""
 	Local cTraco    := ""
+	Local cMantido  := ""
+
+	Default lAntiga := .F.
 
 	Private lMsErroAuto    := .F.
 	Private lMsHelpAuto    := .T.
@@ -1439,9 +1443,21 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 			cErro    := "Alteracao sem nenhum campo reconhecido no de-para."
 			nColErro := 3
 		Else
+			// Alteracao antiga refeita da SZZ: campo que o ERP ja tem preenchido com
+			// outro conteudo fica como esta, porque pode ter sido corrigido depois da
+			// aprovacao. Diferenca so de pontuacao segue e grava (decisao do usuario,
+			// 15/12/2026). Alteracao que chega agora pelo GET grava tudo.
+			If lAntiga
+				aCampos := BJMantERP(aCampos, @cMantido)
+			EndIf
+
 			// A SA1 ja tem todos os valores: nao ha o que gravar. Encerra a
 			// mensagem sem chamar o CRMA980 (14/12/2026).
-			lIgual := BJCliIgual(aCampos, .F.)
+			If Len(aCampos) == 0
+				lIgual := .T.
+			Else
+				lIgual := BJCliIgual(aCampos, .F.)
+			EndIf
 		EndIf
 
 	EndIf
@@ -1455,7 +1471,11 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 			SZZ->ZZ_HTTP   := 0
 			SZZ->ZZ_DTEXEC := Date()
 			SZZ->ZZ_HREXEC := Time()
-			SZZ->ZZ_RETORN := "Cliente " + cChvCli + " ja estava com estes valores na SA1."
+			If Len(aCampos) == 0
+				SZZ->ZZ_RETORN := "Cliente " + cChvCli + ": valores do ERP mantidos em" + cMantido + "."
+			Else
+				SZZ->ZZ_RETORN := "Cliente " + cChvCli + " ja estava com estes valores na SA1."
+			EndIf
 			SZZ->ZZ_CHVDES := cChvCli
 			SZZ->(MsUnlock())
 			lOk := .T.
@@ -1560,7 +1580,11 @@ Static Function BJAplicCli(oAlt, aTotal, cSeqMae)
 					SZZ->ZZ_HTTP   := 0
 					SZZ->ZZ_DTEXEC := Date()
 					SZZ->ZZ_HREXEC := Time()
-					SZZ->ZZ_RETORN := "Cliente " + cChvCli + " alterado por CRMA980."
+					If Empty(cMantido)
+						SZZ->ZZ_RETORN := "Cliente " + cChvCli + " alterado por CRMA980."
+					Else
+						SZZ->ZZ_RETORN := "Cliente " + cChvCli + " alterado por CRMA980. Mantido do ERP:" + cMantido
+					EndIf
 					SZZ->ZZ_CHVDES := cChvCli
 					SZZ->(MsUnlock())
 				Else
@@ -1848,6 +1872,82 @@ Static Function BJCliIgual(aCampos, lMaiusc)
 	Next nX
 
 Return lRet
+
+/*/{Protheus.doc} BJMantERP
+Tira da alteracao os campos que a SA1 posicionada ja tem preenchidos com outro
+conteudo, para que o ERP prevaleca (decisao do usuario, 15/12/2026, nas
+alteracoes antigas refeitas da SZZ). Comparacao sem maiuscula/minuscula e sem
+pontuacao: "9411-1-00" e "9411-1/00" sao o mesmo valor, e o campo segue para
+gravar no formato da plataforma. Em A1_XLAT/A1_XLNG, "0" conta como vazio.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   15/12/2026
+@param   aCampos , array    , {{campo, valor, Nil}, ...} montado pelo BJCposCli
+@param   cMantido, character, [Referencia] Recebe os campos mantidos do ERP, separados por espaco
+@return  array, aCampos sem os campos mantidos do ERP
+/*/
+Static Function BJMantERP(aCampos, cMantido)
+
+	Local aRet   := {}
+	Local nX     := 0
+	Local cCampo := ""
+	Local xAtual := Nil
+	Local xNovo  := Nil
+	Local lVazio := .F.
+	Local lMesmo := .F.
+
+	For nX := 1 To Len(aCampos)
+
+		cCampo := aCampos[nX][1]
+		xAtual := SA1->(FieldGet(FieldPos(cCampo)))
+		xNovo  := aCampos[nX][2]
+
+		lVazio := Empty(xAtual)
+		If ValType(xAtual) == "C" .And. (cCampo == "A1_XLAT" .Or. cCampo == "A1_XLNG")
+			lVazio := (Val(AllTrim(xAtual)) == 0)
+		EndIf
+
+		If ValType(xAtual) == "N" .And. ValType(xNovo) == "C"
+			xNovo := Val(xNovo)
+		EndIf
+
+		If ValType(xAtual) == "C" .And. ValType(xNovo) == "C"
+			lMesmo := (BJSemPont(xAtual) == BJSemPont(SubStr(xNovo, 1, TamSX3(cCampo)[1])))
+		ElseIf ValType(xAtual) == ValType(xNovo)
+			lMesmo := (xAtual == xNovo)
+		Else
+			lMesmo := .F.
+		EndIf
+
+		If lVazio .Or. lMesmo
+			aAdd(aRet, aCampos[nX])
+		Else
+			cMantido += " " + cCampo
+		EndIf
+
+	Next nX
+
+Return aRet
+
+/*/{Protheus.doc} BJSemPont
+Texto para comparar sem pontuacao: sem espacos nas pontas, em maiuscula e sem
+hifen, barra, ponto e espaco.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   15/12/2026
+@param   cTexto, character, Texto original
+@return  character, Texto normalizado
+/*/
+Static Function BJSemPont(cTexto)
+
+	Local cRet := Upper(AllTrim(cTexto))
+
+	cRet := StrTran(cRet, "-", "")
+	cRet := StrTran(cRet, "/", "")
+	cRet := StrTran(cRet, ".", "")
+	cRet := StrTran(cRet, " ", "")
+
+Return cRet
 
 /*/{Protheus.doc} BJInclCli
 Inclui na SA1 (CRMA980) um cliente criado na plataforma e devolve a ela a chave
