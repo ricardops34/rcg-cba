@@ -1,6 +1,7 @@
 import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
 import {
   acompanhaEntrega,
+  foraDoRastreio,
   horasDeEmissao,
   notasDosPedidos,
   resumirEntrega,
@@ -836,6 +837,10 @@ export class OrcamentosService {
   async entregas(empresaId: string, user: AuthenticatedUser, id: string) {
     // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
     const orcamento = await this.findOne(empresaId, user, id);
+    const rastreioDias = Math.max(
+      1,
+      await this.parametros.obterNumero(empresaId, 'RASTREIO_ENTREGA_DIAS', 30),
+    );
     const notas = await this.prisma.withTenant(empresaId, async (tx) => {
       const ids = (
         await notasDosPedidos(tx, empresaId, { ids: [orcamento.id] })
@@ -867,6 +872,7 @@ export class OrcamentosService {
       return encontradas.map(({ chaveNfe, ...n }) => ({
         ...n,
         emitidaEm: horas.get(n.id) ?? null,
+        foraDoRastreio: foraDoRastreio(n, rastreioDias),
         ctes: ctes.get(chaveNfe ?? '') ?? [],
       }));
     });
@@ -888,6 +894,7 @@ export class OrcamentosService {
         },
         await regrasDeEntrega(this.prisma, this.parametros, empresa),
       ),
+      rastreioDias,
       notas,
     };
   }

@@ -103,6 +103,9 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
   ninguém confirma a entrega. **Não aparece** com `RASTREIO_ENTREGA_ATIVO`
   desligado, sem transportadora informada nem na entrega própria (NOSSO CARRO, empresas do grupo), antes ou
   depois de faturar (decisão do usuário, 13/12/2026).
+- **Nota antiga** (pedido do usuário, 15/12/2026): em aberto, mais velha que
+  `RASTREIO_ENTREGA_DIAS` e sem andamento, mostra um aviso no lugar da trilha; com
+  andamento, a trilha fica e o aviso vai embaixo.
 - **Telas:** aba Aprovação e integração do orçamento, detalhe da nota, e coluna e filtro
   **Entrega** em Notas de Saída.
 - **CT-e:** o recebido na Central de Notas é ligado à nota pela chave

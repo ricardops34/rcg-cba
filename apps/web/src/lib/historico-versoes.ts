@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "Entrega do pedido: nota antiga, que o rastreio das transportadoras não consulta mais, mostra o aviso no lugar da trilha parada. E, quando o rastreio está desligado na empresa, a tela diz isso e onde ligar.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.15-1627",
     notas: [
       {

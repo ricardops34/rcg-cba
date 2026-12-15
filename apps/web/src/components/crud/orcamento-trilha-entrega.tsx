@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { Check, Clock, TriangleAlert } from "lucide-react";
 import {
   ORDEM_ATENCAO_ENTREGA,
   type EntregaNota,
@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { dataCivilBr } from "@/lib/data";
 import { Button } from "@/components/ui/button";
-import { horaDaTransportadora } from "@/components/comercial/entrega-nota";
+import { avisoNotaAntiga, horaDaTransportadora } from "@/components/comercial/entrega-nota";
 import { EntregaDaNota, useEntregasOrcamento } from "@/components/crud/orcamento-entregas";
 
 interface Etapa {
@@ -93,51 +93,67 @@ export function OrcamentoTrilhaEntrega({ registro }: { registro: Orcamento }) {
 
   const notas = data.notas.filter((n) => n.entregaSituacao !== "propria");
   const nota = notaDaTrilha(notas);
+  // Nota antiga e sem andamento: a trilha ficaria parada em Faturado para
+  // sempre; no lugar dela, o motivo (pedido do usuário, 15/12/2026).
+  const soAviso =
+    notas.length > 0 && notas.every((n) => n.foraDoRastreio && !n.entregaEventos?.length);
   const etapas = montarEtapas(registro, nota);
   const transportadora = nota?.transportadoraNome ?? registro.transportadoraNome;
   return (
     <div className="mb-3 space-y-2 rounded-lg border px-3 py-3">
-      <ol className="flex">
-        {etapas.map((e, i) => (
-          <li
-            key={e.rotulo}
-            className="relative flex min-w-0 flex-1 flex-col items-center px-0.5 text-center"
-          >
-            {i > 0 && (
+      {soAviso ? (
+        <p className="flex items-center gap-2 text-sm">
+          <Clock className="size-4 shrink-0 text-muted-foreground" />
+          {avisoNotaAntiga(data.rastreioDias, false)}
+        </p>
+      ) : (
+        <ol className="flex">
+          {etapas.map((e, i) => (
+            <li
+              key={e.rotulo}
+              className="relative flex min-w-0 flex-1 flex-col items-center px-0.5 text-center"
+            >
+              {i > 0 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-3.5 right-1/2 w-full border-t-2",
+                    e.feita ? "trilha-linha border-success" : "border-dashed border-border",
+                  )}
+                  style={atraso(i)}
+                />
+              )}
               <span
-                aria-hidden
                 className={cn(
-                  "absolute top-3.5 right-1/2 w-full border-t-2",
-                  e.feita ? "trilha-linha border-success" : "border-dashed border-border",
+                  "relative z-10 flex size-7 items-center justify-center rounded-full border-2 bg-card",
+                  e.feita && "trilha-etapa border-success bg-success text-white",
+                  e.alerta && "trilha-etapa border-destructive text-destructive",
                 )}
                 style={atraso(i)}
-              />
-            )}
-            <span
-              className={cn(
-                "relative z-10 flex size-7 items-center justify-center rounded-full border-2 bg-card",
-                e.feita && "trilha-etapa border-success bg-success text-white",
-                e.alerta && "trilha-etapa border-destructive text-destructive",
-              )}
-              style={atraso(i)}
-            >
-              {e.feita && <Check className="size-4" strokeWidth={3} />}
-              {e.alerta && <TriangleAlert className="size-3.5" />}
-            </span>
-            <span
-              className={cn(
-                "mt-1 text-xs leading-tight",
-                e.feita ? "font-medium" : "text-muted-foreground",
-                e.alerta && "font-medium text-destructive",
-              )}
-            >
-              {e.rotulo}
-              <span className="sr-only">{e.feita ? " (concluída)" : " (pendente)"}</span>
-            </span>
-            {e.data && <span className="text-xs text-muted-foreground">{e.data}</span>}
-          </li>
-        ))}
-      </ol>
+              >
+                {e.feita && <Check className="size-4" strokeWidth={3} />}
+                {e.alerta && <TriangleAlert className="size-3.5" />}
+              </span>
+              <span
+                className={cn(
+                  "mt-1 text-xs leading-tight",
+                  e.feita ? "font-medium" : "text-muted-foreground",
+                  e.alerta && "font-medium text-destructive",
+                )}
+              >
+                {e.rotulo}
+                <span className="sr-only">{e.feita ? " (concluída)" : " (pendente)"}</span>
+              </span>
+              {e.data && <span className="text-xs text-muted-foreground">{e.data}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!soAviso && nota?.foraDoRastreio && (
+        <p className="text-xs text-muted-foreground">
+          {avisoNotaAntiga(data.rastreioDias, !!nota.entregaEventos?.length)}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {transportadora}
@@ -157,7 +173,7 @@ export function OrcamentoTrilhaEntrega({ registro }: { registro: Orcamento }) {
           </Button>
         )}
       </div>
-      {aberto && notas.map((n) => <EntregaDaNota key={n.id} nota={n} />)}
+      {aberto && notas.map((n) => <EntregaDaNota key={n.id} nota={n} rastreioDias={data.rastreioDias} />)}
     </div>
   );
 }

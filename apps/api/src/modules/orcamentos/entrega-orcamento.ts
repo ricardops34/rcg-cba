@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  ENTREGA_EM_ABERTO,
   ORDEM_ATENCAO_ENTREGA,
   type EntregaPedido,
   type SituacaoEntrega,
@@ -104,6 +105,23 @@ export function acompanhaEntrega(
     });
     return acompanha(daNota ?? doPedido);
   });
+}
+
+/**
+ * Nota em aberto que o rastreio não consulta mais, pela idade: a mesma janela
+ * de `RastreioService.rastrear`. A tela avisa em vez de mostrar a trilha parada
+ * (pedido do usuário, 15/12/2026).
+ */
+export function foraDoRastreio(
+  nota: { entregaSituacao: string | null; dtEmissao: Date | null },
+  dias: number,
+  agora = new Date(),
+): boolean {
+  return (
+    !!nota.dtEmissao &&
+    (ENTREGA_EM_ABERTO as string[]).includes(nota.entregaSituacao ?? '') &&
+    nota.dtEmissao.getTime() < agora.getTime() - dias * 86_400_000
+  );
 }
 
 /**

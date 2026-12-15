@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EntregaDetalhe, horaDaTransportadora } from "@/components/comercial/entrega-nota";
+import { avisoNotaAntiga, EntregaDetalhe, horaDaTransportadora } from "@/components/comercial/entrega-nota";
 
 /** Entrega das notas do orçamento; a trilha do topo e a aba usam a mesma. */
 export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
@@ -20,9 +20,11 @@ export function useEntregasOrcamento(orcamentoId: string, ativo: boolean) {
 /** Uma nota do pedido com o andamento da entrega. */
 export function EntregaDaNota({
   nota,
+  rastreioDias,
   rastreioDesligado,
 }: {
   nota: EntregaNota;
+  rastreioDias: number;
   rastreioDesligado?: boolean;
 }) {
   return (
@@ -32,7 +34,13 @@ export function EntregaDaNota({
         {nota.serie ? `/${nota.serie}` : ""} ·{" "}
         {nota.emitidaEm ? horaDaTransportadora(nota.emitidaEm) : dataCivilBr(nota.dtEmissao)}
       </p>
-      <EntregaDetalhe entrega={nota} rastreioDesligado={rastreioDesligado} />
+      <EntregaDetalhe
+        entrega={nota}
+        rastreioDesligado={rastreioDesligado}
+        avisoAntiga={
+          nota.foraDoRastreio ? avisoNotaAntiga(rastreioDias, !!nota.entregaEventos?.length) : null
+        }
+      />
     </div>
   );
 }
@@ -70,7 +78,12 @@ export function OrcamentoEntregas({
       )}
       {data?.notas.map((nota) => (
         // Nota com transportadora e sem acompanhamento: só com o rastreio desligado.
-        <EntregaDaNota key={nota.id} nota={nota} rastreioDesligado={!data.acompanhar} />
+        <EntregaDaNota
+          key={nota.id}
+          nota={nota}
+          rastreioDias={data.rastreioDias}
+          rastreioDesligado={!data.acompanhar}
+        />
       ))}
     </Field>
   );

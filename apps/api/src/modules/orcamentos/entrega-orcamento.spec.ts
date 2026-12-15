@@ -1,6 +1,10 @@
 import type { SituacaoEntrega } from '@plataforma/contracts';
 import { quemEntrega, type Transporte } from '../rastreio/entrega';
-import { acompanhaEntrega, resumirEntrega } from './entrega-orcamento';
+import {
+  acompanhaEntrega,
+  foraDoRastreio,
+  resumirEntrega,
+} from './entrega-orcamento';
 
 const nota = (situacao: SituacaoEntrega | null, transportadora = 'T') => ({
   situacao,
@@ -23,6 +27,29 @@ describe('resumirEntrega', () => {
       transportadora: 'EXPRESSO TAL',
     });
     expect(resumirEntrega([], null)).toBeNull();
+  });
+});
+
+describe('foraDoRastreio', () => {
+  const agora = new Date('2026-12-15T12:00:00Z');
+  const n = (entregaSituacao: string | null, dia: string) => ({
+    entregaSituacao,
+    dtEmissao: new Date(`${dia}T00:00:00Z`),
+  });
+
+  it('só a nota em aberto e mais antiga que a janela', () => {
+    expect(foraDoRastreio(n('aguardando', '2025-10-28'), 30, agora)).toBe(true);
+    expect(foraDoRastreio(n('em_transito', '2026-11-01'), 30, agora)).toBe(
+      true,
+    );
+    expect(foraDoRastreio(n('aguardando', '2026-12-14'), 30, agora)).toBe(
+      false,
+    );
+    expect(foraDoRastreio(n('aguardando', '2026-11-01'), 120, agora)).toBe(
+      false,
+    );
+    expect(foraDoRastreio(n('entregue', '2025-10-28'), 30, agora)).toBe(false);
+    expect(foraDoRastreio(n('propria', '2025-10-28'), 30, agora)).toBe(false);
   });
 });
 

@@ -33,6 +33,13 @@ export function horaDaTransportadora(iso: string) {
   return `${d}/${m}/${a}${hora ? ` ${hora.slice(0, 5)}` : ""}`;
 }
 
+/** Nota em aberto que passou do período do rastreio. */
+export function avisoNotaAntiga(dias: number, temAndamento: boolean) {
+  return temAndamento
+    ? `Última situação informada: o rastreio só consulta notas de até ${dias} dias, e esta já passou disso.`
+    : `Nota antiga, sem andamento da entrega: o rastreio só consulta notas de até ${dias} dias.`;
+}
+
 export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null }) {
   if (!situacao) return <span className="text-muted-foreground">—</span>;
   return <Badge variant={COR[situacao]}>{SITUACAO_ENTREGA_LABEL[situacao]}</Badge>;
@@ -42,10 +49,13 @@ export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null })
 export function EntregaDetalhe({
   entrega,
   rastreioDesligado = false,
+  avisoAntiga,
 }: {
   entrega: Entrega;
   /** A empresa não consulta as transportadoras: o andamento não vai chegar. */
   rastreioDesligado?: boolean;
+  /** Nota antiga demais para ser consultada (`avisoNotaAntiga`). */
+  avisoAntiga?: string | null;
 }) {
   const eventos = [...(entrega.entregaEventos ?? [])].reverse();
   const comprovante = eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
@@ -98,13 +108,17 @@ export function EntregaDetalhe({
       )}
       {porTransportadora && eventos.length === 0 && (
         <p className="text-xs text-muted-foreground">
-          {entrega.rastreioErro ??
+          {avisoAntiga ??
+            entrega.rastreioErro ??
             (entrega.rastreioEm
               ? "A transportadora ainda não informou o andamento desta nota."
               : rastreioDesligado
                 ? "O rastreio das transportadoras está desligado nesta empresa. O administrador liga em Administração > Parâmetros (RASTREIO_ENTREGA_ATIVO)."
                 : "O andamento desta nota ainda não foi consultado.")}
         </p>
+      )}
+      {avisoAntiga && eventos.length > 0 && (
+        <p className="text-xs text-muted-foreground">{avisoAntiga}</p>
       )}
       {porTransportadora && entrega.rastreioEm && (
         <p className="text-xs text-muted-foreground">

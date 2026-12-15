@@ -105,6 +105,8 @@ export const entregaNotaSchema = z.object({
   dtEmissao: z.string().datetime().nullable(),
   /** AAAA-MM-DDTHH:mm:ss do XML, na hora local do emitente; nula sem XML. */
   emitidaEm: z.string().nullable(),
+  /** Em aberto e mais antiga que o período do rastreio: não é mais consultada. */
+  foraDoRastreio: z.boolean(),
   ...entregaFields,
 });
 export type EntregaNota = z.infer<typeof entregaNotaSchema>;
@@ -113,6 +115,8 @@ export type EntregaNota = z.infer<typeof entregaNotaSchema>;
 export const entregasOrcamentoSchema = z.object({
   /** Mostra a trilha: rastreio ligado e transportadora informada que não é própria. */
   acompanhar: z.boolean(),
+  /** Até quantos dias da emissão o rastreio consulta (RASTREIO_ENTREGA_DIAS). */
+  rastreioDias: z.number().int(),
   notas: z.array(entregaNotaSchema),
 });
 export type EntregasOrcamento = z.infer<typeof entregasOrcamentoSchema>;
