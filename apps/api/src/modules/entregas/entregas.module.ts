@@ -18,5 +18,6 @@ import { TransportadorasService } from './transportadoras.service';
     TransportadorasController,
   ],
   providers: [EntregasService, FretesService, TransportadorasService],
+  exports: [EntregasService],
 })
 export class EntregasModule {}

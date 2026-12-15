@@ -34,6 +34,7 @@ import {
 } from './resumo-email-config.service';
 import { momentoLocal } from '../../common/horario/horario-trabalho';
 import { ResumoEmailCentralService } from './resumo-email-central.service';
+import { ResumoEmailFretesService } from './resumo-email-fretes.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -47,7 +48,7 @@ const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
-/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, `CM…` Central mensal, o resto resumo. */
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, `CM…` Central mensal, `FR…` fretes, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
     return 'aniversario';
@@ -57,6 +58,8 @@ export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
     return 'central_mensal';
   if (periodo.startsWith('CX') || periodo.startsWith('teste:central:'))
     return 'central';
+  if (periodo.startsWith('FR') || periodo.startsWith('teste:fretes:'))
+    return 'fretes';
   return 'resumo';
 }
 
@@ -110,6 +113,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     private readonly montagem: ResumoEmailMontagemService,
     private readonly emailsEnviados: EmailsEnviadosService,
     private readonly central: ResumoEmailCentralService,
+    private readonly fretes: ResumoEmailFretesService,
   ) {}
 
   onModuleInit() {
@@ -154,7 +158,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       !cfg.aniversario.ativo &&
       !cfg.metas.ativo &&
       !cfg.central.ativo &&
-      !cfg.central.mensal
+      !cfg.central.mensal &&
+      !cfg.fretes.ativo
     )
       return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
@@ -284,6 +289,38 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+
+    // Fretes em atraso e com ocorrência: todo dia de envio em que houver algum
+    // (`FR2026-12-15`), aos usuários escolhidos na tela.
+    const periodoFretes = cfg.fretes.ativo
+      ? this.config.fretesDevido(cfg.fretes, agora, agenda)
+      : null;
+    if (periodoFretes && cfg.fretes.usuarioIds.length) {
+      const faltam = await this.prisma.withTenant(empresaId, async (tx) => {
+        const usuarios = await this.config.usuariosDaEmpresa(tx, empresaId);
+        const foram = await tx.resumoEmailEnvio.findMany({
+          where: { empresaId, periodo: periodoFretes },
+          select: { usuarioId: true },
+        });
+        const jaFoi = new Set(foram.map((f) => f.usuarioId));
+        return usuarios.filter(
+          (u) =>
+            cfg.fretes.usuarioIds.includes(u.usuarioId) &&
+            !jaFoi.has(u.usuarioId),
+        );
+      });
+      // O e-mail é o mesmo para todos: levantado uma vez, e só se falta alguém.
+      if (faltam.length) {
+        const pronto = await this.fretes.montar(empresaId, agora);
+        if (pronto.pendentes)
+          for (const dest of faltam) {
+            if (!podeSair()) break;
+            await this.enviar(empresaId, dest, periodoFretes, false, smtp, () =>
+              Promise.resolve(pronto),
+            );
+          }
+      }
+    }
   }
 
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
@@ -304,6 +341,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     if (tipo === 'central') return this.central.montar(empresaId, agora);
     if (tipo === 'central_mensal')
       return this.central.montarMensal(empresaId, agora);
+    if (tipo === 'fretes') return this.fretes.montar(empresaId, agora);
     if (!ehDestinatario(dest))
       throw new BadRequestException('Esta pessoa só recebe o aniversário.');
     if (tipo === 'metas')
@@ -481,6 +519,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
               agenda,
             )
           : null,
+        fretes: config.fretes.ativo
+          ? this.config.proximo(
+              { periodicidade: 'diaria', dia: 1 },
+              config.fretes.hora,
+              agora,
+              agenda,
+            )
+          : null,
       },
       usuarios: usuarios.map((d) => ({
         publico: d.publico,
@@ -509,7 +555,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       (tx) =>
         tipo === 'aniversario'
           ? this.config.aniversariantes(tx, empresaId)
-          : tipo === 'central' || tipo === 'central_mensal'
+          : ['central', 'central_mensal', 'fretes'].includes(tipo)
             ? this.config.usuariosDaEmpresa(tx, empresaId)
             : this.config.destinatarios(tx, empresaId),
     );

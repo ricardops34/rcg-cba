@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Novo e-mail de fretes em atraso e com ocorrência, em dia útil, aos usuários escolhidos na aba Fretes. Mostra, por transportadora, o cliente, a data da coleta, o CT-e e as notas transportadas, com os dias de atraso e a última ocorrência. Cliente pessoa física aparece só pelo código. Começa desligado e precisa do rastreio de entregas ligado.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Administrativo",
         texto:
           "Novo módulo Administrativo no menu, com as rotinas da retaguarda: Alterações de Cliente, Central de Notas, Notas de Entrada, Pedidos de Compra, Fornecedores, Transportadoras, Entregas, Fretes, Amarração de Produtos, Aniversariantes, TES, Naturezas e Centros de Custo. Fica disponível para administradores, Diretor, Gerente e Administrativo. O Gerente passa a aprovar as alterações de cadastro dos clientes que atende, e o que ele mesmo altera grava na hora, com o registro no histórico do cliente. Entregas deixa de aparecer para Vendedor e Supervisor, que continuam vendo o andamento da entrega dentro do orçamento.",

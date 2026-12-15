@@ -358,6 +358,30 @@ const PARAMETROS_PADRAO = [
     descricao:
       'E-mail da Central de Notas: no primeiro dia útil do mês, os documentos do mês anterior sem lançamento no ERP',
   },
+  // Espelha a migration 20261215240000_resumo_email_fretes.
+  {
+    parametro: 'RESUMO_FRETES_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'E-mail de fretes: notas em atraso ou com ocorrência na transportadora',
+  },
+  {
+    parametro: 'RESUMO_FRETES_HORA',
+    tipo: 'texto' as const,
+    tamanho: 5,
+    conteudo: '08:00',
+    descricao: 'E-mail de fretes: hora do envio (HH:MM)',
+  },
+  {
+    parametro: 'RESUMO_FRETES_USUARIOS',
+    tipo: 'texto' as const,
+    tamanho: null,
+    conteudo: '',
+    descricao:
+      'E-mail de fretes: quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.
   {

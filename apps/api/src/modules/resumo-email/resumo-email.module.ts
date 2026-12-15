@@ -3,10 +3,12 @@ import { ParametrosModule } from '../parametros/parametros.module';
 import { EmailsEnviadosModule } from '../emails-enviados/emails-enviados.module';
 import { ObjetivosModule } from '../objetivos/objetivos.module';
 import { AcompanhamentoModule } from '../acompanhamento/acompanhamento.module';
+import { EntregasModule } from '../entregas/entregas.module';
 import { ResumoEmailController } from './resumo-email.controller';
 import { ResumoEmailConfigService } from './resumo-email-config.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
 import { ResumoEmailCentralService } from './resumo-email-central.service';
+import { ResumoEmailFretesService } from './resumo-email-fretes.service';
 import { ResumoEmailEnvioService } from './resumo-email-envio.service';
 
 /**
@@ -20,12 +22,14 @@ import { ResumoEmailEnvioService } from './resumo-email-envio.service';
     ObjetivosModule,
     AcompanhamentoModule,
     EmailsEnviadosModule,
+    EntregasModule,
   ],
   controllers: [ResumoEmailController],
   providers: [
     ResumoEmailConfigService,
     ResumoEmailMontagemService,
     ResumoEmailCentralService,
+    ResumoEmailFretesService,
     ResumoEmailEnvioService,
   ],
 })

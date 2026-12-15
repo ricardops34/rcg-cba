@@ -72,9 +72,9 @@ export const RESUMO_DESTINO_LABEL: Record<ResumoDestino, string> = {
  * Os e-mails automáticos desta tela (04/12/2026): o resumo comercial, a
  * felicitação de aniversário (todo usuário ativo com a data de nascimento) e o
  * acompanhamento das metas (meio do mês e últimos dias úteis). Desde 15/12/2026,
- * também o da Central de Notas, aos usuários escolhidos na tela.
+ * também os da Central de Notas e o de fretes, aos usuários escolhidos na tela.
  */
-export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central", "central_mensal"] as const;
+export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central", "central_mensal", "fretes"] as const;
 export type ResumoEmailTipo = (typeof RESUMO_EMAIL_TIPOS)[number];
 export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   resumo: "Resumo comercial",
@@ -82,6 +82,7 @@ export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   metas: "Acompanhamento de metas",
   central: "Central de Notas (enviados ao ERP)",
   central_mensal: "Central de Notas (mês sem lançamento)",
+  fretes: "Fretes em atraso e com ocorrência",
 };
 
 const horaSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
@@ -127,6 +128,18 @@ export const centralEmailSchema = z.object({
 });
 export type CentralEmailConfig = z.infer<typeof centralEmailSchema>;
 
+/**
+ * Fretes em atraso e com ocorrência
+ * (docs/planos/2026-12-15-email-fretes-pendentes.md): todo dia útil em que
+ * houver algum, aos usuários escolhidos.
+ */
+export const fretesEmailSchema = z.object({
+  ativo: z.boolean(),
+  hora: horaSchema,
+  usuarioIds: z.array(z.string().uuid()).max(100),
+});
+export type FretesEmailConfig = z.infer<typeof fretesEmailSchema>;
+
 const envioSchema = z.object({
   periodicidade: resumoPeriodicidadeSchema,
   /**
@@ -160,6 +173,7 @@ export const resumoEmailConfigSchema = z
     aniversario: aniversarioEmailSchema,
     metas: metasEmailSchema,
     central: centralEmailSchema,
+    fretes: fretesEmailSchema,
   })
   .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
     message: "Dia da semana de segunda a sexta",
@@ -189,8 +203,9 @@ export interface ResumoEmailEstado {
     metas: string | null;
     central: string | null;
     centralMensal: string | null;
+    fretes: string | null;
   };
-  /** Quem pode ser escolhido para o e-mail da Central: usuários ativos da empresa. */
+  /** Quem pode ser escolhido para os e-mails da Central e de fretes: usuários ativos da empresa. */
   usuarios: { publico: ResumoDestino; usuarioId: string; nome: string; email: string | null }[];
   /** Quem recebe a felicitação de aniversário: usuários ativos com a data. */
   aniversario: {

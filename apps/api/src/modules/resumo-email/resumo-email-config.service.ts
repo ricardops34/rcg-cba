@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   RESUMO_ITENS,
   type CentralEmailConfig,
+  type FretesEmailConfig,
   type MetasEmailConfig,
   type ResumoEmailConfig,
   type ResumoItem,
@@ -14,7 +15,10 @@ import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
-import { SELECT_ANIVERSARIO, mesDiaDe } from '../../common/usuarios/aniversario';
+import {
+  SELECT_ANIVERSARIO,
+  mesDiaDe,
+} from '../../common/usuarios/aniversario';
 import { carregarCalendarioUtil } from '../../common/horario/calendario-util';
 import { carregarHorarioEmpresa } from '../../common/horario/horario-empresa';
 import { ParametrosService } from '../parametros/parametros.service';
@@ -51,6 +55,10 @@ export const P = {
   centralMensal: 'RESUMO_CENTRAL_MENSAL_ATIVO',
   centralHora: 'RESUMO_CENTRAL_HORA',
   centralUsuarios: 'RESUMO_CENTRAL_USUARIOS',
+  // Migration 20261215240000_resumo_email_fretes (15/12/2026).
+  fretesAtivo: 'RESUMO_FRETES_ATIVO',
+  fretesHora: 'RESUMO_FRETES_HORA',
+  fretesUsuarios: 'RESUMO_FRETES_USUARIOS',
 } as const;
 
 const DESCRICAO: Record<
@@ -195,9 +203,32 @@ const DESCRICAO: Record<
     descricao:
       'E-mail da Central de Notas: quem recebe (escolha em Administração > Resumo por e-mail)',
   },
+  [P.fretesAtivo]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'E-mail de fretes: notas em atraso ou com ocorrência na transportadora',
+  },
+  [P.fretesHora]: {
+    tipo: 'texto',
+    tamanho: 5,
+    descricao: 'E-mail de fretes: hora do envio (HH:MM)',
+  },
+  [P.fretesUsuarios]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'E-mail de fretes: quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
 };
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+/** Só o que é id: o parâmetro também pode ser editado à mão. */
+const lerIds = (v: string | null | undefined) =>
+  (v ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => UUID.test(x));
 const HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const horaOu = (v: string | null, padrao: string) =>
   v && HORA_OK.test(v) ? v : padrao;
@@ -474,11 +505,12 @@ export class ResumoEmailConfigService {
         ativo: await b(P.centralAtivo, false),
         mensal: await b(P.centralMensal, false),
         hora: horaOu(await t(P.centralHora), '08:00'),
-        // Só o que é id: o parâmetro também pode ser editado à mão.
-        usuarioIds: ((await t(P.centralUsuarios)) ?? '')
-          .split(',')
-          .map((x) => x.trim())
-          .filter((x) => UUID.test(x)),
+        usuarioIds: lerIds(await t(P.centralUsuarios)),
+      },
+      fretes: {
+        ativo: await b(P.fretesAtivo, false),
+        hora: horaOu(await t(P.fretesHora), '08:00'),
+        usuarioIds: lerIds(await t(P.fretesUsuarios)),
       },
     };
   }
@@ -510,6 +542,9 @@ export class ResumoEmailConfigService {
       [P.centralMensal]: String(c.central.mensal),
       [P.centralHora]: c.central.hora,
       [P.centralUsuarios]: [...new Set(c.central.usuarioIds)].join(','),
+      [P.fretesAtivo]: String(c.fretes.ativo),
+      [P.fretesHora]: c.fretes.hora,
+      [P.fretesUsuarios]: [...new Set(c.fretes.usuarioIds)].join(','),
     };
     await this.prisma.withTenant(empresaId, async (tx) => {
       for (const [parametro, conteudo] of Object.entries(valores)) {
@@ -705,7 +740,7 @@ export class ResumoEmailConfigService {
   }
 
   /**
-   * Quem pode receber o e-mail da Central de Notas: todo usuário ativo da
+   * Quem pode receber os e-mails da Central de Notas e de fretes: todo usuário ativo da
    * empresa, fora o suporte da plataforma. É também a barreira do envio: quem
    * foi escolhido e depois saiu da empresa deixa de receber.
    */
@@ -741,6 +776,11 @@ export class ResumoEmailConfigService {
   /** Chave do e-mail da Central que vence agora (`CX2026-12-15`), ou null. */
   centralDevido(central: CentralEmailConfig, agora: Date, agenda: AgendaEnvio) {
     return agenda.naHora(agora, central.hora) ? `CX${diaLocal(agora)}` : null;
+  }
+
+  /** Chave do e-mail de fretes que vence agora (`FR2026-12-15`), ou null. */
+  fretesDevido(fretes: FretesEmailConfig, agora: Date, agenda: AgendaEnvio) {
+    return agenda.naHora(agora, fretes.hora) ? `FR${diaLocal(agora)}` : null;
   }
 
   /**

@@ -183,12 +183,68 @@ function EnvioEditor({
   );
 }
 
+/** A escolha dos usuários que recebem um e-mail, com o endereço de cada um. */
+function QuemRecebe({
+  usuarios,
+  ids,
+  onChange,
+  podeEditar,
+  ligado,
+}: {
+  usuarios: ResumoEmailEstado["usuarios"];
+  ids: string[];
+  onChange: (ids: string[]) => void;
+  podeEditar: boolean;
+  /** Ligado e sem ninguém escolhido: o aviso vira alerta. */
+  ligado: boolean;
+}) {
+  const escolhidos = usuarios.filter((u) => ids.includes(u.usuarioId));
+  return (
+    <div className="space-y-1">
+      <FieldLabel>Quem recebe</FieldLabel>
+      {podeEditar && (
+        <FilterMultiSelect
+          value={escolhidos.map((u) => u.usuarioId)}
+          onChange={onChange}
+          options={usuarios.map((u) => ({
+            value: u.usuarioId,
+            label: u.nome,
+            searchText: u.email ?? "",
+          }))}
+          placeholder="Nenhum usuário"
+          searchPlaceholder="Buscar usuário..."
+          emptyMessage="Nenhum usuário encontrado."
+        />
+      )}
+      {escolhidos.length ? (
+        <ul className="space-y-0.5 pt-1 text-sm">
+          {escolhidos.map((u) => (
+            <li key={u.usuarioId}>
+              {u.nome}{" "}
+              {u.email ? (
+                <span className="text-muted-foreground">· {u.email}</span>
+              ) : (
+                <span className="text-destructive">· sem e-mail</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <FieldDescription className={ligado ? "text-destructive" : undefined}>
+          Escolha ao menos um usuário: sem isso, nada é enviado.
+        </FieldDescription>
+      )}
+    </div>
+  );
+}
+
 /** Uma aba por e-mail; o ponto mostra, sem abrir, quais estão ligados. */
 const ABAS_CONFIG: { valor: string; rotulo: string; ligado: (c: ResumoEmailConfig) => boolean }[] = [
   { valor: "resumo", rotulo: "Resumo comercial", ligado: (c) => c.ativo },
   { valor: "aniversario", rotulo: "Aniversário", ligado: (c) => c.aniversario.ativo },
   { valor: "metas", rotulo: "Metas", ligado: (c) => c.metas.ativo },
   { valor: "central", rotulo: "Central de Notas", ligado: (c) => c.central.ativo || c.central.mensal },
+  { valor: "fretes", rotulo: "Fretes", ligado: (c) => c.fretes.ativo },
 ];
 
 export default function ResumoEmailPage() {
@@ -222,13 +278,13 @@ export default function ResumoEmailPage() {
   const [escolhido, setEscolhido] = useState("");
   const [aba, setAba] = useState("resumo");
   const [previa, setPrevia] = useState<ResumoEmailPrevia | null>(null);
-  // Central de Notas: os escolhidos, entre os usuários ativos da empresa.
-  const recebemCentral = (estado.data?.usuarios ?? []).filter((u) =>
-    cfg?.central.usuarioIds.includes(u.usuarioId),
-  );
+  // Central de Notas e fretes: os escolhidos, entre os usuários ativos da empresa.
+  const escolhidosDe = (ids?: string[]) =>
+    (estado.data?.usuarios ?? []).filter((u) => ids?.includes(u.usuarioId));
   // Aniversário: todo usuário ativo com a data; resumo e metas: quem recebe o resumo.
   const pessoasDoTipo = (t: ResumoEmailTipo): ResumoEmailEstado["usuarios"] => {
-    if (t === "central" || t === "central_mensal") return recebemCentral;
+    if (t === "central" || t === "central_mensal") return escolhidosDe(cfg?.central.usuarioIds);
+    if (t === "fretes") return escolhidosDe(cfg?.fretes.usuarioIds);
     if (t === "aniversario") return estado.data?.aniversario ?? [];
     return (estado.data?.destinatarios ?? []).filter(
       (d) => t === "resumo" || d.publico !== "diretoria",
@@ -364,8 +420,8 @@ export default function ResumoEmailPage() {
                 <span>
                   <span className="font-medium">Envio automático do resumo comercial</span>
                   <FieldDescription>
-                    Desligado, ninguém recebe o resumo. Aniversário, metas e Central de Notas ligam à
-                    parte, cada um na sua aba.
+                    Desligado, ninguém recebe o resumo. Aniversário, metas, Central de Notas e
+                    fretes ligam à parte, cada um na sua aba.
                   </FieldDescription>
                 </span>
                 <Switch
@@ -647,47 +703,65 @@ export default function ResumoEmailPage() {
                   className="w-32"
                 />
               </div>
-              <div className="space-y-1">
-                <FieldLabel>Quem recebe</FieldLabel>
-                {podeEditar && (
-                  <FilterMultiSelect
-                    value={recebemCentral.map((u) => u.usuarioId)}
-                    onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
-                    options={e.usuarios.map((u) => ({
-                      value: u.usuarioId,
-                      label: u.nome,
-                      searchText: u.email ?? "",
-                    }))}
-                    placeholder="Nenhum usuário"
-                    searchPlaceholder="Buscar usuário..."
-                    emptyMessage="Nenhum usuário encontrado."
-                  />
-                )}
-                {recebemCentral.length ? (
-                  <ul className="space-y-0.5 pt-1 text-sm">
-                    {recebemCentral.map((u) => (
-                      <li key={u.usuarioId}>
-                        {u.nome}{" "}
-                        {u.email ? (
-                          <span className="text-muted-foreground">· {u.email}</span>
-                        ) : (
-                          <span className="text-destructive">· sem e-mail</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <FieldDescription
-                    className={cfg.central.ativo || cfg.central.mensal ? "text-destructive" : undefined}
-                  >
-                    Escolha ao menos um usuário: sem isso, nada é enviado.
-                  </FieldDescription>
-                )}
-              </div>
+              <QuemRecebe
+                usuarios={e.usuarios}
+                ids={cfg.central.usuarioIds}
+                onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
+                podeEditar={podeEditar}
+                ligado={cfg.central.ativo || cfg.central.mensal}
+              />
               <p className="text-xs text-muted-foreground">
                 Vai em dia útil, no horário de atendimento da empresa; na segunda, cobre de sexta a
                 domingo. Dia sem documento enviado ao ERP não gera e-mail. Os anexos trazem os
                 dados completos das notas: escolha só quem pode vê-los.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="fretes">
+          <Card>
+            <CardHeader className="pb-2">
+              <label className="flex items-center justify-between gap-4">
+                <span>
+                  <CardTitle className="text-base">Fretes em atraso e com ocorrência</CardTitle>
+                  <span className="text-sm text-muted-foreground">
+                    Por transportadora: cliente, coleta, CT-e e as NF-e transportadas que passaram do
+                    prazo ou tiveram ocorrência. Próximo envio:{" "}
+                    {cfg.fretes.ativo ? quando(e.proximos.fretes) : "desligado"}.
+                  </span>
+                </span>
+                <Switch
+                  checked={cfg.fretes.ativo}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) => muda({ fretes: { ...cfg.fretes, ativo: v } })}
+                />
+              </label>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1">
+                <FieldLabel>Hora do envio</FieldLabel>
+                <Input
+                  type="time"
+                  value={cfg.fretes.hora}
+                  disabled={!podeEditar}
+                  onChange={(ev) => muda({ fretes: { ...cfg.fretes, hora: ev.target.value } })}
+                  className="w-32"
+                />
+              </div>
+              <QuemRecebe
+                usuarios={e.usuarios}
+                ids={cfg.fretes.usuarioIds}
+                onChange={(ids) => muda({ fretes: { ...cfg.fretes, usuarioIds: ids } })}
+                podeEditar={podeEditar}
+                ligado={cfg.fretes.ativo}
+              />
+              <p className="text-xs text-muted-foreground">
+                Vai em dia útil, no horário de atendimento da empresa, e a nota volta a cada dia até
+                ser entregue. Dia sem pendência não gera e-mail. Precisa do rastreio de entregas
+                ligado e do prazo da transportadora (do cadastro ou do histórico). Traz os clientes
+                de todas as carteiras, sem o nome quando é pessoa física: escolha só quem pode
+                vê-los.
               </p>
             </CardContent>
           </Card>
@@ -774,8 +848,8 @@ export default function ResumoEmailPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 O teste vai para o seu e-mail, com o e-mail da pessoa escolhida. O destino de cada
-                pessoa é o e-mail do cadastro de vendedor; vazio, o e-mail do usuário. O da Central
-                de Notas vai para o e-mail do usuário.
+                pessoa é o e-mail do cadastro de vendedor; vazio, o e-mail do usuário. Os da
+                Central de Notas e de fretes vão para o e-mail do usuário.
               </p>
               {previa && (
                 <div className="space-y-2">

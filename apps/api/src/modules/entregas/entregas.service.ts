@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import {
   ENTREGA_EM_ABERTO,
   type EntregaLinha,
@@ -49,17 +50,47 @@ export class EntregasService {
    * Notas de Saída: cada um vê as notas dos clientes da sua carteira. O valor
    * do frete só vai a quem já o vê na Central de Notas.
    */
-  async consultar(
+  consultar(
     empresaId: string,
     user: AuthenticatedUser,
     query: EntregasQuery,
     agora = new Date(),
   ): Promise<EntregasResultado> {
+    return this.levantar(empresaId, query, agora, {
+      mostraFrete:
+        user.isAdmin || user.permissoes.includes('central-notas.visualizar'),
+      escopo: (tx) => resolverEscopoVendedores(tx, empresaId, user),
+    });
+  }
+
+  /** Todas as carteiras, sem o frete: para rotina automática, sem usuário. */
+  consultarEmpresa(
+    empresaId: string,
+    query: EntregasQuery,
+    agora = new Date(),
+  ): Promise<EntregasResultado> {
+    return this.levantar(empresaId, query, agora, {
+      mostraFrete: false,
+      escopo: () => Promise.resolve(null),
+    });
+  }
+
+  private async levantar(
+    empresaId: string,
+    query: EntregasQuery,
+    agora: Date,
+    acesso: {
+      mostraFrete: boolean;
+      /** `null` = todas as carteiras. */
+      escopo: (
+        tx: Prisma.TransactionClient,
+      ) => ReturnType<typeof resolverEscopoVendedores>;
+    },
+  ): Promise<EntregasResultado> {
+    const { mostraFrete } = acesso;
     const hoje = new Intl.DateTimeFormat('en-CA', {
       timeZone: HORARIO_TIMEZONE,
     }).format(agora);
-    const mostraFrete =
-      user.isAdmin || user.permissoes.includes('central-notas.visualizar');
     const rastreioAtivo = await this.parametros.obterBoolean(
       empresaId,
       'RASTREIO_ENTREGA_ATIVO',
@@ -67,7 +98,7 @@ export class EntregasService {
     );
 
     return this.prisma.withTenant(empresaId, async (tx) => {
-      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const escopo = await acesso.escopo(tx);
       const notas = await tx.notaSaida.findMany({
         where: {
           empresaId,

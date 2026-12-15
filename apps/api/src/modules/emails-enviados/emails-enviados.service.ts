@@ -41,6 +41,7 @@ const TIPOS_EQUIPE: EmailEnviadoTipo[] = [
   'metas',
   'central',
   'central_mensal',
+  'fretes',
 ];
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
