@@ -32,6 +32,7 @@ import {
   mostraVendedor,
   ordenarLinhas,
   useLinhasAosPoucos,
+  useSepararPorVendedor,
   type OrdenarPor,
 } from "@/components/consultas/por-vendedor";
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
@@ -124,6 +125,8 @@ export function ConsultaVendasCnaeView() {
   const { filtros, rascunho, queryPadrao, quantidadeFiltros, abrirCortina } =
     estado;
 
+  const { separar, opcao: opcaoSeparar } = useSepararPorVendedor(filtros.vendedorIds);
+
   const [busca, setBusca] = useState("");
   const [sortBy, setSortBy] = useState<OrdenarPor>("total");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -169,9 +172,9 @@ export function ConsultaVendasCnaeView() {
   ];
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["consultas", ROTA, queryPadrao],
+    queryKey: ["consultas", ROTA, queryPadrao, separar],
     queryFn: () =>
-      apiFetch<ConsultaVendasCnaeResultado>(ROTA, { query: { ...queryPadrao, porVendedor: "true" } }),
+      apiFetch<ConsultaVendasCnaeResultado>(ROTA, { query: { ...queryPadrao, porVendedor: separar ? "true" : undefined } }),
   });
 
   const ordenar = useCallback(
@@ -367,6 +370,7 @@ export function ConsultaVendasCnaeView() {
             )}
             {tudoExpandido ? "Recolher tudo" : "Expandir tudo"}
           </Button>
+          {opcaoSeparar}
           {podeExportar && (
             <>
               <Button

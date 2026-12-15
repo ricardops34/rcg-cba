@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Consultas",
         texto:
-          "Vendas por Cliente, Produto, Categoria e CNAE mostram a coluna Vendedor quando há mais de um vendedor no resultado, com uma linha para cada um. O Excel sai com uma planilha por vendedor no mesmo arquivo.",
+          "Vendas por Cliente, Produto, Categoria e CNAE mostram a coluna Vendedor quando há mais de um vendedor no resultado, com uma linha para cada um. O Excel sai com uma planilha por vendedor no mesmo arquivo. Para ver o total consolidado, desligue a opção Separar por vendedor.",
       },
       {
         tipo: "novidade",

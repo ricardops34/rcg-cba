@@ -3,6 +3,10 @@
 import { useState } from "react";
 import type { ConsultaVendasLinha, ConsultaVendasResultado } from "@plataforma/contracts";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useEstadoDaTela } from "@/hooks/use-estado-da-tela";
+import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 
 /**
  * A separação por vendedor das Consultas de venda (2026-12-15): com mais de um
@@ -27,6 +31,31 @@ export function mostraVendedor(
     resultado.vendedores.length > 1 ||
     new Set(comVendedor.map((l) => l.vendedor?.id ?? null)).size > 1
   );
+}
+
+/**
+ * A opção "Separar por vendedor", ligada por padrão e a mesma nas quatro
+ * consultas. Desligada, volta o consolidado: uma linha por cliente, produto,
+ * categoria ou CNAE, e o Excel com uma planilha só.
+ *
+ * `opcao` só existe quando há o que separar: não para quem tem só a própria
+ * carteira, nem com um único vendedor escolhido.
+ */
+export function useSepararPorVendedor(vendedorIds: string[], disponivel = true) {
+  const [ligado, setLigado] = useEstadoDaTela("consultas:separar-por-vendedor", true);
+  const puro = useVendedoresEscopo().data?.ehVendedorPuro ?? false;
+  return {
+    separar: disponivel && ligado,
+    opcao:
+      disponivel && !puro && vendedorIds.length !== 1 ? (
+        <div className="flex items-center gap-2 px-1">
+          <Switch id="separar-por-vendedor" checked={ligado} onCheckedChange={setLigado} />
+          <Label htmlFor="separar-por-vendedor" className="text-sm font-normal">
+            Separar por vendedor
+          </Label>
+        </div>
+      ) : null,
+  };
 }
 
 /** Chave da linha na tabela: o mesmo cliente repete, um por vendedor. */

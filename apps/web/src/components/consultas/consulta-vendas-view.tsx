@@ -29,6 +29,7 @@ import {
   mostraVendedor,
   ordenarLinhas,
   useLinhasAosPoucos,
+  useSepararPorVendedor,
   type OrdenarPor,
 } from "@/components/consultas/por-vendedor";
 import { SortableTableHead } from "@/components/crud/sortable-table-head";
@@ -85,6 +86,12 @@ export function ConsultaVendasView({
   const estado = useFiltrosConsulta(chavesExtras);
   const { filtros, queryPadrao, quantidadeFiltros, abrirCortina } = estado;
 
+  const { separar, opcao: opcaoSeparar } = useSepararPorVendedor(
+    filtros.vendedorIds,
+    // Lá a linha já é o vendedor.
+    rotina !== "consulta-vendas-vendedor",
+  );
+
   const [busca, setBusca] = useState("");
   // Ordenação client-side: o ano inteiro já está na mão, e o relatório tem
   // poucas centenas de linhas. Começa pelo maior total, como o back-end
@@ -104,8 +111,8 @@ export function ConsultaVendasView({
   const vendedores = useVendedoresEscopo();
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["consultas", rota, queryPadrao],
-    queryFn: () => apiFetch<ConsultaVendasResultado>(rota, { query: { ...queryPadrao, porVendedor: "true" } }),
+    queryKey: ["consultas", rota, queryPadrao, separar],
+    queryFn: () => apiFetch<ConsultaVendasResultado>(rota, { query: { ...queryPadrao, porVendedor: separar ? "true" : undefined } }),
   });
   // Quantidade e desconto médio só onde a API os traz (consulta por produto).
   const comDetalhe = !!data?.linhas.some((l) => l.quantidade !== undefined);
@@ -200,6 +207,7 @@ export function ConsultaVendasView({
               </Badge>
             )}
           </Button>
+          {opcaoSeparar}
           {podeExportar && (
             <>
               <Button
