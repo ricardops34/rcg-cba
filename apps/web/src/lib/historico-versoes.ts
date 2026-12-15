@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Posição de Cliente",
+        texto:
+          "O perfil Administrativo passa a acessar a Posição de Cliente de todos os clientes, com os orçamentos e o registro de histórico de atendimento.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.14-1753",
     notas: [
       {

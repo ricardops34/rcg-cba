@@ -1110,9 +1110,12 @@ export const SUPERVISAO_PERMISSOES: Record<string, Acao[]> = {
  *
  * Não estende VENDEDOR_PERMISSOES: o Administrativo não tem carteira própria
  * (não recebe cadastro de Vendedor — ver resolverEscopoVendedores, que por
- * isso mesmo devolve "sem restrição" para ele, igual ao Diretor), então CRM
- * (oportunidades/atividades/agenda/orçamentos) e WhatsApp não fazem sentido
- * aqui: são ferramentas de quem atende cliente diretamente.
+ * isso mesmo devolve "sem restrição" para ele — marca `carteiraCompleta` do
+ * perfil), então o funil, a agenda e o WhatsApp não fazem sentido aqui: são
+ * ferramentas de quem atende cliente diretamente. A Posição de Cliente ele tem
+ * inteira, de todos os clientes (decisão do usuário, 2026-12-15), com o que a
+ * tela usa: orçamentos e o registro de atendimento. Liberar desconto
+ * (`orcamentos.aprovar`) continua sendo só do superior do vendedor.
  *
  * `clientes.aprovar` é o que libera a fila de alterações de cadastro
  * (ClienteAlteracoesService.podeAprovar); `clientes-alteracoes.visualizar` é
@@ -1135,6 +1138,11 @@ export const RELATORIOS_PERMISSOES: Record<string, Acao[]> = {
 export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   ...RELATORIOS_PERMISSOES,
   clientes: ['visualizar', 'cadastrar', 'editar', 'aprovar'],
+  // Posição de Cliente completa (2026-12-15). Espelha a migration
+  // 20261215120000_perm_administrativo_posicao_cliente.
+  'posicao-cliente': ['visualizar'],
+  orcamentos: ['visualizar', 'cadastrar', 'editar'],
+  atividades: ['visualizar', 'cadastrar'],
   'clientes-alteracoes': ['visualizar'],
   produtos: ['visualizar', 'cadastrar', 'editar'],
   'tabelas-preco': ['visualizar', 'cadastrar', 'editar'],

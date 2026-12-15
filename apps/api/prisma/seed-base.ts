@@ -922,6 +922,8 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
       descricao:
         'Cadastros, financeiro e consultas gerenciais, sem administração do sistema',
       sistemaBase: false,
+      // Sem a marca, quem não tem Vendedor ligado não vê cliente nenhum.
+      carteiraCompleta: true,
     },
   });
   await prisma.perfilPermissao.createMany({
