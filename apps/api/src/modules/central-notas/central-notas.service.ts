@@ -72,6 +72,15 @@ const VALIDO: Prisma.DocumentoRecebidoWhereInput = {
 };
 
 /**
+ * A NF-e que está no ERP só como pré-nota: ainda não é lançada (usuário,
+ * 15/12/2026). Frete e serviço não têm pré-nota.
+ */
+const PRE_NOTA: Prisma.DocumentoRecebidoWhereInput = {
+  modelo: '55',
+  notaEntrada: { classificacao: 'pre_nota' },
+};
+
+/**
  * Grupo do acompanhamento como filtro. A precedência é a da tela: cancelado
  * vence tudo (inclusive o ignorado), depois ignorado, depois lançado.
  */
@@ -89,6 +98,15 @@ export function filtroDoGrupo(
           VALIDO,
           { situacao: { not: 'ignorado' } },
           { notaEntradaId: { not: null } },
+          // Sem a classificação (integração antiga) vale como lançada. Por
+          // extenso, e não com NOT: no SQL, null não passa no "diferente de".
+          {
+            OR: [
+              { modelo: { not: '55' } },
+              { notaEntrada: { classificacao: null } },
+              { notaEntrada: { classificacao: 'classificada' } },
+            ],
+          },
         ],
       };
     case 'nao_lancado':
@@ -96,7 +114,7 @@ export function filtroDoGrupo(
         AND: [
           VALIDO,
           { situacao: { not: 'ignorado' } },
-          { notaEntradaId: null },
+          { OR: [{ notaEntradaId: null }, PRE_NOTA] },
         ],
       };
   }
@@ -142,27 +160,25 @@ function filtroDaAtencao(
     case 'ciencia_erro':
       return { manifestacao: 'erro' };
     case 'sem_xml':
-      return { AND: [filtroDoGrupo('nao_lancado'), { temXml: false }] };
+      return {
+        AND: [
+          filtroDoGrupo('nao_lancado'),
+          { temXml: false, notaEntradaId: null },
+        ],
+      };
     case 'cancelado_lancado':
       return {
         AND: [filtroDoGrupo('cancelado'), { notaEntradaId: { not: null } }],
       };
-    // Só NF-e passa por pré-nota: frete e serviço entram direto (usuário,
-    // 15/12/2026).
     case 'pre_nota':
-      return {
-        AND: [
-          filtroDoGrupo('lancado'),
-          { modelo: '55' },
-          { notaEntrada: { classificacao: 'pre_nota' } },
-        ],
-      };
-    // Falta mandar: nunca foi ou deu erro. Fora o que já está na fila, o que
-    // veio do ERP e o que não vai por aqui (CT-e OS e frete de compra).
+      return { AND: [filtroDoGrupo('nao_lancado'), PRE_NOTA] };
+    // Falta mandar: nunca foi ou deu erro. Fora o que já está na fila, a
+    // pré-nota, o que veio do ERP e o que não vai por aqui (CT-e OS e frete de compra).
     case 'nao_enviado_erp':
       return {
         AND: [
           filtroDoGrupo('nao_lancado'),
+          { notaEntradaId: null },
           { origem: { not: 'erp' }, modelo: { in: ['55', '57'] } },
           { OR: [{ envioErp: null }, { envioErp: 'erro' }] },
           { OR: [{ papelFrete: null }, { papelFrete: { not: 'compra' } }] },
@@ -171,15 +187,19 @@ function filtroDaAtencao(
   }
 }
 
-function grupoDe(r: {
+export function grupoDe(r: {
+  modelo: string;
   situacaoSefaz: string | null;
   situacao: string;
-  notaEntradaId: string | null;
+  notaEntrada: { classificacao: string | null } | null;
 }): DocumentoRecebidoGrupo {
   if (r.situacaoSefaz && CANCELADO.includes(r.situacaoSefaz))
     return 'cancelado';
   if (r.situacao === 'ignorado') return 'ignorado';
-  return r.notaEntradaId ? 'lancado' : 'nao_lancado';
+  if (!r.notaEntrada) return 'nao_lancado';
+  return r.modelo === '55' && r.notaEntrada.classificacao === 'pre_nota'
+    ? 'nao_lancado'
+    : 'lancado';
 }
 
 const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);

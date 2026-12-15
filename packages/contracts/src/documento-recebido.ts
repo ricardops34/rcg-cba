@@ -10,8 +10,8 @@ export type DocumentoRecebidoModelo = z.infer<typeof documentoRecebidoModeloSche
 
 /**
  * Grupo do acompanhamento, derivado (não gravado):
- * - `nao_lancado`: autorizado e sem nota de entrada com a chave;
- * - `lancado`: a nota de entrada com a chave existe;
+ * - `nao_lancado`: autorizado e sem nota de entrada com a chave, ou só com a pré-nota;
+ * - `lancado`: a nota de entrada com a chave existe e, na NF-e, está classificada;
  * - `cancelado`: a SEFAZ cancelou ou denegou (com ou sem nota no ERP);
  * - `ignorado`: alguém marcou que não entra, com o motivo.
  * A divergência (XML × nota) entra na fase 3.

@@ -247,7 +247,11 @@ export function DocumentoRecebidoSheet({
               <>
                 {MODELO_DOCUMENTO_LABEL[d.modelo]} {d.numero ?? "—"}
                 {d.serie ? `/${d.serie}` : ""}
-                <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
+                {d.grupo === "nao_lancado" && d.notaEntrada ? (
+                  <Badge variant="warning">Pré-nota</Badge>
+                ) : (
+                  <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>
+                )}
                 {d.grupo === "cancelado" && d.notaEntrada && (
                   <Badge variant="destructive">Lançado no ERP — estornar</Badge>
                 )}
@@ -273,6 +277,7 @@ export function DocumentoRecebidoSheet({
                 {podeCadastrarFornecedor &&
                   (d.modelo === "55" || (d.modelo === "57" && d.papelFrete !== "compra")) &&
                   d.grupo === "nao_lancado" &&
+                  !d.notaEntrada &&
                   d.temXml &&
                   participante &&
                   d.envioErp !== "pendente" && (
@@ -293,7 +298,7 @@ export function DocumentoRecebidoSheet({
                     Desfazer ignorar
                   </Button>
                 )}
-                {podeEditar && d.grupo === "nao_lancado" && (
+                {podeEditar && d.grupo === "nao_lancado" && !d.notaEntrada && (
                   <Button variant="outline" onClick={() => setIgnorando(true)}>
                     <Ban className="size-4" />
                     Ignorar

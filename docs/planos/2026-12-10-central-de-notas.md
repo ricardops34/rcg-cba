@@ -136,7 +136,7 @@ chave) e mostra cada documento em um destes grupos:
 
 | Grupo | Regra | Por que importa |
 |---|---|---|
-| **Emitido e não lançado** | Existe na SEFAZ (autorizado) e não tem SF1 com a chave | É o que se perde: crédito de imposto, conta a pagar sem nota, estoque errado |
+| **Emitido e não lançado** | Existe na SEFAZ (autorizado) e não tem SF1 com a chave, ou tem só a **pré-nota** (usuário, 15/12/2026; CT-e e NFS-e não têm pré-nota) | É o que se perde: crédito de imposto, conta a pagar sem nota, estoque errado |
 | **Lançado** | Tem SF1 com a chave e bate com o XML | Fechado |
 | **Lançado com divergência** | Tem SF1, mas difere do XML (regras abaixo) | Digitado errado ou nota trocada |
 | **Cancelado** | A SEFAZ informa cancelamento (ou denegação) | Separado em dois: **cancelado e não lançado** (só arquivar) e **cancelado e lançado no ERP** (alerta: o ERP tem nota que não vale mais — estornar) |

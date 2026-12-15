@@ -57,6 +57,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
           "Envio ao ERP: documento que já estava lá aparece só como Enviado, com a data. O motivo continua aparecendo quando o ERP recusa.",
       },
       {
+        tipo: "correcao",
+        modulo: "Central de Notas",
+        texto:
+          "Lançado passa a ser só a nota classificada no ERP. A NF-e que está apenas como pré-nota fica em Não lançados, com a etiqueta Pré-nota, inclusive nas contagens e no e-mail mensal.",
+      },
+      {
         tipo: "novidade",
         modulo: "Fretes",
         texto:

@@ -205,7 +205,8 @@ export class ResumoEmailCentralService {
   }
 
   /**
-   * Os documentos emitidos no mês anterior que seguem sem nota no ERP: o mesmo
+   * Os documentos emitidos no mês anterior que seguem sem nota lançada no ERP (pré-nota
+   * ainda não é): o mesmo
    * "Não lançado" da tela, então cancelado e ignorado ficam de fora.
    */
   private filtroMensal(empresaId: string, agora: Date) {

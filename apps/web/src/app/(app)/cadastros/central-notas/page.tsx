@@ -63,7 +63,7 @@ const GRUPO_DA_PENDENCIA: Record<Atencao, DocumentoRecebidoGrupo | null> = {
   sem_xml: "nao_lancado",
   ciencia_erro: null,
   cancelado_lancado: "cancelado",
-  pre_nota: "lancado",
+  pre_nota: "nao_lancado",
 };
 
 function Idade({ d }: { d: DocumentoRecebido }) {
@@ -302,7 +302,7 @@ export default function CentralNotasPage() {
       header: "Situação",
       cell: (d) => (
         <span className="flex flex-wrap gap-1">
-          {d.grupo === "lancado" && d.notaEntrada?.classificacao === "pre_nota" ? (
+          {d.grupo === "nao_lancado" && d.notaEntrada ? (
             <Badge variant="warning">Pré-nota</Badge>
           ) : (
             <Badge variant={GRUPO_DOCUMENTO_VARIANT[d.grupo]}>{GRUPO_DOCUMENTO_LABEL[d.grupo]}</Badge>

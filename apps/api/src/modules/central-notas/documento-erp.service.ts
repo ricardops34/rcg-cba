@@ -57,7 +57,7 @@ function impedimento(doc: Doc): string | null {
     return 'A nota está cancelada ou denegada na SEFAZ.';
   if (doc.situacao === 'ignorado')
     return 'O documento está ignorado; desfaça antes de enviar.';
-  if (doc.notaEntradaId) return 'A nota já está lançada no ERP.';
+  if (doc.notaEntradaId) return 'A nota já está no ERP.';
   if (!doc.xml) return 'Sem o XML completo não dá para enviar ao ERP.';
   if (!doc.fornecedorId && !doc.clienteId)
     return 'O emitente não tem cadastro; cadastre o fornecedor antes.';

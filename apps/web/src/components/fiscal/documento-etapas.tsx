@@ -62,7 +62,7 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
               : {
                 estado: "neutro",
                 dica: d.notaEntrada
-                  ? "Não foi preciso: a nota já está lançada no ERP"
+                  ? "Não foi preciso: a nota já está no ERP"
                   : d.papelFrete === "compra"
                     ? "Não se aplica: frete de compra é lançado no ERP"
                     : "Ainda não enviada pela Central",
