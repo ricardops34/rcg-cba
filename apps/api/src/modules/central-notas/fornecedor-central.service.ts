@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type {
@@ -12,7 +13,12 @@ import {
   PrismaService,
   type TenantTx,
 } from '../../common/prisma/prisma.service';
-import { DocumentoXmlInvalidoError, lerEmitente } from './documento-xml';
+import { EnriquecimentoService } from '../clientes/enriquecimento.service';
+import {
+  DocumentoXmlInvalidoError,
+  lerEmitente,
+  type EmitenteCadastro,
+} from './documento-xml';
 
 /**
  * Fornecedor sem cadastro, cadastrado pela Central de Notas a partir do XML
@@ -23,7 +29,12 @@ import { DocumentoXmlInvalidoError, lerEmitente } from './documento-xml';
  */
 @Injectable()
 export class FornecedorCentralService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(FornecedorCentralService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly enriquecimento: EnriquecimentoService,
+  ) {}
 
   /** Documento elegível: tem XML e o emitente ainda não tem cadastro. */
   private async documento(tx: TenantTx, empresaId: string, id: string) {
@@ -51,7 +62,7 @@ export class FornecedorCentralService {
     return { ...doc, xml: doc.xml };
   }
 
-  private ler(conteudo: string): DocumentoEmitenteCadastro {
+  private ler(conteudo: string): EmitenteCadastro {
     try {
       return lerEmitente(conteudo);
     } catch (erro) {
@@ -64,10 +75,44 @@ export class FornecedorCentralService {
 
   /** Os dados do emitente, para conferir na tela antes de cadastrar. */
   emitente(empresaId: string, id: string): Promise<DocumentoEmitenteCadastro> {
-    return this.prisma.withTenant(empresaId, async (tx) => {
-      const doc = await this.documento(tx, empresaId, id);
-      return this.ler(doc.xml.conteudo);
-    });
+    return this.lerCompleto(empresaId, id);
+  }
+
+  /**
+   * O emitente do XML, com o que ele não traz completado pela Receita. O XML
+   * vence sempre: é o endereço e a IE de quem emitiu. Receita fora do ar ou CPF
+   * não impede o cadastro. A consulta fica fora da transação.
+   */
+  private async lerCompleto(
+    empresaId: string,
+    id: string,
+  ): Promise<DocumentoEmitenteCadastro> {
+    const e = await this.prisma.withTenant(empresaId, async (tx) =>
+      this.ler((await this.documento(tx, empresaId, id)).xml.conteudo),
+    );
+    if (e.cnpjCpf.length !== 14) return { ...e, receita: null };
+    try {
+      const r = await this.enriquecimento.consultarCnpj(e.cnpjCpf);
+      const completados: string[] = [];
+      const ou = (xml: string | null, receita: string | null, nome: string) => {
+        if (xml || !receita) return xml;
+        completados.push(nome);
+        return receita;
+      };
+      return {
+        ...e,
+        nomeFantasia: ou(e.nomeFantasia, r.nomeFantasia, 'nome fantasia'),
+        telefone: ou(e.telefone, r.telefone, 'telefone'),
+        email: ou(e.email, r.email, 'e-mail'),
+        cep: ou(e.cep, r.cep, 'CEP'),
+        receita: { situacaoCadastral: r.situacaoCadastral, completados },
+      };
+    } catch (erro) {
+      this.logger.warn(
+        `Receita não consultada para o fornecedor: ${(erro as Error).message}`,
+      );
+      return { ...e, receita: null };
+    }
   }
 
   /**
@@ -75,15 +120,16 @@ export class FornecedorCentralService {
    * mesmo CNPJ/CPF. Se alguém cadastrou o mesmo documento nesse meio tempo
    * (outra aba, ou a varredura do ERP), liga ao existente em vez de duplicar.
    */
-  cadastrar(
+  async cadastrar(
     empresaId: string,
     usuarioId: string,
     id: string,
     dto: DocumentoFornecedorCadastro,
   ): Promise<{ fornecedorId: string; documentosLigados: number }> {
+    const e = await this.lerCompleto(empresaId, id);
     return this.prisma.withTenant(empresaId, async (tx) => {
-      const doc = await this.documento(tx, empresaId, id);
-      const e = this.ler(doc.xml.conteudo);
+      // De novo, dentro da transação: alguém pode ter cadastrado nesse tempo.
+      await this.documento(tx, empresaId, id);
 
       const existente = await tx.fornecedor.findFirst({
         where: { empresaId, cnpjCpf: e.cnpjCpf, deletedAt: null },

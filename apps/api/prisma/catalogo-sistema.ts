@@ -720,6 +720,24 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'fornecedores',
     moduloId: MODULO.cadastros,
   },
+  // Espelho da SA4; aqui só o prazo de entrega se edita. Base existente:
+  // migration 20261215200000_transportadoras_entregas.
+  {
+    id: 'seed-menu-transportadoras',
+    nome: 'Transportadoras',
+    rota: '/cadastros/transportadoras',
+    icone: 'truck',
+    codigo: 'transportadoras',
+    moduloId: MODULO.cadastros,
+  },
+  {
+    id: 'seed-menu-entregas',
+    nome: 'Entregas',
+    rota: '/comercial/entregas',
+    icone: 'truck',
+    codigo: 'entregas',
+    moduloId: MODULO.comercial,
+  },
   {
     id: 'seed-menu-notas-entrada',
     nome: 'Notas de Entrada',
@@ -990,6 +1008,9 @@ export const VENDEDOR_PERMISSOES: Record<string, Acao[]> = {
   'oportunidades-carteira': ['visualizar'],
   'titulos-receber': ['visualizar'],
   'notas-saida': ['visualizar'],
+  // Entregas das notas da própria carteira (15/12/2026). Espelha a migration
+  // 20261215200000_transportadoras_entregas.
+  entregas: ['visualizar'],
   produtos: ['visualizar'],
   'tabelas-preco': ['visualizar'],
   // Seletor de condição de pagamento no orçamento (GET /condicoes-pagamento
@@ -1153,6 +1174,8 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
   // Espelho read-only do ERP: só têm rota de visualização na API (mesmo
   // motivo do titulos-receber/notas-saida em VENDEDOR_PERMISSOES).
   fornecedores: ['visualizar'],
+  transportadoras: ['visualizar', 'editar'],
+  entregas: ['visualizar'],
   'notas-entrada': ['visualizar'],
   // Central de Notas (2026-12-10): o Administrativo é um dos três perfis dela.
   tes: ['visualizar'],

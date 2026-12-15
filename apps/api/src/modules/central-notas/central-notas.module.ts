@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ClientesModule } from '../clientes/clientes.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { ParametrosModule } from '../parametros/parametros.module';
 import { CentralNotasController } from './central-notas.controller';
@@ -13,7 +14,7 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
  * e a coleta na SEFAZ com o certificado A1 da empresa.
  */
 @Module({
-  imports: [EmpresasModule, ParametrosModule],
+  imports: [ClientesModule, EmpresasModule, ParametrosModule],
   controllers: [CentralNotasController],
   providers: [
     CentralNotasService,

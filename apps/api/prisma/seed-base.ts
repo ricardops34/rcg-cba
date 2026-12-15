@@ -349,6 +349,15 @@ const PARAMETROS_PADRAO = [
     descricao:
       'E-mail da Central de Notas: quem recebe (escolha em Administração > Resumo por e-mail)',
   },
+  // Espelha a migration 20261215200000_transportadoras_entregas.
+  {
+    parametro: 'RESUMO_CENTRAL_MENSAL_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'E-mail da Central de Notas: no primeiro dia útil do mês, os documentos do mês anterior sem lançamento no ERP',
+  },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.
   {

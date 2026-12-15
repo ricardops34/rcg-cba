@@ -8,6 +8,7 @@ import {
   integracaoCondicaoPagamentoLoteItemSchema,
   integracaoEstoqueLoteItemSchema,
   integracaoFornecedorLoteItemSchema,
+  integracaoTransportadoraLoteItemSchema,
   integracaoNaturezaLoteItemSchema,
   integracaoNotaEntradaLoteItemSchema,
   integracaoNotaSaidaLoteItemSchema,
@@ -35,6 +36,7 @@ import { IntegracaoFornecedoresService } from '../fornecedores/integracao-fornec
 import {
   IntegracaoCentrosCustoService,
   IntegracaoNaturezasService,
+  IntegracaoTransportadorasService,
   IntegracaoTesService,
 } from '../cadastros-fiscais/integracao-cadastros-fiscais.service';
 import { IntegracaoAmarracoesService } from '../amarracoes/integracao-amarracoes.service';
@@ -90,6 +92,7 @@ export class EntidadesCarga {
     centrosCusto: IntegracaoCentrosCustoService,
     amarracoes: IntegracaoAmarracoesService,
     pedidosCompra: IntegracaoPedidosCompraService,
+    transportadoras: IntegracaoTransportadorasService,
   ) {
     // O cast em `registros` é seguro porque cada item passou pelo `schema` da
     // mesma linha antes de chegar aqui (ver CargasProcessador).
@@ -118,6 +121,10 @@ export class EntidadesCarga {
       fornecedores: {
         schema: integracaoFornecedorLoteItemSchema,
         aplicar: (e, k, r) => fornecedores.upsertLote(e, k, r as any),
+      },
+      transportadoras: {
+        schema: integracaoTransportadoraLoteItemSchema,
+        aplicar: (e, k, r) => transportadoras.upsertLote(e, k, r as any),
       },
       tes: {
         schema: integracaoTesLoteItemSchema,

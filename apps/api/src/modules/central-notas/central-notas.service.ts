@@ -75,7 +75,7 @@ const VALIDO: Prisma.DocumentoRecebidoWhereInput = {
  * Grupo do acompanhamento como filtro. A precedência é a da tela: cancelado
  * vence tudo (inclusive o ignorado), depois ignorado, depois lançado.
  */
-function filtroDoGrupo(
+export function filtroDoGrupo(
   grupo: DocumentoRecebidoGrupo,
 ): Prisma.DocumentoRecebidoWhereInput {
   switch (grupo) {

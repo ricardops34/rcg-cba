@@ -47,6 +47,7 @@ export const P = {
   metasDiasFinais: 'RESUMO_METAS_DIAS_FINAIS',
   // Migration 20261215180000_resumo_email_central (15/12/2026).
   centralAtivo: 'RESUMO_CENTRAL_ATIVO',
+  centralMensal: 'RESUMO_CENTRAL_MENSAL_ATIVO',
   centralHora: 'RESUMO_CENTRAL_HORA',
   centralUsuarios: 'RESUMO_CENTRAL_USUARIOS',
 } as const;
@@ -175,6 +176,12 @@ const DESCRICAO: Record<
     tamanho: null,
     descricao:
       'E-mail da Central de Notas: NF-e e CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML',
+  },
+  [P.centralMensal]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: no primeiro dia útil do mês, os documentos do mês anterior sem lançamento no ERP',
   },
   [P.centralHora]: {
     tipo: 'texto',
@@ -468,6 +475,7 @@ export class ResumoEmailConfigService {
       },
       central: {
         ativo: await b(P.centralAtivo, false),
+        mensal: await b(P.centralMensal, false),
         hora: horaOu(await t(P.centralHora), '08:00'),
         // Só o que é id: o parâmetro também pode ser editado à mão.
         usuarioIds: ((await t(P.centralUsuarios)) ?? '')
@@ -502,6 +510,7 @@ export class ResumoEmailConfigService {
       [P.metasDiaMeio]: String(c.metas.diaMeio),
       [P.metasDiasFinais]: String(c.metas.diasFinais),
       [P.centralAtivo]: String(c.central.ativo),
+      [P.centralMensal]: String(c.central.mensal),
       [P.centralHora]: c.central.hora,
       [P.centralUsuarios]: [...new Set(c.central.usuarioIds)].join(','),
     };
@@ -726,6 +735,24 @@ export class ResumoEmailConfigService {
   /** Chave do e-mail da Central que vence agora (`CX2026-12-15`), ou null. */
   centralDevido(central: CentralEmailConfig, agora: Date, agenda: AgendaEnvio) {
     return agenda.naHora(agora, central.hora) ? `CX${diaLocal(agora)}` : null;
+  }
+
+  /**
+   * Chave do e-mail mensal da Central que vence agora (`CM2026-12`, o mês do
+   * envio), ou null. Dia 1 não útil vai no dia útil seguinte: o primeiro do mês.
+   */
+  centralMensalDevido(
+    central: CentralEmailConfig,
+    agora: Date,
+    agenda: AgendaEnvio,
+  ) {
+    const periodo = this.periodoDevido(
+      { periodicidade: 'mensal', dia: 1 },
+      central.hora,
+      agora,
+      agenda,
+    );
+    return periodo && `C${periodo}`;
   }
 
   /**

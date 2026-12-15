@@ -42,6 +42,7 @@ até 1.000 registros de uma vez — ver [Lote](#lote--put-integracaoentidade).
 | `/integracao/produtos` | `chave` | `ativo` | — |
 | `/integracao/vendedores` | `chave` | `ativo` | — |
 | `/integracao/fornecedores` | `chave` | `ativo` | — |
+| `/integracao/transportadoras` | `chave` | `ativo` | SA4; sem `PATCH`; o prazo de entrega é só da plataforma — tela Entregas |
 | `/integracao/tes` | `chave` | `ativo` | SF4; sem `PATCH` — Central de Notas |
 | `/integracao/naturezas` | `chave` | `ativo` | SED; sem `PATCH` — Central de Notas |
 | `/integracao/centros-custo` | `chave` | `ativo` | CTT; sem `PATCH` — Central de Notas |

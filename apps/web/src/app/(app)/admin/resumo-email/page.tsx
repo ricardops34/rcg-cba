@@ -219,7 +219,7 @@ export default function ResumoEmailPage() {
   );
   // Aniversário: todo usuário ativo com a data; resumo e metas: quem recebe o resumo.
   const pessoasDoTipo = (t: ResumoEmailTipo): ResumoEmailEstado["usuarios"] => {
-    if (t === "central") return recebemCentral;
+    if (t === "central" || t === "central_mensal") return recebemCentral;
     if (t === "aniversario") return estado.data?.aniversario ?? [];
     return (estado.data?.destinatarios ?? []).filter(
       (d) => t === "resumo" || d.publico !== "diretoria",
@@ -599,6 +599,21 @@ export default function ResumoEmailPage() {
                 </label>
               </CardHeader>
               <CardContent className="space-y-4">
+                <label className="flex items-center justify-between gap-4">
+                  <span>
+                    <span className="text-sm font-medium">Mês anterior sem lançamento</span>
+                    <span className="block text-sm text-muted-foreground">
+                      No primeiro dia útil do mês, a lista dos documentos emitidos no mês anterior que
+                      ainda não foram lançados no ERP. Próximo envio:{" "}
+                      {cfg.central.mensal ? quando(e.proximos.centralMensal) : "desligado"}.
+                    </span>
+                  </span>
+                  <Switch
+                    checked={cfg.central.mensal}
+                    disabled={!podeEditar}
+                    onCheckedChange={(v) => muda({ central: { ...cfg.central, mensal: v } })}
+                  />
+                </label>
                 <div className="space-y-1">
                   <FieldLabel>Hora do envio</FieldLabel>
                   <Input
@@ -639,7 +654,9 @@ export default function ResumoEmailPage() {
                       ))}
                     </ul>
                   ) : (
-                    <FieldDescription className={cfg.central.ativo ? "text-destructive" : undefined}>
+                    <FieldDescription
+                      className={cfg.central.ativo || cfg.central.mensal ? "text-destructive" : undefined}
+                    >
                       Escolha ao menos um usuário: sem isso, nada é enviado.
                     </FieldDescription>
                   )}

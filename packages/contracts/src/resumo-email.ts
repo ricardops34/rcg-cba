@@ -74,13 +74,14 @@ export const RESUMO_DESTINO_LABEL: Record<ResumoDestino, string> = {
  * acompanhamento das metas (meio do mês e últimos dias úteis). Desde 15/12/2026,
  * também o da Central de Notas, aos usuários escolhidos na tela.
  */
-export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central"] as const;
+export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central", "central_mensal"] as const;
 export type ResumoEmailTipo = (typeof RESUMO_EMAIL_TIPOS)[number];
 export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   resumo: "Resumo comercial",
   aniversario: "Aniversário",
   metas: "Acompanhamento de metas",
   central: "Central de Notas (enviados ao ERP)",
+  central_mensal: "Central de Notas (mês sem lançamento)",
 };
 
 const horaSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora HH:MM");
@@ -114,9 +115,13 @@ export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
  * Central de Notas (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e
  * os CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML anexados, aos
  * usuários escolhidos. Dia sem documento enviado não gera e-mail.
+ *
+ * `mensal`: no primeiro dia útil, os documentos emitidos no mês anterior que
+ * seguem sem lançamento no ERP. Mesma hora e mesmas pessoas; liga à parte.
  */
 export const centralEmailSchema = z.object({
   ativo: z.boolean(),
+  mensal: z.boolean(),
   hora: horaSchema,
   usuarioIds: z.array(z.string().uuid()).max(100),
 });
@@ -183,6 +188,7 @@ export interface ResumoEmailEstado {
     equipe: string | null;
     metas: string | null;
     central: string | null;
+    centralMensal: string | null;
   };
   /** Quem pode ser escolhido para o e-mail da Central: usuários ativos da empresa. */
   usuarios: { publico: ResumoDestino; usuarioId: string; nome: string; email: string | null }[];

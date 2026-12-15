@@ -4,6 +4,7 @@ import type {
   IntegracaoCentroCustoCreate,
   IntegracaoNaturezaCreate,
   IntegracaoTesCreate,
+  IntegracaoTransportadoraCreate,
 } from '@plataforma/contracts';
 import { EspelhoCadastroService } from './espelho-cadastro.service';
 
@@ -65,6 +66,54 @@ export class IntegracaoNaturezasService extends EspelhoCadastroService<Integraca
         codigoErp: r.codigoErp,
         descricao: r.descricao,
         tipo: r.tipo,
+        ativo: r.ativo,
+      }),
+    });
+  }
+}
+
+/**
+ * Transportadora (SA4). Texto vazio do ERP vira nulo e o CNPJ fica só com os
+ * dígitos: é por ele que se liga ao fornecedor e às notas. O prazo de entrega é
+ * da plataforma e não passa por aqui.
+ */
+@Injectable()
+export class IntegracaoTransportadorasService extends EspelhoCadastroService<IntegracaoTransportadoraCreate> {
+  constructor(prisma: PrismaService) {
+    super(prisma, {
+      campoNome: 'nome',
+      naoEncontrado: 'Transportadora não encontrada',
+      delegate: (tx) => tx.transportadora,
+      dados: (i) => ({
+        codigoErp: i.codigoErp ?? null,
+        nome: i.nome,
+        cnpjCpf: i.cnpjCpf?.replace(/\D/g, '') || null,
+        nomeFantasia: i.nomeFantasia || null,
+        inscricaoEstadual: i.inscricaoEstadual || null,
+        contato: i.contato || null,
+        email: i.email || null,
+        telefone: i.telefone || null,
+        endereco: i.endereco || null,
+        bairro: i.bairro || null,
+        municipio: i.municipio || null,
+        uf: i.uf || null,
+        cep: i.cep || null,
+        ativo: i.ativo,
+      }),
+      leitura: (r) => ({
+        codigoErp: r.codigoErp,
+        nome: r.nome,
+        cnpjCpf: r.cnpjCpf,
+        nomeFantasia: r.nomeFantasia,
+        inscricaoEstadual: r.inscricaoEstadual,
+        contato: r.contato,
+        email: r.email,
+        telefone: r.telefone,
+        endereco: r.endereco,
+        bairro: r.bairro,
+        municipio: r.municipio,
+        uf: r.uf,
+        cep: r.cep,
         ativo: r.ativo,
       }),
     });

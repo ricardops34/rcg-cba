@@ -23,6 +23,7 @@ interface Props<T extends { id: string }> {
   /** Filtro de seleção além do Status (ex.: Entrada/Saída na TES). */
   filtroExtra?: FiltroExtra;
   storageKey?: string;
+  onRowClick?: (linha: T) => void;
 }
 
 /**
@@ -36,6 +37,7 @@ export function CadastroFiscalLista<T extends { id: string }>({
   vazio,
   filtroExtra,
   storageKey,
+  onRowClick,
 }: Props<T>) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -135,6 +137,7 @@ export function CadastroFiscalLista<T extends { id: string }>({
           setSortOrder(order);
         }}
         storageKey={storageKey}
+        onRowClick={onRowClick}
       />
     </div>
   );

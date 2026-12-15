@@ -25,6 +25,7 @@ export const INTEGRACAO_CARGA_ENTIDADES = [
   "armazens",
   "vendedores",
   "fornecedores",
+  "transportadoras",
   "tes",
   "naturezas",
   "centros-custo",

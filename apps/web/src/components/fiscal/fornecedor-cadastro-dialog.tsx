@@ -25,7 +25,8 @@ function Linha({ label, value }: { label: string; value: string | null }) {
 /**
  * Cadastrar pela Central o fornecedor que ainda não existe (12/12/2026): os
  * dados vêm do XML e vão ao ERP, que gera o código (SA2) e devolve. Só e-mail
- * e telefone podem ser completados aqui — o resto é o que o XML diz.
+ * e telefone podem ser completados aqui — o resto é o que o XML diz. O que o
+ * XML não traz vem da consulta do CNPJ na Receita (15/12/2026).
  */
 export function FornecedorCadastroDialog({
   documentoId,
@@ -50,7 +51,7 @@ export function FornecedorCadastroDialog({
         <DialogHeader>
           <DialogTitle>Cadastrar fornecedor</DialogTitle>
           <DialogDescription>
-            Dados lidos do XML. O cadastro vai ao ERP, que gera o código; até lá o fornecedor fica como
+            Dados lidos do XML e completados pela Receita. O cadastro vai ao ERP, que gera o código; até lá o fornecedor fica como
             &quot;Aguardando ERP&quot;.
           </DialogDescription>
         </DialogHeader>
@@ -115,6 +116,8 @@ function Formulario({
   };
 
   const municipio = [e.municipio, e.uf].filter(Boolean).join(" / ");
+  const situacao = e.receita?.situacaoCadastral ?? null;
+  const irregular = !!situacao && situacao.toUpperCase() !== "ATIVA";
   return (
     <>
       <div className="space-y-1.5">
@@ -126,7 +129,20 @@ function Formulario({
         <Linha label="Bairro" value={e.bairro} />
         <Linha label="Município" value={municipio} />
         <Linha label="CEP" value={e.cep} />
+        {e.tipoPessoa === "juridica" && (
+          <Linha label="Situação na Receita" value={situacao ?? "Não foi possível consultar"} />
+        )}
       </div>
+      {irregular && (
+        <p className="text-sm text-destructive">
+          Este CNPJ não está ativo na Receita. Confira com o fornecedor antes de cadastrar.
+        </p>
+      )}
+      {!!e.receita?.completados.length && (
+        <p className="text-xs text-muted-foreground">
+          Completado pela Receita: {e.receita.completados.join(", ")}.
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <FieldLabel htmlFor="forn-email">E-mail</FieldLabel>

@@ -31,11 +31,13 @@ import { IntegracaoFornecedoresService } from './fornecedores/integracao-fornece
 import {
   IntegracaoCentrosCustoController,
   IntegracaoNaturezasController,
+  IntegracaoTransportadorasController,
   IntegracaoTesController,
 } from './cadastros-fiscais/integracao-cadastros-fiscais.controller';
 import {
   IntegracaoCentrosCustoService,
   IntegracaoNaturezasService,
+  IntegracaoTransportadorasService,
   IntegracaoTesService,
 } from './cadastros-fiscais/integracao-cadastros-fiscais.service';
 import {
@@ -88,6 +90,7 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoFornecedoresController,
     IntegracaoTesController,
     IntegracaoNaturezasController,
+    IntegracaoTransportadorasController,
     IntegracaoCentrosCustoController,
     IntegracaoProdutosFornecedorController,
     IntegracaoProdutosClienteController,
@@ -121,6 +124,7 @@ import { ApiKeyGuard } from './guards/api-key.guard';
     IntegracaoFornecedoresService,
     IntegracaoTesService,
     IntegracaoNaturezasService,
+    IntegracaoTransportadorasService,
     IntegracaoCentrosCustoService,
     IntegracaoAmarracoesService,
     IntegracaoPedidosCompraService,
@@ -135,4 +139,3 @@ import { ApiKeyGuard } from './guards/api-key.guard';
   ],
 })
 export class IntegracaoModule {}
-

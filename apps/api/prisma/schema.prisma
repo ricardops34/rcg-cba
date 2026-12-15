@@ -226,6 +226,7 @@ model Empresa {
   empresaHorarioAtendimentos EmpresaHorarioAtendimento[]
   feriados                   Feriado[]
   fornecedores               Fornecedor[]
+  transportadoras            Transportadora[]
   tes                        Tes[]
   naturezas                  Natureza[]
   centrosCusto               CentroCusto[]
@@ -3868,6 +3869,48 @@ model Tes {
   @@index([empresaId, codigoErp])
   @@index([empresaId, tipo])
   @@map("tes")
+}
+
+/// Transportadora (SA4), espelho do ERP por `/integracao/transportadoras`
+/// (docs/planos/2026-12-15-transportadoras-e-entregas.md). A ligação com o
+/// fornecedor (SA2) e com as notas é pelo CNPJ, calculada na leitura.
+model Transportadora {
+  id        String  @id @default(uuid())
+  empresaId String
+  chave     String? // chave de integração (A4_FILIAL-A4_COD)
+  codigoErp String? // A4_COD
+
+  nome              String
+  nomeFantasia      String?
+  cnpjCpf           String? // só dígitos
+  inscricaoEstadual String?
+  contato           String?
+  email             String?
+  telefone          String?
+  endereco          String?
+  bairro            String?
+  municipio         String?
+  uf                String?
+  cep               String?
+  ativo             Boolean @default(true) // A4_MSBLQL
+
+  /// Dias corridos da emissão à entrega. Só da plataforma: a integração nunca
+  /// grava aqui. Nulo = vale o histórico de entregas.
+  prazoEntregaDias Int?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+  deletedBy String?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, codigoErp])
+  @@index([empresaId, cnpjCpf])
+  @@map("transportadoras")
 }
 
 /// Natureza financeira (SED).

@@ -335,6 +335,17 @@ export const documentoEmitenteCadastroSchema = z.object({
   cep: z.string().nullable(),
   telefone: z.string().nullable(),
   email: z.string().nullable(),
+  /**
+   * Consulta do CNPJ na Receita (15/12/2026): completa o que o XML não traz e
+   * diz a situação cadastral. Nula: CPF, CNPJ não encontrado ou fonte fora do ar.
+   */
+  receita: z
+    .object({
+      situacaoCadastral: z.string().nullable(),
+      /** Rótulos dos campos completados pela Receita. */
+      completados: z.array(z.string()),
+    })
+    .nullable(),
 });
 export type DocumentoEmitenteCadastro = z.infer<typeof documentoEmitenteCadastroSchema>;
 

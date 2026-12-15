@@ -45,6 +45,8 @@ export interface DelegateEspelho {
 }
 
 export interface ConfigEspelho<TCreate extends { chave: string }> {
+  /** Campo do nome na busca; sem ele, `descricao`. */
+  campoNome?: 'nome';
   /** Nome na mensagem de 404 ("TES não encontrada"). */
   naoEncontrado: string;
   delegate: (tx: Prisma.TransactionClient) => DelegateEspelho;
@@ -87,7 +89,7 @@ export class EspelhoCadastroService<TCreate extends { chave: string }> {
           ? {
               OR: [
                 {
-                  descricao: {
+                  [this.cfg.campoNome ?? 'descricao']: {
                     contains: query.search,
                     mode: 'insensitive' as const,
                   },

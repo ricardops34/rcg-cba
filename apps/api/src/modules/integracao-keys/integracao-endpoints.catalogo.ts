@@ -10,7 +10,8 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
   {
     endpointKey: 'produtos',
     nome: 'Produtos',
-    descricao: 'Catálogo de produtos, preços de referência, embalagem e atributos.',
+    descricao:
+      'Catálogo de produtos, preços de referência, embalagem e atributos.',
     metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
     rota: '/api/v1/integracao/produtos',
   },
@@ -24,7 +25,8 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
   {
     endpointKey: 'notas-saida',
     nome: 'Notas de Saída (Faturamento)',
-    descricao: 'Cabeçalho e itens de notas fiscais de saída, com envio de XML de NF-e.',
+    descricao:
+      'Cabeçalho e itens de notas fiscais de saída, com envio de XML de NF-e.',
     metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
     rota: '/api/v1/integracao/notas-saida',
   },
@@ -38,7 +40,8 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
   {
     endpointKey: 'titulos-receber',
     nome: 'Títulos a Receber',
-    descricao: 'Títulos financeiros, parcelamento e dados de cobrança bancária.',
+    descricao:
+      'Títulos financeiros, parcelamento e dados de cobrança bancária.',
     metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
     rota: '/api/v1/integracao/titulos-receber',
   },
@@ -69,6 +72,13 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
     descricao: 'Cadastro de fornecedores para compras e notas de entrada.',
     metodos: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
     rota: '/api/v1/integracao/fornecedores',
+  },
+  {
+    endpointKey: 'transportadoras',
+    nome: 'Transportadoras',
+    descricao: 'Cadastro de transportadoras (SA4) para as entregas.',
+    metodos: ['GET', 'POST', 'DELETE', 'PUT'],
+    rota: '/api/v1/integracao/transportadoras',
   },
   {
     endpointKey: 'tes',
@@ -195,7 +205,8 @@ export const CATALOGO_ENDPOINTS_INTEGRACAO: IntegracaoEndpointCatalogoItem[] = [
   {
     endpointKey: 'cargas',
     nome: 'Carga por Arquivo',
-    descricao: 'Carga inicial em arquivo JSON Lines (gzip), processada em segundo plano.',
+    descricao:
+      'Carga inicial em arquivo JSON Lines (gzip), processada em segundo plano.',
     metodos: ['GET', 'POST'],
     rota: '/api/v1/integracao/cargas',
   },

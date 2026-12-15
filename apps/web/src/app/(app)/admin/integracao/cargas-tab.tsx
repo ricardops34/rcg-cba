@@ -68,6 +68,7 @@ export const ORDEM_CARGA = [
   "armazens",
   "vendedores",
   "fornecedores",
+  "transportadoras",
   "tes",
   "naturezas",
   "centros-custo",

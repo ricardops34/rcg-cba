@@ -36,7 +36,12 @@ export interface RegistroEmail {
   autorId?: string | null;
 }
 
-const TIPOS_EQUIPE: EmailEnviadoTipo[] = ['resumo', 'metas', 'central'];
+const TIPOS_EQUIPE: EmailEnviadoTipo[] = [
+  'resumo',
+  'metas',
+  'central',
+  'central_mensal',
+];
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 

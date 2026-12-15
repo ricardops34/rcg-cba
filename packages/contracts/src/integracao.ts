@@ -2844,7 +2844,35 @@ export const integracaoCentroCustoSchema = integracaoCentroCustoCreateSchema.ext
 });
 export type IntegracaoCentroCusto = z.infer<typeof integracaoCentroCustoSchema>;
 
-/** Consulta das três rotas: paginada, com filtro de ativo. */
+/**
+ * Transportadora (SA4) — docs/planos/2026-12-15-transportadoras-e-entregas.md.
+ * O prazo de entrega não faz parte: é mantido só na plataforma.
+ */
+export const integracaoTransportadoraCreateSchema = z.object({
+  chave: z.string().trim().min(1).max(30).describe("Chave natural do registro (A4_FILIAL-A4_COD)"),
+  codigoErp: codigoErpSchema,
+  nome: z.string().trim().min(1).max(150).describe("A4_NOME"),
+  nomeFantasia: z.string().trim().max(150).nullable().optional().describe("A4_NREDUZ"),
+  cnpjCpf: z.string().trim().max(20).nullable().optional().describe("A4_CGC"),
+  inscricaoEstadual: z.string().trim().max(20).nullable().optional().describe("A4_INSEST"),
+  contato: z.string().trim().max(100).nullable().optional().describe("A4_CONTATO"),
+  email: z.string().trim().max(120).nullable().optional().describe("A4_EMAIL"),
+  telefone: z.string().trim().max(20).nullable().optional().describe("A4_DDD + A4_TEL"),
+  endereco: z.string().trim().max(150).nullable().optional().describe("A4_END"),
+  bairro: z.string().trim().max(100).nullable().optional().describe("A4_BAIRRO"),
+  municipio: z.string().trim().max(100).nullable().optional().describe("A4_MUN"),
+  uf: z.string().trim().max(2).nullable().optional().describe("A4_EST"),
+  cep: z.string().trim().max(10).nullable().optional().describe("A4_CEP"),
+  ativo: z.boolean().default(true).describe("A4_MSBLQL <> 1"),
+});
+export type IntegracaoTransportadoraCreate = z.infer<typeof integracaoTransportadoraCreateSchema>;
+export const integracaoTransportadoraSchema = integracaoTransportadoraCreateSchema.extend({
+  id: z.string().uuid(),
+  ...auditFieldsSchema.shape,
+});
+export type IntegracaoTransportadora = z.infer<typeof integracaoTransportadoraSchema>;
+
+/** Consulta destas rotas: paginada, com filtro de ativo. */
 export const integracaoCadastroFiscalQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
 });
@@ -2863,6 +2891,28 @@ export const integracaoNaturezaLoteSchema = integracaoLoteSchema(integracaoNatur
 export const integracaoCentroCustoLoteItemSchema = integracaoLoteItemSchema(integracaoCentroCustoCreateSchema);
 export type IntegracaoCentroCustoLoteItem = z.infer<typeof integracaoCentroCustoLoteItemSchema>;
 export const integracaoCentroCustoLoteSchema = integracaoLoteSchema(integracaoCentroCustoLoteItemSchema);
+
+export const integracaoTransportadoraLoteItemSchema = integracaoLoteItemSchema(integracaoTransportadoraCreateSchema);
+export type IntegracaoTransportadoraLoteItem = z.infer<typeof integracaoTransportadoraLoteItemSchema>;
+export const integracaoTransportadoraLoteSchema = integracaoLoteSchema(integracaoTransportadoraLoteItemSchema);
+
+export const INTEGRACAO_TRANSPORTADORA_CREATE_EXAMPLE: IntegracaoTransportadoraCreate = {
+  chave: "01-000007",
+  codigoErp: "000007",
+  nome: "Expresso Serra Azul Transportes Ltda",
+  nomeFantasia: "Expresso Serra Azul",
+  cnpjCpf: "04252011000110",
+  inscricaoEstadual: "283910457",
+  contato: "Marina Prado",
+  email: "coleta@serraazul.com.br",
+  telefone: "6733214455",
+  endereco: "Rodovia BR-163, km 480",
+  bairro: "Distrito Industrial",
+  municipio: "Campo Grande",
+  uf: "MS",
+  cep: "79108250",
+  ativo: true,
+};
 
 export const INTEGRACAO_TES_CREATE_EXAMPLE: IntegracaoTesCreate = {
   chave: "01-101",

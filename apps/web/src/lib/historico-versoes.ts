@@ -30,6 +30,35 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Entregas",
+        texto:
+          "Nova tela em Comercial > Entregas: as notas que vão por transportadora, da emissão à entrega, com filtros rápidos para sem coleta, em trânsito, com ocorrência, entregues e atrasadas. A aba Por transportadora mostra quantos dias cada uma leva para coletar e entregar, quanto chega no prazo e o frete sobre as notas (o frete aparece para quem acessa a Central de Notas). As duas abas saem em Excel.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Transportadoras",
+        texto:
+          "Novo cadastro em Cadastros > Transportadoras, recebido do ERP e ligado ao fornecedor de mesmo CNPJ e às notas. Nele se define o prazo de entrega em dias; sem prazo, vale o histórico de entregas da transportadora.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Central de Notas: no primeiro dia útil do mês, um e-mail com os documentos do mês anterior que ainda não foram lançados no ERP. Ligue em Administração > Resumo por e-mail; a hora e quem recebe são os mesmos do e-mail diário da Central.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "Cadastrar fornecedor consulta o CNPJ na Receita: completa nome fantasia, telefone, e-mail e CEP quando o XML não traz, e avisa quando o CNPJ não está ativo.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.15-1551",
     notas: [
       {

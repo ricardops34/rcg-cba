@@ -22,11 +22,13 @@ import {
   INTEGRACAO_LOTE_RESULTADO_EXAMPLE,
   INTEGRACAO_NATUREZA_CREATE_EXAMPLE,
   INTEGRACAO_TES_CREATE_EXAMPLE,
+  INTEGRACAO_TRANSPORTADORA_CREATE_EXAMPLE,
 } from '@plataforma/contracts';
 import {
   IntegracaoCentrosCustoService,
   IntegracaoNaturezasService,
   IntegracaoTesService,
+  IntegracaoTransportadorasService,
 } from './integracao-cadastros-fiscais.service';
 import {
   IntegracaoCadastroFiscalQueryDto,
@@ -36,6 +38,8 @@ import {
   IntegracaoNaturezaLoteDto,
   IntegracaoTesCreateDto,
   IntegracaoTesLoteDto,
+  IntegracaoTransportadoraCreateDto,
+  IntegracaoTransportadoraLoteDto,
 } from './dto/integracao-cadastros-fiscais.dto';
 import { ApiKeyGuard, type IntegracaoContext } from '../guards/api-key.guard';
 import { CurrentIntegracao } from '../decorators/current-integracao.decorator';
@@ -201,6 +205,90 @@ export class IntegracaoNaturezasController {
 
   @ApiOperation({ summary: 'Excluir natureza (soft delete)' })
   @ApiParam({ name: 'chave', description: 'chave da natureza' })
+  @Delete(':chave')
+  remove(
+    @Param('chave') chave: string,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.remove(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      chave,
+    );
+  }
+}
+
+@ApiTags('transportadoras')
+@ApiSecurity('apiKey')
+@ApiIntegracaoAuthResponses()
+@Throttle({ default: { limit: 60, ttl: 60_000 } })
+@UseGuards(ApiKeyGuard)
+@Controller('integracao/transportadoras')
+export class IntegracaoTransportadorasController {
+  constructor(private readonly service: IntegracaoTransportadorasService) {}
+
+  @ApiOperation({
+    summary: 'Listar transportadoras',
+    description: 'Paginado; filtra por ativo e busca por nome ou código.',
+  })
+  @ApiPaginationQuery()
+  @Get()
+  findAll(
+    @Query() query: IntegracaoCadastroFiscalQueryDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.findAll(integracao.empresaId, query);
+  }
+
+  @ApiOperation({ summary: 'Detalhar transportadora por chave' })
+  @ApiParam({ name: 'chave', description: 'chave da transportadora' })
+  @ApiResponse({ status: 404, description: 'Transportadora não encontrada' })
+  @Get(':chave')
+  findOne(
+    @Param('chave') chave: string,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.findOne(integracao.empresaId, chave);
+  }
+
+  @ApiOperation({
+    summary: 'Criar transportadora',
+    description: 'Upsert por chave: o ERP é a fonte da verdade.',
+  })
+  @ApiBodyExample(INTEGRACAO_TRANSPORTADORA_CREATE_EXAMPLE)
+  @Post()
+  create(
+    @Body() dto: IntegracaoTransportadoraCreateDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.create(integracao.empresaId, integracao.apiKeyId, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Enviar lote de transportadoras',
+    description:
+      'Upsert em lote por chave (máx. 1.000 por chamada). Um registro com ' +
+      '"excluido": true é excluído (soft delete) e dispensa os demais campos.',
+  })
+  @ApiBodyExample({ registros: [INTEGRACAO_TRANSPORTADORA_CREATE_EXAMPLE] })
+  @ApiResponse({
+    status: 200,
+    schema: { example: INTEGRACAO_LOTE_RESULTADO_EXAMPLE },
+  })
+  @Put()
+  upsertLote(
+    @Body() dto: IntegracaoTransportadoraLoteDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.upsertLote(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      dto.registros,
+    );
+  }
+
+  @ApiOperation({ summary: 'Excluir transportadora (soft delete)' })
+  @ApiParam({ name: 'chave', description: 'chave da transportadora' })
   @Delete(':chave')
   remove(
     @Param('chave') chave: string,

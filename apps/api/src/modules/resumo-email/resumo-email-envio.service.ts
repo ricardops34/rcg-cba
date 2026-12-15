@@ -47,12 +47,14 @@ const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
-/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, o resto resumo. */
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, `CM…` Central mensal, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
     return 'aniversario';
   if (periodo.startsWith('MT') || periodo.startsWith('teste:metas:'))
     return 'metas';
+  if (periodo.startsWith('CM') || periodo.startsWith('teste:central_mensal:'))
+    return 'central_mensal';
   if (periodo.startsWith('CX') || periodo.startsWith('teste:central:'))
     return 'central';
   return 'resumo';
@@ -151,7 +153,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       !cfg.ativo &&
       !cfg.aniversario.ativo &&
       !cfg.metas.ativo &&
-      !cfg.central.ativo
+      !cfg.central.ativo &&
+      !cfg.central.mensal
     )
       return;
     const smtp = await smtpDaEmpresa(this.parametros, empresaId);
@@ -259,6 +262,28 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+
+    // Central de Notas, no primeiro dia útil: o mês anterior sem lançamento no
+    // ERP (`CM2026-12`). Mês todo lançado não gera e-mail.
+    const periodoMensal = cfg.central.mensal
+      ? this.config.centralMensalDevido(cfg.central, agora, agenda)
+      : null;
+    if (
+      periodoMensal &&
+      cfg.central.usuarioIds.length &&
+      (await this.central.temPendentesDoMes(empresaId, agora))
+    ) {
+      const usuarios = await this.prisma.withTenant(empresaId, (tx) =>
+        this.config.usuariosDaEmpresa(tx, empresaId),
+      );
+      for (const dest of usuarios) {
+        if (!podeSair()) break;
+        if (!cfg.central.usuarioIds.includes(dest.usuarioId)) continue;
+        await this.enviar(empresaId, dest, periodoMensal, false, smtp, () =>
+          this.central.montarMensal(empresaId, agora),
+        );
+      }
+    }
   }
 
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
@@ -277,6 +302,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         cfg.aniversario.mensagem,
       );
     if (tipo === 'central') return this.central.montar(empresaId, agora);
+    if (tipo === 'central_mensal')
+      return this.central.montarMensal(empresaId, agora);
     if (!ehDestinatario(dest))
       throw new BadRequestException('Esta pessoa só recebe o aniversário.');
     if (tipo === 'metas')
@@ -446,6 +473,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
               agenda,
             )
           : null,
+        centralMensal: config.central.mensal
+          ? this.config.proximo(
+              { periodicidade: 'mensal', dia: 1 },
+              config.central.hora,
+              agora,
+              agenda,
+            )
+          : null,
       },
       usuarios: usuarios.map((d) => ({
         publico: d.publico,
@@ -474,7 +509,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       (tx) =>
         tipo === 'aniversario'
           ? this.config.aniversariantes(tx, empresaId)
-          : tipo === 'central'
+          : tipo === 'central' || tipo === 'central_mensal'
             ? this.config.usuariosDaEmpresa(tx, empresaId)
             : this.config.destinatarios(tx, empresaId),
     );

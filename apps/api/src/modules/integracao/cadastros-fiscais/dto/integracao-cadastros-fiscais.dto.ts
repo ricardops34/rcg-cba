@@ -7,10 +7,18 @@ import {
   integracaoNaturezaLoteSchema,
   integracaoTesCreateSchema,
   integracaoTesLoteSchema,
+  integracaoTransportadoraCreateSchema,
+  integracaoTransportadoraLoteSchema,
 } from '@plataforma/contracts';
 
 export class IntegracaoCadastroFiscalQueryDto extends createZodDto(
   integracaoCadastroFiscalQuerySchema,
+) {}
+export class IntegracaoTransportadoraCreateDto extends createZodDto(
+  integracaoTransportadoraCreateSchema,
+) {}
+export class IntegracaoTransportadoraLoteDto extends createZodDto(
+  integracaoTransportadoraLoteSchema,
 ) {}
 export class IntegracaoTesCreateDto extends createZodDto(
   integracaoTesCreateSchema,

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AnexoEmail } from '../../common/mail/mail.service';
+import { filtroDoGrupo } from '../central-notas/central-notas.service';
 import { desenhoDoDocumento } from '../central-notas/impresso';
 import { zipDosXml } from '../central-notas/zip-xml';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
@@ -44,6 +45,26 @@ export function periodoDaCentral(agora: Date, agenda: AgendaEnvio) {
         ? dataBr(ontem)
         : `${dataBr(primeiro)} a ${dataBr(ontem)}`,
     sufixo: primeiro === ontem ? ontem : `${primeiro}_a_${ontem}`,
+  };
+}
+
+const MODELO = { 55: 'NF-e', 57: 'CT-e', 67: 'CT-e OS' };
+
+/** Linhas do e-mail mensal: o resto fica na tela, e o corpo avisa. */
+const LIMITE_LINHAS = 200;
+
+/** O mês anterior ao dia do envio, em datas civis (`ate` exclusivo). */
+export function mesAnterior(agora: Date) {
+  const [ano, mes] = diaLocal(agora).split('-').map(Number);
+  const desde = new Date(Date.UTC(ano, mes - 2, 1));
+  return {
+    desde,
+    ate: new Date(Date.UTC(ano, mes - 1, 1)),
+    texto: desde.toLocaleDateString('pt-BR', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
   };
 }
 
@@ -160,6 +181,111 @@ export class ResumoEmailCentralService {
   }
 
   /**
+   * Os documentos emitidos no mês anterior que seguem sem nota no ERP: o mesmo
+   * "Não lançado" da tela, então cancelado e ignorado ficam de fora.
+   */
+  private filtroMensal(empresaId: string, agora: Date) {
+    const { desde, ate } = mesAnterior(agora);
+    return {
+      empresaId,
+      deletedAt: null,
+      dtEmissao: { gte: desde, lt: ate },
+      ...filtroDoGrupo('nao_lancado'),
+    };
+  }
+
+  /** Mês todo lançado não gera e-mail. */
+  async temPendentesDoMes(empresaId: string, agora: Date) {
+    const n = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.count({
+        where: this.filtroMensal(empresaId, agora),
+      }),
+    );
+    return n > 0;
+  }
+
+  /**
+   * E-mail do primeiro dia útil (pedido do usuário, 15/12/2026). Sem anexos: é
+   * a lista do que falta lançar, e o documento se abre na Central.
+   */
+  async montarMensal(
+    empresaId: string,
+    agora = new Date(),
+  ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
+    const { texto } = mesAnterior(agora);
+    const docs = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findMany({
+        where: this.filtroMensal(empresaId, agora),
+        select: {
+          chave: true,
+          modelo: true,
+          numero: true,
+          serie: true,
+          dtEmissao: true,
+          valorTotal: true,
+          envioErp: true,
+        },
+        orderBy: [
+          { modelo: 'asc' },
+          { dtEmissao: 'asc' },
+          { numero: 'asc' },
+          { id: 'asc' },
+        ],
+      }),
+    );
+    const total = (l: typeof docs) =>
+      moeda(l.reduce((s, d) => s + d.valorTotal, 0));
+    const cartao = (rotulo: string, l: typeof docs): Cartao => ({
+      rotulo,
+      valor: String(l.length),
+      tom: 'neutro',
+      selo: total(l),
+    });
+    const noErp = docs.filter((d) => d.envioErp === 'gravado');
+    const mostradas = docs.slice(0, LIMITE_LINHAS);
+    const corpo = `
+      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Documentos sem lançamento no ERP</div>
+      <div style="font-size:14px;color:${COR.suave};margin-top:4px">
+        Central de Notas · emitidos em <strong style="color:${COR.texto}">${esc(texto)}</strong>
+      </div>
+      ${
+        docs.length
+          ? `${cartoes([
+              cartao('Sem lançamento', docs),
+              cartao('Já enviados ao ERP, a lançar', noErp),
+            ])}
+             ${Object.entries(MODELO)
+               .map(([modelo, nome]) =>
+                 tabela(
+                   nome,
+                   mostradas.filter((d) => d.modelo === modelo),
+                 ),
+               )
+               .join('')}
+             ${
+               docs.length > mostradas.length
+                 ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${docs.length - mostradas.length} na Central de Notas.</div>`
+                 : ''
+             }`
+          : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Todos os documentos do mês estão lançados.</p>`
+      }
+      <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
+        Cancelados e ignorados não entram. O detalhe está no sistema, em
+        <strong style="color:${COR.texto}">Cadastros &gt; Central de Notas</strong>, filtro Não lançado.
+      </div>`;
+    const envelope = await this.montagem.envelope(
+      empresaId,
+      corpo,
+      'Central de Notas',
+    );
+    return {
+      assunto: `[CENTRAL DE NOTAS] ${plural(docs.length, 'documento', 'documentos')} de ${texto} sem lançamento no ERP`,
+      html: envelope.html,
+      anexos: envelope.anexos,
+    };
+  }
+
+  /**
    * Um PDF com todos os DANFEs e DACTEs e um zip com os XML. O que não couber
    * no e-mail fica de fora, e o corpo avisa: mensagem grande demais seria
    * recusada inteira pelo servidor.
@@ -225,8 +351,16 @@ export class ResumoEmailCentralService {
   }
 }
 
-/** Número, série e valor, com a chave na linha de baixo (cabe no celular). */
-function tabela(titulo: string, docs: Documento[]) {
+/**
+ * Número, série e valor, com a chave (e a emissão, no mensal) na linha de
+ * baixo: cabe no celular.
+ */
+function tabela(
+  titulo: string,
+  docs: (Pick<Documento, 'chave' | 'numero' | 'serie' | 'valorTotal'> & {
+    dtEmissao?: Date | null;
+  })[],
+) {
   if (!docs.length) return '';
   const borda = `border-top:1px solid ${COR.borda}`;
   return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
@@ -242,7 +376,7 @@ function tabela(titulo: string, docs: Documento[]) {
       <td style="padding:6px 14px 0;${borda}"><strong>${esc(d.numero ?? '—')}</strong></td>
       <td style="padding:6px 8px 0;${borda}">${esc(d.serie ?? '—')}</td>
       <td align="right" style="padding:6px 14px 0;white-space:nowrap;${borda}">${esc(moeda(d.valorTotal))}</td>
-    </tr><tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${esc(d.chave)}</td></tr>`,
+    </tr><tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${d.dtEmissao ? `${dataBr(d.dtEmissao.toISOString().slice(0, 10))} · ` : ''}${esc(d.chave)}</td></tr>`,
       )
       .join('')}
   </table>`;

@@ -1460,6 +1460,144 @@ User Function BJMAPTES(cMarca, cChave, cMarcaFim, lEnvDel)
 
 Return aRet
 
+/*/{Protheus.doc} BJMAPTRA
+Transportadoras - SA4 (tela Entregas, 15/12/2026).
+O fornecedor (SA2) e as notas sao ligados na plataforma, pelo CNPJ: a SA4 nao
+guarda o codigo do fornecedor. O prazo de entrega e so da plataforma.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   15/12/2026
+@param   cMarca, character, Marca d'agua UTC
+@param   cChave, character, Codigo unico a reprocessar
+@param   cMarcaFim, character, Fim do periodo, quando informado
+@param   lEnvDel, logical, Envia tambem os excluidos
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPTRA(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet    := {}
+	Local cCod    := ""
+	Local cAlias  := ""
+	Local cQuery  := ""
+	Local cVerbo  := ""
+	Local cFone   := ""
+	Local oStmt   := Nil
+	Local oJson   := Nil
+	Local lContat := .F.
+	Local lDDD    := .F.
+	Local lBloq   := .F.
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	DbSelectArea("SA4")
+	lContat := SA4->(FieldPos("A4_CONTATO")) > 0
+	lDDD    := SA4->(FieldPos("A4_DDD"))     > 0
+	lBloq   := SA4->(FieldPos("A4_MSBLQL"))  > 0
+
+	cQuery := "SELECT A4_FILIAL, A4_COD, A4_NOME, A4_NREDUZ, A4_CGC, A4_INSEST, "
+	cQuery += "       A4_END, A4_BAIRRO, A4_MUN, A4_EST, A4_CEP, A4_TEL, A4_EMAIL, "
+
+	If lContat
+		cQuery += "A4_CONTATO, "
+	Else
+		cQuery += "' ' AS A4_CONTATO, "
+	EndIf
+
+	If lDDD
+		cQuery += "A4_DDD, "
+	Else
+		cQuery += "' ' AS A4_DDD, "
+	EndIf
+
+	If lBloq
+		cQuery += "A4_MSBLQL, "
+	Else
+		cQuery += "' ' AS A4_MSBLQL, "
+	EndIf
+
+	cQuery += "SA4.D_E_L_E_T_ AS DELETADO "
+	cQuery += "  FROM " + RetSQLName("SA4") + " SA4 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SA4.A4_FILIAL = ? "
+
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SA4.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	If !Empty(cChave)
+		cQuery += "   AND SA4.A4_COD = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SA4.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SA4.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SA4.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SA4"))
+
+	If !Empty(cChave)
+		cCod := AllTrim(cChave)
+
+		If At("-", cCod) > 0
+			cCod := SubStr(cCod, At("-", cCod) + 1)
+		EndIf
+
+		oStmt:SetString(3, PadR(cCod, TamSX3("A4_COD")[1]))
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		// Sem telefone, o DDD sozinho nao serve para nada
+		cFone := AllTrim((cAlias)->A4_TEL)
+		If !Empty(cFone) .And. !Empty((cAlias)->A4_DDD)
+			cFone := AllTrim((cAlias)->A4_DDD) + " " + cFone
+		EndIf
+
+		// Mapeamento SA4 -> /integracao/transportadoras (texto vazio vai como veio: a API grava nulo)
+		oJson := JsonObject():New()
+		oJson["chave"]             := (cAlias)->A4_FILIAL + "-" + (cAlias)->A4_COD        // A4_FILIAL-A4_COD
+		oJson["codigoErp"]         := AllTrim((cAlias)->A4_COD)                           // A4_COD
+		oJson["nome"]              := AllTrim((cAlias)->A4_NOME)                          // A4_NOME
+		oJson["nomeFantasia"]      := AllTrim((cAlias)->A4_NREDUZ)                        // A4_NREDUZ
+		oJson["cnpjCpf"]           := AllTrim((cAlias)->A4_CGC)                           // A4_CGC: liga com a SA2 e com as notas
+		oJson["inscricaoEstadual"] := AllTrim((cAlias)->A4_INSEST)                        // A4_INSEST
+		oJson["contato"]           := AllTrim((cAlias)->A4_CONTATO)                       // A4_CONTATO
+		oJson["email"]             := AllTrim((cAlias)->A4_EMAIL)                         // A4_EMAIL
+		oJson["telefone"]          := cFone                                               // A4_DDD + A4_TEL
+		oJson["endereco"]          := AllTrim((cAlias)->A4_END)                           // A4_END
+		oJson["bairro"]            := AllTrim((cAlias)->A4_BAIRRO)                        // A4_BAIRRO
+		oJson["municipio"]         := AllTrim((cAlias)->A4_MUN)                           // A4_MUN
+		oJson["uf"]                := AllTrim((cAlias)->A4_EST)                           // A4_EST
+		oJson["cep"]               := AllTrim((cAlias)->A4_CEP)                           // A4_CEP
+		oJson["ativo"]             := !(AllTrim(cValToChar((cAlias)->A4_MSBLQL)) == "1")  // A4_MSBLQL
+
+		cVerbo := "POST"
+		If (cAlias)->DELETADO == "*"
+			cVerbo := "DELETE"
+		EndIf
+
+		aAdd(aRet, {oJson["chave"], oJson, cVerbo})
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
 /*/{Protheus.doc} BJMAPNAT
 Naturezas financeiras - SED (Central de Notas, 10/12/2026).
 @type    User Function

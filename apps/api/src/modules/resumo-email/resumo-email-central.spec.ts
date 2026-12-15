@@ -1,7 +1,11 @@
 import { HORARIO_COMERCIAL_PADRAO } from '@plataforma/contracts';
-import { AgendaEnvio } from './resumo-email-config.service';
+import {
+  AgendaEnvio,
+  ResumoEmailConfigService,
+} from './resumo-email-config.service';
 import {
   ResumoEmailCentralService,
+  mesAnterior,
   periodoDaCentral,
 } from './resumo-email-central.service';
 import { tipoDoPeriodo } from './resumo-email-envio.service';
@@ -79,6 +83,60 @@ describe('Resumo por e-mail — Central de Notas', () => {
     expect(tipoDoPeriodo('2026-12-15')).toBe('resumo');
   });
 
+  it('mensal: sai no primeiro dia útil, uma vez no mês', () => {
+    const config = new ResumoEmailConfigService({} as never, {} as never);
+    const central = {
+      ativo: false,
+      mensal: true,
+      hora: '08:00',
+      usuarioIds: [],
+    };
+    const em = (dia: string) =>
+      config.centralMensalDevido(central, new Date(`${dia}T13:00:00Z`), agenda);
+    // 01/08/2026 é sábado: vai na segunda, dia 3, e só nela.
+    expect(em('2026-08-01')).toBeNull();
+    expect(em('2026-08-03')).toBe('CM2026-08');
+    expect(em('2026-08-04')).toBeNull();
+    expect(em('2026-12-01')).toBe('CM2026-12');
+    expect(tipoDoPeriodo('CM2026-12')).toBe('central_mensal');
+    expect(tipoDoPeriodo('teste:central_mensal:x')).toBe('central_mensal');
+  });
+
+  it('mensal: o mês anterior inteiro, também na virada do ano', () => {
+    expect(mesAnterior(new Date('2027-01-04T13:00:00Z'))).toEqual({
+      desde: new Date('2026-12-01T00:00:00Z'),
+      ate: new Date('2027-01-01T00:00:00Z'),
+      texto: 'dezembro de 2026',
+    });
+  });
+
+  it('mensal: lista só o não lançado, sem anexos nem nome do emitente', async () => {
+    const { s, tx } = servico([
+      doc({ dtEmissao: new Date('2026-11-05T00:00:00Z'), envioErp: null }),
+      doc({ modelo: '57', numero: '88', dtEmissao: null, envioErp: 'gravado' }),
+    ]);
+    const r = await s.montarMensal('emp', terca);
+    for (const t of ['4567', '88', '05/11/2026', 'NF-e', 'CT-e', CHAVE])
+      expect(r.html).toContain(t);
+    expect(r.assunto).toContain(
+      '2 documentos de novembro de 2026 sem lançamento no ERP',
+    );
+    expect(r.anexos).toEqual([]);
+    const { where } = (
+      tx.documentoRecebido.findMany.mock.calls as unknown as {
+        where: object;
+      }[][]
+    )[0][0];
+    expect(JSON.stringify(where)).toContain('"notaEntradaId":null');
+    expect(where).toMatchObject({
+      empresaId: 'emp',
+      dtEmissao: {
+        gte: new Date('2026-11-01T00:00:00Z'),
+        lt: new Date('2026-12-01T00:00:00Z'),
+      },
+    });
+  });
+
   it('número, série, valor e chave no corpo; DANFE e XML anexados', async () => {
     const { s, tx } = servico([doc()]);
     const r = await s.montar('emp', terca);
@@ -125,7 +183,8 @@ describe('Resumo por e-mail — Central de Notas', () => {
     const r = await s.montar('emp', terca);
     expect(r.html).toContain('Os XML passaram do tamanho de um e-mail');
     expect(r.anexos).toEqual([]);
-  });
+    // Sorteia e compacta 16 MB: com a máquina ocupada passa dos 5 s.
+  }, 30_000);
 
   it('sem documento: nada a enviar, e a prévia diz isso', async () => {
     const { s } = servico([]);
