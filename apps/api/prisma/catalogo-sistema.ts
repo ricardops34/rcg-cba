@@ -1239,6 +1239,21 @@ export const ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
 };
 
 /**
+ * Gerente: o do Supervisor, mais os Relatórios, o módulo Administrativo e a
+ * aprovação do cadastro de cliente, na carteira que ele alcança. Com
+ * `clientes.aprovar` a edição dele grava sem passar pela fila, e fica
+ * registrada campo a campo em ClienteAlteracao/ClienteHistorico (decisão do
+ * usuário, 2026-12-15). Base existente: migration
+ * 20261215237000_perm_gerente_aprovar_clientes.
+ */
+export const GERENTE_PERMISSOES: Record<string, Acao[]> = {
+  ...SUPERVISAO_PERMISSOES,
+  ...RELATORIOS_PERMISSOES,
+  ...MODULO_ADMINISTRATIVO_PERMISSOES,
+  clientes: [...SUPERVISAO_PERMISSOES.clientes, 'aprovar'],
+};
+
+/**
  * Aplica a estrutura — módulos, menus e rotinas — sem apagar nada.
  *
  * Idempotente: roda quantas vezes precisar. Só cria o que falta e atualiza

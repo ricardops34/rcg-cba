@@ -627,7 +627,7 @@ export default function ResumoEmailPage() {
                   <span className="text-sm font-medium">Mês anterior sem lançamento</span>
                   <span className="block text-sm text-muted-foreground">
                     No primeiro dia útil do mês, a lista dos documentos emitidos no mês anterior que
-                    ainda não foram lançados no ERP. Próximo envio:{" "}
+                    ainda não foram lançados no ERP e quantos restam de meses anteriores. Próximo envio:{" "}
                     {cfg.central.mensal ? quando(e.proximos.centralMensal) : "desligado"}.
                   </span>
                 </span>

@@ -21,11 +21,13 @@ módulo para Administradores, Gerentes, Diretores e Administrativo".
   mostram a empresa inteira, inclusive ao Gerente.
 - Plano e empresa que decidem por módulo herdam o que tinham em Cadastros.
 
+- **Gerente aprova cadastro** (decisão do usuário, 15/12/2026): recebeu
+  `clientes.aprovar`. Decide a fila dos clientes que alcança, e a edição dele
+  grava direto. O registro é o de sempre: solicitação aprovada por ele mais o
+  antes e depois de cada campo, na aba Histórico do cliente.
+
 ## Em aberto
 
-- Aprovar uma alteração de cliente exige `clientes.aprovar`, que o Gerente não
-  tem: ele vê a fila e não decide. Conceder também faz a edição dele gravar sem
-  passar pela fila. **Aguarda decisão do usuário.**
 - Falta conferência visual e publicar.
 
 Migrations: `20261215233000_modulo_administrativo` e

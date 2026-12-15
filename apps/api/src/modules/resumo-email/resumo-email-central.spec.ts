@@ -45,11 +45,16 @@ const doc = (o: object = {}) => ({
   ...o,
 });
 
-const servico = (docs: object[], ligados: string[] = []) => {
+const servico = (
+  docs: object[],
+  ligados: string[] = [],
+  antigos: object[] = [],
+) => {
   const tx = {
     documentoRecebido: {
       findMany: jest.fn(() => Promise.resolve(docs)),
       count: jest.fn(() => Promise.resolve(docs.length)),
+      groupBy: jest.fn(() => Promise.resolve(antigos)),
     },
   };
   const s = new ResumoEmailCentralService(
@@ -151,6 +156,42 @@ describe('Resumo por e-mail — Central de Notas', () => {
         lt: new Date('2026-12-01T00:00:00Z'),
       },
     });
+  });
+
+  it('mensal: meses anteriores em totais, do mais novo ao mais antigo', async () => {
+    const dia = (d: string, n: number, v: number) => ({
+      dtEmissao: new Date(`${d}T00:00:00Z`),
+      _count: n,
+      _sum: { valorTotal: v },
+    });
+    const { s, tx } = servico(
+      [],
+      [],
+      [
+        dia('2026-09-30', 1, 10),
+        dia('2026-10-01', 2, 20),
+        dia('2026-10-31', 3, 30),
+      ],
+    );
+    const r = await s.montarMensal('emp', terca);
+    expect(r.assunto).toContain('e 6 de meses anteriores');
+    expect(r.html).toContain('Todos os documentos do mês estão lançados');
+    const linhas = [
+      ...r.html.matchAll(
+        /<strong>(\d\d\/\d{4})<\/strong><\/td>\s*<td[^>]*>(\d+)</g,
+      ),
+    ].map((m) => [m[1], m[2]]);
+    expect(linhas).toEqual([
+      ['10/2026', '5'],
+      ['09/2026', '1'],
+    ]);
+    expect(tx.documentoRecebido.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          dtEmissao: { lt: new Date('2026-11-01T00:00:00Z') },
+        }) as unknown,
+      }),
+    );
   });
 
   it('número, série, valor e chave no corpo; DANFE e XML anexados', async () => {

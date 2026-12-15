@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AnexoEmail } from '../../common/mail/mail.service';
 import { filtroDoGrupo } from '../central-notas/central-notas.service';
@@ -71,6 +72,13 @@ export function mesAnterior(agora: Date) {
       timeZone: 'UTC',
     }),
   };
+}
+
+/** O que falta lançar de um mês de emissão (AAAA-MM). */
+interface MesPendente {
+  mes: string;
+  quantidade: number;
+  valor: number;
 }
 
 interface Documento {
@@ -190,7 +198,7 @@ export class ResumoEmailCentralService {
         .join('')}
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
         Resumo automático dos documentos que o ERP confirmou ter recebido. O detalhe está no sistema, em
-        <strong style="color:${COR.texto}">Cadastros &gt; Central de Notas</strong>.
+        <strong style="color:${COR.texto}">Administrativo &gt; Central de Notas</strong>.
       </div>`;
     const envelope = await this.montagem.envelope(
       empresaId,
@@ -205,25 +213,50 @@ export class ResumoEmailCentralService {
   }
 
   /**
-   * Os documentos emitidos no mês anterior que seguem sem nota lançada no ERP (pré-nota
-   * ainda não é): o mesmo
-   * "Não lançado" da tela, então cancelado e ignorado ficam de fora.
+   * Os documentos que seguem sem nota lançada no ERP (pré-nota ainda não é): o
+   * mesmo "Não lançado" da tela, então cancelado e ignorado ficam de fora.
    */
-  private filtroMensal(empresaId: string, agora: Date) {
-    const { desde, ate } = mesAnterior(agora);
+  private filtroMensal(
+    empresaId: string,
+    dtEmissao: Prisma.DateTimeNullableFilter,
+  ): Prisma.DocumentoRecebidoWhereInput {
     return {
       empresaId,
       deletedAt: null,
-      dtEmissao: { gte: desde, lt: ate },
+      dtEmissao,
       ...filtroDoGrupo('nao_lancado'),
     };
   }
 
-  /** Mês todo lançado não gera e-mail. */
+  /** Quanto falta lançar de antes do mês do e-mail, por mês de emissão. */
+  private async mesesAnteriores(
+    empresaId: string,
+    antesDe: Date,
+  ): Promise<MesPendente[]> {
+    const dias = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.groupBy({
+        by: ['dtEmissao'],
+        where: this.filtroMensal(empresaId, { lt: antesDe }),
+        _count: true,
+        _sum: { valorTotal: true },
+      }),
+    );
+    const meses = new Map<string, MesPendente>();
+    for (const d of dias) {
+      const mes = d.dtEmissao!.toISOString().slice(0, 7);
+      const m = meses.get(mes) ?? { mes, quantidade: 0, valor: 0 };
+      m.quantidade += d._count;
+      m.valor += d._sum.valorTotal ?? 0;
+      meses.set(mes, m);
+    }
+    return [...meses.values()].sort((a, b) => b.mes.localeCompare(a.mes));
+  }
+
+  /** Tudo lançado, no mês e antes dele, não gera e-mail. */
   async temPendentesDoMes(empresaId: string, agora: Date) {
     const n = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.count({
-        where: this.filtroMensal(empresaId, agora),
+        where: this.filtroMensal(empresaId, { lt: mesAnterior(agora).ate }),
       }),
     );
     return n > 0;
@@ -237,10 +270,12 @@ export class ResumoEmailCentralService {
     empresaId: string,
     agora = new Date(),
   ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
-    const { texto } = mesAnterior(agora);
+    const { texto, desde, ate } = mesAnterior(agora);
+    const antigos = await this.mesesAnteriores(empresaId, desde);
+    const qtdAntigos = antigos.reduce((s, m) => s + m.quantidade, 0);
     const docs = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.findMany({
-        where: this.filtroMensal(empresaId, agora),
+        where: this.filtroMensal(empresaId, { gte: desde, lt: ate }),
         select: {
           chave: true,
           modelo: true,
@@ -253,6 +288,7 @@ export class ResumoEmailCentralService {
           dtEmissao: true,
           valorTotal: true,
           envioErp: true,
+          notaEntradaId: true,
         },
         orderBy: [
           { modelo: 'asc' },
@@ -270,7 +306,10 @@ export class ResumoEmailCentralService {
       tom: 'neutro',
       selo: total(l),
     });
-    const noErp = docs.filter((d) => d.envioErp === 'gravado');
+    // Pré-nota já está lá, tenha ou não ido por aqui.
+    const noErp = docs.filter(
+      (d) => d.envioErp === 'gravado' || d.notaEntradaId,
+    );
     const mostradas = docs.slice(0, LIMITE_LINHAS);
     const corpo = `
       <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Documentos sem lançamento no ERP</div>
@@ -278,19 +317,30 @@ export class ResumoEmailCentralService {
         Central de Notas · emitidos em <strong style="color:${COR.texto}">${esc(texto)}</strong>
       </div>
       ${
-        docs.length
-          ? `${cartoes([
-              cartao('Sem lançamento', docs),
+        docs.length || qtdAntigos
+          ? cartoes([
+              cartao('Sem lançamento no mês', docs),
               cartao('Já enviados ao ERP, a lançar', noErp),
-            ])}
-             ${Object.entries(MODELO)
-               .map(([modelo, nome]) =>
-                 tabela(
-                   nome,
-                   mostradas.filter((d) => d.modelo === modelo),
-                 ),
-               )
-               .join('')}
+              {
+                rotulo: 'De meses anteriores',
+                valor: String(qtdAntigos),
+                tom: qtdAntigos ? 'ruim' : 'neutro',
+                selo: moeda(antigos.reduce((s, m) => s + m.valor, 0)),
+              },
+            ])
+          : ''
+      }
+      ${tabelaMeses(antigos)}
+      ${
+        docs.length
+          ? `${Object.entries(MODELO)
+              .map(([modelo, nome]) =>
+                tabela(
+                  nome,
+                  mostradas.filter((d) => d.modelo === modelo),
+                ),
+              )
+              .join('')}
              ${
                docs.length > mostradas.length
                  ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${docs.length - mostradas.length} na Central de Notas.</div>`
@@ -300,7 +350,7 @@ export class ResumoEmailCentralService {
       }
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
         Cancelados e ignorados não entram. O detalhe está no sistema, em
-        <strong style="color:${COR.texto}">Cadastros &gt; Central de Notas</strong>, filtro Não lançado.
+        <strong style="color:${COR.texto}">Administrativo &gt; Central de Notas</strong>, filtro Não lançado.
       </div>`;
     const envelope = await this.montagem.envelope(
       empresaId,
@@ -308,7 +358,7 @@ export class ResumoEmailCentralService {
       'Central de Notas',
     );
     return {
-      assunto: `[CENTRAL DE NOTAS] ${plural(docs.length, 'documento', 'documentos')} de ${texto} sem lançamento no ERP`,
+      assunto: `[CENTRAL DE NOTAS] ${plural(docs.length, 'documento', 'documentos')} de ${texto} sem lançamento no ERP${qtdAntigos ? ` e ${qtdAntigos} de meses anteriores` : ''}`,
       html: envelope.html,
       anexos: envelope.anexos,
     };
@@ -393,6 +443,44 @@ export function nomeDoEmitente(
   if (d.clienteId && !d.fornecedorId) return 'Devolução de cliente';
   if (d.emitenteDocumento?.length === 11) return 'Pessoa física';
   return d.emitenteNome ?? '—';
+}
+
+/** Linhas de mês no e-mail; os mais antigos somam numa só. */
+const LIMITE_MESES = 12;
+
+/** Os meses anteriores só em totais: a lista dos documentos fica na tela. */
+function tabelaMeses(meses: MesPendente[]) {
+  if (!meses.length) return '';
+  const linhas = meses.slice(0, LIMITE_MESES).map((m) => ({
+    nome: m.mes.split('-').reverse().join('/'),
+    ...m,
+  }));
+  const resto = meses.slice(LIMITE_MESES);
+  if (resto.length)
+    linhas.push({
+      nome: 'Antes disso',
+      mes: '',
+      quantidade: resto.reduce((s, m) => s + m.quantidade, 0),
+      valor: resto.reduce((s, m) => s + m.valor, 0),
+    });
+  const borda = `border-top:1px solid ${COR.borda}`;
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
+    <tr><td colspan="3" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">Não lançados de meses anteriores</td></tr>
+    <tr style="color:${COR.suave}">
+      <td style="padding:4px 14px">Emissão</td>
+      <td align="right" style="padding:4px 8px">Documentos</td>
+      <td align="right" style="padding:4px 14px">Valor</td>
+    </tr>
+    ${linhas
+      .map(
+        (m) => `<tr>
+      <td style="padding:6px 14px;${borda}"><strong>${m.nome}</strong></td>
+      <td align="right" style="padding:6px 8px;${borda}">${m.quantidade}</td>
+      <td align="right" style="padding:6px 14px;white-space:nowrap;${borda}">${esc(moeda(m.valor))}</td>
+    </tr>`,
+      )
+      .join('')}
+  </table>`;
 }
 
 /**

@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Administrativo",
         texto:
-          "Novo módulo Administrativo no menu, com as rotinas da retaguarda: Alterações de Cliente, Central de Notas, Notas de Entrada, Pedidos de Compra, Fornecedores, Transportadoras, Entregas, Fretes, Amarração de Produtos, Aniversariantes, TES, Naturezas e Centros de Custo. Fica disponível para administradores, Diretor, Gerente e Administrativo. Entregas deixa de aparecer para Vendedor e Supervisor, que continuam vendo o andamento da entrega dentro do orçamento.",
+          "Novo módulo Administrativo no menu, com as rotinas da retaguarda: Alterações de Cliente, Central de Notas, Notas de Entrada, Pedidos de Compra, Fornecedores, Transportadoras, Entregas, Fretes, Amarração de Produtos, Aniversariantes, TES, Naturezas e Centros de Custo. Fica disponível para administradores, Diretor, Gerente e Administrativo. O Gerente passa a aprovar as alterações de cadastro dos clientes que atende, e o que ele mesmo altera grava na hora, com o registro no histórico do cliente. Entregas deixa de aparecer para Vendedor e Supervisor, que continuam vendo o andamento da entrega dentro do orçamento.",
       },
       {
         tipo: "correcao",
@@ -61,6 +61,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         modulo: "Central de Notas",
         texto:
           "Lançado passa a ser só a nota classificada no ERP. A NF-e que está apenas como pré-nota fica em Não lançados, com a etiqueta Pré-nota, inclusive nas contagens e no e-mail mensal.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "E-mail mensal da Central de Notas: mostra também quantos documentos de meses anteriores continuam sem lançamento e o valor, mês a mês. Se o mês estiver todo lançado e ainda houver pendência antiga, o e-mail sai do mesmo jeito.",
       },
       {
         tipo: "novidade",

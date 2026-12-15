@@ -18,9 +18,8 @@
 import { Acao, PrismaClient } from '@prisma/client';
 import {
   ADMINISTRATIVO_PERMISSOES,
-  RELATORIOS_PERMISSOES,
+  GERENTE_PERMISSOES,
   MODULO,
-  MODULO_ADMINISTRATIVO_PERMISSOES,
   SUPERVISAO_PERMISSOES,
   ROTINAS_FORA_DO_DIRETOR,
   sincronizarEstrutura,
@@ -1021,16 +1020,10 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
     const perfil = await prisma.perfil.create({
       data: { nome, descricao, sistemaBase: false },
     });
-    // O Gerente também tem os Relatórios e o módulo Administrativo; o
-    // Supervisor não.
+    // O Gerente também tem os Relatórios, o módulo Administrativo e a
+    // aprovação de cadastro; o Supervisor não.
     const permissoes: Record<string, Acao[]> =
-      nome === 'Gerente'
-        ? {
-            ...SUPERVISAO_PERMISSOES,
-            ...RELATORIOS_PERMISSOES,
-            ...MODULO_ADMINISTRATIVO_PERMISSOES,
-          }
-        : SUPERVISAO_PERMISSOES;
+      nome === 'Gerente' ? GERENTE_PERMISSOES : SUPERVISAO_PERMISSOES;
     await prisma.perfilPermissao.createMany({
       data: rotinas
         .filter((rotina) => rotina.codigo in permissoes)
