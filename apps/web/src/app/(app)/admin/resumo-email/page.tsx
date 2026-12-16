@@ -16,7 +16,6 @@ import {
   RESUMO_DESTINO_LABEL,
   RESUMO_PUBLICO_LABEL,
   type ResumoEmailConfig,
-  type ResumoEmailEnvio,
   type ResumoEmailEstado,
   type ResumoEmailPrevia,
   type ResumoEmailTipo,
@@ -26,7 +25,6 @@ import {
 } from "@plataforma/contracts";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth-store";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -45,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { FilterMultiSelect } from "@/components/crud/filter-multi-select";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { ResumoEmailHistorico } from "@/components/admin/resumo-email-historico";
 import { useListaLocal } from "@/hooks/use-lista-local";
 
 /**
@@ -56,14 +55,6 @@ import { useListaLocal } from "@/hooks/use-lista-local";
  */
 
 const DIAS_SEMANA = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"];
-const STATUS: Record<ResumoEmailEnvio["status"], string> = {
-  enviando: "Enviando",
-  enviado: "Enviado",
-  erro: "Erro",
-  sem_email: "Sem e-mail",
-  sem_smtp: "Sem SMTP",
-};
-
 const quando = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString("pt-BR", {
@@ -262,10 +253,6 @@ export default function ResumoEmailPage() {
     queryKey: ["resumo-email"],
     queryFn: () => apiFetch<ResumoEmailEstado>("/resumo-email"),
   });
-  const historico = useQuery({
-    queryKey: ["resumo-email", "envios"],
-    queryFn: () => apiFetch<ResumoEmailEnvio[]>("/resumo-email/envios"),
-  });
   // Rascunho local: só vai para a API no "Salvar".
   const [rascunho, setRascunho] = useState<ResumoEmailConfig | null>(null);
   const cfg = rascunho ?? estado.data?.config ?? null;
@@ -332,17 +319,6 @@ export default function ResumoEmailPage() {
     },
     ordemInicial: { sortBy: "nome", sortOrder: "asc" },
   });
-  const envios = useListaLocal(historico.data, {
-    tela: "resumo-email-historico",
-    ordenacao: {
-      createdAt: (h) => h.createdAt,
-      tipo: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo],
-      usuarioNome: (h) => h.usuarioNome,
-      publico: (h) => RESUMO_DESTINO_LABEL[h.publico],
-      status: (h) => STATUS[h.status],
-    },
-    ordemInicial: { sortBy: "createdAt", sortOrder: "desc" },
-  });
   const colunasDestinatarios: ColumnDef<ResumoEmailEstado["destinatarios"][number]>[] = [
     { header: "Nome", sortKey: "nome", className: "font-medium", cell: (d) => d.nome },
     {
@@ -361,24 +337,6 @@ export default function ResumoEmailPage() {
       header: "E-mail",
       sortKey: "email",
       cell: (d) => d.email ?? <span className="text-destructive">sem e-mail</span>,
-    },
-  ];
-  const colunasHistorico: ColumnDef<ResumoEmailEnvio>[] = [
-    { header: "Quando", sortKey: "createdAt", className: "whitespace-nowrap", cell: (h) => quando(h.createdAt) },
-    { header: "E-mail", sortKey: "tipo", cell: (h) => RESUMO_EMAIL_TIPO_LABEL[h.tipo] },
-    { header: "Pessoa", sortKey: "usuarioNome", cell: (h) => h.usuarioNome ?? "—" },
-    { header: "Como", sortKey: "publico", cell: (h) => RESUMO_DESTINO_LABEL[h.publico] },
-    { header: "Período", className: "text-xs", cell: (h) => (h.teste ? "Teste" : h.periodo) },
-    { header: "Para", className: "text-xs", cell: (h) => h.destino ?? "—" },
-    {
-      header: "Situação",
-      sortKey: "status",
-      cell: (h) => (
-        <>
-          <Badge variant={h.status === "enviado" ? "secondary" : "outline"}>{STATUS[h.status]}</Badge>
-          {h.erro && <p className="text-xs text-destructive">{h.erro}</p>}
-        </>
-      ),
     },
   ];
 
@@ -920,15 +878,47 @@ export default function ResumoEmailPage() {
         </TabsContent>
 
         <TabsContent value="historico">
-          <EntityTable
-            columns={colunasHistorico}
-            rows={envios.rows}
-            rowKey={(h) => h.id}
-            isLoading={historico.isLoading}
-            error={historico.error}
-            emptyMessage="Nenhum envio ainda."
-            storageKey="resumo-email-historico"
-            {...envios.tabela}
+          <ResumoEmailHistorico
+            podeExcluir={podeEditar}
+            config={
+              <Card>
+                <CardContent className="space-y-4 p-4">
+                  <label className="flex items-center justify-between gap-4">
+                    <span>
+                      <span className="text-sm font-medium">Controle de leitura</span>
+                      <FieldDescription>
+                        Uma imagem no e-mail registra a data e a hora em que ele foi aberto. É um
+                        indício: programas que bloqueiam imagens não registram, e alguns carregam a
+                        imagem sozinhos. Vale para os próximos envios, menos aniversário e teste.
+                      </FieldDescription>
+                    </span>
+                    <Switch
+                      checked={cfg.leitura}
+                      disabled={!podeEditar}
+                      onCheckedChange={(v) => muda({ leitura: v })}
+                    />
+                  </label>
+                  <div className="space-y-1">
+                    <FieldLabel htmlFor="historico-meses">Guardar o histórico por (meses)</FieldLabel>
+                    <Input
+                      id="historico-meses"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={cfg.historicoMeses}
+                      disabled={!podeEditar}
+                      onChange={(ev) =>
+                        muda({
+                          historicoMeses: Math.min(60, Math.max(1, Math.trunc(Number(ev.target.value)) || 1)),
+                        })
+                      }
+                      className="w-32"
+                    />
+                    <FieldDescription>O que passar disso é apagado sozinho, uma vez por dia.</FieldDescription>
+                  </div>
+                </CardContent>
+              </Card>
+            }
           />
         </TabsContent>
 

@@ -203,6 +203,13 @@ export const resumoEmailConfigSchema = z
     metas: metasEmailSchema,
     central: centralEmailSchema,
     fretes: fretesEmailSchema,
+    /**
+     * Registra quando a imagem do e-mail é carregada (EMAIL_ABERTURA_EQUIPE, o
+     * mesmo de Administração > E-mail): indício de leitura, não prova.
+     */
+    leitura: z.boolean(),
+    /** Meses de histórico guardados; o mais antigo é apagado. */
+    historicoMeses: z.number().int().min(1).max(60),
   })
   .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
     message: "Dia da semana de segunda a sexta",
@@ -267,6 +274,22 @@ export const resumoEmailTesteSchema = z.object({
 });
 export type ResumoEmailTeste = z.infer<typeof resumoEmailTesteSchema>;
 
+const diaSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
+
+/** Histórico de envios; sem período, os últimos 30 dias. Dias inclusivos. */
+export const resumoEmailHistoricoQuerySchema = z.object({
+  de: diaSchema.optional(),
+  ate: diaSchema.optional(),
+});
+export type ResumoEmailHistoricoQuery = z.infer<typeof resumoEmailHistoricoQuerySchema>;
+/** Teto de linhas do histórico: a tela filtra e ordena a lista inteira. */
+export const RESUMO_EMAIL_HISTORICO_MAX = 5000;
+
+export const resumoEmailExcluirSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(RESUMO_EMAIL_HISTORICO_MAX),
+});
+export type ResumoEmailExcluir = z.infer<typeof resumoEmailExcluirSchema>;
+
 export interface ResumoEmailEnvio {
   id: string;
   tipo: ResumoEmailTipo;
@@ -277,5 +300,9 @@ export interface ResumoEmailEnvio {
   status: "enviando" | "enviado" | "erro" | "sem_email" | "sem_smtp";
   erro: string | null;
   teste: boolean;
+  /** Saiu com a imagem de controle: só assim a falta de leitura diz algo. */
+  comLeitura: boolean;
+  /** Quando foi aberto (ou lido/respondido, com a leitura da caixa ligada). */
+  abertoEm: string | null;
   createdAt: string;
 }

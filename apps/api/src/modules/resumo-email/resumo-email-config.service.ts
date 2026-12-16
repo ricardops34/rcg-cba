@@ -65,6 +65,10 @@ export const P = {
   fretesAtivo: 'RESUMO_FRETES_ATIVO',
   fretesHora: 'RESUMO_FRETES_HORA',
   fretesUsuarios: 'RESUMO_FRETES_USUARIOS',
+  // Migration 20261217150000_resumo_email_historico_leitura (16/12/2026).
+  historicoMeses: 'RESUMO_HISTORICO_MESES',
+  // O mesmo parâmetro de Administração > E-mail.
+  leitura: 'EMAIL_ABERTURA_EQUIPE',
 } as const;
 
 const DESCRICAO: Record<
@@ -243,6 +247,17 @@ const DESCRICAO: Record<
     tamanho: null,
     descricao:
       'E-mail de fretes: quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
+  [P.historicoMeses]: {
+    tipo: 'numero',
+    tamanho: 2,
+    descricao:
+      'Resumo por e-mail: meses de histórico de envios guardados (1 a 60); o mais antigo é apagado',
+  },
+  [P.leitura]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao: 'Registra data e hora de abertura dos e-mails da equipe',
   },
 };
 
@@ -600,7 +615,15 @@ export class ResumoEmailConfigService {
         hora: horaOu(await t(P.fretesHora), '08:00'),
         usuarioIds: lerIds(await t(P.fretesUsuarios)),
       },
+      leitura: await b(P.leitura, false),
+      historicoMeses: await this.mesesDeHistorico(empresaId),
     };
+  }
+
+  /** 1 a 60; o parâmetro também se edita à mão, e 0 apagaria tudo. */
+  async mesesDeHistorico(empresaId: string) {
+    const n = await this.parametros.obterNumero(empresaId, P.historicoMeses, 6);
+    return Math.min(60, Math.max(1, Math.trunc(n)));
   }
 
   /**
@@ -669,6 +692,8 @@ export class ResumoEmailConfigService {
       [P.fretesAtivo]: String(c.fretes.ativo),
       [P.fretesHora]: c.fretes.hora,
       [P.fretesUsuarios]: [...new Set(c.fretes.usuarioIds)].join(','),
+      [P.leitura]: String(c.leitura),
+      [P.historicoMeses]: String(c.historicoMeses),
     };
     await this.prisma.withTenant(empresaId, async (tx) => {
       const gravados = new Map(

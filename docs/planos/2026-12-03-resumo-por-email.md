@@ -185,3 +185,10 @@ Pedidos do usuário: os e-mails eram "uma tira", ruins de ler no tema escuro
   e dos últimos dias úteis. Datas que coincidem geram um envio só.
 
 16/12/2026: a escolha de quem recebe (vendedor; supervisor, gerente e diretoria) saiu das chaves do topo e virou caixas de seleção dentro de cada cartão, a pedido do usuário. Mesmos parâmetros.
+
+16/12/2026, histórico (pedidos do usuário): busca, filtros, ordenação e exclusão
+(`POST /resumo-email/envios/excluir`; o envio de hoje não se exclui, porque a linha
+é o que impede reenviar). `RESUMO_HISTORICO_MESES` (padrão 6) apaga o antigo uma vez
+por dia, junto com o registro dos e-mails da equipe em `emails_enviados`. Coluna
+Leitura pela imagem de abertura (`EMAIL_ABERTURA_EQUIPE`, que segue desligada até
+alguém ligar). Migration `20261217150000_resumo_email_historico_leitura`.

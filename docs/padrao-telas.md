@@ -26,6 +26,7 @@ componente compartilhado juntos — nunca só uma tela.
 |---|---|---|
 | Barra da listagem (busca, filtros, Atualizar, Novo) | `CrudHeader` | `components/crud/crud-header.tsx` |
 | Tabela de listagem | `EntityTable` | `components/crud/entity-table.tsx` |
+| Parâmetros que afetam a tela (só administrador) | `ParametrosDaTela`, já na barra do topo; cadastrar a rota | `contracts/src/parametros-tela.ts` |
 | Ordenar pelo cabeçalho | `sortKey` na coluna do `EntityTable` | |
 | Escolher colunas (engrenagem) | `storageKey` no `EntityTable` | |
 | Tamanho da página lembrado | `useTamanhoPagina` | `hooks/use-tamanho-pagina.ts` |
@@ -219,9 +220,23 @@ nas páginas públicas (link do orçamento, segunda via).
 - Botões nas variantes certas, um principal só, textos no infinitivo?
 - Confirmação por `confirmar()`?
 - Celular conferido (`mobileCard`, quebra da barra)?
+- Parâmetros que a tela usa no catálogo do botão **Parâmetros** (abaixo)?
 
 ## Parâmetros da tela
 
-O botão **Parâmetros** da barra do topo (só para o administrador) mostra o que
-muda o comportamento da tela e o valor em vigor. Parâmetro novo lido por uma tela
-entra no catálogo e na rota em `packages/contracts/src/parametros-tela.ts`.
+Pedido do usuário (2026-12-16): toda tela afetada por parâmetro mostra ao
+administrador quais são e o valor em vigor, no botão **Parâmetros** da barra do
+topo. O botão aparece sozinho; o que se faz é cadastrar, em
+`packages/contracts/src/parametros-tela.ts`:
+
+- **Parâmetro novo:** uma linha em `PARAMETROS_CATALOGO` (nome em linguagem de
+  usuário, tipo e o padrão que o código usa) e a chave na rota de **cada** tela
+  que ele afeta, em `PARAMETROS_POR_ROTA`.
+- **Tela nova:** a rota em `PARAMETROS_POR_ROTA`, com os parâmetros que ela lê,
+  inclusive os já existentes. Tela sem parâmetro não precisa de nada.
+- **Não entra:** parâmetro que só se edita e se vê na própria tela de
+  configuração (E-mail, SMS, Resumo por e-mail...). Vai na lista de exceções do
+  teste, com o motivo.
+
+O teste `parametros-tela.spec.ts`, da API, falha quando o código lê um parâmetro
+que não está no catálogo nem nas exceções.

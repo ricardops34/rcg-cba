@@ -36,7 +36,7 @@ export interface RegistroEmail {
   autorId?: string | null;
 }
 
-const TIPOS_EQUIPE: EmailEnviadoTipo[] = [
+export const TIPOS_EQUIPE: EmailEnviadoTipo[] = [
   'resumo',
   'metas',
   'central',
@@ -183,6 +183,11 @@ export class EmailsEnviadosService {
         ? { replyTo: [...new Set([...respostas, caixa])] }
         : {}),
     };
+  }
+
+  /** Os e-mails deste tipo saem com a imagem que registra a abertura? */
+  async comLeitura(empresaId: string, tipo: EmailEnviadoTipo) {
+    return !!(await this.baseDaImagem(empresaId, tipo));
   }
 
   /** Endereço público da imagem; `null` com a abertura desligada. */

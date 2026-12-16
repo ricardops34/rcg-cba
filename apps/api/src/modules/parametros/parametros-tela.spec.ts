@@ -20,7 +20,45 @@ const CATALOGO = Object.entries(
   PARAMETROS_CATALOGO as Record<string, Definicao>,
 );
 
+/**
+ * Lidos pelo código e fora do botão, com o motivo. Parâmetro novo que falhar
+ * aqui: em geral o lugar dele é o catálogo (docs/padrao-telas.md).
+ */
+const FORA_DO_BOTAO: [RegExp, string][] = [
+  [/^(SMTP_|EMAIL_)/, 'configuração de envio: Administração > E-mail'],
+  [/^SMS_TOKEN$/, 'credencial: Administração > SMS'],
+  [/^RESUMO_/, 'Administração > Resumo por e-mail'],
+  [/^RECEITA_/, 'Administração > Base da Receita'],
+  [/^GEO_/, 'serviço e chave: Administração > Geolocalização'],
+  [/^LEAD_CONTEUDO_INICIAL$/, 'controle interno, não se configura'],
+  [/^ULTIMA_COMUNICACAO_ERP$/, 'gravado pela integração'],
+  [/^TABELA_PRECO_/, 'declarado e não lido por nenhuma tela'],
+];
+
 describe('parâmetros por tela', () => {
+  it('parâmetro lido pelo código está no catálogo ou nas exceções', () => {
+    const raiz = join(__dirname, '..', '..');
+    const chaves = new Set<string>();
+    for (const f of readdirSync(raiz, { recursive: true, encoding: 'utf8' })) {
+      if (!f.endsWith('.ts') || f.endsWith('.spec.ts')) continue;
+      const fonte = readFileSync(join(raiz, f), 'utf8');
+      for (const re of [
+        /obter(?:Numero|Boolean|Texto)\(\s*[\w.]+,\s*'([A-Z][A-Z0-9_]+)'/g,
+        /\bPARAM(?!ETROS_|\w*CHAVE)\w*\s*=\s*'([A-Z][A-Z0-9_]+)'/g,
+        /\bparametro: '([A-Z][A-Z0-9_]+)'/g,
+      ])
+        for (const m of fonte.matchAll(re)) chaves.add(m[1]);
+    }
+    expect(chaves.size).toBeGreaterThan(50);
+    expect(
+      [...chaves].filter(
+        (c) =>
+          !(c in PARAMETROS_CATALOGO) &&
+          !FORA_DO_BOTAO.some(([re]) => re.test(c)),
+      ),
+    ).toEqual([]);
+  });
+
   it('toda chave do catálogo é lida em algum lugar da API', () => {
     const raiz = join(__dirname, '..', '..');
     const fontes = readdirSync(raiz, { recursive: true, encoding: 'utf8' })

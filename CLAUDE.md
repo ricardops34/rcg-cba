@@ -45,6 +45,10 @@ barra do topo, `CrudHeader` + `EntityTable`, filtros, colunas de cliente/produto
 datas, moeda, botões e `confirmar()` no lugar de `window.confirm`. Tela antiga
 alterada passa a segui-lo na parte mexida.
 
+**Parâmetro novo, ou tela nova que lê parâmetro, entra em
+`packages/contracts/src/parametros-tela.ts`** (botão Parâmetros da barra do topo);
+ver a seção "Parâmetros da tela" do padrão.
+
 ## Cuidados
 
 - `pnpm run lint` em `apps/api` roda com `--fix` e reformata o repositório inteiro.

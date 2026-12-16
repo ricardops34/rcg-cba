@@ -9,6 +9,7 @@ import {
 import { Prisma } from '@prisma/client';
 import {
   CENTRAL_EMAIL_TIPOS,
+  RESUMO_EMAIL_HISTORICO_MAX,
   RESUMO_EMAIL_TIPO_LABEL,
 } from '@plataforma/contracts';
 import type {
@@ -17,6 +18,7 @@ import type {
   ResumoEmailConfig,
   ResumoEmailEnvio,
   ResumoEmailEstado,
+  ResumoEmailHistoricoQuery,
   ResumoEmailPrevia,
   ResumoEmailTipo,
   ResumoDestino,
@@ -26,7 +28,10 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { MailService, type AnexoEmail } from '../../common/mail/mail.service';
 import { smtpDaEmpresa } from '../../common/mail/smtp-da-empresa';
-import { EmailsEnviadosService } from '../emails-enviados/emails-enviados.service';
+import {
+  EmailsEnviadosService,
+  TIPOS_EQUIPE,
+} from '../emails-enviados/emails-enviados.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
   ResumoEmailConfigService,
@@ -34,6 +39,7 @@ import {
   diaLocal,
   ehAniversario,
   ehDestinatario,
+  offsetLocal,
   referenciaDoPeriodo,
   type Aniversariante,
   dentroDaJanela,
@@ -71,6 +77,10 @@ export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
     return 'fretes';
   return 'resumo';
 }
+
+/** Meia-noite local de um dia AAAA-MM-DD. */
+const inicioDoDia = (dia: string) =>
+  new Date(`${dia}T00:00:00${offsetLocal(new Date(`${dia}T12:00:00Z`))}`);
 
 /** O documento do e-mail da Central (`central_nfe` → `nfe`); null nos demais. */
 const documentoDo = (tipo: ResumoEmailTipo) =>
@@ -117,6 +127,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ResumoEmailEnvioService.name);
   private timer: NodeJS.Timeout | null = null;
   private rodando = false;
+  /** Dia da última limpeza do histórico. */
+  private limpoEm: string | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -149,8 +161,12 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         where: { deletedAt: null, ...whereEmpresaAcessivel() },
         select: { id: true },
       });
+      const hoje = diaLocal(agora);
+      const limpar = this.limpoEm !== hoje;
+      this.limpoEm = hoje;
       for (const { id } of empresas) {
         try {
+          if (limpar) await this.limparHistorico(id, agora);
           await this.varrerEmpresa(id, agora, inicio);
         } catch (e) {
           this.logger.error(
@@ -161,6 +177,25 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     } finally {
       this.rodando = false;
     }
+  }
+
+  /**
+   * Apaga o histórico mais antigo que RESUMO_HISTORICO_MESES (usuário,
+   * 16/12/2026), uma vez por dia: as linhas da tela e o registro de envio dos
+   * e-mails da equipe. O dos e-mails a cliente fica.
+   */
+  private async limparHistorico(empresaId: string, agora: Date) {
+    const antes = new Date(agora);
+    antes.setUTCMonth(
+      antes.getUTCMonth() - (await this.config.mesesDeHistorico(empresaId)),
+    );
+    const where = { empresaId, createdAt: { lt: antes } };
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      await tx.resumoEmailEnvio.deleteMany({ where });
+      await tx.emailEnviado.deleteMany({
+        where: { ...where, tipo: { in: TIPOS_EQUIPE }, clienteId: null },
+      });
+    });
   }
 
   private async varrerEmpresa(empresaId: string, agora: Date, inicio: number) {
@@ -449,11 +484,12 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       return { status: 'sem_email' as const };
     }
 
+    let leitura: { emailEnviadoId?: string; comLeitura?: boolean } = {};
     const marcar = (status: string, erro: string | null = null) =>
       this.prisma.withTenant(empresaId, (tx) =>
         tx.resumoEmailEnvio.update({
           where: { id: reserva.id },
-          data: { status, erro },
+          data: { status, erro, ...leitura },
         }),
       );
     try {
@@ -470,6 +506,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       const saiu = registro
         ? await this.emailsEnviados.enviar(empresaId, registro, mensagem)
         : await this.mail.enviar(mensagem);
+      if (registro && Array.isArray(saiu))
+        leitura = {
+          emailEnviadoId: saiu[0],
+          comLeitura: await this.emailsEnviados.comLeitura(
+            empresaId,
+            registro.tipo,
+          ),
+        };
       await marcar(saiu ? 'enviado' : 'sem_smtp');
       return { status: saiu ? ('enviado' as const) : ('sem_smtp' as const) };
     } catch (e) {
@@ -667,18 +711,42 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     return { enviadoPara: eu.email };
   }
 
-  async historico(empresaId: string): Promise<ResumoEmailEnvio[]> {
+  async historico(
+    empresaId: string,
+    q: ResumoEmailHistoricoQuery = {},
+  ): Promise<ResumoEmailEnvio[]> {
+    const ate = q.ate ?? diaLocal(new Date());
+    const de =
+      q.de ??
+      new Date(Date.parse(`${ate}T00:00:00Z`) - 29 * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
     return this.prisma.withTenant(empresaId, async (tx) => {
       const linhas = await tx.resumoEmailEnvio.findMany({
-        where: { empresaId },
+        where: {
+          empresaId,
+          createdAt: {
+            gte: inicioDoDia(de),
+            lt: new Date(inicioDoDia(ate).getTime() + 86_400_000),
+          },
+        },
         orderBy: { createdAt: 'desc' },
-        take: 100,
+        take: RESUMO_EMAIL_HISTORICO_MAX,
       });
       const usuarios = await tx.usuario.findMany({
         where: { id: { in: [...new Set(linhas.map((l) => l.usuarioId))] } },
         select: { id: true, nome: true },
       });
       const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
+      const abertos = await tx.emailEnviado.findMany({
+        where: {
+          empresaId,
+          id: { in: linhas.flatMap((l) => l.emailEnviadoId ?? []) },
+          status: { in: ['aberto', 'lido', 'respondido'] },
+        },
+        select: { id: true, statusEm: true },
+      });
+      const abertoEm = new Map(abertos.map((a) => [a.id, a.statusEm]));
       return linhas.map((l) => ({
         id: l.id,
         tipo: tipoDoPeriodo(l.periodo),
@@ -689,8 +757,33 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         status: l.status as ResumoEmailEnvio['status'],
         erro: l.erro,
         teste: l.teste,
+        comLeitura: l.comLeitura,
+        abertoEm:
+          (l.emailEnviadoId && abertoEm.get(l.emailEnviadoId)?.toISOString()) ||
+          null,
         createdAt: l.createdAt.toISOString(),
       }));
     });
+  }
+
+  /**
+   * Apaga linhas do histórico (usuário, 16/12/2026). A linha é também o que
+   * impede mandar duas vezes (`enviar`): as de hoje ficam, porque sem elas a
+   * próxima varredura da mesma janela mandaria de novo. Teste pode sair.
+   */
+  async excluirHistorico(empresaId: string, ids: string[]) {
+    const { count } = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.resumoEmailEnvio.deleteMany({
+        where: {
+          empresaId,
+          id: { in: ids },
+          OR: [
+            { teste: true },
+            { createdAt: { lt: inicioDoDia(diaLocal(new Date())) } },
+          ],
+        },
+      }),
+    );
+    return { excluidos: count, ignorados: ids.length - count };
   }
 }

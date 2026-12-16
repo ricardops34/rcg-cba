@@ -19,6 +19,8 @@ import { ResumoEmailConfigService } from './resumo-email-config.service';
 import { ResumoEmailEnvioService } from './resumo-email-envio.service';
 import {
   ResumoEmailConfigDto,
+  ResumoEmailExcluirDto,
+  ResumoEmailHistoricoQueryDto,
   ResumoEmailPreviaQueryDto,
   ResumoEmailTesteDto,
 } from './resumo-email.dto';
@@ -102,12 +104,31 @@ export class ResumoEmailController {
   }
 
   @ApiOperation({
-    summary: 'Histórico dos últimos envios',
-    description: 'Requer resumo-email.visualizar.',
+    summary: 'Histórico de envios do período',
+    description:
+      'Sem período, os últimos 30 dias. Requer resumo-email.visualizar.',
   })
   @RequirePermission('resumo-email', 'visualizar')
   @Get('envios')
-  historico(@CurrentUser() user: AuthenticatedUser) {
-    return this.envio.historico(user.empresaAtivaId);
+  historico(
+    @Query() q: ResumoEmailHistoricoQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.envio.historico(user.empresaAtivaId, q);
+  }
+
+  @ApiOperation({
+    summary: 'Excluir linhas do histórico',
+    description:
+      'Os envios de hoje ficam (`ignorados`), menos os testes: é a linha que impede ' +
+      'mandar o mesmo e-mail de novo. Requer resumo-email.editar, só do administrador.',
+  })
+  @RequirePermission('resumo-email', 'editar')
+  @Post('envios/excluir')
+  excluir(
+    @Body() dto: ResumoEmailExcluirDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.envio.excluirHistorico(user.empresaAtivaId, dto.ids);
   }
 }

@@ -7267,6 +7267,10 @@ model ResumoEmailEnvio {
   status     String
   erro       String?
   teste      Boolean  @default(false)
+  /// O registro em `emails_enviados`, que guarda a abertura (sem FK).
+  emailEnviadoId String?
+  /// Saiu com a imagem que registra a abertura.
+  comLeitura Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

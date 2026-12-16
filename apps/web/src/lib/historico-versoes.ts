@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Histórico com busca, filtros por período, e-mail e situação, ordenação em todas as colunas e exclusão: os marcados ou todos do filtro (Limpar histórico). Os envios de hoje só podem ser excluídos a partir de amanhã, para o e-mail não sair de novo. Na mesma aba, o controle de leitura mostra quem abriu o e-mail e quando, e o histórico passa a ser guardado por 6 meses (o prazo pode ser mudado).",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1823",
     notas: [
       {
