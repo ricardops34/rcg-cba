@@ -644,6 +644,11 @@ perfis — permissão que só vive em migration some no próximo seed.
   - **Conferido em dev** com documento de teste (apagado). O portal responde
     nos dois ambientes; **falta testar com um A1 real**, que é quem confirma o
     formato do JSON (o manual não o traz).
+  - **`ECONNRESET` na produção (2026-12-16), em aberto.** Primeira consulta com A1
+    real. Da máquina de dev o portal abre o TLS e, sem certificado ou com um
+    inválido, responde alerta 40, não queda. A mensagem passou a dizer se caiu
+    antes ou depois do canal seguro (antes = rede ou IP bloqueado), e a consulta
+    repete uma vez. Falta o teste a partir do servidor.
   - **Impressão (DANFSe), 2026-12-16:** modelo padrão da **NT 008 SE/CGNFS-e
     v1.03** (DANFSe v2.1), em `danfse-dados.ts` (o texto de cada campo) e
     `danfse-pdf.ts` (o desenho, sempre em uma página). Detalhe, linha e lote.

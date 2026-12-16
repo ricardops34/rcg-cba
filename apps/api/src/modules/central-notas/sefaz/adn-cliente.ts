@@ -20,6 +20,8 @@ const ENDERECOS: Record<AmbienteSefaz, string> = {
   homologacao: 'https://adn.producaorestrita.nfse.gov.br/contribuintes/DFe/',
 };
 
+const ESPERA_REPETIR_MS = 3_000;
+
 /** Um documento ou evento descompactado maior que isto é recusado. */
 const XML_MAXIMO = 10 * 1024 * 1024;
 
@@ -143,11 +145,18 @@ export async function consultarAdn(
   const url = new URL(String(Number(ultNsu)), ENDERECOS[ambiente]);
   url.searchParams.set('cnpjConsulta', cnpj);
   url.searchParams.set('lote', 'true');
-  const { status, texto } = await requisitarComCertificado(
-    'do portal nacional da NFS-e',
-    url,
-    certificado,
-    { method: 'GET', headers: { Accept: 'application/json' } },
-  );
+  const consultar = () =>
+    requisitarComCertificado('do portal nacional da NFS-e', url, certificado, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+  // O portal derruba conexão de vez em quando. É só leitura: repetir uma vez
+  // não tem efeito, e evita esperar a próxima passagem.
+  const { status, texto } = await consultar().catch(async (e: unknown) => {
+    if (!(e instanceof SefazComunicacaoError) || !/ECONNRESET/.test(e.message))
+      throw e;
+    await new Promise((r) => setTimeout(r, ESPERA_REPETIR_MS));
+    return consultar();
+  });
   return lerRetornoAdn(status, texto);
 }

@@ -131,6 +131,9 @@ export function requisitarComCertificado(
     .join('\n');
 
   return new Promise((resolve, reject) => {
+    // Queda antes do TLS é rede ou bloqueio do IP; depois, é o servidor
+    // encerrando com o certificado já apresentado. O código do erro é o mesmo.
+    let seguro = false;
     const req = request(
       {
         method: opcoes.method,
@@ -167,6 +170,7 @@ export function requisitarComCertificado(
         );
       },
     );
+    req.on('socket', (s) => s.once('secureConnect', () => (seguro = true)));
     req.on('timeout', () =>
       req.destroy(
         new SefazComunicacaoError(`Sem resposta ${servidor} a tempo.`),
@@ -178,6 +182,11 @@ export function requisitarComCertificado(
       reject(
         new SefazComunicacaoError(
           `Falha de conexão ${servidor}: ${codigo}.` +
+            (codigo === 'ECONNRESET'
+              ? seguro
+                ? ' O servidor encerrou depois de abrir a conexão segura.'
+                : ' A conexão caiu antes de abrir o canal seguro: rede ou bloqueio do IP deste servidor.'
+              : '') +
             // Alerta TLS do servidor: quase sempre é o certificado de cliente.
             (codigo.includes('ALERT')
               ? ' Confira se o certificado é um e-CNPJ A1 válido da ICP-Brasil.'
