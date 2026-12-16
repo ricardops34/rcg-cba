@@ -57,7 +57,7 @@ describe('ObjetivosService.copiarAutomatico', () => {
   it('repete o mês anterior sem reajuste só para quem não tem registro no mês', async () => {
     const create = jest.fn<unknown, [{ data: object }]>();
     const findMany = jest
-      .fn<unknown, [{ where: object }]>()
+      .fn<Promise<unknown>, [{ where: object }]>()
       .mockResolvedValueOnce([objetivo('v1'), objetivo('v2')])
       .mockResolvedValueOnce([{ vendedorId: 'v2' }]);
     const tx = { objetivoVendedorMes: { findMany, create } };
