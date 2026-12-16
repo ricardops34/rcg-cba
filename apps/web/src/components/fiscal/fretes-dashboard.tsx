@@ -1,15 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { FreteCarga, FretesResultado } from "@plataforma/contracts";
 import { dataCivilBr } from "@/lib/data";
 import { moeda, numero, percentual } from "@/lib/formato";
 import { mesesDoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
-import { cn } from "@/lib/utils";
-import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
-import { BarraAnimada } from "@/components/graficos/barra-animada";
 import { GraficoComparativo } from "@/components/graficos/grafico-comparativo";
-import { Card, CardContent } from "@/components/ui/card";
+import { Escolha, Indicador, Quadro, Ranking, Variacao, type ItemRanking } from "@/components/graficos/painel";
 
 /** O que os gráficos medem. `perc`: variação em pontos, não em %. */
 const MEDIDAS = {
@@ -19,6 +16,7 @@ const MEDIDAS = {
   peso: { rotulo: "Peso (kg)", formatar: (v: number | null) => numero(v, 0) },
 } as const;
 type Medida = keyof typeof MEDIDAS;
+const ROTULOS = Object.fromEntries(Object.entries(MEDIDAS).map(([k, m]) => [k, m.rotulo])) as Record<Medida, string>;
 
 type Linha = {
   chave: string;
@@ -94,181 +92,6 @@ function totais(r: FretesResultado) {
   };
 }
 
-/** "+12,5%" contra o comparado; em percentual, a diferença em pontos. */
-function Variacao({
-  atual,
-  antes,
-  pontos,
-  subirEhRuim,
-}: {
-  atual: number | null;
-  antes: number | null | undefined;
-  pontos?: boolean;
-  /** Custo unitário: só aí a cor julga. Frete maior pode ser venda maior. */
-  subirEhRuim?: boolean;
-}) {
-  if (atual === null || antes === null || antes === undefined || (!pontos && antes === 0)) return null;
-  const v = pontos ? atual - antes : ((atual - antes) / antes) * 100;
-  const arredondado = Math.round(v * 10) / 10;
-  return (
-    <span
-      className={cn(
-        "tabular-nums",
-        subirEhRuim && arredondado > 0 && "text-destructive",
-        subirEhRuim && arredondado < 0 && "text-success",
-      )}
-    >
-      {arredondado > 0 ? "+" : ""}
-      {pontos ? `${numero(arredondado, 1)} p.p.` : percentual(arredondado)}
-    </span>
-  );
-}
-
-function Indicador({
-  titulo,
-  valor,
-  variacao,
-  detalhe,
-  alerta,
-  onClick,
-}: {
-  titulo: string;
-  valor: string;
-  variacao?: ReactNode;
-  detalhe?: ReactNode;
-  alerta?: boolean;
-  onClick?: () => void;
-}) {
-  const corpo = (
-    <CardContent className="space-y-1 p-4 text-left">
-      <p className="text-xs text-muted-foreground">{titulo}</p>
-      <p className={cn("text-xl font-semibold", alerta && "text-destructive")}>{valor}</p>
-      <p className="min-h-4 text-xs text-muted-foreground">
-        {variacao} {detalhe}
-      </p>
-    </CardContent>
-  );
-  return (
-    <Card className={cn("py-0", onClick && "transition-colors hover:bg-muted/50")}>
-      {onClick ? (
-        <button type="button" onClick={onClick} className="w-full cursor-pointer">
-          {corpo}
-        </button>
-      ) : (
-        corpo
-      )}
-    </Card>
-  );
-}
-
-function EscolhaMedida({ valor, onChange }: { valor: Medida; onChange: (m: Medida) => void }) {
-  return (
-    <QuickFilterGroup>
-      {(Object.keys(MEDIDAS) as Medida[]).map((m) => (
-        <QuickFilterButton key={m} active={valor === m} onClick={() => onChange(m)}>
-          {MEDIDAS[m].rotulo}
-        </QuickFilterButton>
-      ))}
-    </QuickFilterGroup>
-  );
-}
-
-const MAX_LINHAS = 8;
-
-function Ranking({
-  titulo,
-  linhas,
-  antes,
-  medida,
-  onAbrir,
-  onVerTodos,
-}: {
-  titulo: string;
-  linhas: Linha[];
-  antes?: Linha[];
-  medida: Medida;
-  onAbrir?: (l: Linha) => void;
-  onVerTodos?: () => void;
-}) {
-  // Os maiores fretes primeiro em qualquer medida: um CT-e só, de quilo caro,
-  // não pode tomar o lugar de quem pesa na conta.
-  const maiores = [...linhas].sort((a, b) => b.vlrFrete - a.vlrFrete).slice(0, MAX_LINHAS);
-  const ordenadas = maiores.sort((a, b) => (medir(b, medida) ?? -1) - (medir(a, medida) ?? -1));
-  const maximo = Math.max(0, ...ordenadas.map((l) => medir(l, medida) ?? 0));
-  const deAntes = new Map(antes?.map((l) => [l.chave, l]));
-  return (
-    <Card className="py-0">
-      <CardContent className="space-y-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{titulo}</h2>
-          {onVerTodos && linhas.length > 0 && (
-            <button type="button" className="text-xs text-primary hover:underline" onClick={onVerTodos}>
-              Ver todos ({numero(linhas.length)})
-            </button>
-          )}
-        </div>
-        {ordenadas.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nenhum CT-e no período. Mude o período acima.</p>
-        )}
-        <ul className="space-y-1">
-          {ordenadas.map((l) => {
-            const v = medir(l, medida);
-            const anterior = deAntes.get(l.chave);
-            const corpo = (
-              <>
-                <span className="flex items-baseline gap-2 text-sm">
-                  <span className="truncate" title={l.nome}>
-                    {l.nome}
-                  </span>
-                  {l.detalhe && <span className="shrink-0 text-xs text-muted-foreground">{l.detalhe}</span>}
-                  <span className="ml-auto shrink-0 pl-2 font-medium tabular-nums">
-                    {MEDIDAS[medida].formatar(v)}
-                  </span>
-                  {antes && (
-                    <span className="w-16 shrink-0 text-right text-xs text-muted-foreground">
-                      {anterior ? (
-                        <Variacao
-                          atual={v}
-                          antes={medir(anterior, medida)}
-                          pontos={medida === "perc"}
-                          subirEhRuim={medida === "perc" || medida === "kg"}
-                        />
-                      ) : (
-                        "novo"
-                      )}
-                    </span>
-                  )}
-                </span>
-                <BarraAnimada
-                  perc={maximo > 0 ? ((v ?? 0) / maximo) * 100 : 0}
-                  altura="h-1.5"
-                  className="mt-1"
-                  style={{ backgroundColor: "var(--viz-1)" }}
-                />
-              </>
-            );
-            return (
-              <li key={l.chave}>
-                {onAbrir ? (
-                  <button
-                    type="button"
-                    className="w-full cursor-pointer rounded-md p-1.5 text-left hover:bg-muted/50"
-                    onClick={() => onAbrir(l)}
-                  >
-                    {corpo}
-                  </button>
-                ) : (
-                  <div className="p-1.5">{corpo}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
 const mesBr = (mes: string) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
 
 /**
@@ -296,6 +119,22 @@ export function FretesDashboard({
   const [medida, setMedida] = useState<Medida>("frete");
   const t = totais(r);
   const a = antes && totais(antes);
+
+  // Os maiores fretes em qualquer medida; a medida só ordena.
+  const itens = (linhas: Linha[]): ItemRanking[] =>
+    linhas.map((l) => ({
+      chave: l.chave,
+      nome: l.nome,
+      detalhe: l.detalhe,
+      valor: medir(l, medida),
+      peso: l.vlrFrete,
+    }));
+  const ranking = {
+    formatar: MEDIDAS[medida].formatar,
+    pontos: medida === "perc",
+    melhor: medida === "perc" || medida === "kg" ? ("menor" as const) : undefined,
+    vazio: "Nenhum CT-e no período. Mude o período acima.",
+  };
 
   const mesesAntes = periodoAntes && antes ? mesesDoPeriodo(periodoAntes) : null;
   const doMes = (res: FretesResultado, mes: string) => {
@@ -338,18 +177,18 @@ export function FretesDashboard({
         <Indicador
           titulo="Frete sobre as vendas"
           valor={percentual(t.perc)}
-          variacao={<Variacao atual={t.perc} antes={a?.perc} pontos subirEhRuim />}
+          variacao={<Variacao atual={t.perc} antes={a?.perc} pontos melhor="menor" />}
           detalhe={`de ${moeda(r.vlrVendas)}`}
         />
         <Indicador
           titulo="Frete por quilo"
           valor={moeda(t.kg)}
-          variacao={<Variacao atual={t.kg} antes={a?.kg} subirEhRuim />}
+          variacao={<Variacao atual={t.kg} antes={a?.kg} melhor="menor" />}
         />
         <Indicador
           titulo="Frete médio por CT-e"
           valor={moeda(t.medio)}
-          variacao={<Variacao atual={t.medio} antes={a?.medio} subirEhRuim />}
+          variacao={<Variacao atual={t.medio} antes={a?.medio} melhor="menor" />}
         />
         <Indicador
           titulo="Peso transportado (kg)"
@@ -382,7 +221,7 @@ export function FretesDashboard({
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Gráficos por</span>
-        <EscolhaMedida valor={medida} onChange={setMedida} />
+        <Escolha opcoes={ROTULOS} valor={medida} onChange={setMedida} />
         {medida === "perc" && (
           <span className="text-xs text-muted-foreground">
             Por mês, sobre as vendas; nos demais, sobre as notas transportadas
@@ -391,36 +230,33 @@ export function FretesDashboard({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="py-0">
-          <CardContent className="space-y-3 p-4">
-            <h2 className="text-sm font-semibold">Por mês</h2>
-            <GraficoComparativo
-              itens={meses}
-              formatar={MEDIDAS[medida].formatar}
-              rotuloValor={MEDIDAS[medida].rotulo}
-            />
-          </CardContent>
-        </Card>
+        <Quadro titulo="Por mês">
+          <GraficoComparativo
+            itens={meses}
+            formatar={MEDIDAS[medida].formatar}
+            rotuloValor={MEDIDAS[medida].rotulo}
+          />
+        </Quadro>
         <Ranking
           titulo="Transportadoras com mais frete"
-          linhas={porTransportadora(r, transportadora)}
-          antes={antes && porTransportadora(antes, transportadora)}
-          medida={medida}
-          onAbrir={(l) => onTransportadora(l.chave)}
+          itens={itens(porTransportadora(r, transportadora))}
+          antes={antes && itens(porTransportadora(antes, transportadora))}
+          onAbrir={onTransportadora}
           onVerTodos={() => onConsulta("transportadoras")}
+          {...ranking}
         />
         <Ranking
           titulo="Clientes com mais frete"
-          linhas={porCliente(r)}
-          antes={antes && porCliente(antes)}
-          medida={medida}
+          itens={itens(porCliente(r))}
+          antes={antes && itens(porCliente(antes))}
           onVerTodos={() => onConsulta("clientes")}
+          {...ranking}
         />
         <Ranking
           titulo="Destinos com mais frete"
-          linhas={porDestino(r.clientes)}
-          antes={antes && porDestino(antes.clientes)}
-          medida={medida}
+          itens={itens(porDestino(r.clientes))}
+          antes={antes && itens(porDestino(antes.clientes))}
+          {...ranking}
         />
       </div>
     </div>

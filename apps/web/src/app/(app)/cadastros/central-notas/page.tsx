@@ -27,6 +27,7 @@ import { limitesDoMes, mesAtual, SeletorMes, somarMeses } from "@/components/cru
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   CentralNotasFiltros,
@@ -36,6 +37,7 @@ import {
 import { EtapasDocumento, LegendaEtapas } from "@/components/fiscal/documento-etapas";
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
 import { DanfeVisualizacao } from "@/components/fiscal/documento-visualizacao";
+import { DocumentosDashboard } from "@/components/fiscal/documentos-dashboard";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
 import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
 import {
@@ -134,6 +136,7 @@ export default function CentralNotasPage() {
   const queryClient = useQueryClient();
   const podeEnviar = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
   const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
+  const [aba, setAba] = useState<"documentos" | "dashboard">("documentos");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useTamanhoPagina(20);
@@ -354,6 +357,8 @@ export default function CentralNotasPage() {
         onSearchChange={(v) => {
           setSearch(v);
           setPage(1);
+          // O dashboard não se filtra por texto: a busca leva à lista.
+          if (v.trim()) setAba("documentos");
         }}
         placeholder="Buscar emitente, número, CNPJ, chave ou produto do XML..."
         onRefresh={() => {
@@ -363,7 +368,7 @@ export default function CentralNotasPage() {
         isRefreshing={isFetching}
         actions={
           <>
-            <CentralNotasFiltros filtros={filtrosCortina} onAplicar={aplicarCortina} />
+            {aba === "documentos" && <CentralNotasFiltros filtros={filtrosCortina} onAplicar={aplicarCortina} />}
             {podeEnviar && (
               <Button onClick={() => setEnviando(true)}>
                 <FileUp className="size-4" />
@@ -374,211 +379,233 @@ export default function CentralNotasPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <SeletorMes value={mes} onChange={mudarMes} />
-        <QuickFilterGroup>
-          {GRUPOS_DOCUMENTO.map((g) => (
-            <QuickFilterButton
-              key={g.value}
-              active={grupo === g.value && !pendencia}
-              onClick={() => mudarGrupo(g.value)}
-            >
-              {g.label}
-              <Contagem n={contagem(g.value)?.quantidade} />
-            </QuickFilterButton>
-          ))}
-          <QuickFilterButton active={!grupo && !pendencia} onClick={() => mudarGrupo(undefined)}>
-            Todos
-          </QuickFilterButton>
-        </QuickFilterGroup>
-        <QuickFilterGroup>
-          <QuickFilterButton
-            active={!modelo}
-            onClick={() => {
-              setModelo(undefined);
-              voltarAoInicio();
-            }}
-          >
-            Todos os modelos
-            <Contagem n={totalModelos} />
-          </QuickFilterButton>
-          {(Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[])
-            .filter((m) => m === modelo || porModelo(m) > 0)
-            .map((m) => (
+      <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)}>
+        <TabsList>
+          <TabsTrigger value="documentos">Documentos</TabsTrigger>
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {aba === "dashboard" && (
+        <DocumentosDashboard
+          onALancar={({ de, ate, modelo: m }) => {
+            setModelo(m);
+            setGrupo("nao_lancado");
+            setPendencia(undefined);
+            aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoDe: de, emissaoAte: ate });
+            setAba("documentos");
+          }}
+        />
+      )}
+      {aba === "documentos" && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <SeletorMes value={mes} onChange={mudarMes} />
+            <QuickFilterGroup>
+              {GRUPOS_DOCUMENTO.map((g) => (
+                <QuickFilterButton
+                  key={g.value}
+                  active={grupo === g.value && !pendencia}
+                  onClick={() => mudarGrupo(g.value)}
+                >
+                  {g.label}
+                  <Contagem n={contagem(g.value)?.quantidade} />
+                </QuickFilterButton>
+              ))}
+              <QuickFilterButton active={!grupo && !pendencia} onClick={() => mudarGrupo(undefined)}>
+                Todos
+              </QuickFilterButton>
+            </QuickFilterGroup>
+            <QuickFilterGroup>
               <QuickFilterButton
-                key={m}
-                active={modelo === m}
+                active={!modelo}
                 onClick={() => {
-                  setModelo(m);
+                  setModelo(undefined);
                   voltarAoInicio();
                 }}
               >
-                {MODELO_DOCUMENTO_LABEL[m]}
-                <Contagem n={porModelo(m)} />
+                Todos os modelos
+                <Contagem n={totalModelos} />
               </QuickFilterButton>
-            ))}
-        </QuickFilterGroup>
-        <QuickFilterGroup>
-          {PENDENCIAS.map((p) => {
-            const n = resumo ? p.contar(resumo) : undefined;
-            return (
-              <QuickFilterButton key={p.valor} active={pendencia === p.valor} onClick={() => mudarPendencia(p.valor)}>
-                {p.rotulo}
-                <Contagem n={n} alerta={p.alerta && !!n} />
-              </QuickFilterButton>
-            );
-          })}
-        </QuickFilterGroup>
-        {(anteriores?.quantidade || (!mes && (emissaoDe || emissaoAte))) && (
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {!mes && (emissaoDe || emissaoAte) && (
-              <span>
-                Emissão{emissaoDe ? ` de ${dataCivilBr(emissaoDe)}` : ""}
-                {emissaoAte ? ` até ${dataCivilBr(emissaoAte)}` : ""}
-              </span>
+              {(Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[])
+                .filter((m) => m === modelo || porModelo(m) > 0)
+                .map((m) => (
+                  <QuickFilterButton
+                    key={m}
+                    active={modelo === m}
+                    onClick={() => {
+                      setModelo(m);
+                      voltarAoInicio();
+                    }}
+                  >
+                    {MODELO_DOCUMENTO_LABEL[m]}
+                    <Contagem n={porModelo(m)} />
+                  </QuickFilterButton>
+                ))}
+            </QuickFilterGroup>
+            <QuickFilterGroup>
+              {PENDENCIAS.map((p) => {
+                const n = resumo ? p.contar(resumo) : undefined;
+                return (
+                  <QuickFilterButton key={p.valor} active={pendencia === p.valor} onClick={() => mudarPendencia(p.valor)}>
+                    {p.rotulo}
+                    <Contagem n={n} alerta={p.alerta && !!n} />
+                  </QuickFilterButton>
+                );
+              })}
+            </QuickFilterGroup>
+            {(anteriores?.quantidade || (!mes && (emissaoDe || emissaoAte))) && (
+              <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                {!mes && (emissaoDe || emissaoAte) && (
+                  <span>
+                    Emissão{emissaoDe ? ` de ${dataCivilBr(emissaoDe)}` : ""}
+                    {emissaoAte ? ` até ${dataCivilBr(emissaoAte)}` : ""}
+                  </span>
+                )}
+                {anteriores && anteriores.quantidade > 0 && fimAnterior && (
+                  <>
+                    <span>
+                      {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores (
+                      {moeda(anteriores.valor)})
+                    </span>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0 text-xs"
+                      onClick={() => {
+                        setGrupo("nao_lancado");
+                        setPendencia(undefined);
+                        aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoAte: fimAnterior });
+                      }}
+                    >
+                      Ver
+                    </Button>
+                  </>
+                )}
+              </div>
             )}
-            {anteriores && anteriores.quantidade > 0 && fimAnterior && (
-              <>
-                <span>
-                  {anteriores.quantidade.toLocaleString("pt-BR")} não lançado(s) de meses anteriores (
-                  {moeda(anteriores.valor)})
-                </span>
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0 text-xs"
-                  onClick={() => {
-                    setGrupo("nao_lancado");
-                    setPendencia(undefined);
-                    aplicarCortina({ ...SEM_FILTROS_CENTRAL, emissaoAte: fimAnterior });
-                  }}
-                >
-                  Ver
-                </Button>
-              </>
-            )}
+            <div className="ml-auto flex items-center gap-2">
+              <SefazColetaPainel />
+              <LegendaEtapas />
+            </div>
           </div>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <SefazColetaPainel />
-          <LegendaEtapas />
-        </div>
-      </div>
 
-      {selecionados.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
-          <span className="text-sm font-medium">{selecionados.length} selecionado(s)</span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={processando}
-            onClick={() =>
-              lote(async () => {
-                await apiDownload("/central-notas/lote/xml", "xml.zip", { ids: selecionados });
-              })
-            }
-          >
-            <Download className="size-4" /> Baixar XML (zip)
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={processando}
-            onClick={() =>
-              lote(async () => {
-                const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "documentos.pdf", {
-                  ids: selecionados,
-                });
-                imprimirPdf(blob);
-                const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
-                if (fora > 0) {
-                  toast.info(`${fora} fora da impressão: documento ainda sem XML ou CT-e OS.`);
-                }
-              })
-            }
-          >
-            <Printer className="size-4" /> Imprimir DANFE/DACTE
-          </Button>
-          {podeEnviar && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={processando}
-              onClick={() =>
-                lote(async () => {
-                  const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/enviar-erp", {
-                    method: "POST",
-                    body: { ids: selecionados },
-                  });
-                  avisarLote(r, "na fila do ERP", "não podem ir agora (o detalhe do documento diz o motivo)");
-                })
-              }
-            >
-              <Send className="size-4" /> Enviar ao ERP
-            </Button>
-          )}
-          {podeEditar && (
-            <>
+          {selecionados.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+              <span className="text-sm font-medium">{selecionados.length} selecionado(s)</span>
               <Button
                 size="sm"
                 variant="outline"
                 disabled={processando}
                 onClick={() =>
                   lote(async () => {
-                    const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/manifestar", {
-                      method: "POST",
-                      body: { ids: selecionados },
-                    });
-                    avisarLote(r, "voltaram à fila da Ciência", "não estavam com Ciência com erro");
+                    await apiDownload("/central-notas/lote/xml", "xml.zip", { ids: selecionados });
                   })
                 }
               >
-                <RotateCcw className="size-4" /> Reenviar Ciência
+                <Download className="size-4" /> Baixar XML (zip)
               </Button>
-              <Button size="sm" variant="outline" disabled={processando} onClick={() => setIgnorandoLote(true)}>
-                <EyeOff className="size-4" /> Ignorar
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={processando}
+                onClick={() =>
+                  lote(async () => {
+                    const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "documentos.pdf", {
+                      ids: selecionados,
+                    });
+                    imprimirPdf(blob);
+                    const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
+                    if (fora > 0) {
+                      toast.info(`${fora} fora da impressão: documento ainda sem XML ou CT-e OS.`);
+                    }
+                  })
+                }
+              >
+                <Printer className="size-4" /> Imprimir DANFE/DACTE
               </Button>
-            </>
+              {podeEnviar && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={processando}
+                  onClick={() =>
+                    lote(async () => {
+                      const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/enviar-erp", {
+                        method: "POST",
+                        body: { ids: selecionados },
+                      });
+                      avisarLote(r, "na fila do ERP", "não podem ir agora (o detalhe do documento diz o motivo)");
+                    })
+                  }
+                >
+                  <Send className="size-4" /> Enviar ao ERP
+                </Button>
+              )}
+              {podeEditar && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={processando}
+                    onClick={() =>
+                      lote(async () => {
+                        const r = await apiFetch<DocumentoRecebidoLoteResultado>("/central-notas/lote/manifestar", {
+                          method: "POST",
+                          body: { ids: selecionados },
+                        });
+                        avisarLote(r, "voltaram à fila da Ciência", "não estavam com Ciência com erro");
+                      })
+                    }
+                  >
+                    <RotateCcw className="size-4" /> Reenviar Ciência
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={processando} onClick={() => setIgnorandoLote(true)}>
+                    <EyeOff className="size-4" /> Ignorar
+                  </Button>
+                </>
+              )}
+              <Button size="sm" variant="ghost" onClick={() => setSelecionados([])}>
+                Limpar seleção
+              </Button>
+            </div>
           )}
-          <Button size="sm" variant="ghost" onClick={() => setSelecionados([])}>
-            Limpar seleção
-          </Button>
-        </div>
-      )}
 
-      <EntityTable
-        columns={colunas}
-        rows={data?.data ?? []}
-        rowKey={(d) => d.id}
-        onRowClick={(d) => setDetalheId(d.id)}
-        isLoading={isLoading}
-        error={error}
-        page={data?.page ?? page}
-        pageSize={data?.pageSize ?? pageSize}
-        total={data?.total ?? 0}
-        totalPages={data?.totalPages ?? 1}
-        onPageChange={setPage}
-        onPageSizeChange={(n) => {
-          setPageSize(n);
-          setPage(1);
-        }}
-        emptyMessage={
-          mes
-            ? "Nenhum documento neste mês com esses filtros. Escolha outro mês ou Todos os meses."
-            : grupo === "nao_lancado" && !atencao
-              ? "Nenhum documento sem lançar. Envie o XML pelo botão Enviar XML."
-              : "Nenhum documento com esses filtros."
-        }
-        sortBy={sortBy}
-        sortOrder={sortOrder}
-        onSortChange={(key, order) => {
-          setSortBy(key);
-          setSortOrder(order);
-        }}
-        selectedKeys={selecionados}
-        onSelectedKeysChange={setSelecionados}
-        storageKey="cadastros-central-notas"
-      />
+          <EntityTable
+            columns={colunas}
+            rows={data?.data ?? []}
+            rowKey={(d) => d.id}
+            onRowClick={(d) => setDetalheId(d.id)}
+            isLoading={isLoading}
+            error={error}
+            page={data?.page ?? page}
+            pageSize={data?.pageSize ?? pageSize}
+            total={data?.total ?? 0}
+            totalPages={data?.totalPages ?? 1}
+            onPageChange={setPage}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              setPage(1);
+            }}
+            emptyMessage={
+              mes
+                ? "Nenhum documento neste mês com esses filtros. Escolha outro mês ou Todos os meses."
+                : grupo === "nao_lancado" && !atencao
+                  ? "Nenhum documento sem lançar. Envie o XML pelo botão Enviar XML."
+                  : "Nenhum documento com esses filtros."
+            }
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            onSortChange={(key, order) => {
+              setSortBy(key);
+              setSortOrder(order);
+            }}
+            selectedKeys={selecionados}
+            onSelectedKeysChange={setSelecionados}
+            storageKey="cadastros-central-notas"
+          />
+        </>
+      )}
 
       <DocumentoRecebidoSheet
         id={detalheId}

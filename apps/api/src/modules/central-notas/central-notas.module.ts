@@ -6,6 +6,7 @@ import { CentralNotasController } from './central-notas.controller';
 import { CentralNotasService } from './central-notas.service';
 import { DocumentoErpService } from './documento-erp.service';
 import { EnvioErpAutomaticoService } from './envio-erp-automatico.service';
+import { DocumentoPainelService } from './documento-painel.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 
@@ -20,6 +21,7 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
     CentralNotasService,
     SefazColetaService,
     FornecedorCentralService,
+    DocumentoPainelService,
     DocumentoErpService,
     EnvioErpAutomaticoService,
   ],

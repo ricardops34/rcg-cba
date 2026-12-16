@@ -23,9 +23,6 @@ import { dataCivilBr } from "@/lib/data";
 import { documentoFiscal, moeda, numero, percentual } from "@/lib/formato";
 import { exportarRelatorioExcel, type ColunaRelatorio } from "@/lib/relatorio-export";
 import {
-  ATALHOS_PERIODO,
-  COMPARACAO_LABEL,
-  hojeCivil,
   periodoComparado,
   periodoDoAtalho,
   type AtalhoPeriodo,
@@ -39,6 +36,7 @@ import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
+import { AtalhosPeriodo, ehAtalho, SelecaoComparacao } from "@/components/graficos/painel";
 import { FretesDashboard } from "@/components/fiscal/fretes-dashboard";
 import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
 import { Badge } from "@/components/ui/badge";
@@ -389,11 +387,6 @@ export default function FretesPage() {
 
   const vazia = { dashboard: [], ctes, transportadoras, clientes, meses, semCte }[aba].length === 0;
   const estado = { isLoading: consulta.isLoading, error: consulta.error };
-  const hoje = hojeCivil();
-  const ehAtalho = (a: AtalhoPeriodo) => {
-    const p = periodoDoAtalho(a, hoje);
-    return p.de === de && p.ate === ate;
-  };
   const irParaCtes = (f: Filtro) => {
     setFiltro(f);
     setAba("ctes");
@@ -423,7 +416,7 @@ export default function FretesPage() {
               </Button>
             )}
             <FiltersPopover
-              active={!!transportadora || !ehAtalho(PERIODO_PADRAO)}
+              active={!!transportadora || !ehAtalho(PERIODO_PADRAO, { de, ate })}
               onClear={() => {
                 setPeriodo(periodoDoAtalho(PERIODO_PADRAO));
                 setTransportadora(undefined);
@@ -477,27 +470,8 @@ export default function FretesPage() {
             ))}
           </TabsList>
         </Tabs>
-        <QuickFilterGroup>
-          {(Object.keys(ATALHOS_PERIODO) as AtalhoPeriodo[]).map((a) => (
-            <QuickFilterButton key={a} active={ehAtalho(a)} onClick={() => setPeriodo(periodoDoAtalho(a, hoje))}>
-              {ATALHOS_PERIODO[a]}
-            </QuickFilterButton>
-          ))}
-        </QuickFilterGroup>
-        {aba === "dashboard" && (
-          <Select value={comparacao} onValueChange={(v) => setComparacao(v as Comparacao)}>
-            <SelectTrigger className="w-64" aria-label="Comparar com">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(COMPARACAO_LABEL) as Comparacao[]).map((c) => (
-                <SelectItem key={c} value={c}>
-                  {COMPARACAO_LABEL[c]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+        <AtalhosPeriodo periodo={{ de, ate }} onChange={setPeriodo} />
+        {aba === "dashboard" && <SelecaoComparacao valor={comparacao} onChange={setComparacao} />}
         {aba === "ctes" && (
           <QuickFilterGroup>
             {(Object.keys(FILTROS) as Filtro[]).map((f) => {

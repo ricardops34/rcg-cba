@@ -30,6 +30,23 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Entregas",
+        texto:
+          "Nova aba Dashboard com as entregas no prazo, os dias até a coleta e até a entrega, a situação das notas e a comparação entre transportadoras, cidades e períodos.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "Nova aba Dashboard com as NF-e, os CT-e e as NFS-e recebidos e lançados: valores, quanto falta lançar e há quanto tempo, dias da emissão ao lançamento e principais fornecedores, com comparação entre períodos.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.15-1752",
     notas: [
       {

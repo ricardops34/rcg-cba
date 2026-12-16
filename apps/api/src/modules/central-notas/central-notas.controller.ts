@@ -26,6 +26,7 @@ import type { Request, Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import {
   documentoFornecedorCadastroSchema,
+  documentoPainelQuerySchema,
   documentoRecebidoIgnorarSchema,
   documentoRecebidoLoteIgnorarSchema,
   documentoRecebidoLoteSchema,
@@ -35,6 +36,7 @@ import {
 import { CentralNotasService } from './central-notas.service';
 import { zipDosXml } from './zip-xml';
 import { DocumentoErpService } from './documento-erp.service';
+import { DocumentoPainelService } from './documento-painel.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 import { DOCUMENTO_XML_MAX_BYTES } from './documento-xml';
@@ -49,6 +51,9 @@ import {
 
 class DocumentoRecebidoQueryDto extends createZodDto(
   documentoRecebidoQuerySchema,
+) {}
+class DocumentoPainelQueryDto extends createZodDto(
+  documentoPainelQuerySchema,
 ) {}
 class DocumentoRecebidoIgnorarDto extends createZodDto(
   documentoRecebidoIgnorarSchema,
@@ -95,6 +100,7 @@ export class CentralNotasController {
     private readonly coleta: SefazColetaService,
     private readonly fornecedores: FornecedorCentralService,
     private readonly documentosErp: DocumentoErpService,
+    private readonly painel: DocumentoPainelService,
   ) {}
 
   @ApiOperation({
@@ -123,6 +129,21 @@ export class CentralNotasController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.resumo(user.empresaAtivaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Dashboard de documentos recebidos e lançados',
+    description:
+      'NF-e, CT-e e NFS-e por mês de emissão e fornecedor: o lançado vem das notas de entrada; ' +
+      'o que falta lançar, da Central. Período de até um ano. Requer central-notas.visualizar.',
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Get('dashboard')
+  dashboard(
+    @Query() query: DocumentoPainelQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.painel.consultar(user.empresaAtivaId, query);
   }
 
   @ApiOperation({
