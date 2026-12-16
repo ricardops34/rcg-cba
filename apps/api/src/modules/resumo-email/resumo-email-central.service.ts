@@ -18,7 +18,13 @@ import {
   type AgendaEnvio,
 } from './resumo-email-config.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
-import { COR, cartoes, esc, type Cartao } from './resumo-email-visual';
+import {
+  COR,
+  cartoes,
+  esc,
+  ladoALado,
+  type Cartao,
+} from './resumo-email-visual';
 
 /** Na codificação do e-mail o anexo cresce um terço: 15 MB viram uns 20. */
 const LIMITE_ANEXOS = 15 * 1024 * 1024;
@@ -187,7 +193,7 @@ export class ResumoEmailCentralService {
       ${
         docs.length
           ? `${cartoes(tipos)}
-             ${tabela('NF-e', nfe)}${tabela('CT-e', cte)}`
+             ${ladoALado([tabela('NF-e', nfe), tabela('CT-e', cte)])}`
           : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Nenhum documento enviado ao ERP no período.</p>`
       }
       ${avisos
@@ -333,14 +339,14 @@ export class ResumoEmailCentralService {
       ${tabelaMeses(antigos)}
       ${
         docs.length
-          ? `${Object.entries(MODELO)
-              .map(([modelo, nome]) =>
+          ? `${ladoALado(
+              Object.entries(MODELO).map(([modelo, nome]) =>
                 tabela(
                   nome,
                   mostradas.filter((d) => d.modelo === modelo),
                 ),
-              )
-              .join('')}
+              ),
+            )}
              ${
                docs.length > mostradas.length
                  ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${docs.length - mostradas.length} na Central de Notas.</div>`
@@ -464,7 +470,7 @@ function tabelaMeses(meses: MesPendente[]) {
       valor: resto.reduce((s, m) => s + m.valor, 0),
     });
   const borda = `border-top:1px solid ${COR.borda}`;
-  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;border-collapse:separate;font-size:13px;color:${COR.texto}">
     <tr><td colspan="3" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">Não lançados de meses anteriores</td></tr>
     <tr style="color:${COR.suave}">
       <td style="padding:4px 14px">Emissão</td>
@@ -495,7 +501,7 @@ function tabela(
 ) {
   if (!docs.length) return '';
   const borda = `border-top:1px solid ${COR.borda}`;
-  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
+  return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;border-collapse:separate;font-size:13px;color:${COR.texto}">
     <tr><td colspan="3" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">${titulo}</td></tr>
     <tr style="color:${COR.suave}">
       <td style="padding:4px 14px">Número</td>

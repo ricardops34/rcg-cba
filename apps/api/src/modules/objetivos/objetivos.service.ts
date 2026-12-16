@@ -917,6 +917,44 @@ export class ObjetivosService {
    * clientes não estão na carteira de ninguém do time, e o número sai zerado
    * em vez de contar gente de fora.
    */
+  /**
+   * A venda líquida do mês por vendedor e dia, com o mesmo corte e o mesmo
+   * recorte de `dashboardGerencial`: a soma dos dias fecha com o realizado
+   * dele. É o que o e-mail de metas divide em semanas.
+   */
+  async vendasPorDia(
+    empresaId: string,
+    user: AuthenticatedUser,
+    query: DashboardGerencialQuery,
+  ): Promise<{ vendedorId: string; dia: string; valor: number }[]> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const venda = await corteDeVenda(tx, empresaId);
+      const grupos = await tx.notaSaidaItem.groupBy({
+        by: ['vendedorId', 'dtEmissao'],
+        where: {
+          empresaId,
+          ...venda.item,
+          ano: query.ano,
+          mes: query.mes,
+          ...combinarFiltroVendedor(escopo, vendedoresDoFiltro(query)),
+        },
+        _sum: { vlrTotal: true, vlrDev: true },
+      });
+      return grupos.flatMap((g) =>
+        g.vendedorId && g.dtEmissao
+          ? [
+              {
+                vendedorId: g.vendedorId,
+                dia: g.dtEmissao.toISOString().slice(0, 10),
+                valor: (g._sum.vlrTotal ?? 0) - (g._sum.vlrDev ?? 0),
+              },
+            ]
+          : [],
+      );
+    });
+  }
+
   async dashboardGerencial(
     empresaId: string,
     user: AuthenticatedUser,

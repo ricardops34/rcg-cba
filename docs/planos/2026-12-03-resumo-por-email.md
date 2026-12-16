@@ -156,3 +156,22 @@ Decisões do usuário: resumo e acompanhamento das metas só saem em dia útil
   de compra e no risco é o critério. A tela passou a mostrar a carteira e por que
   os outros clientes ficaram de fora (`motivoDeFora`).
 - Critérios de chance e de risco não mudaram.
+
+## Largura, tema escuro e metas por semana (15/12/2026)
+
+Pedidos do usuário: os e-mails eram "uma tira", ruins de ler no tema escuro
+(principalmente os gráficos), e o de metas devia dividir o mês em semanas.
+
+- **Largura**: até 1280 px (`painel` em `layoutEmail`). Os blocos ficam lado a
+  lado e quebram conforme a janela (`blocos()`); no Outlook do Windows, tabela
+  em comentário `mso`.
+- **Tema escuro**: cada cor clara tem a escura em `ESCURO` (`email-layout.ts`).
+  **Cor nova no corpo dos resumos precisa entrar nessa lista.** Gmail e Outlook
+  não leem essas regras e escurecem por conta própria: por isso os gráficos usam
+  cores sólidas de tom médio, sem transparência nem branco.
+- **Semanas**: de segunda a domingo, cortadas nas pontas do mês; ponta sem dia
+  útil junta com a vizinha. Meta da semana = meta do mês × dias úteis dela ÷
+  dias úteis do mês. Projeção = média por dia útil até ontem × dias úteis que
+  faltam, só a partir de 20% do mês. Sem tabela nova: a venda por dia vem de
+  `ObjetivosService.vendasPorDia`, que fecha com o Dashboard Gerencial.
+- **Quando envia** não mudou: meio do mês e últimos dias úteis.

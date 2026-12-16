@@ -43,6 +43,13 @@ export type LayoutEmailOpcoes = {
   corCabecalho?: string | null;
   badgeTitulo?: string | null;
   temLogo?: boolean;
+  /**
+   * Resumos (15/12/2026): ocupa a largura da janela e traz as cores do tema
+   * escuro. Só para o corpo montado com as cores de `resumo-email-visual.ts`:
+   * as do tema escuro são trocadas uma a uma (`ESTILO_PAINEL`), e cor fora da
+   * lista ficaria ilegível.
+   */
+  painel?: boolean;
 };
 
 export type LogoEmail = {
@@ -179,6 +186,60 @@ function cardAssinatura(remetente: RemetenteEmail): string {
     </div>`;
 }
 
+/**
+ * Cor clara → cor no tema escuro. O e-mail só tem estilo na própria tag (o que
+ * todo programa respeita), então a troca procura o texto do estilo. Quem não lê
+ * isto (Gmail, Outlook) ou mantém o claro, ou escurece por conta própria: por
+ * isso as barras usam tons médios, que se leem nos dois fundos.
+ */
+const ESCURO = {
+  color: {
+    '#0f172a': '#f1f5f9',
+    '#1e293b': '#e2e8f0',
+    '#64748b': '#a3b1c6',
+    '#475569': '#cbd5e1',
+    '#15803d': '#4ade80',
+    '#b45309': '#fbbf24',
+    '#b91c1c': '#fca5a5',
+  },
+  background: {
+    '#f1f5f9': '#334155',
+    '#f8fafc': '#273449',
+    '#e2e8f0': '#3b4a61',
+    '#dcfce7': '#14532d',
+    '#fef3c7': '#5c3a08',
+    '#fee2e2': '#6b1d1d',
+    '#15803d': '#22c55e',
+    '#b45309': '#f59e0b',
+    '#b91c1c': '#ef4444',
+  },
+} as const;
+
+const ESTILO_PAINEL = `
+  :root { color-scheme: light dark; supported-color-schemes: light dark; }
+  body { margin: 0; padding: 0; }
+  @media (max-width: 1000px) {
+    .rs-b3, .rs-b4 { width: 50% !important; }
+  }
+  @media (max-width: 760px) {
+    .rs-b2 { width: 100% !important; min-width: 0 !important; }
+    .rs-fora { padding: 0 !important; }
+    .rs-miolo { padding: 20px 14px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .rs-fora { background-color: #0b1220 !important; }
+    .rs-caixa { background: #1e293b !important; border-color: #334155 !important; }
+    [style*="solid #e2e8f0"] { border-color: #3b4a61 !important; }
+${Object.entries(ESCURO)
+  .flatMap(([propriedade, cores]) =>
+    Object.entries(cores).map(
+      ([clara, escura]) =>
+        `    .rs-miolo[style*="${propriedade}:${clara}"], .rs-miolo [style*="${propriedade}:${clara}"] { ${propriedade}: ${escura} !important; }`,
+    ),
+  )
+  .join('\n')}
+  }`;
+
 /** Envolve o corpo no layout moderno da plataforma. */
 export function layoutEmail(
   empresa: EmpresaDoEmail,
@@ -201,9 +262,10 @@ export function layoutEmail(
     ? `Enviado via CRM por <a href="https://www.bjsoft.com.br" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:none;font-weight:600">BJSoft</a> (${escapeHtml(remetente.nome)}).`
     : `Enviado via CRM por <a href="https://www.bjsoft.com.br" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;text-decoration:none;font-weight:600">BJSoft</a>.`;
 
-  return `
-  <div style="background-color:#f1f5f9;padding:24px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-    <table cellpadding="0" cellspacing="0" border="0" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)">
+  const largura = opcoes?.painel ? 1280 : 620;
+  const html = `
+  <div class="rs-fora" style="background-color:#f1f5f9;padding:${opcoes?.painel ? '16px' : '24px 12px'};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+    <table class="rs-caixa" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:${largura}px;width:100%;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)">
       <!-- Cabeçalho de Marca -->
       <tr>
         <td style="background:${corTopo};padding:20px 24px">
@@ -218,7 +280,7 @@ export function layoutEmail(
 
       <!-- Conteúdo -->
       <tr>
-        <td style="padding:28px 24px;font-size:14px;color:#1e293b;line-height:1.6">
+        <td class="rs-miolo" style="padding:28px 24px;font-size:14px;color:#1e293b;line-height:1.6">
           <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;color:#64748b;margin-bottom:12px">
             ${escapeHtml(empresa.nomeFantasia)}
           </div>
@@ -238,5 +300,18 @@ export function layoutEmail(
       </tr>
     </table>
   </div>`;
+  if (!opcoes?.painel) return html;
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>${ESTILO_PAINEL}
+</style>
+</head>
+<body style="margin:0;padding:0">${html}
+</body>
+</html>`;
 }
-

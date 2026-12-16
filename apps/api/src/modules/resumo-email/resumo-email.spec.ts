@@ -413,12 +413,14 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
           resumo: { realizado: 50000, objetivo: 100000, percRealizado: 50 },
           linhas: [
             {
+              vendedorId: 'v1',
               nome: 'RUBENS',
               objetivo: 60000,
               realizado: 20000,
               percRealizado: 33.3,
             },
             {
+              vendedorId: 'v2',
               nome: 'ANA',
               objetivo: 40000,
               realizado: 30000,
@@ -427,6 +429,13 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
             { nome: 'PARADO', objetivo: 0, realizado: 0, percRealizado: 0 },
           ],
         }),
+      vendasPorDia: () =>
+        ok([
+          { vendedorId: 'v1', dia: '2026-12-03', valor: 8000 },
+          { vendedorId: 'v1', dia: '2026-12-10', valor: 12000 },
+          { vendedorId: 'v2', dia: '2026-12-08', valor: 18000 },
+          { vendedorId: 'v2', dia: '2026-12-22', valor: 12000 },
+        ]),
       dashboard: () =>
         ok({
           objetivoValor: 63525,
@@ -566,6 +575,11 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).toContain('R$ 12,5 mil por dia útil');
     expect(r.html).toContain('RUBENS');
     expect(r.html).toContain('ANA');
+    writeFileSync(join(tmpdir(), 'resumo-metas.html'), r.html);
+    // O mês em semanas, com a projeção.
+    expect(r.html).toContain('Semana a semana');
+    expect(r.html).toContain('5ª semana, 28 a 31/12');
+    expect(r.html).toContain('Projeção do mês');
     // Sem meta e sem venda no mês: fora da tabela.
     expect(r.html).not.toContain('PARADO');
     expect(r.html).not.toMatch(/<a\b/i);

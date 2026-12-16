@@ -34,6 +34,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Resumo por e-mail",
+        texto:
+          "O e-mail de acompanhamento de metas divide o mês em semanas: meta, realizado e projeção de cada uma, com gráfico, e a projeção de fechamento do mês. Supervisores e gerentes também veem cada vendedor semana a semana.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Os e-mails de resumo agora ocupam a largura da janela, com os quadros lado a lado, e se reorganizam no celular. Cores e gráficos foram refeitos para ficarem legíveis também em leitores com tema escuro.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Entregas",
         texto:
           "Nova aba Dashboard com as entregas no prazo, os dias até a coleta e até a entrega, a situação das notas e a comparação entre transportadoras, cidades e períodos.",

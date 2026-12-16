@@ -40,7 +40,11 @@ import {
   chip,
   esc,
   graficoColunas,
+  graficoPares,
+  ladoALado,
   primeiroNome,
+  quadro,
+  tabelaSimples,
   tomCobertura,
   tomMeta,
   tomPendencias,
@@ -48,6 +52,11 @@ import {
   type Cartao,
   type Tom,
 } from './resumo-email-visual';
+import {
+  metasPorSemana,
+  semanasDoMes,
+  type SemanaDoMes,
+} from './resumo-email-semanas';
 
 const DIA = 86_400_000;
 
@@ -150,12 +159,18 @@ const moedaCurta = (v: number) =>
     : v >= 1_000
       ? `R$ ${(v / 1_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
       : `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+/** Nas tabelas, com o R$ no título: cabe no celular. */
+const semCifrao = (v: number) => moedaCurta(v).replace('R$ ', '');
 const num = (v: unknown) =>
   v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR');
 const pctTxt = (v: unknown) =>
   v === null || v === undefined ? '—' : `${num(v)}%`;
 const n = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
 const clientes = (q: number) => `${num(q)} ${q === 1 ? 'cliente' : 'clientes'}`;
+
+/** "14 a 20/12", ou só o dia quando a semana tem um. */
+const periodoSemana = (s: SemanaDoMes) =>
+  `${s.de === s.ate ? '' : `${s.de.slice(8, 10)} a `}${s.ate.slice(8, 10)}/${s.ate.slice(5, 7)}`;
 
 /** Mês anterior/seguinte de (ano, mês 1–12). */
 const somaMes = (ano: number, mes: number, delta: number) => {
@@ -430,6 +445,7 @@ export class ResumoEmailMontagemService {
       corCabecalho: corCabecalho || empresa.bannerCor || '#0f172a',
       badgeTitulo: badge,
       temLogo: !!logo,
+      painel: true,
     });
     return {
       html: comLinks.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1'),
@@ -484,7 +500,8 @@ export class ResumoEmailMontagemService {
   /**
    * Acompanhamento das metas (04/12/2026): no meio do mês e nos últimos dias
    * úteis. O vendedor vê a meta dele; supervisor e gerente, a equipe — o total
-   * e a linha de cada vendedor. Só números internos, nenhum dado de cliente.
+   * e a linha de cada vendedor. O mês vai dividido em semanas, com a execução
+   * e a projeção de cada uma (`resumo-email-semanas.ts`). Só números internos, nenhum dado de cliente.
    */
   async montarMetas(
     empresaId: string,
@@ -512,12 +529,16 @@ export class ResumoEmailMontagemService {
       ? Math.round((passados / uteisMes.length) * 1000) / 10
       : 0;
 
+    const consulta = {
+      mes,
+      ano,
+      ...(equipe || !dest.vendedorId ? {} : { vendedorId: dest.vendedorId }),
+    };
     const d = await comRepeticao(() =>
-      this.objetivos.dashboardGerencial(empresaId, user, {
-        mes,
-        ano,
-        ...(equipe || !dest.vendedorId ? {} : { vendedorId: dest.vendedorId }),
-      }),
+      this.objetivos.dashboardGerencial(empresaId, user, consulta),
+    );
+    const vendas = await comRepeticao(() =>
+      this.objetivos.vendasPorDia(empresaId, user, consulta),
     );
     const { realizado, objetivo } = d.resumo;
     const temMeta = objetivo > 0;
@@ -529,6 +550,23 @@ export class ResumoEmailMontagemService {
       'pt-BR',
       { month: 'long', year: 'numeric', timeZone: 'UTC' },
     );
+
+    // O mês em semanas (pedido do usuário, 15/12/2026).
+    const semanasMes = semanasDoMes(diasDoMes(hoje), diaUtil);
+    const porDiaDe = (l: typeof vendas) => {
+      const m = new Map<string, number>();
+      for (const v of l) m.set(v.dia, (m.get(v.dia) ?? 0) + v.valor);
+      return m;
+    };
+    const { semanas, projecao } = metasPorSemana(
+      semanasMes,
+      hoje,
+      objetivo,
+      porDiaDe(vendas),
+    );
+    const atual = semanas.findIndex((s) => s.situacao === 'andamento');
+    const percDe = (valor: number, meta: number) =>
+      meta > 0 ? Math.round((valor / meta) * 1000) / 10 : 0;
 
     const lista: Cartao[] = [
       {
@@ -553,6 +591,88 @@ export class ResumoEmailMontagemService {
             : undefined,
       },
     ];
+    if (atual >= 0) {
+      const s = semanas[atual];
+      const p = percDe(s.realizado, s.meta);
+      // O esperado até ontem, só dentro da semana.
+      const ritmoSemana =
+        (s.uteis.filter((x) => x < hoje).length / Math.max(1, s.uteis.length)) *
+        100;
+      // Na segunda de manhã ainda não há ritmo a cobrar.
+      const t = tomMeta(p, ritmoSemana, temMeta && ritmoSemana > 0);
+      lista.push({
+        rotulo: `${atual + 1}ª semana, ${periodoSemana(s)}`,
+        valor: moedaCurta(s.realizado),
+        tom: t,
+        progresso: temMeta ? p : undefined,
+        detalhe: temMeta
+          ? `${pctTxt(p)} da meta de ${moedaCurta(s.meta)}`
+          : undefined,
+      });
+    }
+    lista.push({
+      rotulo: 'Projeção do mês',
+      valor: projecao === null ? '—' : moedaCurta(projecao),
+      tom:
+        projecao === null
+          ? 'neutro'
+          : tomMeta(percDe(projecao, objetivo), 100, temMeta),
+      selo:
+        projecao !== null && temMeta && projecao >= objetivo
+          ? 'Bate a meta'
+          : undefined,
+      detalhe:
+        projecao === null
+          ? 'cedo para projetar'
+          : temMeta
+            ? `${pctTxt(percDe(projecao, objetivo))} da meta, pela média por dia útil`
+            : 'pela média por dia útil',
+    });
+
+    const graficoSemanas = graficoPares(
+      'Execução por semana',
+      semanas.map((s, i) => ({
+        rotulo: `${i + 1}ª`,
+        esperado: s.meta,
+        coluna: {
+          rotulo: '',
+          valor: Math.max(0, s.realizado),
+          projetado: Math.max(0, (s.projecao ?? 0) - Math.max(0, s.realizado)),
+          texto: moedaCurta(
+            s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
+          ),
+          destaque: i === atual,
+        },
+      })),
+      COR_VENDAS,
+      { esperado: 'Meta', valor: 'Realizado', projetado: 'Projeção' },
+    );
+    const tabelaSemanas = quadro(
+      'Semana a semana, em R$',
+      tabelaSimples(
+        ['Semana', 'Meta', 'Realizado', '%', 'Projeção'],
+        semanas.map((s, i) => {
+          const p = percDe(s.realizado, s.meta);
+          const projetado =
+            s.projecao === null
+              ? '—'
+              : `${esc(semCifrao(s.projecao))}${temMeta ? `<br><span style="font-size:11px;color:${COR.suave}">${esc(pctTxt(Math.round(percDe(s.projecao, s.meta))))}</span>` : ''}`;
+          return [
+            `<span style="white-space:nowrap${i === atual ? ';font-weight:700' : ''}">${i + 1}ª <span style="font-size:11px;color:${COR.suave}">${periodoSemana(s)}</span></span>`,
+            temMeta ? esc(semCifrao(s.meta)) : '—',
+            s.situacao === 'futura' ? '—' : esc(semCifrao(s.realizado)),
+            !temMeta || s.situacao === 'futura'
+              ? '—'
+              : s.situacao === 'encerrada'
+                ? chip(tomMeta(p, 100, true), pctTxt(p))
+                : esc(pctTxt(p)),
+            // Semana encerrada não tem o que projetar: a coluna diria o mesmo.
+            s.situacao === 'encerrada' ? '' : projetado,
+          ];
+        }),
+      ),
+      'Meta do mês repartida pelos dias úteis de cada semana. Projeção pela média vendida por dia útil até ontem.',
+    );
 
     // A equipe: só quem tem meta ou venda no mês, do mais atrasado ao mais adiantado.
     const linhas = equipe
@@ -560,27 +680,71 @@ export class ResumoEmailMontagemService {
           .filter((l) => l.objetivo > 0 || l.realizado > 0)
           .sort((a, b) => a.percRealizado - b.percRealizado)
       : [];
-    const tabela = linhas.length
-      ? `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px">
-          <tr><td colspan="4" style="padding:12px 14px 6px;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:${COR.suave};font-weight:700">Por vendedor</td></tr>
-          <tr style="color:${COR.suave}">
-            <td style="padding:4px 14px">Vendedor</td>
-            <td align="right" style="padding:4px 8px">Meta</td>
-            <td align="right" style="padding:4px 8px">Realizado</td>
-            <td align="right" style="padding:4px 14px">%</td>
-          </tr>
-          ${linhas
-            .map((l) => {
-              const t = tomMeta(l.percRealizado, ritmo, l.objetivo > 0);
-              return `<tr style="border-top:1px solid ${COR.borda}">
-                <td style="padding:6px 14px;color:${COR.texto};border-top:1px solid ${COR.borda}">${esc(l.nome)}</td>
-                <td align="right" style="padding:6px 8px;white-space:nowrap;border-top:1px solid ${COR.borda}">${l.objetivo > 0 ? esc(moedaCurta(l.objetivo)) : '—'}</td>
-                <td align="right" style="padding:6px 8px;white-space:nowrap;border-top:1px solid ${COR.borda}">${esc(moedaCurta(l.realizado))}</td>
-                <td align="right" style="padding:6px 14px;white-space:nowrap;border-top:1px solid ${COR.borda}">${l.objetivo > 0 ? chip(t, pctTxt(Math.round(l.percRealizado * 10) / 10)) : '—'}</td>
-              </tr>`;
-            })
-            .join('')}
-        </table>`
+    const semanasDe = new Map(
+      linhas.map((l) => [
+        l.vendedorId,
+        metasPorSemana(
+          semanasMes,
+          hoje,
+          l.objetivo,
+          porDiaDe(vendas.filter((v) => v.vendedorId === l.vendedorId)),
+        ),
+      ]),
+    );
+    const tabelaVendedores = linhas.length
+      ? quadro(
+          'Por vendedor no mês, em R$',
+          tabelaSimples(
+            ['Vendedor', 'Meta', 'Realizado', '%', 'Projeção'],
+            linhas.map((l) => {
+              const p = semanasDe.get(l.vendedorId)?.projecao ?? null;
+              return [
+                esc(l.nome),
+                l.objetivo > 0 ? esc(semCifrao(l.objetivo)) : '—',
+                esc(semCifrao(l.realizado)),
+                l.objetivo > 0
+                  ? chip(
+                      tomMeta(l.percRealizado, ritmo, true),
+                      pctTxt(Math.round(l.percRealizado * 10) / 10),
+                    )
+                  : '—',
+                p === null
+                  ? '—'
+                  : l.objetivo > 0
+                    ? esc(pctTxt(Math.round(percDe(p, l.objetivo))))
+                    : esc(semCifrao(p)),
+              ];
+            }),
+          ),
+        )
+      : '';
+    const comMeta = linhas.filter((l) => l.objetivo > 0);
+    const tabelaVendedorSemana = comMeta.length
+      ? quadro(
+          'Por vendedor e semana, % da meta da semana',
+          tabelaSimples(
+            ['Vendedor', ...semanas.map((_, i) => `${i + 1}ª`)],
+            comMeta.map((l) => [
+              esc(l.nome),
+              ...(semanasDe.get(l.vendedorId)?.semanas ?? []).map((s) => {
+                const p = Math.round(
+                  percDe(
+                    s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
+                    s.meta,
+                  ),
+                );
+                if (s.situacao === 'encerrada')
+                  return chip(tomMeta(p, 100, true), pctTxt(p));
+                if (s.situacao === 'andamento')
+                  return `<strong>${esc(pctTxt(p))}</strong>`;
+                return s.projecao === null
+                  ? '—'
+                  : `<span style="color:${COR.suave}">~${esc(pctTxt(p))}</span>`;
+              }),
+            ]),
+          ),
+          'Em negrito, a semana em andamento. Com ~, a projeção das próximas.',
+        )
       : '';
 
     const corpo = `
@@ -589,7 +753,8 @@ export class ResumoEmailMontagemService {
         ${equipe ? 'Metas da sua equipe' : 'Sua meta'} · <strong style="color:${COR.texto}">${esc(nomeMes)}</strong>
       </div>
       ${cartoes(lista)}
-      ${tabela}
+      ${ladoALado([graficoSemanas, tabelaSemanas])}
+      ${ladoALado([tabelaVendedores, tabelaVendedorSemana])}
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
         Acompanhamento automático das metas. O detalhe está no sistema, em
         <strong style="color:${COR.texto}">${equipe ? 'Gerencial > Dashboard Gerencial' : 'Comercial > Dashboard'}</strong>.
@@ -706,9 +871,9 @@ export class ResumoEmailMontagemService {
           ? [
               {
                 rotulo: 'projeção',
-                valor: projecao,
+                valor: 0,
+                projetado: projecao,
                 texto: moedaCurta(projecao),
-                tracejada: true,
               },
             ]
           : []),

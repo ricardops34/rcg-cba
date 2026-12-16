@@ -6,7 +6,7 @@ import { EntregasService } from '../entregas/entregas.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { diaLocal } from './resumo-email-config.service';
 import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
-import { COR, cartoes, chip, esc } from './resumo-email-visual';
+import { COR, cartoes, chip, esc, ladoALado } from './resumo-email-visual';
 
 /** Emissão das notas olhadas; o que for mais antigo fica na tela. */
 export const DIAS_FRETES = 90;
@@ -176,7 +176,7 @@ export class ResumoEmailFretesService {
         ...(grupos.get(l.transportadoraChave) ?? []),
         l,
       ]);
-    const blocos = [...grupos].map(([chave, dela]) => {
+    const porTransportadora = [...grupos].map(([chave, dela]) => {
       const t = transportadoras.find((x) => x.chave === chave);
       // Transportador autônomo: o nome é de pessoa física.
       const nome =
@@ -184,7 +184,7 @@ export class ResumoEmailFretesService {
           ? 'Transportador autônomo'
           : dela[0].transportadoraNome;
       const total = pendentes.filter((l) => l.transportadoraChave === chave);
-      return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:16px;border:1px solid ${COR.borda};border-radius:10px;font-size:12px;color:${COR.texto}">
+      return `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border:1px solid ${COR.borda};border-radius:10px;border-collapse:separate;font-size:13px;color:${COR.texto}">
         <tr><td style="padding:12px 14px;background:#f8fafc;border-radius:10px 10px 0 0">
           <div style="font-size:15px;font-weight:700">${esc(nome)}</div>
           <div style="color:${COR.suave};margin-top:2px">${plural(total.length, 'nota pendente', 'notas pendentes')} · ${esc(valor(total))}${t?.prazoDias ? ` · prazo de ${plural(t.prazoDias, 'dia', 'dias')}` : ''}</div>
@@ -215,7 +215,7 @@ export class ResumoEmailFretesService {
                 tom: atrasadas.length ? 'atencao' : 'neutro',
                 selo: valor(atrasadas),
               },
-            ])}${blocos.join('')}${
+            ])}${ladoALado(porTransportadora)}${
               pendentes.length > mostradas.length
                 ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${plural(pendentes.length - mostradas.length, 'nota', 'notas')} na tela Entregas.</div>`
                 : ''
