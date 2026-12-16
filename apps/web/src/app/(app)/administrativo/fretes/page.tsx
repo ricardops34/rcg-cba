@@ -345,6 +345,12 @@ export default function FretesPage() {
     { campo: "municipio", titulo: "Município", valor: (l) => municipioUf(l.nota.parceiro) },
     { campo: "vlrNota", titulo: "Vl. Nota", valor: (l) => l.nota.valor, formato: "moeda" },
     { campo: "vlrFrete", titulo: "Vl. Frete", valor: (l) => l.vlrFrete, formato: "moeda" },
+    {
+      campo: "percFrete",
+      titulo: "Frete %",
+      valor: (l) => (l.vlrFrete !== null && l.nota.valor ? (l.vlrFrete / l.nota.valor) * 100 : null),
+      formato: "percentual",
+    },
     { campo: "notasDoCte", titulo: "Notas no CT-e", valor: (l) => l.cte.notas.length, formato: "quantidade" },
     { campo: "lancado", titulo: "No ERP", valor: (l) => (l.cte.lancado ? "Lançado" : "Não lançado") },
   ];

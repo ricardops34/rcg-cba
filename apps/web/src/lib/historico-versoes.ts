@@ -30,6 +30,16 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Fretes",
+        texto: "A relação CT-e × NF-e ganhou a coluna Frete %: o frete da nota sobre o valor dela.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1543",
     notas: [
       {
