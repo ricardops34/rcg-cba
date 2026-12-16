@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Quem recebe o resumo comercial agora se marca no próprio cartão: Vendedor em um; Supervisor, Gerente e Diretoria no outro, cada um com a sua caixa e o número de pessoas.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1811",
     notas: [
       {

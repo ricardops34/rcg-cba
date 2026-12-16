@@ -183,3 +183,5 @@ Pedidos do usuário: os e-mails eram "uma tira", ruins de ler no tema escuro
 - **Quando envia** (decisão do usuário, 15/12/2026): também toda semana, no
   primeiro dia útil dela, da segunda semana do mês em diante; além do meio do mês
   e dos últimos dias úteis. Datas que coincidem geram um envio só.
+
+16/12/2026: a escolha de quem recebe (vendedor; supervisor, gerente e diretoria) saiu das chaves do topo e virou caixas de seleção dentro de cada cartão, a pedido do usuário. Mesmos parâmetros.

@@ -78,11 +78,14 @@ const quando = (iso: string | null) =>
 function EnvioEditor({
   titulo,
   descricao,
+  publicos,
   envio,
   onChange,
 }: {
   titulo: string;
   descricao: string;
+  /** Quem recebe este resumo: uma caixa por público. */
+  publicos: React.ReactNode;
   envio: ResumoEmailConfig["vendedor"];
   onChange: (e: ResumoEmailConfig["vendedor"]) => void;
 }) {
@@ -99,6 +102,7 @@ function EnvioEditor({
         <p className="text-sm text-muted-foreground">{descricao}</p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {publicos}
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <FieldLabel>Periodicidade</FieldLabel>
@@ -386,7 +390,34 @@ export default function ResumoEmailPage() {
       </div>
     );
   const e = estado.data!;
-  const contagem = (p: ResumoPublico) => e.destinatarios.filter((d) => d.publico === p);
+  const caixasDePublico = (publicos: ResumoPublico[]) => (
+    <div className="space-y-2">
+      <FieldLabel>Quem recebe</FieldLabel>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {publicos.map((p) => {
+          const n = e.destinatarios.filter((d) => d.publico === p).length;
+          return (
+            <label key={p} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={cfg.publicos[p]}
+                disabled={!podeEditar}
+                onCheckedChange={(v) => muda({ publicos: { ...cfg.publicos, [p]: v === true } })}
+              />
+              {RESUMO_PUBLICO_LABEL[p]}
+              <span className="text-muted-foreground">
+                ({n} {n === 1 ? "pessoa" : "pessoas"})
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {!publicos.some((p) => cfg.publicos[p]) && (
+        <FieldDescription className={cfg.ativo ? "text-destructive" : undefined}>
+          Ninguém marcado: este resumo não é enviado.
+        </FieldDescription>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -436,34 +467,6 @@ export default function ResumoEmailPage() {
                   onCheckedChange={(v) => muda({ ativo: v })}
                 />
               </label>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {(["vendedor", "supervisor", "gerente", "diretoria"] as ResumoPublico[]).map(
-                  (p) => (
-                    <label
-                      key={p}
-                      className="flex items-center justify-between gap-2 rounded-lg border p-3"
-                    >
-                      <span className="text-sm">
-                        <span className="font-medium">{RESUMO_PUBLICO_LABEL[p]}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {p === "vendedor"
-                            ? "a carteira dele"
-                            : p === "diretoria"
-                              ? "a empresa"
-                              : "a equipe"}
-                          {" · "}
-                          {contagem(p).length} pessoa{contagem(p).length === 1 ? "" : "s"}
-                        </span>
-                      </span>
-                      <Switch
-                        checked={cfg.publicos[p]}
-                        disabled={!podeEditar}
-                        onCheckedChange={(v) => muda({ publicos: { ...cfg.publicos, [p]: v } })}
-                      />
-                    </label>
-                  ),
-                )}
-              </div>
               <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-1">
                   <FieldLabel>Hora do envio</FieldLabel>
@@ -505,12 +508,14 @@ export default function ResumoEmailPage() {
             <EnvioEditor
               titulo="Vendedor"
               descricao={`A carteira de cada vendedor. Próximo envio: ${quando(e.proximos.vendedor)}.`}
+              publicos={caixasDePublico(["vendedor"])}
               envio={cfg.vendedor}
               onChange={(v) => muda({ vendedor: v })}
             />
             <EnvioEditor
               titulo="Supervisor, gerente e diretoria"
               descricao={`Uma linha por vendedor da equipe e o total. Próximo envio: ${quando(e.proximos.equipe)}.`}
+              publicos={caixasDePublico(["supervisor", "gerente", "diretoria"])}
               envio={cfg.equipe}
               onChange={(v) => muda({ equipe: v })}
             />
