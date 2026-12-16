@@ -44,10 +44,17 @@ RUN --mount=type=secret,id=npm_ca,required=false \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   pnpm --filter @plataforma/contracts build \
   && pnpm --filter web build
+# As dependências vão numa camada só delas, sem a libvips para glibc (a imagem é
+# Alpine) e com data zerada: se não mudaram, a camada é a mesma e não sobe de novo.
+RUN mkdir -p /partes/app \
+  && mv apps/web/.next/standalone/node_modules /partes/app/node_modules \
+  && rm -rf /partes/app/node_modules/.pnpm/@img+sharp-linux-x64@* /partes/app/node_modules/.pnpm/@img+sharp-libvips-linux-x64@* \
+  && find /partes -exec touch -h -d @0 {} +
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
+COPY --from=build /partes/ /
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static apps/web/.next/static
 COPY --from=build /app/apps/web/public apps/web/public

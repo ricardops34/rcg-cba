@@ -812,13 +812,24 @@ docker build -f docker/web.Dockerfile -t rcgcba-web:check .
 docker build -f docker/api.Dockerfile -t rcgcba-api:check .
 ```
 
-**Tempo de publicação (medido em 2026-12-16).** O que mais pesava era o envio da
-API quando havia migration: a pasta `prisma` era copiada antes das dependências,
-e a camada de 577 MB era refeita e reenviada (~7 min). Agora as dependências só
-mudam com `package.json` ou o lockfile; migration com mudança de schema reenvia
-~47 MB. No web, o cache do Next fica entre um build e outro (144 s → 52 s quando
-quase nada mudou). Cuidados: `docker builder prune` e `-NoCache` fazem a próxima
-publicação voltar ao tempo cheio.
+**Tempo de publicação (medido em 2026-12-16).** O que mais pesava era o envio das
+dependências da API: um pedaço único de 132 MB (comprimido), refeito e reenviado
+a cada migration (~7 min) e que não passava em rede ruim. Agora:
+
+- as dependências só mudam com `package.json` ou o lockfile, e vão em 8 partes de
+  até 21 MB; a que já subiu não se repete, nem com o cache de build perdido (os
+  arquivos têm data zerada, e a camada sai idêntica);
+- saíram da imagem mapas, tipos, motores Prisma de outros bancos e a libvips de
+  glibc. **Se um pacote falhar só na imagem por arquivo ausente, olhar primeiro a
+  etapa `deps` do `docker/api.Dockerfile`**;
+- migration que muda o schema reenvia ~7 MB (sem comprimir);
+- no web, as dependências têm camada própria e o cache do Next fica entre um build
+  e outro (144 s → 52 s quando quase nada mudou).
+
+`-NoCache` e `docker builder prune` deixam o próximo **build** lento de novo, não o
+envio. Envio lento ou caindo: conferir antes a rede do computador (`ping` no
+roteador deve dar poucos ms; no Wi-Fi de 2,4 GHz já deu 200 ms) e preferir cabo ou
+5 GHz.
 
 **Envio que cai no meio** (`use of closed network connection` e parecidos): o
 script tenta 4 vezes cada imagem; as camadas que já subiram não sobem de novo. Se
