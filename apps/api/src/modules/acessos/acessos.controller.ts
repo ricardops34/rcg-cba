@@ -71,6 +71,21 @@ export class AcessosController {
   }
 
   @ApiOperation({
+    summary: 'Últimos acessos, um por usuário',
+    description:
+      'Todo usuário ativo da empresa, do acesso mais recente para o mais antigo: se está em ' +
+      'uso, última atividade, aparelho e IP (de qualquer data) e, no período, sessões, tempo ' +
+      'de uso e tentativas sem sucesso. Requer acessos.visualizar.',
+  })
+  @Get('usuarios')
+  usuarios(
+    @Query() query: AcessoQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.usuarios(user.empresaAtivaId, user, query);
+  }
+
+  @ApiOperation({
     summary: 'Uso por rotina no período',
     description:
       'Rotinas (telas) mais abertas no período: acessos, usuários distintos e último acesso. ' +

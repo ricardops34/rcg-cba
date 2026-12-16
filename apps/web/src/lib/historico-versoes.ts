@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "melhoria",
+        modulo: "Acessos",
+        texto:
+          "A tela abre em Últimos acessos: uma linha por usuário, do acesso mais recente para o mais antigo, com quem está em uso agora, quem está há 30 dias sem entrar e quem nunca acessou. Períodos e filtros rápidos à vista, ordenação pelas colunas e busca por nome, e-mail ou IP. Clique no usuário para ver as sessões dele.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Resumo por e-mail",
         texto:
           "Nenhum e-mail automático (resumo, metas, aniversário, Central de Notas e fretes) sai retroativo: só no horário previsto. Ligado ou alterado depois da hora do dia, ou com o sistema fora do ar nela, vale a partir do próximo envio.",

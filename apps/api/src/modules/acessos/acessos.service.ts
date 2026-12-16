@@ -5,7 +5,7 @@ import {
   type Aparelho,
 } from '../../common/sessao/aparelho';
 import { HORARIO_TIMEZONE } from '../../common/horario/horario-trabalho';
-import { AcessoEvento } from '@prisma/client';
+import { AcessoEvento, Prisma } from '@prisma/client';
 import type { AcessoQuery } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
@@ -24,8 +24,21 @@ const DIAS_PADRAO = 30;
  */
 const MINUTOS_SESSAO_VIVA = 40;
 
-const SORT_FIELDS_EVENTO = new Set(['criadoEm', 'evento', 'email']);
-const SORT_FIELDS_SESSAO = new Set(['iniciadaEm', 'ultimaAtividadeEm']);
+const SORT_FIELDS_EVENTO = new Set(['criadoEm', 'evento', 'email', 'ip']);
+const SORT_FIELDS_SESSAO = new Set([
+  'iniciadaEm',
+  'ultimaAtividadeEm',
+  'encerradaEm',
+  'motivoFim',
+  'aparelho',
+  'ip',
+]);
+
+/** Dia AAAA-MM-DD no fuso da operação, como `UsoRotina.dia` é gravado. */
+const diaDaOperacao = (d: Date) =>
+  new Date(
+    `${new Intl.DateTimeFormat('en-CA', { timeZone: HORARIO_TIMEZONE }).format(d)}T00:00:00.000Z`,
+  );
 
 /** Eventos que representam acesso negado — o filtro "somente sem sucesso". */
 const EVENTOS_FALHA: AcessoEvento[] = [
@@ -268,8 +281,8 @@ export class AcessosService {
           empresaId,
           usuarioId: query.usuarioId ? query.usuarioId : { in: usuarios },
           dia: {
-            gte: new Date(`${inicio.toISOString().slice(0, 10)}T00:00:00.000Z`),
-            lte: new Date(`${fim.toISOString().slice(0, 10)}T00:00:00.000Z`),
+            gte: diaDaOperacao(inicio),
+            lte: diaDaOperacao(fim),
           },
         },
         select: {
@@ -424,6 +437,11 @@ export class AcessosService {
         ? {
             OR: [
               { email: { contains: query.search, mode: 'insensitive' as const } },
+              {
+                usuario: {
+                  nome: { contains: query.search, mode: 'insensitive' as const },
+                },
+              },
               { ip: { contains: query.search, mode: 'insensitive' as const } },
             ],
           }
@@ -456,7 +474,10 @@ export class AcessosService {
       this.prisma.acessoLog.findMany({
         where,
         ...paginationToSkipTake(query),
-        orderBy: { [sortField]: sortOrder },
+        orderBy:
+          query.sortBy === 'usuario'
+            ? { usuario: { nome: query.sortOrder } }
+            : { [sortField]: sortOrder },
         include: { usuario: { select: { nome: true } } },
       }),
       this.prisma.acessoLog.count({ where }),
@@ -490,6 +511,10 @@ export class AcessosService {
     );
   }
 
+  private limiteSessaoViva() {
+    return new Date(Date.now() - MINUTOS_SESSAO_VIVA * 60_000);
+  }
+
   private async whereSessoes(empresaId: string, query: AcessoQuery) {
     const { inicio, fim } = this.periodo(query);
     const usuarioIds = await this.usuariosDaEmpresa(empresaId);
@@ -500,16 +525,30 @@ export class AcessosService {
     return {
       // A sessão entra no período pela data em que começou — é assim que o
       // total de tempo do dia bate com os logins daquele dia.
-      iniciadaEm: { gte: inicio, lte: fim },
+      // As em uso agora podem ter começado antes dele.
+      ...(query.somenteAtivas
+        ? {
+            encerradaEm: null,
+            ultimaAtividadeEm: { gt: this.limiteSessaoViva() },
+          }
+        : { iniciadaEm: { gte: inicio, lte: fim } }),
       usuarioId: { in: doEscopo },
+      ...(query.aparelho ? { aparelho: query.aparelho } : {}),
       ...(query.search
         ? {
-            usuario: {
-              OR: [
-                { nome: { contains: query.search, mode: 'insensitive' as const } },
-                { email: { contains: query.search, mode: 'insensitive' as const } },
-              ],
-            },
+            OR: [
+              {
+                usuario: {
+                  nome: { contains: query.search, mode: 'insensitive' as const },
+                },
+              },
+              {
+                usuario: {
+                  email: { contains: query.search, mode: 'insensitive' as const },
+                },
+              },
+              { ip: { contains: query.search, mode: 'insensitive' as const } },
+            ],
           }
         : {}),
     };
@@ -528,7 +567,10 @@ export class AcessosService {
       this.prisma.sessao.findMany({
         where,
         ...paginationToSkipTake(query),
-        orderBy: { [sortField]: sortOrder },
+        orderBy:
+          query.sortBy === 'usuario'
+            ? { usuario: { nome: query.sortOrder } }
+            : { [sortField]: sortOrder },
         include: { usuario: { select: { nome: true, email: true } } },
       }),
       this.prisma.sessao.count({ where }),
@@ -542,6 +584,97 @@ export class AcessosService {
       ativa: this.sessaoAtiva(sessao),
     }));
     return buildPaginatedResult(data, total, query);
+  }
+
+  /**
+   * Últimos acessos (usuário, 16/12/2026): uma linha por usuário ativo da
+   * empresa, do acesso mais recente para o mais antigo; quem nunca entrou vai
+   * no fim. A tela filtra e ordena: são algumas dezenas de pessoas.
+   */
+  async usuarios(
+    empresaId: string,
+    user: AuthenticatedUser,
+    query: AcessoQuery,
+  ) {
+    const [vinculos, resumo] = await Promise.all([
+      this.prisma.withTenant(empresaId, (tx) =>
+        tx.usuarioEmpresa.findMany({
+          where: {
+            empresaId,
+            ativo: true,
+            usuario: { ativo: true, deletedAt: null },
+          },
+          select: {
+            usuario: {
+              select: {
+                id: true,
+                nome: true,
+                email: true,
+                perfil: { select: { nome: true } },
+              },
+            },
+          },
+        }),
+      ),
+      this.resumo(empresaId, user, {
+        ...query,
+        search: undefined,
+        usuarioId: undefined,
+        somenteAtivas: undefined,
+        aparelho: undefined,
+      }),
+    ]);
+    const ids = vinculos.map((v) => v.usuario.id);
+    // A sessão viva vem antes: quem saiu do celular agora e segue no computador
+    // está em uso.
+    const ultimas = ids.length
+      ? await this.prisma.$queryRaw<
+          {
+            usuarioId: string;
+            ultimaAtividadeEm: Date;
+            encerradaEm: Date | null;
+            aparelho: string;
+            ip: string | null;
+            userAgent: string | null;
+          }[]
+        >`
+          SELECT DISTINCT ON ("usuarioId")
+                 "usuarioId", "ultimaAtividadeEm", "encerradaEm", "aparelho", "ip", "userAgent"
+            FROM "sessoes"
+           WHERE "usuarioId" IN (${Prisma.join(ids)})
+           ORDER BY "usuarioId",
+                    ("encerradaEm" IS NULL AND "ultimaAtividadeEm" > ${this.limiteSessaoViva()}) DESC,
+                    "ultimaAtividadeEm" DESC
+        `
+      : [];
+    const ultima = new Map(ultimas.map((s) => [s.usuarioId, s]));
+    const periodo = new Map(resumo.porUsuario.map((u) => [u.usuarioId, u]));
+
+    return {
+      data: vinculos
+        .map(({ usuario: u }) => {
+          const s = ultima.get(u.id);
+          const p = periodo.get(u.id);
+          return {
+            usuarioId: u.id,
+            usuarioNome: u.nome,
+            email: u.email,
+            perfilNome: u.perfil?.nome ?? null,
+            online: !!s && this.sessaoAtiva(s),
+            ultimoAcesso: s?.ultimaAtividadeEm.toISOString() ?? null,
+            aparelho: s?.aparelho ?? null,
+            ip: s?.ip ?? null,
+            userAgent: s?.userAgent ?? null,
+            sessoes: p?.sessoes ?? 0,
+            minutosTotal: p?.minutosTotal ?? 0,
+            minutosMedio: p?.minutosMedio ?? 0,
+            tentativasFalha: p?.tentativasFalha ?? 0,
+          };
+        })
+        .sort((a, b) =>
+          (b.ultimoAcesso ?? '').localeCompare(a.ultimoAcesso ?? ''),
+        ),
+    };
   }
 
   /**

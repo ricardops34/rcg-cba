@@ -25,6 +25,9 @@ export const acessoEventoSchema = z.enum([
   "troca_empresa",
   "sessao_substituida",
   "sessao_desconectada",
+  "senha_redefinicao_pedida",
+  "senha_redefinida",
+  "personificacao_iniciada",
 ]);
 export type AcessoEvento = z.infer<typeof acessoEventoSchema>;
 
@@ -38,6 +41,9 @@ export const ACESSO_EVENTO_LABEL: Record<AcessoEvento, string> = {
   troca_empresa: "Troca de empresa",
   sessao_substituida: "Sessão encerrada por novo acesso",
   sessao_desconectada: "Sessão desconectada pela administração",
+  senha_redefinicao_pedida: "Pedido de nova senha",
+  senha_redefinida: "Senha redefinida",
+  personificacao_iniciada: "Teste como outro usuário",
 };
 
 /** Eventos que representam tentativa de acesso negada. */
@@ -81,12 +87,38 @@ export const sessaoSchema = z.object({
   motivoFim: z.string().nullable(),
   ip: z.string().nullable(),
   userAgent: z.string().nullable(),
+  aparelho: z.string().describe("computador ou celular"),
   /** Duração em minutos: (encerradaEm ?? ultimaAtividadeEm) − iniciadaEm. */
   duracaoMinutos: z.number(),
   /** Sessão sem encerramento e com atividade recente. */
   ativa: z.boolean(),
 });
 export type Sessao = z.infer<typeof sessaoSchema>;
+
+export const APARELHOS = ["computador", "celular"] as const;
+
+/**
+ * Uma linha de "Últimos acessos" (GET /acessos/usuarios): todo usuário ativo da
+ * empresa, inclusive quem nunca entrou. O último acesso não depende do período;
+ * sessões, tempo e tentativas, sim.
+ */
+export const acessoUsuarioSchema = z.object({
+  usuarioId: z.string().uuid(),
+  usuarioNome: z.string(),
+  email: z.string(),
+  perfilNome: z.string().nullable(),
+  /** Sessão aberta com atividade recente. */
+  online: z.boolean(),
+  ultimoAcesso: z.string().datetime().nullable().describe("Última atividade, em qualquer data"),
+  aparelho: z.string().nullable(),
+  ip: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  sessoes: z.number().int(),
+  minutosTotal: z.number(),
+  minutosMedio: z.number(),
+  tentativasFalha: z.number().int(),
+});
+export type AcessoUsuario = z.infer<typeof acessoUsuarioSchema>;
 
 /** Uma linha do ranking de tempo de uso por usuário, no período consultado. */
 export const acessoResumoUsuarioSchema = z.object({
@@ -124,6 +156,12 @@ export const acessoQuerySchema = paginationQuerySchema.extend({
     .union([z.boolean(), z.enum(["true", "false"])])
     .transform((v) => v === true || v === "true")
     .optional(),
+  // Sessões: só as em uso agora (o período não conta) e o tipo de aparelho.
+  somenteAtivas: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .transform((v) => v === true || v === "true")
+    .optional(),
+  aparelho: z.enum(APARELHOS).optional(),
   dataInicio: dataCoagida().optional(),
   dataFim: dataCoagida().optional(),
 });
@@ -154,6 +192,7 @@ export const SESSAO_EXAMPLE: Sessao = {
   motivoFim: "logout",
   ip: "189.45.12.7",
   userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+  aparelho: "computador",
   duracaoMinutos: 284.65,
   ativa: false,
 };

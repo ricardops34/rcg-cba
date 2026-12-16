@@ -1,67 +1,45 @@
 "use client";
-import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
-import { CrudHeader } from "@/components/crud/crud-header";
-import { FiltersPopover } from "@/components/crud/filters-popover";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { LogOut, Monitor, Smartphone, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 import {
   ACESSO_EVENTO_LABEL,
+  ACESSO_EVENTOS_FALHA,
   type AcessoEvento,
   type AcessoLog,
-  type AcessoResumo,
+  type AcessoUsuario,
   type Sessao,
-  type Usuario,
   type UsoRotina,
 } from "@plataforma/contracts";
 import { apiFetch, ApiError } from "@/lib/api-client";
+import {
+  diaLocal,
+  duracao,
+  MOTIVO_FIM_LABEL,
+  navegadorDe,
+  sessaoDoToken,
+  tempoDesde,
+} from "@/lib/acessos";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
-
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { useListaLocal } from "@/hooks/use-lista-local";
+import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { BarraAnimada } from "@/components/graficos/barra-animada";
-import { GraficoParticipacao } from "@/components/graficos/grafico-participacao";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CrudHeader } from "@/components/crud/crud-header";
+import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { FiltersPopover } from "@/components/crud/filters-popover";
+import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { CircleCheck, Clock, LogIn, LogOut, ShieldAlert, TriangleAlert, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { confirmar } from "@/components/ui/confirmar";
+import { FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-/** Por que a sessão terminou (sessoes.motivoFim). */
-const MOTIVO_FIM_LABEL: Record<string, string> = {
-  fora_horario: "Fim do expediente",
-  logout: "Saiu do sistema",
-  novo_acesso: "Novo acesso em outro lugar",
-  desconectado: "Desconectado pela administração",
-};
-
-/** Sessão do próprio token (`sid`), para não oferecer "Desconectar" nela. */
-function sessaoDoToken(token: string | null | undefined): string | null {
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof payload.sid === "string" ? payload.sid : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Página de resposta das rotas paginadas de /acessos. */
 interface Pagina<T> {
   data: T[];
   total: number;
@@ -69,213 +47,228 @@ interface Pagina<T> {
   pageSize: number;
   totalPages: number;
 }
+type Ordem = { sortBy?: string; sortOrder: "asc" | "desc" };
+type Aba = "usuarios" | "sessoes" | "eventos" | "rotinas";
+type FiltroUsuarios = "todos" | "online" | "parados" | "nunca" | "falhas";
+type FiltroSessoes = "todas" | "ativas" | "computador" | "celular";
 
-const dataHoraBr = (v: string | null) => {
-  if (!v) return "—";
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("pt-BR");
+const DIA_MS = 86_400_000;
+/** Sem entrar há mais que isto, o usuário aparece em "Sem acesso há 30 dias". */
+const DIAS_PARADO = 30;
+const PERIODOS = [
+  { rotulo: "Hoje", dias: 0 },
+  { rotulo: "7 dias", dias: 6 },
+  { rotulo: "30 dias", dias: 29 },
+];
+const DIAS_PADRAO = 29;
+
+const parado = (u: AcessoUsuario) =>
+  !!u.ultimoAcesso && Date.now() - new Date(u.ultimoAcesso).getTime() > DIAS_PARADO * DIA_MS;
+const FILTRO_USUARIOS: Record<FiltroUsuarios, (u: AcessoUsuario) => boolean> = {
+  todos: () => true,
+  online: (u) => u.online,
+  parados: parado,
+  nunca: (u) => !u.ultimoAcesso,
+  falhas: (u) => u.tentativasFalha > 0,
+};
+const ORDEM_USUARIOS = {
+  usuarioNome: (u: AcessoUsuario) => u.usuarioNome,
+  perfilNome: (u: AcessoUsuario) => u.perfilNome,
+  ultimoAcesso: (u: AcessoUsuario) => u.ultimoAcesso,
+  aparelho: (u: AcessoUsuario) => u.aparelho,
+  sessoes: (u: AcessoUsuario) => u.sessoes,
+  minutosTotal: (u: AcessoUsuario) => u.minutosTotal,
+  tentativasFalha: (u: AcessoUsuario) => u.tentativasFalha,
+};
+const ORDEM_ROTINAS = {
+  rotinaNome: (r: UsoRotina) => r.rotinaNome,
+  moduloNome: (r: UsoRotina) => r.moduloNome,
+  acessos: (r: UsoRotina) => r.acessos,
+  usuarios: (r: UsoRotina) => r.usuarios,
+  ultimoAcessoEm: (r: UsoRotina) => r.ultimoAcessoEm,
 };
 
-/** Minutos → "3h 12min", que é como se lê tempo de uso. */
-function duracao(minutos: number) {
-  if (!minutos || minutos < 1) return "menos de 1 min";
-  const horas = Math.floor(minutos / 60);
-  const resto = Math.round(minutos % 60);
-  if (!horas) return `${resto} min`;
-  return resto ? `${horas}h ${resto}min` : `${horas}h`;
+const dataHora = (v: string | null) => (v ? new Date(v).toLocaleString("pt-BR") : "—");
+
+function Contagem({ n, alerta }: { n: number | undefined; alerta?: boolean }) {
+  if (n === undefined) return null;
+  return (
+    <span className={cn("ml-1 tabular-nums", alerta && n ? "font-semibold text-destructive" : "text-muted-foreground")}>
+      {n.toLocaleString("pt-BR")}
+    </span>
+  );
 }
 
-const dateToInput = (d: Date) => d.toISOString().slice(0, 10);
-const inicioPadrao = () => {
-  const d = new Date();
-  d.setDate(d.getDate() - 29);
-  return dateToInput(d);
-};
+function Pessoa({ nome, email }: { nome: string | null; email: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="truncate font-medium">{nome ?? "Não cadastrado"}</p>
+      <p className="truncate text-xs text-muted-foreground">{email}</p>
+    </div>
+  );
+}
 
-const EVENTOS_FALHA: AcessoEvento[] = [
-  "login_falha",
-  "login_bloqueado",
-  "login_fora_horario",
-  "acesso_fora_horario",
-];
+/** Ícone do aparelho e o navegador resumido; o texto completo na dica. */
+function Aparelho({ aparelho, userAgent }: { aparelho: string | null; userAgent: string | null }) {
+  const texto = navegadorDe(userAgent);
+  if (!aparelho && !texto) return "—";
+  const Icone = aparelho === "celular" ? Smartphone : Monitor;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex items-center gap-1.5 text-xs whitespace-nowrap">
+          {aparelho && <Icone className="size-4 text-muted-foreground" aria-label={aparelho} />}
+          {texto ?? "—"}
+        </span>
+      </TooltipTrigger>
+      {userAgent && <TooltipContent className="max-w-sm">{userAgent}</TooltipContent>}
+    </Tooltip>
+  );
+}
+
+function UltimoAcesso({ u }: { u: AcessoUsuario }) {
+  if (!u.ultimoAcesso) return <span className="text-muted-foreground">Nunca acessou</span>;
+  return (
+    <div>
+      {u.online ? (
+        <Badge variant="success">Em uso agora</Badge>
+      ) : (
+        <p className={parado(u) ? "text-warning" : undefined}>{tempoDesde(u.ultimoAcesso)}</p>
+      )}
+      <p className="text-xs text-muted-foreground">{dataHora(u.ultimoAcesso)}</p>
+    </div>
+  );
+}
 
 function EventoBadge({ evento }: { evento: AcessoEvento }) {
-  const falha = EVENTOS_FALHA.includes(evento);
-  const isSuccess = evento === "login_sucesso";
+  const falha = ACESSO_EVENTOS_FALHA.includes(evento);
   return (
-    <Badge
-      variant="outline"
-      className={`text-xs font-medium ${
-        falha
-          ? "border-destructive/40 bg-destructive/10 text-destructive"
-          : isSuccess
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-            : "border-border bg-muted/50 text-muted-foreground"
-      }`}
-    >
-      {falha && <TriangleAlert className="mr-1 h-3 w-3 inline" />}
+    <Badge variant={falha ? "destructive" : evento === "login_sucesso" ? "success" : "outline"}>
+      {falha && <TriangleAlert className="size-3" />}
       {ACESSO_EVENTO_LABEL[evento]}
     </Badge>
   );
 }
 
-function CartaoKpi({
-  icone: Icone,
-  titulo,
-  valor,
-  detalhe,
-  alerta,
-}: {
-  icone: typeof LogIn;
-  titulo: string;
-  valor: string;
-  detalhe?: string;
-  alerta?: boolean;
-}) {
-  return (
-    <Card className="bg-card">
-      <CardContent className="p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            {titulo}
-          </p>
-          <p
-            className={`text-2xl font-bold mt-1 ${alerta ? "text-destructive" : ""}`}
-          >
-            {valor}
-          </p>
-          {detalhe && (
-            <p className="text-xs text-muted-foreground mt-0.5">{detalhe}</p>
-          )}
-        </div>
-        <div
-          className={`rounded-full p-3 ${
-            alerta
-              ? "bg-destructive/10 text-destructive"
-              : "bg-primary/10 text-primary"
-          }`}
-        >
-          <Icone className="h-5 w-5" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
+// Acessos (pedido do usuário, 16/12/2026): abre em quem entrou por último, uma
+// linha por pessoa; as sessões e os eventos ficam nas outras abas.
 export default function AcessosPage() {
-  const [dataInicio, setDataInicio] = useState(inicioPadrao);
-  const [dataFim, setDataFim] = useState(() => dateToInput(new Date()));
-  const [usuarioId, setUsuarioId] = useState<string>("todos");
-  const [evento, setEvento] = useState<string>("todos");
+  const [aba, setAba] = useState<Aba>("usuarios");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useTamanhoPagina(20);
+  const [dataInicio, setDataInicio] = useState(() => diaLocal(DIAS_PADRAO));
+  const [dataFim, setDataFim] = useState(() => diaLocal());
+  const [usuarioId, setUsuarioId] = useState<string | undefined>(undefined);
+  const [perfil, setPerfil] = useState<string | undefined>(undefined);
+  const [filtroUsuarios, setFiltroUsuarios] = useState<FiltroUsuarios>("todos");
+  const [filtroSessoes, setFiltroSessoes] = useState<FiltroSessoes>("todas");
+  const [evento, setEvento] = useState<AcessoEvento | undefined>(undefined);
+  const [somenteFalhas, setSomenteFalhas] = useState(false);
+  const [pageEventos, setPageEventos] = useState(1);
   const [pageSessoes, setPageSessoes] = useState(1);
-  const [ordemEventos, setOrdemEventos] = useState<{
-    sortBy?: string;
-    sortOrder: "asc" | "desc";
-  }>({ sortOrder: "desc" });
-  const [ordemSessoes, setOrdemSessoes] = useState<{
-    sortBy?: string;
-    sortOrder: "asc" | "desc";
-  }>({ sortOrder: "desc" });
+  const [pageSize, setPageSize] = useTamanhoPagina(20);
+  const [ordemEventos, setOrdemEventos] = useState<Ordem>({ sortBy: "criadoEm", sortOrder: "desc" });
+  const [ordemSessoes, setOrdemSessoes] = useState<Ordem>({ sortBy: "iniciadaEm", sortOrder: "desc" });
 
-  const filtros = {
-    dataInicio: `${dataInicio}T00:00:00`,
-    dataFim: `${dataFim}T23:59:59`,
-    ...(usuarioId !== "todos" ? { usuarioId } : {}),
-    ...(evento !== "todos" ? { evento } : {}),
+  const voltarAoInicio = () => {
+    setPageEventos(1);
+    setPageSessoes(1);
+  };
+
+  // O dia vai com o fuso do navegador: sem ele, a API o leria no horário do servidor.
+  const periodo = {
+    dataInicio: new Date(`${dataInicio || diaLocal(DIAS_PADRAO)}T00:00:00`).toISOString(),
+    dataFim: new Date(`${dataFim || diaLocal()}T23:59:59`).toISOString(),
+  };
+  const daPessoa = {
+    ...periodo,
+    ...(usuarioId ? { usuarioId } : {}),
     ...(search ? { search } : {}),
   };
 
   const usuariosQuery = useQuery({
-    queryKey: ["usuarios", "select"],
-    queryFn: () =>
-      apiFetch<Pagina<Usuario>>("/usuarios", {
-        query: { pageSize: 100, sortBy: "nome" },
-      }),
+    queryKey: ["acessos", "usuarios", periodo],
+    queryFn: () => apiFetch<{ data: AcessoUsuario[] }>("/acessos/usuarios", { query: periodo }),
+    placeholderData: keepPreviousData,
   });
-
-  const resumoQuery = useQuery({
-    queryKey: ["acessos", "resumo", filtros],
-    queryFn: () =>
-      apiFetch<AcessoResumo>("/acessos/resumo", { query: filtros }),
-  });
-
-  const eventosQuery = useQuery({
-    queryKey: ["acessos", "eventos", filtros, page, pageSize, ordemEventos],
-    queryFn: () =>
-      apiFetch<Pagina<AcessoLog>>("/acessos", {
-        query: { ...filtros, ...ordemEventos, page, pageSize },
-      }),
-  });
-
+  const consultaSessoes = {
+    ...daPessoa,
+    ...(filtroSessoes === "ativas" ? { somenteAtivas: true } : {}),
+    ...(filtroSessoes === "computador" || filtroSessoes === "celular" ? { aparelho: filtroSessoes } : {}),
+    ...ordemSessoes,
+    page: pageSessoes,
+    pageSize,
+  };
   const sessoesQuery = useQuery({
-    queryKey: [
-      "acessos",
-      "sessoes",
-      filtros,
-      pageSessoes,
-      pageSize,
-      ordemSessoes,
-    ],
-    queryFn: () =>
-      apiFetch<Pagina<Sessao>>("/acessos/sessoes", {
-        query: { ...filtros, ...ordemSessoes, page: pageSessoes, pageSize },
-      }),
+    queryKey: ["acessos", "sessoes", consultaSessoes],
+    queryFn: () => apiFetch<Pagina<Sessao>>("/acessos/sessoes", { query: consultaSessoes }),
+    enabled: aba === "sessoes",
+    placeholderData: keepPreviousData,
   });
-
-  // Telas mais abertas no período (mesmos filtros de período e usuário).
+  const consultaEventos = {
+    ...daPessoa,
+    ...(evento ? { evento } : {}),
+    ...(somenteFalhas ? { somenteFalhas: true } : {}),
+    ...ordemEventos,
+    page: pageEventos,
+    pageSize,
+  };
+  const eventosQuery = useQuery({
+    queryKey: ["acessos", "eventos", consultaEventos],
+    queryFn: () => apiFetch<Pagina<AcessoLog>>("/acessos", { query: consultaEventos }),
+    enabled: aba === "eventos",
+    placeholderData: keepPreviousData,
+  });
+  const consultaUso = { ...periodo, ...(usuarioId ? { usuarioId } : {}) };
   const usoQuery = useQuery({
-    queryKey: ["acessos", "uso-rotinas", filtros],
-    queryFn: () => apiFetch<{ data: UsoRotina[] }>("/acessos/uso-rotinas", { query: filtros }),
+    queryKey: ["acessos", "uso-rotinas", consultaUso],
+    queryFn: () => apiFetch<{ data: UsoRotina[] }>("/acessos/uso-rotinas", { query: consultaUso }),
+    enabled: aba === "rotinas",
+    placeholderData: keepPreviousData,
   });
-  const maiorUso = Math.max(1, ...(usoQuery.data?.data ?? []).map((r) => r.acessos));
-  // Gráfico da aba: as 10 mais abertas, com a parte de cada uma no total.
-  const totalAcessos = (usoQuery.data?.data ?? []).reduce((a, r) => a + r.acessos, 0);
-  const topRotinas = [...(usoQuery.data?.data ?? [])]
-    .sort((a, b) => b.acessos - a.acessos)
-    .slice(0, 10)
-    .map((r) => ({ id: r.rotinaId, nome: r.rotinaNome, valor: r.acessos, cor: "var(--viz-1)" }));
 
-  const colunasRotinas: ColumnDef<UsoRotina>[] = [
-    {
-      header: "Rotina",
-      cell: (r) => (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{r.rotinaNome}</p>
-          <p className="truncate text-xs text-muted-foreground">{r.moduloNome ?? "—"}</p>
-        </div>
-      ),
-    },
-    {
-      header: "Acessos",
-      className: "w-64",
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <BarraAnimada perc={(r.acessos / maiorUso) * 100} className="flex-1" />
-          <span className="w-12 text-right text-xs font-medium">{r.acessos.toLocaleString("pt-BR")}</span>
-        </div>
-      ),
-    },
-    {
-      header: "Usuários",
-      className: "text-right",
-      cell: (r) => <span className="text-xs">{r.usuarios}</span>,
-    },
-    {
-      header: "Último acesso",
-      cell: (r) => <span className="text-xs font-mono">{dataHoraBr(r.ultimoAcessoEm)}</span>,
-    },
-  ];
+  const todos = usuariosQuery.data?.data;
+  const termo = search.trim().toLocaleLowerCase("pt-BR");
+  // A contagem dos filtros rápidos segue a busca e o perfil.
+  const pessoas = todos?.filter(
+    (u) =>
+      (!termo || [u.usuarioNome, u.email, u.ip ?? ""].some((t) => t.toLocaleLowerCase("pt-BR").includes(termo))) &&
+      (!perfil || u.perfilNome === perfil) &&
+      (!usuarioId || u.usuarioId === usuarioId),
+  );
+  const contar = (f: FiltroUsuarios) => pessoas?.filter(FILTRO_USUARIOS[f]).length;
+  const listaUsuarios = useListaLocal(pessoas?.filter(FILTRO_USUARIOS[filtroUsuarios]), {
+    tela: "acessos-usuarios",
+    ordenacao: ORDEM_USUARIOS,
+    ordemInicial: { sortBy: "ultimoAcesso", sortOrder: "desc" },
+  });
+  const perfis = [...new Set((todos ?? []).flatMap((u) => u.perfilNome ?? []))].sort((a, b) =>
+    a.localeCompare(b, "pt-BR"),
+  );
+  const nomes = [...(todos ?? [])].sort((a, b) => a.usuarioNome.localeCompare(b.usuarioNome, "pt-BR"));
 
-  const resumo = resumoQuery.data;
+  const rotinas = usoQuery.data?.data.filter(
+    (r) => !termo || `${r.rotinaNome} ${r.moduloNome ?? ""}`.toLocaleLowerCase("pt-BR").includes(termo),
+  );
+  const maiorUso = Math.max(1, ...(rotinas ?? []).map((r) => r.acessos));
+  const listaRotinas = useListaLocal(rotinas, {
+    tela: "acessos-rotinas",
+    ordenacao: ORDEM_ROTINAS,
+    ordemInicial: { sortBy: "acessos", sortOrder: "desc" },
+  });
 
   const recarregar = () => {
-    void resumoQuery.refetch();
-    void eventosQuery.refetch();
-    void sessoesQuery.refetch();
-    void usoQuery.refetch();
+    void usuariosQuery.refetch();
+    if (aba === "sessoes") void sessoesQuery.refetch();
+    if (aba === "eventos") void eventosQuery.refetch();
+    if (aba === "rotinas") void usoQuery.refetch();
+  };
+
+  const verSessoes = (u: AcessoUsuario) => {
+    setUsuarioId(u.usuarioId);
+    setFiltroSessoes("todas");
+    setSearch("");
+    voltarAoInicio();
+    setAba("sessoes");
   };
 
   // Desconectar exige acessos.editar (a API confere de novo). A sessão atual de
@@ -284,13 +277,19 @@ export default function AcessosPage() {
   const sessaoAtual = useAuthStore((st) => sessaoDoToken(st.accessToken));
   const [desconectando, setDesconectando] = useState<string | null>(null);
   const desconectar = async (s: Sessao) => {
-    if (!(await confirmar({ titulo: `Desconectar ${s.usuarioNome}? A pessoa sai do sistema e precisa entrar de novo.`, acao: "Desconectar", destrutiva: true }))) {
+    if (
+      !(await confirmar({
+        titulo: `Desconectar ${s.usuarioNome}?`,
+        descricao: "A pessoa sai do sistema e precisa entrar de novo.",
+        acao: "Desconectar",
+        destrutiva: true,
+      }))
+    )
       return;
-    }
     setDesconectando(s.id);
     try {
       await apiFetch(`/acessos/sessoes/${s.id}/desconectar`, { method: "POST" });
-      toast.success(`${s.usuarioNome} foi desconectado`);
+      toast.success(`${s.usuarioNome} foi desconectado(a)`);
       recarregar();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Não foi possível desconectar");
@@ -299,364 +298,387 @@ export default function AcessosPage() {
     }
   };
 
-  const colunasEventos: ColumnDef<AcessoLog>[] = [
+  const colunasUsuarios: ColumnDef<AcessoUsuario>[] = [
+    { header: "Usuário", sortKey: "usuarioNome", cell: (u) => <Pessoa nome={u.usuarioNome} email={u.email} /> },
+    { header: "Perfil", sortKey: "perfilNome", cell: (u) => u.perfilNome ?? "—" },
+    { header: "Último acesso", sortKey: "ultimoAcesso", cell: (u) => <UltimoAcesso u={u} /> },
     {
-      header: "Quando",
-      sortKey: "criadoEm",
-      cell: (l) => (
-        <span className="text-xs font-mono">{dataHoraBr(l.criadoEm)}</span>
-      ),
+      header: "Aparelho",
+      sortKey: "aparelho",
+      cell: (u) => <Aparelho aparelho={u.aparelho} userAgent={u.userAgent} />,
+    },
+    { header: "IP", cell: (u) => <span className="font-mono text-xs">{u.ip ?? "—"}</span> },
+    {
+      header: "Sessões",
+      sortKey: "sessoes",
+      className: "text-right",
+      cell: (u) => u.sessoes.toLocaleString("pt-BR"),
     },
     {
-      header: "Usuário",
-      cell: (l) => (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{l.usuarioNome ?? "—"}</p>
-          <p className="truncate text-xs text-muted-foreground">{l.email}</p>
-        </div>
-      ),
-    },
-    { header: "Evento", cell: (l) => <EventoBadge evento={l.evento} /> },
-    {
-      header: "Detalhe",
-      cell: (l) => (
-        <span className="text-xs text-muted-foreground">
-          {l.detalhe ?? "—"}
-        </span>
-      ),
-    },
-    {
-      header: "IP",
-      cell: (l) => <code className="text-xs font-mono">{l.ip ?? "—"}</code>,
-    },
-    {
-      header: "Dispositivo",
-      cell: (l) =>
-        l.userAgent ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="block max-w-[16rem] truncate text-xs text-muted-foreground">
-                {l.userAgent}
-              </span>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-sm">{l.userAgent}</TooltipContent>
-          </Tooltip>
+      header: "Tempo de uso",
+      sortKey: "minutosTotal",
+      className: "text-right",
+      cell: (u) =>
+        u.sessoes ? (
+          <div>
+            <p>{duracao(u.minutosTotal)}</p>
+            <p className="text-xs text-muted-foreground">média {duracao(u.minutosMedio)}</p>
+          </div>
         ) : (
           "—"
         ),
     },
+    {
+      header: "Sem sucesso",
+      sortKey: "tentativasFalha",
+      className: "text-right",
+      cell: (u) => (u.tentativasFalha ? <Badge variant="destructive">{u.tentativasFalha}</Badge> : "—"),
+    },
   ];
 
   const colunasSessoes: ColumnDef<Sessao>[] = [
+    { header: "Usuário", sortKey: "usuario", cell: (s) => <Pessoa nome={s.usuarioNome} email={s.email} /> },
+    { header: "Entrada", sortKey: "iniciadaEm", cell: (s) => dataHora(s.iniciadaEm) },
     {
-      header: "Usuário",
-      cell: (s) => (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{s.usuarioNome}</p>
-          <p className="truncate text-xs text-muted-foreground">{s.email}</p>
-        </div>
-      ),
+      header: "Última atividade",
+      sortKey: "ultimaAtividadeEm",
+      cell: (s) => (s.ativa ? <Badge variant="success">Em uso agora</Badge> : dataHora(s.ultimaAtividadeEm)),
     },
-    {
-      header: "Entrada",
-      sortKey: "iniciadaEm",
-      cell: (s) => (
-        <span className="text-xs font-mono">{dataHoraBr(s.iniciadaEm)}</span>
-      ),
-    },
-    {
-      header: "Saída",
-      cell: (s) =>
-        s.encerradaEm ? (
-          <span className="text-xs font-mono">{dataHoraBr(s.encerradaEm)}</span>
-        ) : s.ativa ? (
-          <Badge
-            variant="outline"
-            className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs"
-          >
-            <CircleCheck className="mr-1 h-3 w-3 inline" /> Em uso
-          </Badge>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            Sem registro (última ativ: {dataHoraBr(s.ultimaAtividadeEm)})
-          </span>
-        ),
-    },
-    {
-      header: "Tempo de uso",
-      cell: (s) => (
-        <span className="text-xs font-medium">{duracao(s.duracaoMinutos)}</span>
-      ),
-    },
+    { header: "Saída", sortKey: "encerradaEm", cell: (s) => dataHora(s.encerradaEm) },
+    { header: "Tempo de uso", className: "text-right", cell: (s) => duracao(s.duracaoMinutos) },
     {
       header: "Motivo do fim",
-      cell: (s) => (
-        <span className="text-xs text-muted-foreground">
-          {(s.motivoFim && MOTIVO_FIM_LABEL[s.motivoFim]) ?? s.motivoFim ?? "—"}
-        </span>
-      ),
+      sortKey: "motivoFim",
+      cell: (s) =>
+        s.motivoFim ? (MOTIVO_FIM_LABEL[s.motivoFim] ?? s.motivoFim) : s.ativa ? "—" : "Fechou sem sair",
     },
     {
-      header: "IP",
-      cell: (s) => <code className="text-xs font-mono">{s.ip ?? "—"}</code>,
+      header: "Aparelho",
+      sortKey: "aparelho",
+      cell: (s) => <Aparelho aparelho={s.aparelho} userAgent={s.userAgent} />,
     },
+    { header: "IP", sortKey: "ip", cell: (s) => <span className="font-mono text-xs">{s.ip ?? "—"}</span> },
     ...(podeDesconectar
       ? [
           {
             header: "",
-            className: "w-32 text-right",
+            id: "acoes",
+            className: "w-12 text-right",
             cell: (s: Sessao) =>
               !s.encerradaEm && s.id !== sessaoAtual ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1 text-destructive"
-                  disabled={desconectando === s.id}
-                  onClick={(ev) => {
-                    ev.stopPropagation();
-                    void desconectar(s);
-                  }}
-                >
-                  <LogOut className="size-3.5" />
-                  {desconectando === s.id ? "Desconectando…" : "Desconectar"}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Desconectar ${s.usuarioNome}`}
+                      disabled={desconectando === s.id}
+                      onClick={() => void desconectar(s)}
+                    >
+                      <LogOut className="size-4 text-destructive" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Desconectar</TooltipContent>
+                </Tooltip>
               ) : null,
           } satisfies ColumnDef<Sessao>,
         ]
       : []),
   ];
 
-  const colunasUsuarios: ColumnDef<AcessoResumo["porUsuario"][number]>[] = [
-    {
-      header: "Usuário",
-      cell: (u) => (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{u.usuarioNome}</p>
-          <p className="truncate text-xs text-muted-foreground">{u.email}</p>
-        </div>
-      ),
-    },
-    {
-      header: "Sessões",
-      cell: (u) => <Badge variant="secondary">{u.sessoes}</Badge>,
-    },
-    {
-      header: "Tempo total",
-      cell: (u) => (
-        <span className="text-xs font-semibold">{duracao(u.minutosTotal)}</span>
-      ),
-    },
-    {
-      header: "Média por sessão",
-      cell: (u) => (
-        <span className="text-xs text-muted-foreground">
-          {duracao(u.minutosMedio)}
-        </span>
-      ),
-    },
-    {
-      header: "Último acesso",
-      cell: (u) => (
-        <span className="text-xs font-mono">{dataHoraBr(u.ultimoAcesso)}</span>
-      ),
-    },
-    {
-      header: "Tentativas sem sucesso",
-      cell: (u) =>
-        u.tentativasFalha > 0 ? (
-          <Badge variant="destructive" className="text-xs">
-            {u.tentativasFalha}
-          </Badge>
-        ) : (
-          "—"
-        ),
-    },
+  const colunasEventos: ColumnDef<AcessoLog>[] = [
+    { header: "Quando", sortKey: "criadoEm", cell: (l) => dataHora(l.criadoEm) },
+    { header: "Usuário", sortKey: "usuario", cell: (l) => <Pessoa nome={l.usuarioNome} email={l.email} /> },
+    { header: "Evento", sortKey: "evento", cell: (l) => <EventoBadge evento={l.evento} /> },
+    { header: "Detalhe", cell: (l) => <span className="text-xs text-muted-foreground">{l.detalhe ?? "—"}</span> },
+    { header: "Navegador", cell: (l) => <Aparelho aparelho={null} userAgent={l.userAgent} /> },
+    { header: "IP", sortKey: "ip", cell: (l) => <span className="font-mono text-xs">{l.ip ?? "—"}</span> },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            Acompanhe o histórico de login, sessões ativas e tentativas de
-            acesso dos usuários.
-          </p>
+  const colunasRotinas: ColumnDef<UsoRotina>[] = [
+    { header: "Tela", sortKey: "rotinaNome", cell: (r) => <span className="font-medium">{r.rotinaNome}</span> },
+    { header: "Módulo", sortKey: "moduloNome", cell: (r) => r.moduloNome ?? "—" },
+    {
+      header: "Acessos",
+      sortKey: "acessos",
+      className: "w-64",
+      cell: (r) => (
+        <div className="flex items-center gap-2">
+          <BarraAnimada perc={(r.acessos / maiorUso) * 100} className="flex-1" />
+          <span className="w-14 text-right tabular-nums">{r.acessos.toLocaleString("pt-BR")}</span>
         </div>
-      </div>
+      ),
+    },
+    {
+      header: "Usuários",
+      sortKey: "usuarios",
+      className: "text-right",
+      cell: (r) => r.usuarios.toLocaleString("pt-BR"),
+    },
+    { header: "Último acesso", sortKey: "ultimoAcessoEm", cell: (r) => dataHora(r.ultimoAcessoEm) },
+  ];
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <CartaoKpi
-          icone={LogIn}
-          titulo="Entradas no período"
-          valor={String(resumo?.loginsSucesso ?? 0)}
-        />
-        <CartaoKpi
-          icone={ShieldAlert}
-          titulo="Tentativas s/ sucesso"
-          valor={String(resumo?.tentativasFalha ?? 0)}
-          alerta={(resumo?.tentativasFalha ?? 0) > 0}
-        />
-        <CartaoKpi
-          icone={Users}
-          titulo="Usuários ativos"
-          valor={String(resumo?.usuariosDistintos ?? 0)}
-        />
-        <CartaoKpi
-          icone={Clock}
-          titulo="Tempo total de uso"
-          valor={duracao(resumo?.minutosTotal ?? 0)}
-          detalhe={`Média ${duracao(resumo?.minutosMedioPorSessao ?? 0)}/sessão`}
-        />
-        <CartaoKpi
-          icone={CircleCheck}
-          titulo="Sessões abertas"
-          valor={String(resumo?.sessoesAbertas ?? 0)}
-        />
-      </div>
+  const consulta = { usuarios: usuariosQuery, sessoes: sessoesQuery, eventos: eventosQuery, rotinas: usoQuery }[aba];
+  const noPeriodo = (dias: number) => dataInicio === diaLocal(dias) && dataFim === diaLocal();
+  const periodoLivre = !PERIODOS.some((p) => noPeriodo(p.dias));
 
-      {/* Filtros */}
+  return (
+    <div className="space-y-4">
       <CrudHeader
         search={search}
         onSearchChange={(v) => {
           setSearch(v);
-          setPage(1);
+          voltarAoInicio();
         }}
-        placeholder="E-mail, IP ou Nome"
+        placeholder={aba === "rotinas" ? "Buscar tela ou módulo..." : "Buscar nome, e-mail ou IP..."}
         onRefresh={recarregar}
-        isRefreshing={
-          eventosQuery.isFetching ||
-          sessoesQuery.isFetching ||
-          resumoQuery.isFetching
-        }
+        isRefreshing={consulta.isFetching}
         actions={
           <FiltersPopover
-            active={
-              usuarioId !== "todos" ||
-              evento !== "todos" ||
-              dataInicio !== inicioPadrao() ||
-              dataFim !== dateToInput(new Date())
-            }
+            active={!!usuarioId || !!perfil || !!evento || periodoLivre}
             onClear={() => {
-              setUsuarioId("todos");
-              setEvento("todos");
-              setDataInicio(inicioPadrao());
-              setDataFim(dateToInput(new Date()));
-              setPage(1);
-              setPageSessoes(1);
+              setUsuarioId(undefined);
+              setPerfil(undefined);
+              setEvento(undefined);
+              setDataInicio(diaLocal(DIAS_PADRAO));
+              setDataFim(diaLocal());
+              voltarAoInicio();
             }}
           >
-            <Field>
-              <FieldLabel htmlFor="dataInicio">Data Início</FieldLabel>
-              <Input
-                id="dataInicio"
-                type="date"
-                value={dataInicio}
-                onChange={(e) => {
-                  setDataInicio(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="dataFim">Data Fim</FieldLabel>
-              <Input
-                id="dataFim"
-                type="date"
-                value={dataFim}
-                onChange={(e) => {
-                  setDataFim(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="usuarioId">Usuário</FieldLabel>
+            <div className="space-y-2">
+              <FieldLabel htmlFor="acessos-de">Período entre</FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id="acessos-de"
+                  type="date"
+                  value={dataInicio}
+                  max={dataFim}
+                  onChange={(e) => {
+                    setDataInicio(e.target.value);
+                    voltarAoInicio();
+                  }}
+                />
+                <Input
+                  type="date"
+                  aria-label="Até"
+                  value={dataFim}
+                  min={dataInicio}
+                  onChange={(e) => {
+                    setDataFim(e.target.value);
+                    voltarAoInicio();
+                  }}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <FieldLabel htmlFor="acessos-usuario">Usuário</FieldLabel>
               <Select
-                value={usuarioId}
+                value={usuarioId ?? "todos"}
                 onValueChange={(v) => {
-                  setUsuarioId(v);
-                  setPage(1);
+                  setUsuarioId(v === "todos" ? undefined : v);
+                  voltarAoInicio();
                 }}
               >
-                <SelectTrigger id="usuarioId" className="w-full">
+                <SelectTrigger id="acessos-usuario" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os usuários</SelectItem>
-                  {(usuariosQuery.data?.data ?? []).map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.nome}
+                  {nomes.map((u) => (
+                    <SelectItem key={u.usuarioId} value={u.usuarioId}>
+                      {u.usuarioNome}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="evento">Tipo de Evento</FieldLabel>
-              <Select
-                value={evento}
-                onValueChange={(v) => {
-                  setEvento(v);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger id="evento" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Todos os eventos</SelectItem>
-                  {(Object.keys(ACESSO_EVENTO_LABEL) as AcessoEvento[]).map(
-                    (e) => (
+            </div>
+            {aba === "usuarios" && (
+              <div className="space-y-2">
+                <FieldLabel htmlFor="acessos-perfil">Perfil</FieldLabel>
+                <Select value={perfil ?? "todos"} onValueChange={(v) => setPerfil(v === "todos" ? undefined : v)}>
+                  <SelectTrigger id="acessos-perfil" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os perfis</SelectItem>
+                    {perfis.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {aba === "eventos" && (
+              <div className="space-y-2">
+                <FieldLabel htmlFor="acessos-evento">Evento</FieldLabel>
+                <Select
+                  value={evento ?? "todos"}
+                  onValueChange={(v) => {
+                    setEvento(v === "todos" ? undefined : (v as AcessoEvento));
+                    setSomenteFalhas(false);
+                    voltarAoInicio();
+                  }}
+                >
+                  <SelectTrigger id="acessos-evento" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os eventos</SelectItem>
+                    {(Object.keys(ACESSO_EVENTO_LABEL) as AcessoEvento[]).map((e) => (
                       <SelectItem key={e} value={e}>
                         {ACESSO_EVENTO_LABEL[e]}
                       </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
-            </Field>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </FiltersPopover>
         }
       />
 
-      {/* Tabela por Abas */}
-      <Tabs defaultValue="eventos" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 max-w-2xl">
-          <TabsTrigger value="eventos">Eventos Rastreados</TabsTrigger>
-          <TabsTrigger value="sessoes">Sessões de Uso</TabsTrigger>
-          <TabsTrigger value="usuarios">Tempo por Usuário</TabsTrigger>
-          <TabsTrigger value="rotinas">Uso por Rotina</TabsTrigger>
-        </TabsList>
+      <Tabs value={aba} onValueChange={(v) => setAba(v as Aba)} className="space-y-3">
+        <div className="max-w-full overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="usuarios">Últimos acessos</TabsTrigger>
+            <TabsTrigger value="sessoes">Sessões</TabsTrigger>
+            <TabsTrigger value="eventos">Eventos</TabsTrigger>
+            <TabsTrigger value="rotinas">Uso por tela</TabsTrigger>
+          </TabsList>
+        </div>
 
-        <TabsContent value="eventos" className="pt-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <QuickFilterGroup>
+            {PERIODOS.map((p) => (
+              <QuickFilterButton
+                key={p.dias}
+                active={noPeriodo(p.dias)}
+                onClick={() => {
+                  setDataInicio(diaLocal(p.dias));
+                  setDataFim(diaLocal());
+                  voltarAoInicio();
+                }}
+              >
+                {p.rotulo}
+              </QuickFilterButton>
+            ))}
+          </QuickFilterGroup>
+          {aba === "usuarios" && (
+            <QuickFilterGroup>
+              {(
+                [
+                  ["todos", "Todos"],
+                  ["online", "Em uso agora"],
+                  ["parados", `Sem acesso há ${DIAS_PARADO} dias`],
+                  ["nunca", "Nunca acessaram"],
+                  ["falhas", "Com tentativa sem sucesso"],
+                ] as const
+              ).map(([valor, rotulo]) => (
+                <QuickFilterButton
+                  key={valor}
+                  active={filtroUsuarios === valor}
+                  onClick={() => setFiltroUsuarios(valor)}
+                >
+                  {rotulo}
+                  <Contagem n={contar(valor)} alerta={valor === "falhas"} />
+                </QuickFilterButton>
+              ))}
+            </QuickFilterGroup>
+          )}
+          {aba === "sessoes" && (
+            <QuickFilterGroup>
+              {(
+                [
+                  ["todas", "Todas"],
+                  ["ativas", "Em uso agora"],
+                  ["computador", "Computador"],
+                  ["celular", "Celular"],
+                ] as const
+              ).map(([valor, rotulo]) => (
+                <QuickFilterButton
+                  key={valor}
+                  active={filtroSessoes === valor}
+                  onClick={() => {
+                    setFiltroSessoes(valor);
+                    setPageSessoes(1);
+                  }}
+                >
+                  {rotulo}
+                </QuickFilterButton>
+              ))}
+            </QuickFilterGroup>
+          )}
+          {aba === "eventos" && (
+            <QuickFilterGroup>
+              {(
+                [
+                  ["Todos", undefined, false],
+                  ["Entradas", "login_sucesso", false],
+                  ["Saídas", "logout", false],
+                  ["Sem sucesso", undefined, true],
+                ] as const
+              ).map(([rotulo, ev, falhas]) => (
+                <QuickFilterButton
+                  key={rotulo}
+                  active={evento === ev && somenteFalhas === falhas}
+                  onClick={() => {
+                    setEvento(ev);
+                    setSomenteFalhas(falhas);
+                    setPageEventos(1);
+                  }}
+                >
+                  {rotulo}
+                </QuickFilterButton>
+              ))}
+            </QuickFilterGroup>
+          )}
+          {usuarioId && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => {
+                setUsuarioId(undefined);
+                voltarAoInicio();
+              }}
+            >
+              Só {nomes.find((u) => u.usuarioId === usuarioId)?.usuarioNome ?? "um usuário"}: ver todos
+            </Button>
+          )}
+        </div>
+
+        <TabsContent value="usuarios" className="space-y-2">
           <EntityTable
-            columns={colunasEventos}
-            rows={eventosQuery.data?.data ?? []}
-            rowKey={(l) => l.id}
-            isLoading={eventosQuery.isLoading}
-            error={eventosQuery.error}
-            page={eventosQuery.data?.page ?? page}
-            pageSize={eventosQuery.data?.pageSize ?? pageSize}
-            total={eventosQuery.data?.total ?? 0}
-            totalPages={eventosQuery.data?.totalPages ?? 1}
-            onPageChange={setPage}
-            onPageSizeChange={(n) => {
-              setPageSize(n);
-              setPage(1);
-            }}
-            sortBy={ordemEventos.sortBy}
-            sortOrder={ordemEventos.sortOrder}
-            onSortChange={(sortBy, sortOrder) =>
-              setOrdemEventos({ sortBy, sortOrder })
-            }
-            storageKey="acessos-eventos"
-            emptyMessage="Nenhum evento de acesso registrado no período selecionado."
+            columns={colunasUsuarios}
+            rows={listaUsuarios.rows}
+            rowKey={(u) => u.usuarioId}
+            isLoading={usuariosQuery.isLoading}
+            error={usuariosQuery.error}
+            {...listaUsuarios.tabela}
+            onRowClick={verSessoes}
+            storageKey="acessos-usuarios"
+            emptyMessage="Nenhum usuário com este filtro."
+            mobileCard={(u) => (
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Pessoa nome={u.usuarioNome} email={u.email} />
+                  <p className="text-xs text-muted-foreground">{u.perfilNome ?? "—"}</p>
+                </div>
+                <div className="shrink-0 text-right text-sm">
+                  <UltimoAcesso u={u} />
+                </div>
+              </div>
+            )}
           />
+          <p className="text-xs text-muted-foreground">
+            O último acesso vale para qualquer data. Sessões, tempo de uso e tentativas sem sucesso são do período.
+            Clique no usuário para ver as sessões dele.
+          </p>
         </TabsContent>
 
-        <TabsContent value="sessoes" className="pt-4">
+        <TabsContent value="sessoes">
           <EntityTable
             columns={colunasSessoes}
             rows={sessoesQuery.data?.data ?? []}
@@ -670,65 +692,58 @@ export default function AcessosPage() {
             onPageChange={setPageSessoes}
             onPageSizeChange={(n) => {
               setPageSize(n);
-              setPageSessoes(1);
+              voltarAoInicio();
             }}
             sortBy={ordemSessoes.sortBy}
             sortOrder={ordemSessoes.sortOrder}
-            onSortChange={(sortBy, sortOrder) =>
-              setOrdemSessoes({ sortBy, sortOrder })
-            }
+            onSortChange={(sortBy, sortOrder) => {
+              setOrdemSessoes({ sortBy, sortOrder });
+              setPageSessoes(1);
+            }}
             storageKey="acessos-sessoes"
-            emptyMessage="Nenhuma sessão registrada no período selecionado."
+            emptyMessage={
+              filtroSessoes === "ativas" ? "Ninguém em uso agora." : "Nenhuma sessão no período. Mude o período acima."
+            }
           />
         </TabsContent>
 
-        <TabsContent value="usuarios" className="pt-4">
+        <TabsContent value="eventos">
           <EntityTable
-            columns={colunasUsuarios}
-            rows={resumo?.porUsuario ?? []}
-            rowKey={(u) => u.usuarioId}
-            isLoading={resumoQuery.isLoading}
-            error={resumoQuery.error}
-            page={1}
-            pageSize={resumo?.porUsuario.length || 1}
-            total={resumo?.porUsuario.length ?? 0}
-            totalPages={1}
-            onPageChange={() => undefined}
-            onPageSizeChange={() => undefined}
-            emptyMessage="Nenhum dado de usuário registrado no período selecionado."
+            columns={colunasEventos}
+            rows={eventosQuery.data?.data ?? []}
+            rowKey={(l) => l.id}
+            isLoading={eventosQuery.isLoading}
+            error={eventosQuery.error}
+            page={eventosQuery.data?.page ?? pageEventos}
+            pageSize={eventosQuery.data?.pageSize ?? pageSize}
+            total={eventosQuery.data?.total ?? 0}
+            totalPages={eventosQuery.data?.totalPages ?? 1}
+            onPageChange={setPageEventos}
+            onPageSizeChange={(n) => {
+              setPageSize(n);
+              voltarAoInicio();
+            }}
+            sortBy={ordemEventos.sortBy}
+            sortOrder={ordemEventos.sortOrder}
+            onSortChange={(sortBy, sortOrder) => {
+              setOrdemEventos({ sortBy, sortOrder });
+              setPageEventos(1);
+            }}
+            storageKey="acessos-eventos"
+            emptyMessage="Nenhum evento com este filtro no período. Mude o período acima."
           />
         </TabsContent>
 
-        <TabsContent value="rotinas" className="space-y-4 pt-4">
-          {topRotinas.length > 0 && (
-            <Card>
-              <CardContent className="space-y-2">
-                <p className="text-sm font-medium">
-                  As {topRotinas.length} telas mais abertas no período
-                </p>
-                <GraficoParticipacao
-                  itens={topRotinas}
-                  total={totalAcessos}
-                  forma="barras"
-                  formato="quantidade"
-                  rotulo="Telas mais abertas no período e a parte de cada uma nos acessos"
-                />
-              </CardContent>
-            </Card>
-          )}
+        <TabsContent value="rotinas">
           <EntityTable
             columns={colunasRotinas}
-            rows={usoQuery.data?.data ?? []}
+            rows={listaRotinas.rows}
             rowKey={(r) => r.rotinaId}
             isLoading={usoQuery.isLoading}
             error={usoQuery.error}
-            page={1}
-            pageSize={usoQuery.data?.data.length || 1}
-            total={usoQuery.data?.data.length ?? 0}
-            totalPages={1}
-            onPageChange={() => undefined}
-            onPageSizeChange={() => undefined}
-            emptyMessage="Nenhuma tela aberta no período selecionado. O registro começou em 30/09/2026."
+            {...listaRotinas.tabela}
+            storageKey="acessos-rotinas"
+            emptyMessage="Nenhuma tela aberta no período. O registro começou em 30/09/2026."
           />
         </TabsContent>
       </Tabs>
