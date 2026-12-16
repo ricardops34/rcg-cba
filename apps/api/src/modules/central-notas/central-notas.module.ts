@@ -9,6 +9,7 @@ import { DocumentoErpService } from './documento-erp.service';
 import { EnvioErpAutomaticoService } from './envio-erp-automatico.service';
 import { DocumentoPainelService } from './documento-painel.service';
 import { FornecedorCentralService } from './fornecedor-central.service';
+import { PesoProdutoCteService } from './peso-produto-cte.service';
 import { SefazColetaService } from './sefaz/sefaz-coleta.service';
 
 /**
@@ -25,6 +26,7 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
     DocumentoPainelService,
     DocumentoErpService,
     EnvioErpAutomaticoService,
+    PesoProdutoCteService,
   ],
   exports: [CentralNotasService, DocumentoErpService],
 })

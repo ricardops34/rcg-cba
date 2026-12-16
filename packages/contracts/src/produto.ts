@@ -22,7 +22,10 @@ export const produtoCreateSchema = z.object({
   codigoFornecedor: opt(60),
   ncm: opt(20),
   qtdEmbalagem: z.coerce.number().min(0).nullable().optional(),
+  /** Peso líquido de uma unidade, em kg. */
   peso: z.coerce.number().min(0).nullable().optional(),
+  /** Peso bruto de uma unidade, em kg: digitado ou calculado do CT-e. */
+  pesoBruto: z.coerce.number().min(0).nullable().optional(),
   ultimoPreco: z.coerce.number().min(0).nullable().optional(),
   observacao: opt(500),
   ativo: z.boolean().default(true),
@@ -79,6 +82,8 @@ export const produtoSchema = produtoCreateSchema.extend({
   // ERP e a tela não edita os campos que o import sobrescreve; sem chave,
   // o produto nasceu aqui e é editável por inteiro.
   chave: z.string().nullable().optional(),
+  /** De qual CT-e o peso bruto foi calculado; nulo = digitado. Só leitura. */
+  pesoBrutoOrigem: z.string().nullable().optional(),
   fabricanteId: z.string().uuid().nullable().optional(),
   fabricanteChave: z.string().nullable().optional(),
   codigoFabricante: z.string().nullable().optional(),

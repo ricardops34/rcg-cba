@@ -147,7 +147,15 @@ export function ProdutoDetalheContent({
               />
             )}
             <Info label="Qtd. embalagem" value={numero(produto.qtdEmbalagem)} />
-            <Info label="Peso" value={numero(produto.peso)} />
+            <Info label="Peso líquido (kg)" value={numero(produto.peso || null)} />
+            <Info
+              label="Peso bruto (kg)"
+              value={
+                produto.pesoBruto
+                  ? `${numero(produto.pesoBruto)}${produto.pesoBrutoOrigem ? ` (${produto.pesoBrutoOrigem})` : ""}`
+                  : null
+              }
+            />
             {/* No ERP a regra vive no item da tabela de preço (DA1_XDESC);
                 o produto só tem vínculo próprio quando cadastrado na plataforma. */}
             {produto.regraDesconto ? (

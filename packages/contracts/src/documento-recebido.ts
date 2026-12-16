@@ -298,6 +298,8 @@ export const documentoRecebidoLancamentoFiltroSchema = z.enum([
 export type DocumentoRecebidoLancamentoFiltro = z.infer<typeof documentoRecebidoLancamentoFiltroSchema>;
 
 export const documentoRecebidoQuerySchema = paginationQuerySchema.extend({
+  /** Só CT-e: frete das notas de compra ou das notas de venda. */
+  papelFrete: z.enum(["compra", "venda"]).optional(),
   grupo: documentoRecebidoGrupoSchema.optional(),
   atencao: documentoRecebidoAtencaoSchema.optional(),
   lancamento: documentoRecebidoLancamentoFiltroSchema.optional(),
@@ -334,6 +336,8 @@ export const documentoRecebidoResumoSchema = z.object({
   preNota: contagemValorSchema,
   /** Por modelo, no grupo pedido (as abas NF-e / CT-e), sem o filtro de modelo. */
   porModelo: z.array(z.object({ modelo: documentoRecebidoModeloSchema, quantidade: z.number().int() })),
+  /** Os CT-e de `porModelo`, por papel do frete; o que não cita nota fica fora. */
+  cte: z.object({ compra: z.number().int(), venda: z.number().int() }),
 });
 export type DocumentoRecebidoResumo = z.infer<typeof documentoRecebidoResumoSchema>;
 

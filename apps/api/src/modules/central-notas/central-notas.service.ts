@@ -386,6 +386,8 @@ export class CentralNotasService {
       { empresaId, deletedAt: null },
     ];
     if (query.modelo && comModelo) and.push({ modelo: query.modelo });
+    if (query.papelFrete && comModelo)
+      and.push({ modelo: '57', papelFrete: query.papelFrete });
     if (query.fornecedorId) and.push({ fornecedorId: query.fornecedorId });
     if (query.origem) and.push({ origem: query.origem });
     if (query.xml) and.push({ temXml: query.xml === 'com' });
@@ -562,6 +564,13 @@ export class CentralNotasService {
         where: { AND: semModelo },
         _count: { _all: true },
       });
+      const porPapel = await tx.documentoRecebido.groupBy({
+        by: ['papelFrete'],
+        where: { AND: [...semModelo, { modelo: '57' }] },
+        _count: { _all: true },
+      });
+      const cteDe = (papel: 'compra' | 'venda') =>
+        porPapel.find((p) => p.papelFrete === papel)?._count._all ?? 0;
 
       return {
         grupos: grupos.map((grupo, i) => ({ grupo, ...cv(somas[i]) })),
@@ -575,6 +584,7 @@ export class CentralNotasService {
           modelo: m.modelo as DocumentoRecebidoModelo,
           quantidade: m._count._all,
         })),
+        cte: { compra: cteDe('compra'), venda: cteDe('venda') },
       };
     });
   }

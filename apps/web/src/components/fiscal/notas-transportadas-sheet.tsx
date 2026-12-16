@@ -7,6 +7,7 @@ import { moeda, numero, percentual } from "@/lib/formato";
 import { useAuthStore } from "@/stores/auth-store";
 import { NotaSaidaSheet } from "@/components/comercial/nota-saida-detalhe";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
+import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
@@ -17,6 +18,8 @@ export interface NotasTransportadasAlvo {
   titulo: string;
   ctes: FreteCte[];
   filtro?: (n: FreteNota) => boolean;
+  /** Nome da aba dos parceiros; na compra, os fornecedores. */
+  rotuloParceiros?: string;
   /** Aba que abre primeiro; padrão, as notas. */
   aba?: Aba;
 }
@@ -42,7 +45,7 @@ function porNota({ ctes, filtro }: NotasTransportadasAlvo): Linha[] {
     const porValor = cte.notas.every((n) => (n.valor ?? 0) > 0);
     for (const nota of cte.notas) {
       if (filtro && !filtro(nota)) continue;
-      const chave = nota.id ?? `fora:${nota.numero}`;
+      const chave = nota.id ?? nota.documentoId ?? `fora:${nota.numero}:${nota.parceiro?.nome ?? ""}`;
       const l = m.get(chave) ?? { chave, nota, ctes: [], vlrFrete: 0 };
       l.ctes.push(cte.numero);
       l.vlrFrete += cte.vlrFrete * (porValor ? nota.valor! / soma : 1 / cte.notas.length);
@@ -141,7 +144,9 @@ export function NotasTransportadasSheet({
 
 function Conteudo({ alvo }: { alvo: NotasTransportadasAlvo }) {
   const abreNota = useAuthStore((s) => s.hasPermission("notas-saida", "visualizar"));
+  const abreDocumento = useAuthStore((s) => s.hasPermission("central-notas", "visualizar"));
   const [notaId, setNotaId] = useState<string | null>(null);
+  const [documentoId, setDocumentoId] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>(alvo.aba ?? "notas");
   const [cliente, setCliente] = useState<LinhaCliente | null>(null);
   const todas = useMemo(() => porNota(alvo), [alvo]);
@@ -258,7 +263,7 @@ function Conteudo({ alvo }: { alvo: NotasTransportadasAlvo }) {
           >
             <TabsList>
               <TabsTrigger value="notas">Notas transportadas</TabsTrigger>
-              <TabsTrigger value="clientes">Clientes atendidos ({numero(clientes.length)})</TabsTrigger>
+              <TabsTrigger value="clientes">{alvo.rotuloParceiros ?? "Clientes atendidos"} ({numero(clientes.length)})</TabsTrigger>
             </TabsList>
           </Tabs>
           {cliente && (
@@ -272,7 +277,10 @@ function Conteudo({ alvo }: { alvo: NotasTransportadasAlvo }) {
             columns={colunas}
             rows={lista.rows}
             rowKey={(l) => l.chave}
-            onRowClick={abreNota ? (l) => l.nota.id && setNotaId(l.nota.id) : undefined}
+            onRowClick={(l) => {
+              if (l.nota.id && abreNota) setNotaId(l.nota.id);
+              else if (l.nota.documentoId && abreDocumento) setDocumentoId(l.nota.documentoId);
+            }}
             emptyMessage="Nenhuma nota nestes CT-e."
             storageKey="notas-transportadas"
             {...lista.tabela}
@@ -286,13 +294,18 @@ function Conteudo({ alvo }: { alvo: NotasTransportadasAlvo }) {
               setCliente(c);
               setAba("notas");
             }}
-            emptyMessage="Nenhum cliente nestes CT-e."
+            emptyMessage="Nenhuma nota nestes CT-e."
             storageKey="notas-transportadas-clientes"
             {...listaClientes.tabela}
           />
         )}
       </div>
       <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <DocumentoRecebidoSheet
+        id={documentoId}
+        onOpenChange={(aberto) => !aberto && setDocumentoId(null)}
+        onAlterado={() => undefined}
+      />
     </>
   );
 }

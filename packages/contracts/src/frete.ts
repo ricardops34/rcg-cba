@@ -2,10 +2,14 @@ import { z } from "zod";
 import { ENTREGAS_MAX_DIAS, type EntregaLinha } from "./entrega";
 
 // Administrativo > Fretes (docs/planos/2026-12-15-fretes-contratados.md): os CT-e
-// pagos pela empresa sobre as notas de saída. Nada disto é gravado: sai dos
-// CT-e da Central de Notas e das notas de saída.
+// pagos pela empresa, das vendas ou das compras. Nada disto é gravado: sai dos
+// CT-e da Central de Notas e das notas transportadas.
 
 const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
+
+/** Fretes das vendas (inclui o CT-e que não cita nota), das compras ou os dois. */
+export const fretePapelSchema = z.enum(["venda", "compra", "todos"]);
+export type FretePapel = z.infer<typeof fretePapelSchema>;
 
 /** Emissão do CT-e; nas notas sem CT-e, a emissão da nota. */
 export const fretesQuerySchema = z
@@ -14,6 +18,8 @@ export const fretesQuerySchema = z
     ate: dataIso,
     /** `chave` de FreteTransportadora. */
     transportadora: z.string().trim().min(1).max(200).optional(),
+    /** Ausente = venda. */
+    papel: fretePapelSchema.optional(),
   })
   .refine((q) => q.de <= q.ate, { message: "A data inicial é maior que a final", path: ["ate"] })
   .refine((q) => Date.parse(q.ate) - Date.parse(q.de) <= ENTREGAS_MAX_DIAS * 86_400_000, {
@@ -22,7 +28,10 @@ export const fretesQuerySchema = z
   });
 export type FretesQuery = z.infer<typeof fretesQuerySchema>;
 
-/** Quem recebe a nota: cliente ou, na devolução de compra, fornecedor (sem `id`). */
+/**
+ * A outra ponta da nota: na venda, quem recebe; na compra, o fornecedor. Só o
+ * cliente tem `id`.
+ */
 export interface FreteParceiro {
   id: string | null;
   codigoErp: string | null;
@@ -33,8 +42,11 @@ export interface FreteParceiro {
 
 export interface FreteNota {
   numero: string;
-  /** Nulo: a nota não está na plataforma. */
+  /** A nota de saída; nulo na compra ou quando a nota não está na plataforma. */
   id: string | null;
+  /** Compra: a NF-e na Central de Notas. */
+  documentoId?: string | null;
+  /** Nulo: a nota não está na plataforma. */
   valor: number | null;
   parceiro: FreteParceiro | null;
 }
@@ -85,7 +97,7 @@ export interface FreteTransportadora extends FreteCarga {
 
 export interface FreteCliente extends FreteCarga {
   chave: string;
-  /** Nulo: CT-e sem nota, ou nota que não está na plataforma. */
+  /** Nulo: CT-e sem nota, ou nota que não está na plataforma. Na compra, o fornecedor. */
   parceiro: FreteParceiro | null;
   notas: number;
   vlrFrete: number;

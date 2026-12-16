@@ -149,6 +149,7 @@ export default function CentralNotasPage() {
   const [modelo, setModelo] = useState<DocumentoRecebidoModelo | undefined>(() =>
     url.opcao("modelo", Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[]),
   );
+  const [papelFrete, setPapelFrete] = useState<"compra" | "venda" | undefined>(undefined);
   // Mês de emissão: abre sempre no atual (pedido do usuário, 13/12/2026).
   // null = todos os meses, ou o intervalo digitado nos Filtros.
   const [mes, setMes] = useState<string | null>(() =>
@@ -206,6 +207,7 @@ export default function CentralNotasPage() {
   const filtros = {
     ...(search ? { search } : {}),
     ...(modelo ? { modelo } : {}),
+    ...(papelFrete ? { papelFrete } : {}),
     ...(periodo.de ? { emissaoDe: periodo.de } : {}),
     ...(periodo.ate ? { emissaoAte: periodo.ate } : {}),
     ...Object.fromEntries(Object.entries(demaisFiltros).filter(([, v]) => v !== "")),
@@ -401,6 +403,7 @@ export default function CentralNotasPage() {
             active={!modelo}
             onClick={() => {
               setModelo(undefined);
+              setPapelFrete(undefined);
               voltarAoInicio();
             }}
           >
@@ -412,9 +415,10 @@ export default function CentralNotasPage() {
             .map((m) => (
               <QuickFilterButton
                 key={m}
-                active={modelo === m}
+                active={modelo === m && !papelFrete}
                 onClick={() => {
                   setModelo(m);
+                  setPapelFrete(undefined);
                   voltarAoInicio();
                 }}
               >
@@ -423,6 +427,25 @@ export default function CentralNotasPage() {
               </QuickFilterButton>
             ))}
         </QuickFilterGroup>
+        {(porModelo("57") > 0 || papelFrete) && (
+          <QuickFilterGroup>
+            {(["compra", "venda"] as const).map((p) => (
+              <QuickFilterButton
+                key={p}
+                active={papelFrete === p}
+                onClick={() => {
+                  const tirar = papelFrete === p;
+                  setPapelFrete(tirar ? undefined : p);
+                  setModelo(tirar ? undefined : "57");
+                  voltarAoInicio();
+                }}
+              >
+                {p === "compra" ? "CT-e de compras" : "CT-e de vendas"}
+                <Contagem n={resumo?.cte[p]} />
+              </QuickFilterButton>
+            ))}
+          </QuickFilterGroup>
+        )}
         <QuickFilterGroup>
           {PENDENCIAS.map((p) => {
             const n = resumo ? p.contar(resumo) : undefined;

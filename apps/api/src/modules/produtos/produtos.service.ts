@@ -421,6 +421,11 @@ export class ProdutosService {
         where: { id },
         data: {
           ...(dados as object),
+          // Digitado na tela: deixa de ser o peso calculado do CT-e.
+          ...(dados.pesoBruto !== undefined &&
+          dados.pesoBruto !== produto.pesoBruto
+            ? { pesoBrutoOrigem: null }
+            : {}),
           updatedBy: user.id,
         } as never,
         include: PRODUTO_INCLUDE,

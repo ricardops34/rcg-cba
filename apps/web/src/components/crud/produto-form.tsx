@@ -96,6 +96,7 @@ export function ProdutoForm({
     ncm: "",
     qtdEmbalagem: null,
     peso: null,
+    pesoBruto: null,
     ultimoPreco: null,
     observacao: "",
     ativo: true,
@@ -116,6 +117,7 @@ export function ProdutoForm({
           ncm: produto.ncm ?? "",
           qtdEmbalagem: produto.qtdEmbalagem ?? null,
           peso: produto.peso ?? null,
+          pesoBruto: produto.pesoBruto ?? null,
           ultimoPreco: produto.ultimoPreco ?? null,
           observacao: produto.observacao ?? "",
           ativo: produto.ativo,
@@ -134,11 +136,12 @@ export function ProdutoForm({
       ...values,
       qtdEmbalagem: nanToNull(values.qtdEmbalagem),
       peso: nanToNull(values.peso),
+      pesoBruto: nanToNull(values.pesoBruto),
       ultimoPreco: nanToNull(values.ultimoPreco),
     };
     try {
       if (produto) {
-        await update.mutateAsync({ id: produto.id, input: doErp ? {} : payload });
+        await update.mutateAsync({ id: produto.id, input: doErp ? { pesoBruto: payload.pesoBruto } : payload });
         toast.success("Produto atualizado");
         router.push(LIST_ROUTE);
       } else {
@@ -154,7 +157,7 @@ export function ProdutoForm({
   const onInvalid = () => {
     const errors = form.formState.errors;
     setAba(
-      errors.qtdEmbalagem || errors.peso || errors.ultimoPreco
+      errors.qtdEmbalagem || errors.peso || errors.pesoBruto || errors.ultimoPreco
         ? "comercial"
         : "geral",
     );
@@ -285,7 +288,7 @@ export function ProdutoForm({
             <Card>
               <CardContent className="pt-6">
                 <FieldGroup>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <Field>
                       <FieldLabel htmlFor="codigoFornecedor">Código do fornecedor</FieldLabel>
                       {/* Do ERP, o código do fornecedor é o B1_XFOR (codigoFabricante), só leitura. */}
@@ -301,9 +304,19 @@ export function ProdutoForm({
                       <FieldError errors={[form.formState.errors.qtdEmbalagem]} />
                     </Field>
                     <Field data-invalid={!!form.formState.errors.peso}>
-                      <FieldLabel htmlFor="peso">Peso</FieldLabel>
+                      <FieldLabel htmlFor="peso">Peso líquido (kg)</FieldLabel>
                       <Input id="peso" type="number" step="any" disabled={doErp} {...form.register("peso", { setValueAs: emptyToNull })} />
                       <FieldError errors={[form.formState.errors.peso]} />
+                    </Field>
+                    <Field data-invalid={!!form.formState.errors.pesoBruto}>
+                      <FieldLabel htmlFor="pesoBruto">Peso bruto (kg)</FieldLabel>
+                      <Input id="pesoBruto" type="number" step="any" min={0} {...form.register("pesoBruto", { setValueAs: emptyToNull })} />
+                      <p className="text-xs text-muted-foreground">
+                        {produto?.pesoBrutoOrigem
+                          ? `Calculado pelo ${produto.pesoBrutoOrigem}`
+                          : "Vazio, é calculado pelo CT-e que transportar só este produto"}
+                      </p>
+                      <FieldError errors={[form.formState.errors.pesoBruto]} />
                     </Field>
                     <Field data-invalid={!!form.formState.errors.ultimoPreco}>
                       <FieldLabel htmlFor="ultimoPreco">Último preço</FieldLabel>
@@ -386,7 +399,7 @@ export function ProdutoForm({
         <Card className="mt-4">
           <CardFooter className="justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => router.push(LIST_ROUTE)}>Cancelar</Button>
-            <Button type="submit" disabled={form.formState.isSubmitting || doErp}>
+            <Button type="submit" disabled={form.formState.isSubmitting || (doErp && !form.formState.dirtyFields.pesoBruto)}>
               {produto ? "Salvar alterações" : "Cadastrar"}
             </Button>
           </CardFooter>

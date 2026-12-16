@@ -282,6 +282,45 @@ function tomador(
       };
 }
 
+const medidasDoCte = (infCarga: NoXml | null) =>
+  filhos(infCarga, 'infQ')
+    .map((q) => ({
+      unidade: texto(q, 'cUnid'),
+      tipo: (texto(q, 'tpMed') ?? '').toUpperCase(),
+      quantidade: n0(q, 'qCarga'),
+    }))
+    .filter((m) => m.quantidade > 0);
+
+/** Os pesos em kg, do mais confiável ao menos. `cobranca`: não é o da balança. */
+const pesosDoCte = (medidas: ReturnType<typeof medidasDoCte>) =>
+  medidas
+    .filter((m) => m.unidade === '01' || m.unidade === '02')
+    .map((m) => {
+      const ordem = /CUB/.test(m.tipo)
+        ? 3
+        : /BASE|TAXA|CALC/.test(m.tipo)
+          ? 2
+          : /BRUTO|REAL|AFERIDO/.test(m.tipo)
+            ? 0
+            : 1;
+      return {
+        kg: m.quantidade * (m.unidade === '02' ? 1000 : 1),
+        ordem,
+        cobranca: ordem >= 2,
+      };
+    })
+    .sort((a, b) => a.ordem - b.ordem);
+
+/**
+ * O peso da balança de um CT-e, em kg; null se ele só declara o cubado ou a
+ * base de cálculo, que servem para cobrar e não dizem quanto a carga pesa.
+ */
+export function pesoRealDoCte(conteudo: string): number | null {
+  const infCte = buscar(lerXml(conteudo), 'infCte');
+  const peso = pesosDoCte(medidasDoCte(buscar(infCte, 'infCarga')))[0];
+  return peso && !peso.cobranca ? peso.kg : null;
+}
+
 /**
  * Peso, volumes e cubagem do `infCarga/infQ`. A unidade é código (`cUnid`:
  * 00 M3, 01 KG, 02 TON, 03 unidade), mas o tipo (`tpMed`) é texto livre e o
@@ -289,27 +328,11 @@ function tomador(
  * outro, que é só a base de cobrança.
  */
 function cargaDoCte(infCarga: NoXml | null): CargaLida {
-  const medidas = filhos(infCarga, 'infQ')
-    .map((q) => ({
-      unidade: texto(q, 'cUnid'),
-      tipo: (texto(q, 'tpMed') ?? '').toUpperCase(),
-      quantidade: n0(q, 'qCarga'),
-    }))
-    .filter((m) => m.quantidade > 0);
-  const preferencia = (tipo: string) =>
-    /CUB/.test(tipo)
-      ? 3
-      : /BASE|TAXA|CALC/.test(tipo)
-        ? 2
-        : /BRUTO|REAL|AFERIDO/.test(tipo)
-          ? 0
-          : 1;
-  const peso = medidas
-    .filter((m) => m.unidade === '01' || m.unidade === '02')
-    .sort((a, b) => preferencia(a.tipo) - preferencia(b.tipo))[0];
+  const medidas = medidasDoCte(infCarga);
+  const peso = pesosDoCte(medidas)[0];
   const unidades = medidas.filter((m) => m.unidade === '03');
   return {
-    pesoKg: peso ? peso.quantidade * (peso.unidade === '02' ? 1000 : 1) : null,
+    pesoKg: peso?.kg ?? null,
     volumes:
       (unidades.find((m) => /VOL/.test(m.tipo)) ?? unidades[0])?.quantidade ??
       null,

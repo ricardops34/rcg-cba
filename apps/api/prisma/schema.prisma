@@ -1282,7 +1282,13 @@ model Produto {
   fatorConversao      Float?
   tipoConversao       String?
   qtdEmbalagem        Float?
+  /// Peso líquido de uma unidade, em kg (B1_PESO). Zero = o ERP não informou.
   peso                Float?
+  /// Peso bruto de uma unidade, em kg (16/12/2026). Não vem do ERP: digitado na
+  /// tela ou calculado do CT-e (`PesoProdutoCteService`), que só preenche o vazio.
+  /// `pesoBrutoOrigem` diz de qual CT-e saiu; nulo = digitado.
+  pesoBruto           Float?
+  pesoBrutoOrigem     String?
   ultimoPreco         Float?
   observacao          String?
   exibirFotoOrcamento Boolean @default(false)
@@ -3690,6 +3696,7 @@ model NotaSaida {
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
   @@index([empresaId, entregaSituacao, dtEmissao])
+  @@index([empresaId, chaveNfe])
   @@index([empresaId, numero])
   @@index([empresaId, vendedorId, ano, mes])
   @@index([empresaId, clienteId])

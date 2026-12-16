@@ -30,6 +30,28 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Produtos",
+        texto:
+          "O produto tem peso líquido e peso bruto. O bruto vazio é preenchido pelo CT-e quando as notas transportadas têm um produto só, e também pode ser digitado.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto: "Filtros rápidos para ver só os CT-e de compras ou só os CT-e de vendas.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Fretes",
+        texto:
+          "Fretes e Dashboard de Fretes mostram também o frete das compras: escolha CT-e de vendas, CT-e de compras ou todos.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1856",
     notas: [
       {

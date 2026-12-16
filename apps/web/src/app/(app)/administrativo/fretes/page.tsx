@@ -12,6 +12,7 @@ import {
   type FreteMes,
   type FreteNota,
   type FreteNotaSemCte,
+  type FretePapel,
   type FreteParceiro,
   type FreteTransportadora,
   type FretesResultado,
@@ -23,6 +24,7 @@ import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { documentoFiscal, moeda, numero, percentual } from "@/lib/formato";
 import { exportarRelatorioExcel, type ColunaRelatorio } from "@/lib/relatorio-export";
+import { PAPEIS_FRETE, PARCEIRO_DO_FRETE } from "@/lib/papel-frete";
 import { periodoDoAtalho, type AtalhoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
 import { cn } from "@/lib/utils";
 import { NotaSaidaSheet } from "@/components/comercial/nota-saida-detalhe";
@@ -31,7 +33,7 @@ import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
-import { AtalhosPeriodo, ehAtalho } from "@/components/graficos/painel";
+import { AtalhosPeriodo, ehAtalho, Escolha } from "@/components/graficos/painel";
 import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
 import {
   NotasTransportadasSheet,
@@ -81,10 +83,10 @@ const relacionar = (ctes: FreteCte[]): NotaDoCte[] =>
 
 const PERIODO_PADRAO: AtalhoPeriodo = "tres";
 
-const FILTROS = { todos: "Todos", repetidos: "Repetidos", semNota: "Sem nota de saída" } as const;
+const FILTROS = { todos: "Todos", repetidos: "Repetidos", semNota: "Sem nota" } as const;
 type Filtro = keyof typeof FILTROS;
 const passa = (c: FreteCte, f: Filtro) =>
-  f === "todos" || (f === "repetidos" ? c.repetidoCom.length > 0 : !c.notas.some((n) => n.id));
+  f === "todos" || (f === "repetidos" ? c.repetidoCom.length > 0 : !c.notas.some((n) => n.valor !== null));
 
 const semAcento = (v: string) =>
   v
@@ -153,8 +155,8 @@ function Lista<T>({
 }
 
 /**
- * Administrativo > Fretes (15/12/2026): os CT-e pagos pela empresa sobre as
- * notas de saída. A API devolve o período inteiro; busca, filtros rápidos e
+ * Administrativo > Fretes (15/12/2026): os CT-e pagos pela empresa, das vendas
+ * ou das compras (filtro rápido de 16/12/2026). A API devolve o período inteiro; busca, filtros rápidos e
  * ordenação são aqui. A transportadora vai à API porque muda os resumos.
  */
 export default function FretesPage() {
@@ -163,6 +165,12 @@ export default function FretesPage() {
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>(url.opcao("filtro", Object.keys(FILTROS) as Filtro[]) ?? "todos");
   const [transportadora, setTransportadora] = useState<string | undefined>(url.texto("transportadora"));
+  const [papel, setPapel] = useState<FretePapel>(
+    url.opcao("papel", Object.keys(PAPEIS_FRETE) as FretePapel[]) ?? "venda",
+  );
+  // Nota sem CT-e só se confere na venda: o frete da compra pode ser do fornecedor.
+  const abas = (Object.keys(ABAS) as Aba[]).filter((a) => papel !== "compra" || a !== "semCte");
+  const rotuloAba = (a: Aba) => (a === "clientes" ? `Por ${PARCEIRO_DO_FRETE[papel].um}` : ABAS[a]);
   const [{ de, ate }, setPeriodo] = useState<Periodo>(() => {
     const padrao = periodoDoAtalho(PERIODO_PADRAO);
     return { de: url.data("de") ?? padrao.de, ate: url.data("ate") ?? padrao.ate };
@@ -182,8 +190,8 @@ export default function FretesPage() {
   const periodoOk =
     !!de && !!ate && de <= ate && Date.parse(ate) - Date.parse(de) <= ENTREGAS_MAX_DIAS * 86_400_000;
   const consulta = useQuery({
-    queryKey: ["fretes", de, ate, transportadora],
-    queryFn: () => apiFetch<FretesResultado>("/fretes", { query: { de, ate, transportadora } }),
+    queryKey: ["fretes", de, ate, transportadora, papel],
+    queryFn: () => apiFetch<FretesResultado>("/fretes", { query: { de, ate, transportadora, papel } }),
     enabled: periodoOk,
     placeholderData: keepPreviousData,
   });
@@ -234,7 +242,10 @@ export default function FretesPage() {
         className="text-primary underline-offset-4 hover:underline"
         onClick={(e) => {
           e.stopPropagation();
-          setNotas(alvo());
+          setNotas({
+            rotuloParceiros: papel === "venda" ? undefined : `Por ${PARCEIRO_DO_FRETE[papel].um}`,
+            ...alvo(),
+          });
         }}
       >
         {moeda(valor)}
@@ -265,7 +276,9 @@ export default function FretesPage() {
       celula: (c) => {
         const ps = parceiros(c.notas);
         return ps.length > 1 ? (
-          <span title={ps.map((p) => p.nome).join("\n")}>{ps.length} clientes</span>
+          <span title={ps.map((p) => p.nome).join("\n")}>
+            {ps.length} {PARCEIRO_DO_FRETE[papel].varios}
+          </span>
         ) : (
           nomeCliente(ps[0] ?? null)
         );
@@ -316,13 +329,14 @@ export default function FretesPage() {
       titulo: "NF-e",
       valor: (l) => l.nota.numero,
       celula: (l) =>
-        l.nota.id && abreNota ? (
+        (l.nota.id && abreNota) || (l.nota.documentoId && abreCte) ? (
           <button
             type="button"
             className="font-mono text-xs text-primary underline-offset-4 hover:underline"
             onClick={(e) => {
               e.stopPropagation();
-              setNotaId(l.nota.id);
+              if (l.nota.id) setNotaId(l.nota.id);
+              else setCteId(l.nota.documentoId ?? null);
             }}
           >
             {l.nota.numero}
@@ -408,8 +422,8 @@ export default function FretesPage() {
     {
       campo: "cliente",
       titulo: "Razão Social",
-      valor: (c) => c.parceiro?.nome ?? "Sem nota de saída",
-      celula: (c) => nomeCliente(c.parceiro, "Sem nota de saída"),
+      valor: (c) => c.parceiro?.nome ?? "Sem nota",
+      celula: (c) => nomeCliente(c.parceiro, "Sem nota"),
     },
     { campo: "municipio", titulo: "Município", valor: (c) => municipioUf(c.parceiro) },
     { campo: "notas", titulo: "Notas", valor: (c) => c.notas, formato: "quantidade" },
@@ -421,7 +435,7 @@ export default function FretesPage() {
       formato: "moeda",
       celula: (c) =>
         totalNotas(c.vlrNotas, () => ({
-          titulo: c.parceiro?.nome ?? "Sem nota de saída",
+          titulo: c.parceiro?.nome ?? "Sem nota",
           ctes: r?.ctes ?? [],
           filtro: notaDoCliente(c),
         })),
@@ -477,7 +491,7 @@ export default function FretesPage() {
     const nomeTransportadora = r?.transportadoras.find((t) => t.chave === transportadora)?.nome;
     const gerar = <T,>(colunas: Coluna<T>[], linhas: T[]) =>
       exportarRelatorioExcel({
-        titulo: `Fretes - ${ABAS[aba]}`,
+        titulo: `Fretes - ${rotuloAba(aba)}`,
         colunas,
         linhas,
         empresaNome: empresa?.nomeFantasia,
@@ -485,6 +499,7 @@ export default function FretesPage() {
         usuarioNome: usuario?.nome,
         filtros: [
           `Emissão: ${dataCivilBr(de)} a ${dataCivilBr(ate)}`,
+          PAPEIS_FRETE[papel],
           ...(aba === "ctes" && filtro !== "todos" ? [`Situação: ${FILTROS[filtro]}`] : []),
           ...(transportadora ? [`Transportadora: ${nomeTransportadora ?? transportadora}`] : []),
           ...(busca.trim() ? [`Busca: ${busca.trim()}`] : []),
@@ -521,7 +536,7 @@ export default function FretesPage() {
       <CrudHeader
         search={busca}
         onSearchChange={setBusca}
-        placeholder="Buscar CT-e, nota, cliente ou transportadora..."
+        placeholder={`Buscar CT-e, nota, ${PARCEIRO_DO_FRETE[papel].um} ou transportadora...`}
         onRefresh={() => void consulta.refetch()}
         isRefreshing={consulta.isFetching}
         actions={
@@ -580,13 +595,21 @@ export default function FretesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={aba} onValueChange={(v) => setAba(v as Aba)} className="max-w-full overflow-x-auto">
           <TabsList>
-            {(Object.keys(ABAS) as Aba[]).map((a) => (
+            {abas.map((a) => (
               <TabsTrigger key={a} value={a}>
-                {ABAS[a]}
+                {rotuloAba(a)}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
+        <Escolha
+          opcoes={PAPEIS_FRETE}
+          valor={papel}
+          onChange={(p) => {
+            setPapel(p);
+            if (p === "compra" && aba === "semCte") setAba("ctes");
+          }}
+        />
         <AtalhosPeriodo periodo={{ de, ate }} onChange={setPeriodo} />
         {aba === "ctes" && (
           <QuickFilterGroup>
@@ -643,7 +666,7 @@ export default function FretesPage() {
       )}
       {aba === "semCte" && (
         <p className="text-xs text-muted-foreground">
-          Notas com frete por conta da empresa e transportadora informada, sem CT-e recebido na Central de Notas.
+          Notas de venda com frete por conta da empresa e transportadora informada, sem CT-e recebido na Central de Notas.
         </p>
       )}
 

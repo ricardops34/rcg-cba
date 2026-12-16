@@ -133,6 +133,16 @@ export class FretesService {
     agora = new Date(),
   ): Promise<DashboardFretes> {
     const fretes = await this.consultar(empresaId, query, agora);
+    // As entregas são das vendas; no frete de compra não há o que mostrar.
+    if (query.papel === 'compra')
+      return {
+        entregas: [],
+        fretes,
+        transportadoras: fretes.transportadoras
+          .map(({ chave, nome }) => ({ chave, nome }))
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+        rastreioAtivo: false,
+      };
     const { linhas, transportadoras, rastreioAtivo } =
       await this.entregas.consultarEmpresa(
         empresaId,
@@ -164,6 +174,7 @@ export class FretesService {
     query: FretesQuery,
     agora = new Date(),
   ): Promise<FretesResultado> {
+    const papel = query.papel ?? 'venda';
     const hoje = new Intl.DateTimeFormat('en-CA', {
       timeZone: HORARIO_TIMEZONE,
     }).format(agora);
@@ -183,8 +194,13 @@ export class FretesService {
           where: {
             ...contratado,
             dtEmissao: periodo,
-            // Frete de compra é custo da mercadoria, não da venda.
-            OR: [{ papelFrete: null }, { papelFrete: 'venda' }],
+            // Frete de compra é custo da mercadoria, não da venda: só entra
+            // quando pedido (usuário, 16/12/2026).
+            ...(papel === 'todos'
+              ? {}
+              : papel === 'compra'
+                ? { papelFrete: 'compra' }
+                : { OR: [{ papelFrete: null }, { papelFrete: 'venda' }] }),
             NOT: { situacao: 'ignorado' },
           },
           select: SELECT_CTE,
@@ -194,6 +210,13 @@ export class FretesService {
           ...new Set(doPeriodo.flatMap((c) => c.documentosReferenciados)),
         ];
         const notas = await this.notas(tx, empresaId, chaves);
+        if (papel !== 'venda')
+          await this.notasDeCompra(
+            tx,
+            empresaId,
+            chaves.filter((k) => !notas.has(k)),
+            notas,
+          );
         const todos = montarCtes(
           await this.completarCarga(tx, empresaId, doPeriodo),
           notas,
@@ -210,9 +233,12 @@ export class FretesService {
           transportadoras: porTransportadora(todos, notas),
           clientes: porCliente(ctes, notas),
           meses: porMes(ctes, notas),
-          semCte: (await this.semCte(tx, empresaId, periodo, hoje)).filter(
-            daEscolhida,
-          ),
+          semCte:
+            papel === 'compra'
+              ? []
+              : (await this.semCte(tx, empresaId, periodo, hoje)).filter(
+                  daEscolhida,
+                ),
           vlrFrete: ctes.reduce((s, c) => s + c.vlrFrete, 0),
           vlrNotas,
           percFrete,
@@ -293,6 +319,66 @@ export class FretesService {
         },
       ]),
     );
+  }
+
+  /**
+   * As NF-e de compra dos CT-e: o documento na Central e, sem ele, a nota de
+   * entrada do ERP. Completa o mesmo mapa das notas de saída.
+   */
+  private async notasDeCompra(
+    tx: TenantTx,
+    empresaId: string,
+    chaves: string[],
+    notas: Map<string, FreteNota>,
+  ) {
+    if (!chaves.length) return;
+    const entradas = await tx.notaEntrada.findMany({
+      where: { empresaId, deletedAt: null, chaveNfe: { in: chaves } },
+      select: {
+        chaveNfe: true,
+        vlrBruto: true,
+        cliente: { select: PARCEIRO },
+        fornecedor: { select: PARCEIRO },
+      },
+    });
+    for (const n of entradas)
+      notas.set(n.chaveNfe!, {
+        numero: notaDaChave(n.chaveNfe!).numero,
+        id: null,
+        valor: n.vlrBruto,
+        parceiro: parceiroDe(n),
+      });
+    const documentos = await tx.documentoRecebido.findMany({
+      where: { empresaId, deletedAt: null, chave: { in: chaves } },
+      select: {
+        id: true,
+        chave: true,
+        valorTotal: true,
+        emitenteNome: true,
+        emitenteUf: true,
+        cliente: { select: PARCEIRO },
+        fornecedor: { select: PARCEIRO },
+      },
+    });
+    for (const d of documentos)
+      notas.set(d.chave, {
+        numero: notaDaChave(d.chave).numero,
+        id: null,
+        documentoId: d.id,
+        valor: d.valorTotal,
+        parceiro:
+          parceiroDe(d) ??
+          notas.get(d.chave)?.parceiro ??
+          (d.emitenteNome
+            ? {
+                id: null,
+                codigoErp: null,
+                nome: d.emitenteNome,
+                municipio: null,
+                uf: d.emitenteUf,
+              }
+            : null),
+      });
   }
 
   /** O par pode estar fora do período: procura pelas notas, não pela data. */

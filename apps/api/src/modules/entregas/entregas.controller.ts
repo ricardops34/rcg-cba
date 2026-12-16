@@ -64,7 +64,7 @@ export class FretesController {
   @ApiOperation({
     summary: 'Fretes contratados no período',
     description:
-      'CT-e pagos pela empresa sobre as notas de saída, por transportadora, cliente e mês, e as notas sem CT-e. Requer fretes.visualizar.',
+      'CT-e pagos pela empresa, das vendas (padrão), das compras ou os dois (`papel`), por transportadora, cliente ou fornecedor e mês, e as notas de venda sem CT-e. Requer fretes.visualizar.',
   })
   @RequirePermission('fretes', 'visualizar')
   @Get()

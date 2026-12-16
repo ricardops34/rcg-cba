@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { FreteCarga, FreteParceiro, FretesResultado } from "@plataforma/contracts";
+import type { FreteCarga, FretePapel, FreteParceiro, FretesResultado } from "@plataforma/contracts";
 import { moeda, numero, percentual } from "@/lib/formato";
+import { PARCEIRO_DO_FRETE } from "@/lib/papel-frete";
 import { mesesDoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
 import { GraficoComparativo } from "@/components/graficos/grafico-comparativo";
 import {
@@ -78,7 +79,7 @@ const porTransportadora = (r: FretesResultado, escolhida?: string): Linha[] =>
 const porCliente = (r: FretesResultado): Linha[] =>
   r.clientes.map((c) => ({
     chave: c.chave,
-    nome: c.parceiro?.nome ?? "Sem nota de saída",
+    nome: c.parceiro?.nome ?? "Sem nota",
     detalhe: c.parceiro?.codigoErp ?? undefined,
     ...linhaDe(c),
   }));
@@ -115,6 +116,7 @@ export function FretesDashboard({
   antes,
   periodoAntes,
   transportadora,
+  papel,
   onConsulta,
   onTransportadora,
 }: {
@@ -124,12 +126,16 @@ export function FretesDashboard({
   antes?: FretesResultado;
   periodoAntes: Periodo | null;
   transportadora?: string;
+  papel: FretePapel;
   /** Ausente: quem usa não abre a tela de Fretes. */
   onConsulta?: (c: "ctes" | "repetidos" | "semCte" | "transportadoras" | "clientes") => void;
   onTransportadora: (chave: string) => void;
 }) {
   const [medida, setMedida] = useState<Medida>("frete");
   const [notas, setNotas] = useState<NotasTransportadasAlvo | null>(null);
+  const parceiros = PARCEIRO_DO_FRETE[papel].varios;
+  const abrirNotas = (alvo: NotasTransportadasAlvo) =>
+    setNotas({ rotuloParceiros: papel === "venda" ? undefined : `Por ${PARCEIRO_DO_FRETE[papel].um}`, ...alvo });
   const t = totais(r);
   const a = antes && totais(antes);
 
@@ -185,7 +191,7 @@ export function FretesDashboard({
           valor={percentual(t.perc)}
           variacao={<Variacao atual={t.perc} antes={a?.perc} pontos melhor="menor" />}
           detalhe={`de ${moeda(r.vlrNotas)}`}
-          onClick={() => setNotas({ titulo: "Todas as notas dos CT-e do período", ctes: r.ctes })}
+          onClick={() => abrirNotas({ titulo: "Todas as notas dos CT-e do período", ctes: r.ctes })}
         />
         <Indicador
           titulo="Frete por quilo"
@@ -218,12 +224,14 @@ export function FretesDashboard({
           alerta={t.repetidos > 0}
           onClick={onConsulta && (() => onConsulta("repetidos"))}
         />
-        <Indicador
-          titulo="Notas sem CT-e"
-          valor={numero(t.semCte)}
-          detalhe={t.semCte ? `${moeda(t.vlrSemCte)} em notas` : null}
-          onClick={onConsulta && (() => onConsulta("semCte"))}
-        />
+        {papel !== "compra" && (
+          <Indicador
+            titulo="Notas sem CT-e"
+            valor={numero(t.semCte)}
+            detalhe={t.semCte ? `${moeda(t.vlrSemCte)} em notas` : null}
+            onClick={onConsulta && (() => onConsulta("semCte"))}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -251,23 +259,29 @@ export function FretesDashboard({
           {...ranking}
         />
         <Ranking
-          titulo="Clientes com mais frete"
+          titulo={`${parceiros.charAt(0).toUpperCase()}${parceiros.slice(1)} com mais frete`}
           itens={itens(porCliente(r))}
           antes={antes && itens(porCliente(antes))}
           onAbrir={(chave) => {
             const c = r.clientes.find((x) => x.chave === chave);
-            if (c) setNotas({ titulo: c.parceiro?.nome ?? "Sem nota de saída", ctes: r.ctes, filtro: notaDoCliente(c) });
+            if (c) abrirNotas({ titulo: c.parceiro?.nome ?? "Sem nota", ctes: r.ctes, filtro: notaDoCliente(c) });
           }}
           onVerTodos={onConsulta && (() => onConsulta("clientes"))}
           {...ranking}
         />
         <Ranking
-          titulo="Destinos com mais frete"
+          titulo={
+            papel === "compra"
+              ? "Origens com mais frete"
+              : papel === "todos"
+                ? "Origens e destinos com mais frete"
+                : "Destinos com mais frete"
+          }
           itens={itens(porDestino(r.clientes))}
           antes={antes && itens(porDestino(antes.clientes))}
           onAbrir={(destino) =>
-            setNotas({
-              titulo: `Destino: ${destino}`,
+            abrirNotas({
+              titulo: `${papel === "venda" ? "Destino" : "Município"}: ${destino}`,
               ctes: r.ctes,
               filtro: (n) => destinoDe(n.parceiro) === destino,
               aba: "clientes",

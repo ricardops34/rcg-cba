@@ -4,16 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { ENTREGAS_MAX_DIAS, type DashboardFretes } from "@plataforma/contracts";
+import { ENTREGAS_MAX_DIAS, type DashboardFretes, type FretePapel } from "@plataforma/contracts";
 import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
+import { PAPEIS_FRETE } from "@/lib/papel-frete";
 import { periodoComparado, periodoDoAtalho, type Comparacao, type Periodo } from "@/lib/periodo-comparativo";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { EntregasDashboard } from "@/components/fiscal/entregas-dashboard";
 import { EntregasPendentes } from "@/components/fiscal/entregas-pendentes";
 import { FretesDashboard } from "@/components/fiscal/fretes-dashboard";
-import { AtalhosPeriodo, SelecaoComparacao } from "@/components/graficos/painel";
+import { AtalhosPeriodo, Escolha, SelecaoComparacao } from "@/components/graficos/painel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,6 +31,7 @@ export default function DashboardFretesPage() {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("tres"));
   const [comparacao, setComparacao] = useState<Comparacao>("anterior");
   const [transportadora, setTransportadora] = useState<string | undefined>();
+  const [papel, setPapel] = useState<FretePapel>("venda");
   const { de, ate } = periodo;
   const periodoOk =
     !!de && !!ate && de <= ate && Date.parse(ate) - Date.parse(de) <= ENTREGAS_MAX_DIAS * 86_400_000;
@@ -37,9 +39,11 @@ export default function DashboardFretesPage() {
 
   const usePainel = (p: Periodo | null, manter: boolean) =>
     useQuery({
-      queryKey: ["dashboard-fretes", p?.de, p?.ate, transportadora],
+      queryKey: ["dashboard-fretes", p?.de, p?.ate, transportadora, papel],
       queryFn: () =>
-        apiFetch<DashboardFretes>("/fretes/dashboard", { query: { de: p!.de, ate: p!.ate, transportadora } }),
+        apiFetch<DashboardFretes>("/fretes/dashboard", {
+          query: { de: p!.de, ate: p!.ate, transportadora, papel },
+        }),
       enabled: !!p,
       placeholderData: manter ? keepPreviousData : undefined,
     });
@@ -50,7 +54,13 @@ export default function DashboardFretesPage() {
 
   const abrir = (rota: "entregas" | "fretes", filtros: Record<string, string>) =>
     router.push(
-      `/administrativo/${rota}?${new URLSearchParams({ de, ate, ...(transportadora ? { transportadora } : {}), ...filtros })}`,
+      `/administrativo/${rota}?${new URLSearchParams({
+        de,
+        ate,
+        ...(transportadora ? { transportadora } : {}),
+        ...(rota === "fretes" ? { papel } : {}),
+        ...filtros,
+      })}`,
     );
   const abreEntregas = temPermissao("entregas", "visualizar");
   const abreFretes = temPermissao("fretes", "visualizar");
@@ -58,6 +68,7 @@ export default function DashboardFretesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        <Escolha opcoes={PAPEIS_FRETE} valor={papel} onChange={setPapel} />
         <AtalhosPeriodo periodo={periodo} onChange={setPeriodo} />
         <div className="flex items-center gap-1 text-sm text-muted-foreground">
           <Input
@@ -127,22 +138,28 @@ export default function DashboardFretesPage() {
                   ? ". Não foi possível carregar o período comparado"
                   : ". Carregando o período comparado...")}
           </p>
-          <h2 className="text-base font-semibold">Entregas das vendas</h2>
-          <EntregasDashboard
-            linhas={r.entregas}
-            periodo={periodo}
-            antes={a?.entregas}
-            periodoAntes={anterior}
-            rastreioAtivo={r.rastreioAtivo}
-            pendentes={<EntregasPendentes linhas={r.entregas} rastreioAtivo={r.rastreioAtivo} />}
-            onNotas={abreEntregas ? (filtro) => abrir("entregas", { filtro }) : undefined}
-            onTransportadora={setTransportadora}
-            onVerTransportadoras={
-              abreEntregas ? () => abrir("entregas", { aba: "transportadoras" }) : undefined
-            }
-          />
+          {papel !== "compra" && (
+            <>
+              <h2 className="text-base font-semibold">Entregas das vendas</h2>
+              <EntregasDashboard
+                linhas={r.entregas}
+                periodo={periodo}
+                antes={a?.entregas}
+                periodoAntes={anterior}
+                rastreioAtivo={r.rastreioAtivo}
+                pendentes={<EntregasPendentes linhas={r.entregas} rastreioAtivo={r.rastreioAtivo} />}
+                onNotas={abreEntregas ? (filtro) => abrir("entregas", { filtro }) : undefined}
+                onTransportadora={setTransportadora}
+                onVerTransportadoras={
+                  abreEntregas ? () => abrir("entregas", { aba: "transportadoras" }) : undefined
+                }
+              />
+            </>
+          )}
           <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
-            <h2 className="text-base font-semibold">Custo do frete</h2>
+            <h2 className="text-base font-semibold">
+              {papel === "compra" ? "Custo do frete das compras" : "Custo do frete"}
+            </h2>
             {abreFretes && (
               <button
                 type="button"
@@ -159,6 +176,7 @@ export default function DashboardFretesPage() {
             antes={a?.fretes}
             periodoAntes={anterior}
             transportadora={transportadora}
+            papel={papel}
             onConsulta={
               abreFretes
                 ? (c) => abrir("fretes", c === "repetidos" ? { aba: "ctes", filtro: c } : { aba: c })
