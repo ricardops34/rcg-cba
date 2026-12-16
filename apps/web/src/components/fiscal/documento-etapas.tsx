@@ -17,13 +17,17 @@ const COR: Record<Estado, string> = {
   neutro: "text-muted-foreground/35",
 };
 
-/** As etapas, na ordem da coluna e da legenda. */
-const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon }[] = [
+/**
+ * As etapas, na ordem da coluna e da legenda. As três primeiras são feitas na
+ * plataforma; as do ERP acontecem só lá, e aqui se mostra o que ele informou
+ * (usuário, 16/12/2026).
+ */
+const ETAPAS: { chave: ChaveEtapa; rotulo: string; Icone: LucideIcon; noErp?: boolean }[] = [
   { chave: "xml", rotulo: "XML", Icone: FileCode2 },
   { chave: "ciencia", rotulo: "Ciência", Icone: ShieldCheck },
   { chave: "erp", rotulo: "Enviada ao ERP", Icone: Send },
-  { chave: "prenota", rotulo: "Pré-nota", Icone: FilePen },
-  { chave: "nota", rotulo: "Nota classificada ou lançada", Icone: FileCheck2 },
+  { chave: "prenota", rotulo: "Pré-nota", Icone: FilePen, noErp: true },
+  { chave: "nota", rotulo: "Nota classificada ou lançada", Icone: FileCheck2, noErp: true },
 ];
 
 /**
@@ -84,11 +88,11 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
               ? `No ERP, documento ${d.notaEntrada.numero}`
               : `Feita: o documento ${d.notaEntrada.numero} já está classificado no ERP`,
         }
-      : { estado: "pendente", dica: "Não existe no ERP" },
+      : { estado: "pendente", dica: "o ERP ainda não informou a pré-nota" },
     nota: !d.notaEntrada
       ? temPreNota
         ? { estado: "neutro", dica: "Só depois da pré-nota" }
-        : { estado: "pendente", dica: "Ainda não lançado no ERP" }
+        : { estado: "pendente", dica: "o ERP ainda não informou o lançamento" }
       : d.notaEntrada.classificacao === "pre_nota"
         ? { estado: "pendente", dica: "Pré-nota: falta classificar no ERP" }
         : {
@@ -107,8 +111,9 @@ export function EtapasDocumento({ d }: { d: DocumentoRecebido }) {
   const s = situacoes(d);
   return (
     <span className="flex items-center gap-2">
-      {ETAPAS.map(({ chave, rotulo, Icone }) => {
+      {ETAPAS.map(({ chave, rotulo: nome, Icone, noErp }) => {
         const etapa = s[chave];
+        const rotulo = noErp ? `No ERP, ${nome.toLowerCase()}` : nome;
         return (
           <Tooltip key={chave}>
             <TooltipTrigger asChild>
@@ -137,13 +142,18 @@ export function LegendaEtapas() {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-3 text-sm">
-        <div className="space-y-1">
-          {ETAPAS.map(({ chave, rotulo, Icone }) => (
-            <p key={chave} className="flex items-center gap-2">
-              <Icone className="size-4 text-muted-foreground" /> {rotulo}
+        {[false, true].map((noErp) => (
+          <div key={String(noErp)} className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">
+              {noErp ? "No ERP (só acompanhamento)" : "Na plataforma"}
             </p>
-          ))}
-        </div>
+            {ETAPAS.filter((e) => !!e.noErp === noErp).map(({ chave, rotulo, Icone }) => (
+              <p key={chave} className="flex items-center gap-2">
+                <Icone className="size-4 text-muted-foreground" /> {rotulo}
+              </p>
+            ))}
+          </div>
+        ))}
         <div className="space-y-1 border-t pt-3">
           {(
             [

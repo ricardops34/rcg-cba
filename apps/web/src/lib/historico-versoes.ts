@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Central de Notas",
         texto:
+          "Etapas: a legenda separa o que é feito na plataforma (XML, Ciência e envio ao ERP) do que acontece só no ERP (pré-nota e nota classificada ou lançada), e a dica do ícone diz quando o ERP ainda não informou o lançamento.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
           "No e-mail dos documentos enviados ao ERP, cada DANFE e DACTE vai num PDF próprio, com o número e o fornecedor no nome do arquivo (NF - 000001236 - Fornecedor), todos juntos num arquivo ZIP.",
       },
       {
