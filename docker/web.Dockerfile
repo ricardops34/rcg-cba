@@ -37,7 +37,10 @@ COPY apps/web apps/web
 # muda a cada publicacao e, antes dele, invalidaria o cache do pnpm install.
 ARG NEXT_PUBLIC_APP_VERSION=
 ENV NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
+# O cache do Next guarda a checagem de tipos anterior: a seguinte só refaz o que
+# mudou. Fica na máquina que constrói, fora da imagem.
 RUN --mount=type=secret,id=npm_ca,required=false \
+  --mount=type=cache,id=plataforma-web-next-cache,target=/app/apps/web/.next/cache \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   pnpm --filter @plataforma/contracts build \
   && pnpm --filter web build

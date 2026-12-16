@@ -812,6 +812,19 @@ docker build -f docker/web.Dockerfile -t rcgcba-web:check .
 docker build -f docker/api.Dockerfile -t rcgcba-api:check .
 ```
 
+**Tempo de publicação (medido em 2026-12-16).** O que mais pesava era o envio da
+API quando havia migration: a pasta `prisma` era copiada antes das dependências,
+e a camada de 577 MB era refeita e reenviada (~7 min). Agora as dependências só
+mudam com `package.json` ou o lockfile; migration com mudança de schema reenvia
+~47 MB. No web, o cache do Next fica entre um build e outro (144 s → 52 s quando
+quase nada mudou). Cuidados: `docker builder prune` e `-NoCache` fazem a próxima
+publicação voltar ao tempo cheio.
+
+**Envio que cai no meio** (`use of closed network connection` e parecidos): o
+script tenta 4 vezes cada imagem; as camadas que já subiram não sobem de novo. Se
+ainda assim parar no web com a API já publicada, rodar
+`.\publish.ps1 -Target web`, que não refaz a API.
+
 **Push falhando com `failed to fetch oauth token ... auth.docker.io/token ...
 timeout awaiting response headers`** **[visto em 2026-10-09]**. Rede/Docker Hub
 instável no momento do push, não a imagem: o build da API já tinha terminado.

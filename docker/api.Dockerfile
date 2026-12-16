@@ -34,13 +34,25 @@ RUN --mount=type=secret,id=npm_ca,required=false \
 
 FROM base AS runtime
 ENV NODE_ENV=production
-COPY apps/api/prisma apps/api/prisma
+# A ordem importa para o tempo de publicação: as dependências (~500 MB) ficam
+# numa camada que só depende do package.json e do lockfile. Com a pasta prisma
+# copiada antes delas, toda migration refazia e REENVIAVA a camada inteira.
+# O generate com um schema mínimo só baixa os executáveis do Prisma (~80 MB)
+# para esta camada; o de verdade vem na seguinte, que é pequena.
 RUN --mount=type=secret,id=npm_ca,required=false \
   --mount=type=cache,id=rcgcba-pnpm-store-node20,target=/root/.local/share/pnpm/store,sharing=locked \
   if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
   pnpm install --frozen-lockfile --prod --filter @plataforma/api... \
+  && mkdir -p apps/api/prisma \
+  && printf 'generator client {\n provider = "prisma-client-js"\n}\ndatasource db {\n provider = "postgresql"\n url = env("DATABASE_URL")\n}\nmodel Vazio {\n id String @id\n}\n' > apps/api/prisma/schema.prisma \
   && pnpm --filter @plataforma/api exec prisma generate \
   && rm -rf /root/.cache /root/.npm
+COPY apps/api/prisma/schema.prisma apps/api/prisma/schema.prisma
+RUN --mount=type=secret,id=npm_ca,required=false \
+  if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
+  pnpm --filter @plataforma/api exec prisma generate \
+  && rm -rf /root/.cache /root/.npm
+COPY apps/api/prisma apps/api/prisma
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 # Scripts de seed/importação (apps/api/prisma/*.ts) já compilados pra JS puro

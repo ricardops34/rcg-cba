@@ -65,6 +65,24 @@ function Invoke-RegistryPreflight {
     Assert-DockerSuccess "teste de acesso ao registry npm"
 }
 
+# Queda de conexao no envio e comum e nao e defeito da imagem. Repetir e barato:
+# as camadas que ja chegaram ao Docker Hub nao sobem de novo.
+function Invoke-ImagePush {
+    param([string]$Image)
+
+    $tentativas = 4
+    for ($i = 1; $i -le $tentativas; $i++) {
+        & docker push $Image
+        if ($LASTEXITCODE -eq 0) { return }
+        if ($i -lt $tentativas) {
+            $espera = 10 * $i
+            Write-Host "Envio de $Image falhou (tentativa $i de $tentativas); repetindo em $espera s..." -ForegroundColor Yellow
+            Start-Sleep -Seconds $espera
+        }
+    }
+    throw "Falha em 'push de $Image' apos $tentativas tentativas."
+}
+
 function Invoke-ImageBuild {
     param(
         [string]$Label,
@@ -98,8 +116,7 @@ function Invoke-ImageBuild {
     if (-not $script:BuildOnly) {
         Write-Host "Enviando $Label para o Docker Hub..." -ForegroundColor Green
         foreach ($img in $Images) {
-            & docker push $img
-            Assert-DockerSuccess "push de $img"
+            Invoke-ImagePush $img
         }
     }
 }
