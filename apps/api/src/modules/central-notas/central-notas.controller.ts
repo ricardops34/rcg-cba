@@ -135,9 +135,9 @@ export class CentralNotasController {
     summary: 'Dashboard de documentos recebidos e lançados',
     description:
       'NF-e, CT-e e NFS-e por mês de emissão e fornecedor: o lançado vem das notas de entrada; ' +
-      'o que falta lançar, da Central. Período de até um ano. Requer central-notas.visualizar.',
+      'o que falta lançar, da Central. Período de até um ano. Requer dashboard-documentos.visualizar.',
   })
-  @RequirePermission('central-notas', 'visualizar')
+  @RequirePermission('dashboard-documentos', 'visualizar')
   @Get('dashboard')
   dashboard(
     @Query() query: DocumentoPainelQueryDto,

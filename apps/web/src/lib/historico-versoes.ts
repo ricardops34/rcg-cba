@@ -30,6 +30,35 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Dashboard de Fretes",
+        texto:
+          "Item próprio no menu Administrativo: entregas em atraso e com ocorrência em destaque, com a lista do que cobrar de cada transportadora, e o custo do frete com comparativos.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Dashboard de Documentos",
+        texto:
+          "Item próprio no menu Administrativo: NF-e, CT-e, NFS-e e outros documentos recebidos e lançados, por mês e fornecedor.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Fretes",
+        texto:
+          "Aba CT-e × NF-e: uma linha por nota transportada, com o CT-e, a transportadora, o cliente e a parte do frete de cada nota.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Entregas",
+        texto:
+          "A tela volta a abrir na lista, com os filtros Atrasadas e Com ocorrência à vista, e mostra o CT-e e o motivo da ocorrência.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-0000",
     notas: [
       {

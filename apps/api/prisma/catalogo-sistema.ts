@@ -704,6 +704,25 @@ export const MENUS: DefinicaoMenu[] = [
     moduloId: MODULO.cadastros,
   },
   // Módulo Administrativo, na ordem do menu.
+  // Os dois dashboards têm item próprio (pedido do usuário, 2026-12-16): dentro
+  // das listas ninguém os achava. Da empresa inteira, sem recorte de carteira.
+  // Base existente: migration 20261216010000_dashboards_administrativo.
+  {
+    id: 'seed-menu-dashboard-documentos',
+    nome: 'Dashboard de Documentos',
+    rota: '/administrativo/dashboard-documentos',
+    icone: 'chart-column',
+    codigo: 'dashboard-documentos',
+    moduloId: MODULO.administrativo,
+  },
+  {
+    id: 'seed-menu-dashboard-fretes',
+    nome: 'Dashboard de Fretes',
+    rota: '/administrativo/dashboard-fretes',
+    icone: 'gauge',
+    codigo: 'dashboard-fretes',
+    moduloId: MODULO.administrativo,
+  },
   // Fila de aprovação do cadastro: rotina própria porque aprovar é papel
   // distinto de editar (a permissão que decide se a edição grava ou entra na
   // fila é `clientes.aprovar`).
@@ -1191,6 +1210,8 @@ export const RELATORIOS_PERMISSOES: Record<string, Acao[]> = {
  * 20261215235000_perm_modulo_administrativo_gerente.
  */
 export const MODULO_ADMINISTRATIVO_PERMISSOES: Record<string, Acao[]> = {
+  'dashboard-documentos': ['visualizar'],
+  'dashboard-fretes': ['visualizar'],
   'clientes-alteracoes': ['visualizar'],
   'central-notas': ['visualizar', 'cadastrar', 'editar'],
   // Espelhos read-only do ERP: só têm rota de visualização na API (mesmo

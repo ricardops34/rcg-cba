@@ -20,6 +20,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import {
   chaveTransportadora,
+  ultimoAndamento,
   diasEntre,
   prazoHistorico,
   ratearFrete,
@@ -308,6 +309,9 @@ export class EntregasService {
           ctes: meus.map((c) => c.numero ?? c.chave),
           situacao,
           entregueEm,
+          andamento: ultimoAndamento(
+            (n.entregaEventos ?? []) as unknown as EventoEntrega[],
+          ),
           prazoDias: t.prazoDias,
           vlrNota: n.vlrBruto,
           vlrFrete: frete.get(n.chaveNfe ?? '') ?? null,

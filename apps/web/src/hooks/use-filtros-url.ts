@@ -40,6 +40,12 @@ export function useFiltrosUrl() {
       return undefined;
     },
 
+    /** Data civil AAAA-MM-DD, ou `undefined`. */
+    data(chave: string): string | undefined {
+      const v = params.get(chave) ?? "";
+      return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined;
+    },
+
     /** Número inteiro válido, ou `undefined`. */
     numero(chave: string): number | undefined {
       const v = Number(params.get(chave));

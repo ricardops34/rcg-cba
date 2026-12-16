@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import type { FreteCarga, FretesResultado } from "@plataforma/contracts";
-import { dataCivilBr } from "@/lib/data";
 import { moeda, numero, percentual } from "@/lib/formato";
 import { mesesDoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
 import { GraficoComparativo } from "@/components/graficos/grafico-comparativo";
@@ -95,8 +94,8 @@ function totais(r: FretesResultado) {
 const mesBr = (mes: string) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
 
 /**
- * Painel da tela de Fretes: indicadores e gráficos do mesmo resultado das
- * consultas, contra o período comparado. O clique leva à consulta.
+ * O custo no Dashboard de Fretes: indicadores e gráficos contra o período
+ * comparado. O clique leva à consulta em Fretes.
  */
 export function FretesDashboard({
   r,
@@ -113,7 +112,8 @@ export function FretesDashboard({
   antes?: FretesResultado;
   periodoAntes: Periodo | null;
   transportadora?: string;
-  onConsulta: (c: "repetidos" | "semCte" | "transportadoras" | "clientes") => void;
+  /** Ausente: quem usa não abre a tela de Fretes. */
+  onConsulta?: (c: "ctes" | "repetidos" | "semCte" | "transportadoras" | "clientes") => void;
   onTransportadora: (chave: string) => void;
 }) {
   const [medida, setMedida] = useState<Medida>("frete");
@@ -159,20 +159,13 @@ export function FretesDashboard({
 
   return (
     <div className="space-y-4">
-      {periodoAntes && (
-        <p className="text-xs text-muted-foreground">
-          {antes
-            ? `Comparado com ${dataCivilBr(periodoAntes.de)} até ${dataCivilBr(periodoAntes.ate)}`
-            : "Carregando o período comparado..."}
-          {antes?.ctes.length === 0 && ": não há CT-e nesse período."}
-        </p>
-      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador
           titulo="Frete no período"
           valor={moeda(t.frete)}
           variacao={<Variacao atual={t.frete} antes={a?.frete} />}
           detalhe={`${numero(r.ctes.length)} CT-e`}
+          onClick={onConsulta && (() => onConsulta("ctes"))}
         />
         <Indicador
           titulo="Frete sobre as vendas"
@@ -209,13 +202,13 @@ export function FretesDashboard({
           valor={numero(t.repetidos)}
           detalhe={t.repetidos ? `${moeda(t.vlrRepetidos)} a conferir` : "Nenhum a conferir"}
           alerta={t.repetidos > 0}
-          onClick={() => onConsulta("repetidos")}
+          onClick={onConsulta && (() => onConsulta("repetidos"))}
         />
         <Indicador
           titulo="Notas sem CT-e"
           valor={numero(t.semCte)}
           detalhe={t.semCte ? `${moeda(t.vlrSemCte)} em notas` : null}
-          onClick={() => onConsulta("semCte")}
+          onClick={onConsulta && (() => onConsulta("semCte"))}
         />
       </div>
 
@@ -242,14 +235,14 @@ export function FretesDashboard({
           itens={itens(porTransportadora(r, transportadora))}
           antes={antes && itens(porTransportadora(antes, transportadora))}
           onAbrir={onTransportadora}
-          onVerTodos={() => onConsulta("transportadoras")}
+          onVerTodos={onConsulta && (() => onConsulta("transportadoras"))}
           {...ranking}
         />
         <Ranking
           titulo="Clientes com mais frete"
           itens={itens(porCliente(r))}
           antes={antes && itens(porCliente(antes))}
-          onVerTodos={() => onConsulta("clientes")}
+          onVerTodos={onConsulta && (() => onConsulta("clientes"))}
           {...ranking}
         />
         <Ranking

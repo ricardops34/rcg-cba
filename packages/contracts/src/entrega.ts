@@ -98,6 +98,10 @@ export const entregaLinhaSchema = z.object({
   /** Emissão do CT-e ou, sem ele, o primeiro andamento: a melhor aproximação. */
   coletaEm: z.string().nullable(),
   entregueEm: z.string().nullable(),
+  /** O último andamento que a transportadora informou: na ocorrência, o motivo. */
+  andamento: z
+    .object({ em: z.string(), descricao: z.string(), cidade: z.string().nullable() })
+    .nullable(),
   diasColeta: z.number().int().nullable(),
   /** Da emissão à entrega ou, em aberto, até hoje. */
   dias: z.number().int(),

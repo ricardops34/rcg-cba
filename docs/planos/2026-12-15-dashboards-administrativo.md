@@ -24,3 +24,19 @@ NFS-e).
 ## Falta
 
 - Conferência na tela com os dados da produção e publicação.
+
+## Mudança em 16/12/2026: itens próprios no menu
+
+O usuário não encontrou os painéis dentro das listas e sentiu falta dos filtros de
+atraso e ocorrência. Decisão dele: tela própria no menu.
+
+- **Administrativo > Dashboard de Fretes** (`dashboard-fretes.visualizar`, API
+  `GET /fretes/dashboard`): atraso e ocorrência primeiro, lista do que cobrar, gráficos
+  das entregas e custo do frete. Empresa inteira, sem recorte de carteira.
+- **Administrativo > Dashboard de Documentos** (`dashboard-documentos.visualizar`):
+  NF-e, CT-e, NFS-e e as outras espécies.
+- Entregas, Fretes e Central de Notas voltaram a abrir na lista, sem aba de
+  dashboard, e aceitam filtros pela URL (o clique no painel).
+- Migration `20261216010000_dashboards_administrativo`: quem via a tela de origem
+  ganha o dashboard.
+- Sem o rastreio ligado não há atraso nem ocorrência; a tela avisa.

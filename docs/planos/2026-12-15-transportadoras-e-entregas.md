@@ -48,3 +48,9 @@ carteira de cada um.
 - Ligar o rastreio (`RASTREIO_ENTREGA_ATIVO`): sem ele só a coleta aparece, pelo
   CT-e.
 - Conferência visual e publicar.
+
+## Mudança em 16/12/2026
+
+Entregas voltou a abrir na lista, com Atrasadas e Com ocorrência à vista, e ganhou a
+coluna CT-e e o motivo da ocorrência (último andamento, sem quem recebeu). O painel é
+**Administrativo > Dashboard de Fretes**.

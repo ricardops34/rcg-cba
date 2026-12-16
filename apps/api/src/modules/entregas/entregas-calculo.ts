@@ -155,3 +155,13 @@ export function resumirTransportadoras(
     })
     .sort((a, b) => b.notas - a.notas || a.nome.localeCompare(b.nome));
 }
+
+/** O andamento mais recente, sem quem recebeu (dado pessoal). */
+export function ultimoAndamento(
+  eventos: EventoEntrega[],
+): EntregaLinha['andamento'] {
+  const ultimo = [...eventos].sort((a, b) => a.em.localeCompare(b.em)).at(-1);
+  return ultimo
+    ? { em: ultimo.em, descricao: ultimo.descricao, cidade: ultimo.cidade }
+    : null;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -20,13 +20,6 @@ import { useListaLocal } from "@/hooks/use-lista-local";
 import { apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { documentoFiscal, moeda, numero, percentual } from "@/lib/formato";
-import {
-  periodoComparado,
-  periodoDoAtalho,
-  type AtalhoPeriodo,
-  type Comparacao,
-  type Periodo,
-} from "@/lib/periodo-comparativo";
 import { exportarRelatorioExcel, type ColunaRelatorio } from "@/lib/relatorio-export";
 import { cn } from "@/lib/utils";
 import { BadgeEntrega } from "@/components/comercial/entrega-nota";
@@ -37,14 +30,11 @@ import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
 import { VendedoresMultiSelect } from "@/components/crud/vendedores-multi-select";
-import { EntregasDashboard } from "@/components/fiscal/entregas-dashboard";
-import { AtalhosPeriodo, ehAtalho, SelecaoComparacao } from "@/components/graficos/painel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Filtro = EntregaFase | "atrasadas" | "todas";
@@ -59,7 +49,13 @@ const atrasadaAberta = (l: EntregaLinha) => l.atrasada && l.fase !== "entregue";
 const passa = (l: EntregaLinha, f: Filtro) =>
   f === "todas" || (f === "atrasadas" ? atrasadaAberta(l) : l.fase === f);
 
-const PERIODO_PADRAO: AtalhoPeriodo = "tres";
+/** Data civil de hoje menos `dias`, no relógio de quem usa. */
+const diaAtras = (dias: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const PERIODO_PADRAO = 90;
 
 const semAcento = (v: string) =>
   v
@@ -79,6 +75,7 @@ const ORDENACAO_NOTAS: Record<string, (l: EntregaLinha) => string | number | nul
   municipio: (l) => l.municipio,
   vendedor: (l) => l.vendedorNome,
   transportadora: (l) => l.transportadoraNome,
+  ctes: (l) => l.ctes.join(", "),
   situacao: (l) => SITUACAO_ENTREGA_LABEL[l.situacao],
   coletaEm: (l) => l.coletaEm,
   entregueEm: (l) => l.entregueEm,
@@ -112,6 +109,11 @@ const EXCEL_NOTAS: ColunaRelatorio<EntregaLinha>[] = [
   { campo: "transportadora", titulo: "Transportadora", valor: (l) => l.transportadoraNome },
   { campo: "ctes", titulo: "CT-e", valor: (l) => l.ctes.join(", ") },
   { campo: "situacao", titulo: "Situação", valor: (l) => SITUACAO_ENTREGA_LABEL[l.situacao] },
+  {
+    campo: "andamento",
+    titulo: "Ocorrência",
+    valor: (l) => (l.fase === "ocorrencia" ? (l.andamento?.descricao ?? null) : null),
+  },
   { campo: "coletaEm", titulo: "Coleta", valor: (l) => l.coletaEm, formato: "data" },
   { campo: "entregueEm", titulo: "Entrega", valor: (l) => l.entregueEm, formato: "data" },
   { campo: "dias", titulo: "Dias", valor: (l) => l.dias, formato: "quantidade" },
@@ -146,16 +148,20 @@ const semFrete = <T,>(c: ColunaRelatorio<T>[], mostra: boolean) =>
  */
 export default function EntregasPage() {
   const url = useFiltrosUrl();
-  // Quem vem de Transportadoras, com uma escolhida, quer as notas dela.
-  const [aba, setAba] = useState<"dashboard" | "notas" | "transportadoras">(() =>
-    url.texto("transportadora") ? "notas" : "dashboard",
+  const [aba, setAba] = useState<"notas" | "transportadoras">(
+    url.opcao("aba", ["notas", "transportadoras"] as const) ?? "notas",
   );
   const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [filtro, setFiltro] = useState<Filtro>(
+    url.opcao(
+      "filtro",
+      FILTROS.map((f) => f.valor),
+    ) ?? "todas",
+  );
   const [transportadora, setTransportadora] = useState<string | undefined>(url.texto("transportadora"));
   const [vendedorIds, setVendedorIds] = useState<string[]>([]);
-  const [{ de, ate }, setPeriodo] = useState<Periodo>(() => periodoDoAtalho(PERIODO_PADRAO));
-  const [comparacao, setComparacao] = useState<Comparacao>("anterior");
+  const [de, setDe] = useState(() => url.data("de") ?? diaAtras(PERIODO_PADRAO));
+  const [ate, setAte] = useState(() => url.data("ate") ?? diaAtras(0));
   const [notaId, setNotaId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
@@ -170,24 +176,8 @@ export default function EntregasPage() {
         query: { de, ate, vendedorIds: vendedorIds.length ? vendedorIds.join(",") : undefined },
       }),
     enabled: periodoOk,
-    placeholderData: keepPreviousData,
   });
   const r = consulta.data;
-  const anterior = periodoOk ? periodoComparado({ de, ate }, comparacao) : null;
-  const consultaAnterior = useQuery({
-    queryKey: ["entregas", anterior?.de, anterior?.ate, vendedorIds],
-    queryFn: () =>
-      apiFetch<EntregasResultado>("/entregas", {
-        query: {
-          de: anterior!.de,
-          ate: anterior!.ate,
-          vendedorIds: vendedorIds.length ? vendedorIds.join(",") : undefined,
-        },
-      }),
-    enabled: aba === "dashboard" && !!anterior,
-  });
-  const daTransportadora = (ls?: EntregaLinha[]) =>
-    ls?.filter((l) => !transportadora || l.transportadoraChave === transportadora);
   const mostraFrete = r?.mostraFrete ?? false;
 
   // A contagem dos filtros rápidos acompanha a busca e a transportadora.
@@ -304,7 +294,24 @@ export default function EntregasPage() {
     { header: "Município", sortKey: "municipio", cell: municipioUf },
     { header: "Vendedor", sortKey: "vendedor", cell: (l) => l.vendedorNome ?? "—" },
     { header: "Transportadora", sortKey: "transportadora", cell: (l) => l.transportadoraNome },
-    { header: "Situação", sortKey: "situacao", cell: (l) => <BadgeEntrega situacao={l.situacao} /> },
+    {
+      header: "CT-e",
+      sortKey: "ctes",
+      cell: (l) => <span className="font-mono text-xs">{l.ctes.join(", ") || "—"}</span>,
+    },
+    {
+      header: "Situação",
+      sortKey: "situacao",
+      className: "whitespace-normal",
+      cell: (l) => (
+        <span className="flex max-w-60 flex-col items-start gap-1">
+          <BadgeEntrega situacao={l.situacao} />
+          {l.fase === "ocorrencia" && l.andamento && (
+            <span className="text-xs text-muted-foreground">{l.andamento.descricao}</span>
+          )}
+        </span>
+      ),
+    },
     {
       header: "Coleta",
       sortKey: "coletaEm",
@@ -441,48 +448,40 @@ export default function EntregasPage() {
   ];
 
   const limpar = () => {
-    setPeriodo(periodoDoAtalho(PERIODO_PADRAO));
+    setDe(diaAtras(PERIODO_PADRAO));
+    setAte(diaAtras(0));
     setVendedorIds([]);
     setTransportadora(undefined);
   };
   const filtrosAtivos =
-    !!transportadora || vendedorIds.length > 0 || !ehAtalho(PERIODO_PADRAO, { de, ate });
+    !!transportadora || vendedorIds.length > 0 || de !== diaAtras(PERIODO_PADRAO) || ate !== diaAtras(0);
 
   return (
     <div className="space-y-4">
       <CrudHeader
         search={busca}
-        onSearchChange={(v) => {
-          setBusca(v);
-          // O dashboard não se filtra por texto: a busca leva às notas.
-          if (v.trim() && aba === "dashboard") setAba("notas");
-        }}
+        onSearchChange={setBusca}
         placeholder="Buscar nota, cliente, transportadora ou CT-e..."
-        onRefresh={() => {
-          void consulta.refetch();
-          if (aba === "dashboard" && anterior) void consultaAnterior.refetch();
-        }}
+        onRefresh={() => void consulta.refetch()}
         isRefreshing={consulta.isFetching}
         actions={
           <>
-            {aba !== "dashboard" && (
-              <Button
-                variant="outline"
-                disabled={exportando || !(aba === "notas" ? linhas.length : transportadoras.length)}
-                onClick={() => void exportar()}
-              >
-                {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
-                Excel
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              disabled={exportando || !(aba === "notas" ? linhas.length : transportadoras.length)}
+              onClick={() => void exportar()}
+            >
+              {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+              Excel
+            </Button>
             <FiltersPopover active={filtrosAtivos} onClear={limpar}>
               <div className="space-y-2">
                 <FieldLabel htmlFor="entregas-de">Emissão de</FieldLabel>
-                <Input id="entregas-de" type="date" value={de} onChange={(e) => setPeriodo({ de: e.target.value, ate })} />
+                <Input id="entregas-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} />
               </div>
               <div className="space-y-2">
                 <FieldLabel htmlFor="entregas-ate">até</FieldLabel>
-                <Input id="entregas-ate" type="date" value={ate} onChange={(e) => setPeriodo({ de, ate: e.target.value })} />
+                <Input id="entregas-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
               </div>
               {!periodoOk && (
                 <p className="text-xs text-destructive">Informe um período válido, de até um ano.</p>
@@ -521,13 +520,10 @@ export default function EntregasPage() {
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)}>
           <TabsList>
-            <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
             <TabsTrigger value="notas">Notas</TabsTrigger>
             <TabsTrigger value="transportadoras">Por transportadora</TabsTrigger>
           </TabsList>
         </Tabs>
-        <AtalhosPeriodo periodo={{ de, ate }} onChange={setPeriodo} />
-        {aba === "dashboard" && <SelecaoComparacao valor={comparacao} onChange={setComparacao} />}
         {aba === "notas" && (
           <QuickFilterGroup>
             {FILTROS.map((f) => {
@@ -563,31 +559,7 @@ export default function EntregasPage() {
         </p>
       )}
 
-      {aba === "dashboard" &&
-        (r ? (
-          <EntregasDashboard
-            linhas={daTransportadora(r.linhas)!}
-            periodo={{ de, ate }}
-            antes={anterior ? daTransportadora(consultaAnterior.data?.linhas) : undefined}
-            periodoAntes={anterior}
-            rastreioAtivo={r.rastreioAtivo}
-            onNotas={(f) => {
-              setFiltro(f);
-              setAba("notas");
-            }}
-            onTransportadora={(chave) => {
-              setTransportadora(chave);
-              setFiltro("todas");
-              setAba("notas");
-            }}
-            onVerTransportadoras={() => setAba("transportadoras")}
-          />
-        ) : consulta.error ? (
-          <p className="text-sm text-destructive">{consulta.error.message}</p>
-        ) : (
-          <Skeleton className="h-96 w-full" />
-        ))}
-      {aba === "notas" && (
+      {aba === "notas" ? (
         <EntityTable
           key="notas"
           columns={colunasNotas}
@@ -600,8 +572,7 @@ export default function EntregasPage() {
           storageKey="comercial-entregas"
           {...listaNotas.tabela}
         />
-      )}
-      {aba === "transportadoras" && (
+      ) : (
         <EntityTable
           key="transportadoras"
           columns={colunasTransp}

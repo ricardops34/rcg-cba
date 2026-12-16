@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ENTREGAS_MAX_DIAS } from "./entrega";
+import { ENTREGAS_MAX_DIAS, type EntregaLinha } from "./entrega";
 
 // Administrativo > Fretes (docs/planos/2026-12-15-fretes-contratados.md): os CT-e
 // pagos pela empresa sobre as notas de saída. Nada disto é gravado: sai dos
@@ -128,4 +128,16 @@ export interface FretesResultado {
   vlrFrete: number;
   vlrVendas: number;
   percVendas: number | null;
+}
+
+/**
+ * Administrativo > Dashboard de Fretes: as entregas das vendas (atraso,
+ * ocorrência, prazo) e o custo delas, da empresa inteira.
+ */
+export interface DashboardFretes {
+  entregas: EntregaLinha[];
+  fretes: FretesResultado;
+  /** Para o filtro: todas do período, das notas e dos CT-e. */
+  transportadoras: { chave: string; nome: string }[];
+  rastreioAtivo: boolean;
 }

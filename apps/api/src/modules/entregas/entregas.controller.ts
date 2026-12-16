@@ -74,6 +74,20 @@ export class FretesController {
   ) {
     return this.service.consultar(user.empresaAtivaId, query);
   }
+
+  @ApiOperation({
+    summary: 'Dashboard de fretes das entregas de vendas',
+    description:
+      'As entregas por transportadora (atraso, ocorrência, prazo) e o custo do frete no período, da empresa inteira. Requer dashboard-fretes.visualizar.',
+  })
+  @RequirePermission('dashboard-fretes', 'visualizar')
+  @Get('dashboard')
+  dashboard(
+    @Query() query: FretesQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.dashboard(user.empresaAtivaId, query);
+  }
 }
 
 @ApiTags('transportadoras')

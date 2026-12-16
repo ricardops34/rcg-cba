@@ -40,3 +40,11 @@ pela distância entre eles, se o usuário quiser.
 
 - Conferido em dev com dois CT-e de teste sobre notas reais (apagados depois);
   a base de dev não tem CT-e. Falta conferência visual, com CT-e reais, e publicar.
+
+## Mudança em 16/12/2026
+
+- O dashboard saiu desta tela para **Administrativo > Dashboard de Fretes** (ver
+  `2026-12-15-dashboards-administrativo.md`).
+- Aba nova **CT-e × NF-e** (pedido do usuário): uma linha por NF-e transportada, com o
+  frete do CT-e repartido pelo valor das notas. Só os CT-e das vendas, pagos pela
+  empresa; o CT-e de compra mostra as notas dele no detalhe da Central de Notas.

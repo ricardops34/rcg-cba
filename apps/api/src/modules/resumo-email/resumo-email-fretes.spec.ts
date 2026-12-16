@@ -23,6 +23,7 @@ const linha = (o: Partial<EntregaLinha>): EntregaLinha => ({
   fase: 'em_transito',
   coletaEm: '2026-12-02',
   entregueEm: null,
+  andamento: null,
   diasColeta: 1,
   dias: 14,
   prazoDias: 5,

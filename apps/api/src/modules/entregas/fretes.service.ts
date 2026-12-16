@@ -5,6 +5,7 @@ import {
   type FreteNota,
   type FreteNotaSemCte,
   type FreteParceiro,
+  type DashboardFretes,
   type FretesQuery,
   type FretesResultado,
 } from '@plataforma/contracts';
@@ -23,6 +24,7 @@ import {
 } from '../central-notas/documento-xml';
 import { notaDaChave } from '../central-notas/notas-do-cte';
 import { chaveTransportadora, diasEntre } from './entregas-calculo';
+import { EntregasService } from './entregas.service';
 import {
   acharRepetidos,
   montarCtes,
@@ -120,7 +122,46 @@ export function cteContratado(
  */
 @Injectable()
 export class FretesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entregas: EntregasService,
+  ) {}
+
+  /**
+   * Dashboard de Fretes (pedido do usuário, 16/12/2026): atrasos, ocorrências e
+   * prazo das entregas junto do custo, com o mesmo recorte da empresa inteira.
+   */
+  async dashboard(
+    empresaId: string,
+    query: FretesQuery,
+    agora = new Date(),
+  ): Promise<DashboardFretes> {
+    const fretes = await this.consultar(empresaId, query, agora);
+    const { linhas, transportadoras, rastreioAtivo } =
+      await this.entregas.consultarEmpresa(
+        empresaId,
+        { de: query.de, ate: query.ate },
+        agora,
+      );
+    const nomes = new Map(
+      [...fretes.transportadoras, ...transportadoras].map((t) => [
+        t.chave,
+        t.nome,
+      ]),
+    );
+    return {
+      entregas: linhas.filter(
+        (l) =>
+          !query.transportadora ||
+          l.transportadoraChave === query.transportadora,
+      ),
+      fretes,
+      transportadoras: [...nomes]
+        .map(([chave, nome]) => ({ chave, nome }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      rastreioAtivo,
+    };
+  }
 
   async consultar(
     empresaId: string,

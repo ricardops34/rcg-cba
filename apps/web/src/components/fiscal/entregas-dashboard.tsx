@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ENTREGA_FASES, ENTREGA_FASE_LABEL, type EntregaFase, type EntregaLinha } from "@plataforma/contracts";
-import { dataCivilBr } from "@/lib/data";
 import { moeda, numero, percentual } from "@/lib/formato";
 import { mesesDoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
 import { GraficoComparativo } from "@/components/graficos/grafico-comparativo";
@@ -100,8 +99,8 @@ function ranquear(
 const mesBr = (mes: string) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
 
 /**
- * Painel da tela de Entregas: do mesmo resultado das consultas, contra o
- * período comparado. O clique leva à lista.
+ * As entregas no Dashboard de Fretes: atraso e ocorrência primeiro, a lista do
+ * que está pendente e os gráficos, contra o período comparado.
  */
 export function EntregasDashboard({
   linhas,
@@ -109,6 +108,7 @@ export function EntregasDashboard({
   antes,
   periodoAntes,
   rastreioAtivo,
+  pendentes,
   onNotas,
   onTransportadora,
   onVerTransportadoras,
@@ -120,9 +120,12 @@ export function EntregasDashboard({
   antes?: EntregaLinha[];
   periodoAntes: Periodo | null;
   rastreioAtivo: boolean;
-  onNotas: (filtro: EntregaFase | "atrasadas" | "todas") => void;
+  /** A lista do que cobrar, entre os indicadores e os gráficos. */
+  pendentes: ReactNode;
+  /** Ausentes: quem usa não abre a tela de Entregas. */
+  onNotas?: (filtro: EntregaFase | "atrasadas" | "todas") => void;
   onTransportadora: (chave: string) => void;
-  onVerTransportadoras: () => void;
+  onVerTransportadoras?: () => void;
 }) {
   const [medida, setMedida] = useState<Medida>("notas");
   const m = MEDIDAS[medida];
@@ -169,21 +172,30 @@ export function EntregasDashboard({
 
   return (
     <div className="space-y-4">
-      {periodoAntes && (
-        <p className="text-xs text-muted-foreground">
-          {antes
-            ? `Comparado com ${dataCivilBr(periodoAntes.de)} até ${dataCivilBr(periodoAntes.ate)}`
-            : "Carregando o período comparado..."}
-          {antes?.length === 0 && ": não há nota por transportadora nesse período."}
-        </p>
-      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(
+          [
+            ["Em atraso", atrasadas, "atrasadas"],
+            ["Com ocorrência", daFase("ocorrencia"), "ocorrencia"],
+            ["Sem coleta", daFase("sem_coleta"), "sem_coleta"],
+            ["Em trânsito", daFase("em_transito"), "em_transito"],
+          ] as const
+        ).map(([titulo, ls, filtro]) => (
+          <Indicador
+            key={filtro}
+            titulo={titulo}
+            valor={numero(ls.length)}
+            detalhe={ls.length ? moeda(soma(ls)) : null}
+            alerta={ls.length > 0 && (filtro === "atrasadas" || filtro === "ocorrencia")}
+            onClick={onNotas && (() => onNotas(filtro))}
+          />
+        ))}
         <Indicador
           titulo="Notas por transportadora"
           valor={numero(linhas.length)}
           variacao={comparar("notas")}
           detalhe={moeda(soma(linhas))}
-          onClick={() => onNotas("todas")}
+          onClick={onNotas && (() => onNotas("todas"))}
         />
         <Indicador
           titulo="Entregues no prazo"
@@ -203,24 +215,9 @@ export function EntregasDashboard({
           variacao={comparar("coleta")}
           detalhe="da emissão da nota"
         />
-        {(
-          [
-            ["Atrasadas, ainda não entregues", atrasadas, "atrasadas"],
-            ["Com ocorrência", daFase("ocorrencia"), "ocorrencia"],
-            ["Sem coleta", daFase("sem_coleta"), "sem_coleta"],
-            ["Em trânsito", daFase("em_transito"), "em_transito"],
-          ] as const
-        ).map(([titulo, ls, filtro]) => (
-          <Indicador
-            key={filtro}
-            titulo={titulo}
-            valor={numero(ls.length)}
-            detalhe={ls.length ? moeda(soma(ls)) : null}
-            alerta={ls.length > 0 && (filtro === "atrasadas" || filtro === "ocorrencia")}
-            onClick={() => onNotas(filtro)}
-          />
-        ))}
       </div>
+
+      {pendentes}
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Gráficos por</span>

@@ -5,6 +5,7 @@ import {
   ratearFrete,
   resumirTransportadoras,
   situarEntrega,
+  ultimoAndamento,
 } from './entregas-calculo';
 
 const evento = (em: string): EventoEntrega => ({
@@ -147,5 +148,23 @@ describe('Entregas — cálculo', () => {
       vlrFrete: 50,
       percFrete: 5,
     });
+  });
+});
+
+describe('ultimoAndamento', () => {
+  it('traz o mais recente, fora de ordem, sem quem recebeu', () => {
+    const evento = (em: string, descricao: string) =>
+      ({ em, descricao, cidade: 'Dourados', recebedor: 'Fulano' }) as never;
+    expect(
+      ultimoAndamento([
+        evento('2026-12-10T10:00:00', 'Cliente ausente'),
+        evento('2026-12-08T10:00:00', 'Coletada'),
+      ]),
+    ).toEqual({
+      em: '2026-12-10T10:00:00',
+      descricao: 'Cliente ausente',
+      cidade: 'Dourados',
+    });
+    expect(ultimoAndamento([])).toBeNull();
   });
 });
