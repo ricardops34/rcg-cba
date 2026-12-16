@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "Central de Notas",
         texto:
-          "Etapas: a legenda separa o que é feito na plataforma (XML, Ciência e envio ao ERP) do que acontece só no ERP (pré-nota e nota classificada ou lançada), e a dica do ícone diz quando o ERP ainda não informou o lançamento.",
+          "Etapas: a legenda separa o que é feito na plataforma (XML, Ciência e envio ao ERP) do que acontece só no ERP (pré-nota e nota classificada ou lançada), e a dica do ícone diz quando o ERP ainda não informou o lançamento. Documento com pré-nota ou já lançado aparece como Enviada ao ERP, mesmo que não tenha saído pela Central.",
       },
       {
         tipo: "melhoria",

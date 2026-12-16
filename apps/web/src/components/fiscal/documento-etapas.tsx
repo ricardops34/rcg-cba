@@ -54,8 +54,11 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
             : doErp && d.modelo === "55"
               ? { estado: "ok", dica: "Não foi preciso: a nota veio do ERP" }
               : { estado: "neutro", dica: "Não se aplica a este documento" },
-    erp:
-      d.envioErp === "erro"
+    // Com a nota lá, pré-nota ou lançada, o documento está no ERP, seja qual for
+    // o caminho ou um envio antigo com erro (usuário, 16/12/2026).
+    erp: d.notaEntrada
+      ? { estado: "ok", dica: `Já está no ERP, documento ${d.notaEntrada.numero}` }
+      : d.envioErp === "erro"
         ? { estado: "erro", dica: d.envioErpMensagem ?? "O ERP recusou o documento" }
         : d.envioErp === "gravado"
           ? { estado: "ok", dica: "Enviado" }
@@ -65,13 +68,12 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
               ? { estado: "ok", dica: "O documento veio do ERP: já está lá" }
               : {
                 estado: "neutro",
-                dica: d.notaEntrada
-                  ? "Não foi preciso: a nota já está no ERP"
-                  : d.papelFrete === "compra"
+                dica:
+                  d.papelFrete === "compra"
                     ? "Não se aplica: frete de compra é lançado no ERP"
                     : d.modelo === "NFSE"
                       ? "Não se aplica: a NFS-e é lançada no ERP"
-                    : "Ainda não enviada pela Central",
+                      : "Ainda não enviada pela Central",
               },
     // O fluxo no ERP (usuário, 13/12/2026): o XML enviado vira pré-nota, que é
     // classificada e vira nota. É o mesmo cadastro lá: classificada quer dizer
