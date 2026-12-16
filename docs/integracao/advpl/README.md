@@ -395,6 +395,20 @@ Nas duas que olham o detalhe, a janela inteira vale dos dois lados: o registro
 entra se **cabeçalho ou detalhe mudou dentro da janela** — não antes, não
 depois.
 
+### Entidade nova no catálogo: o histórico não vem sozinho
+
+A marca d'água é **uma para o catálogo inteiro**. Entidade incluída depois da
+carga inicial entra na coleta agendada já com a marca do dia: só sobe o que for
+gravado dali em diante. Vale para tudo que entrou em dezembro de 2026 (TES,
+naturezas, centros de custo, amarrações, pedidos de compra, transportadoras e
+documentos recebidos).
+
+Para trazer o que já existia, uma vez por entidade, depois de compilar:
+**Monitor > Gerar > Individual**, a entidade, e **Data de** no início do período
+desejado (o campo abre com a data de hoje). A data é a do `S_T_A_M_P_`, não a de
+emissão, e linha com o `S_T_A_M_P_` vazio não entra por período. A Carga por
+Arquivo não serve para `documentos-recebidos`: rota com `{chave}` fica fora dela.
+
 ### A coluna `S_T_A_M_P_`
 
 Mantida pelo DBAccess (20.1.1.0 ou superior) por gatilho, a cada inclusão ou
