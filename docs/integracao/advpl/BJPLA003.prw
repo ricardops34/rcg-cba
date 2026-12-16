@@ -1949,6 +1949,7 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 	Local lPrv   := SB1->(FieldPos("B1_PRV1"))    > 0
 	Local lGtin  := SB1->(FieldPos("B1_CODGTIN")) > 0
 	Local lPeso  := SB1->(FieldPos("B1_PESO"))    > 0
+	Local lPesBr := SB1->(FieldPos("B1_PESBRU"))  > 0
 	Local lProc  := SB1->(FieldPos("B1_PROC"))    > 0 .And. SB1->(FieldPos("B1_LOJPROC")) > 0
 	Local lXFor  := SB1->(FieldPos("B1_XFOR"))    > 0
 	Local lXDesF := SB1->(FieldPos("B1_XDESFOR")) > 0
@@ -1977,6 +1978,9 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 	EndIf
 	If lPeso
 		cQuery += ", B1_PESO "
+	EndIf
+	If lPesBr
+		cQuery += ", B1_PESBRU "
 	EndIf
 	If lProc
 		cQuery += ", B1_PROC, B1_LOJPROC "
@@ -2124,6 +2128,11 @@ User Function BJMAPPRD(cMarca, cChave, cMarcaFim, lEnvDel)
 		EndIf
 		If lPeso
 			oJson["peso"] := (cAlias)->B1_PESO
+		EndIf
+		// Zero nao apaga o peso bruto que a plataforma calculou do CT-e e ainda
+		// vai mandar para ca (BJLePeso, BJPLA004 - 16/12/2026).
+		If lPesBr
+			oJson["pesoBruto"] := (cAlias)->B1_PESBRU
 		EndIf
 		If lPrv
 			oJson["ultimoPreco"] := (cAlias)->B1_PRV1

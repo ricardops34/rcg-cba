@@ -467,6 +467,11 @@ Duas entidades adicionais chegam **da** plataforma (não estão neste catálogo
 porque não são varridas do ERP — nascem de um `GET`, ver `BJPLA004`):
 `orcamentos-pendentes` e `clientes-alteracoes`.
 
+Desde 16/12/2026, também `produtos-pesos` (`BJLePeso`/`BJGrvPeso`, até 30 por ciclo):
+o peso bruto do produto, calculado do CT-e ou digitado na plataforma, grava o
+`B1_PESBRU` pelo `MATA010`. O calculado só entra com o campo zerado; o digitado
+substitui. Falta compilar e testar.
+
 > **Escopo da entrada, fechado em 17/09/2026:** o ERP recebe da plataforma
 > **orçamento aprovado, cliente novo e alteração de cliente aprovada** — nada
 > além disso. A inclusão de cliente novo ainda não está escrita (TASK-060): o

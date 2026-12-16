@@ -315,7 +315,13 @@ export function ProdutoForm({
                         {produto?.pesoBrutoOrigem
                           ? `Calculado pelo ${produto.pesoBrutoOrigem}`
                           : "Vazio, é calculado pelo CT-e que transportar só este produto"}
+                        {produto?.pesoBrutoErp === "pendente" && ". Aguardando envio ao ERP"}
                       </p>
+                      {produto?.pesoBrutoErp === "erro" && (
+                        <p className="text-xs text-destructive">
+                          O ERP recusou o peso: {produto.pesoBrutoErro}. Altere o valor para enviar de novo.
+                        </p>
+                      )}
                       <FieldError errors={[form.formState.errors.pesoBruto]} />
                     </Field>
                     <Field data-invalid={!!form.formState.errors.ultimoPreco}>

@@ -24,6 +24,8 @@ export type CteDeUmProduto = {
   documentoId: string;
   numero: string | null;
   produtoId: string;
+  /** Produto nascido na plataforma (sem chave) não vai ao ERP. */
+  noErp: boolean;
   quantidade: number;
 };
 
@@ -136,6 +138,9 @@ export class PesoProdutoCteService implements OnModuleInit, OnModuleDestroy {
               data: {
                 pesoBruto,
                 pesoBrutoOrigem: `CT-e ${c.numero ?? 'sem número'}`,
+                pesoBrutoErp: c.noErp ? 'pendente' : null,
+                pesoBrutoAlteradoEm: new Date(),
+                pesoBrutoErro: null,
               },
             });
             feitos.add(c.produtoId);
@@ -200,7 +205,8 @@ export class PesoProdutoCteService implements OnModuleInit, OnModuleDestroy {
            AND sum(i."quantidade") > 0
            AND NOT bool_or(c.chave IN (SELECT chave FROM repetida))
       )
-      SELECT u."id" AS "documentoId", u."numero", u."produtoId", u."quantidade"
+      SELECT u."id" AS "documentoId", u."numero", u."produtoId",
+             p."chave" IS NOT NULL AS "noErp", u."quantidade"
       FROM unico u
       JOIN "produtos" p ON p."id" = u."produtoId"
       WHERE p."deletedAt" IS NULL AND COALESCE(p."pesoBruto", 0) = 0

@@ -24,7 +24,10 @@ import {
   INTEGRACAO_PRODUTO_EXAMPLE,
 } from '@plataforma/contracts';
 import { IntegracaoProdutosService } from './integracao-produtos.service';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import {
+  IntegracaoPesoConfirmadoDto,
+  IntegracaoPesoErroDto,
   IntegracaoProdutoCreateDto,
   IntegracaoProdutoLoteDto,
   IntegracaoProdutoQueryDto,
@@ -56,6 +59,67 @@ export class IntegracaoProdutosController {
     @CurrentIntegracao() integracao: IntegracaoContext,
   ) {
     return this.service.findAll(integracao.empresaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Listar os pesos brutos pendentes de envio ao ERP',
+    description:
+      'Peso calculado do CT-e ou digitado na tela. `origem` = calculado só entra se o ERP ' +
+      'estiver sem peso; digitado substitui. Guarde o `alteradoEm`: ele vai no PATCH.',
+  })
+  @ApiPaginationQuery()
+  @Get('pesos/pendentes')
+  pesosPendentes(
+    @Query() query: PaginationQueryDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.pesosPendentes(integracao.empresaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Confirmar o peso bruto no ERP',
+    description:
+      '`pesoBruto` é o que ficou no ERP. 409 se o peso mudou depois da leitura ou já foi ' +
+      'confirmado; 404 se o id não existir.',
+  })
+  @ApiParam({ name: 'id', description: 'id do item em .../pesos/pendentes' })
+  @ApiBodyExample({ alteradoEm: '2026-12-16T18:22:35.000Z', pesoBruto: 5.4 })
+  @Patch('pesos/pendentes/:id')
+  confirmarPeso(
+    @Param('id') id: string,
+    @Body() dto: IntegracaoPesoConfirmadoDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.confirmarPeso(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      id,
+      dto,
+    );
+  }
+
+  @ApiOperation({
+    summary: 'Devolver o erro do ERP ao gravar o peso bruto',
+    description:
+      'Sai da fila com o motivo, visível no produto, até o peso mudar.',
+  })
+  @ApiParam({ name: 'id', description: 'id do item em .../pesos/pendentes' })
+  @ApiBodyExample({
+    alteradoEm: '2026-12-16T18:22:35.000Z',
+    mensagem: 'Campo obrigatório não preenchido',
+  })
+  @Patch('pesos/pendentes/:id/erro')
+  erroDoPeso(
+    @Param('id') id: string,
+    @Body() dto: IntegracaoPesoErroDto,
+    @CurrentIntegracao() integracao: IntegracaoContext,
+  ) {
+    return this.service.erroDoPeso(
+      integracao.empresaId,
+      integracao.apiKeyId,
+      id,
+      dto,
+    );
   }
 
   @ApiOperation({ summary: 'Detalhar produto por chave' })

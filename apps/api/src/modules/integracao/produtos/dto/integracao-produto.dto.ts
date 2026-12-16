@@ -1,5 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import {
+  integracaoAmarracaoErroSchema,
+  integracaoPesoConfirmadoSchema,
   integracaoProdutoCreateSchema,
   integracaoProdutoLoteSchema,
   integracaoProdutoQuerySchema,
@@ -16,6 +18,12 @@ export class IntegracaoProdutoQueryDto extends createZodDto(
   integracaoProdutoQuerySchema,
 ) {}
 
+export class IntegracaoPesoConfirmadoDto extends createZodDto(
+  integracaoPesoConfirmadoSchema,
+) {}
+export class IntegracaoPesoErroDto extends createZodDto(
+  integracaoAmarracaoErroSchema,
+) {}
 export class IntegracaoProdutoLoteDto extends createZodDto(
   integracaoProdutoLoteSchema,
 ) {}

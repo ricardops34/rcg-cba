@@ -306,7 +306,13 @@ export const integracaoProdutoCreateSchema = z.object({
     .optional()
     .describe("B1_TIPCONV: M = 2ª unidade é a 1ª multiplicada pelo fator; D = dividida"),
   qtdEmbalagem: z.coerce.number().min(0).nullable().optional(),
-  peso: z.coerce.number().min(0).nullable().optional(),
+  peso: z.coerce.number().min(0).nullable().optional().describe("Peso líquido, em kg (B1_PESO)"),
+  pesoBruto: z.coerce
+    .number()
+    .min(0)
+    .nullable()
+    .optional()
+    .describe("Peso bruto, em kg (B1_PESBRU). Zero ou ausente não apaga o da plataforma"),
   ultimoPreco: z.coerce.number().min(0).nullable().optional(),
   observacao: z.string().trim().max(500).nullable().optional(),
   fabricanteChave: chaveOpcionalSchema(60).describe(
@@ -3057,6 +3063,16 @@ export const integracaoFornecedorConfirmadoSchema = integracaoAmarracaoConfirmad
   codigoErp: z.string().trim().min(1).max(40),
 });
 export type IntegracaoFornecedorConfirmado = z.infer<typeof integracaoFornecedorConfirmadoSchema>;
+
+/**
+ * Corpo de `PATCH /integracao/produtos/pesos/pendentes/{id}`: `pesoBruto` é o
+ * que ficou no ERP, que pode ser o que já estava lá.
+ */
+export const integracaoPesoConfirmadoSchema = z.object({
+  alteradoEm: z.string().datetime(),
+  pesoBruto: z.coerce.number().positive(),
+});
+export type IntegracaoPesoConfirmado = z.infer<typeof integracaoPesoConfirmadoSchema>;
 
 /** Corpo de `PATCH .../pendentes/{id}/erro`: o ERP recusou a gravação. */
 export const integracaoAmarracaoErroSchema = z.object({

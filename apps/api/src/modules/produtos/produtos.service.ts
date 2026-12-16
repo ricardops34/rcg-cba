@@ -424,7 +424,14 @@ export class ProdutosService {
           // Digitado na tela: deixa de ser o peso calculado do CT-e.
           ...(dados.pesoBruto !== undefined &&
           dados.pesoBruto !== produto.pesoBruto
-            ? { pesoBrutoOrigem: null }
+            ? {
+                pesoBrutoOrigem: null,
+                pesoBrutoErro: null,
+                // Só o produto do ERP é enviado, e nunca para zerar o de lá.
+                pesoBrutoErp:
+                  produto.chave && dados.pesoBruto ? 'pendente' : null,
+                pesoBrutoAlteradoEm: new Date(),
+              }
             : {}),
           updatedBy: user.id,
         } as never,

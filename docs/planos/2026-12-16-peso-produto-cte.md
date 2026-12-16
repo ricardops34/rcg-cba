@@ -12,8 +12,7 @@
 - `produtos.peso` já existia: é o **líquido**, do ERP (B1_PESO); zero = não informado.
 - Colunas novas: `pesoBruto` (kg por unidade) e `pesoBrutoOrigem` ("CT-e 123"; nulo =
   digitado). O peso do CT-e é o da carga com embalagem, por isso vai para o bruto e
-  nunca para o líquido. O import do ERP não toca no bruto; a tela edita, mesmo em
-  produto do ERP.
+  nunca para o líquido. A tela edita, mesmo em produto do ERP.
 - `PesoProdutoCteService` (Central de Notas) roda 3 min depois de a API subir e a cada
   6 horas, sobre todos os CT-e guardados. Usa o CT-e quando:
   - está autorizado e todas as notas dele estão na plataforma (saída ou entrada);
@@ -37,6 +36,18 @@
 
 ## Andamento
 
-- Implementado; falta conferência visual, conferir com CT-e reais (a base de dev não
-  tem) e publicar (migration `20261217180000_produto_peso_bruto`).
-- Em aberto, se o usuário quiser: mandar o peso calculado ao ERP, ou trazer o bruto de lá.
+- Falta conferência visual e conferir com CT-e reais (a base de dev não tem).
+- Cálculo e filtros publicados na 2026.12.16-1913.
+
+## Envio ao ERP (16/12/2026, aprovado pelo usuário)
+
+- Fila em `produtos`: `pesoBrutoErp` (pendente, gravado, erro), `pesoBrutoAlteradoEm` (versão)
+  e `pesoBrutoErro`. Rotas em `/integracao/produtos/pesos/pendentes` (ver `endpoints.md`).
+- `BJPLA004` (`BJLePeso`, `BJGrvPeso`): grava o `B1_PESBRU` pelo `MATA010`, relê a SB1 e
+  confirma com o valor que ficou lá. **Calculado só entra com o campo zerado; digitado
+  substitui.** Até 30 por ciclo, pelo limite de requisições da API.
+- `BJPLA003` (e o SQL da carga) mandam o `B1_PESBRU` no produto. Maior que zero, o do ERP
+  vale, menos quando há um digitado aguardando; zero não apaga. Apagar na tela não zera o
+  ERP: se lá houver peso, ele volta na próxima alteração do produto.
+- Falta: publicar (migration `20261217200000_produto_peso_bruto_erp`), compilar os dois
+  fontes, testar e fazer Gerar com período de Produtos, para trazer os pesos que já existem.

@@ -261,6 +261,25 @@ Enquanto está pendente, o `POST` da varredura com o mesmo parceiro e produto
 só grava a chave — não desfaz o que o usuário fez. Excluir pela tela só a que
 nunca chegou ao ERP; a que já está na SA5/SA7 se exclui lá.
 
+---
+
+### Peso bruto do produto — `/integracao/produtos/pesos/pendentes`
+
+O peso calculado do CT-e ou digitado na tela vai ao `B1_PESBRU` (2026-12-16).
+
+```
+GET   /integracao/produtos/pesos/pendentes
+PATCH /integracao/produtos/pesos/pendentes/{id}        { alteradoEm, pesoBruto }
+PATCH /integracao/produtos/pesos/pendentes/{id}/erro   { alteradoEm, mensagem }
+```
+
+O item traz `produtoCodigo`, `pesoBruto` (kg por unidade) e `origem`: `calculado` só
+entra se o ERP estiver sem peso; `digitado` substitui. Na confirmação, `pesoBruto` é o
+que ficou no ERP. Mudou na tela depois da leitura: **409**.
+
+No sentido contrário, o produto aceita `pesoBruto`: maior que zero, vale o do ERP
+(menos quando há um digitado aguardando envio); zero ou ausente não apaga nada.
+
 **SA5: o código do fornecedor faz parte da chave** (X2_UNICO confirmado em
 2026-12-10). Consequências:
 

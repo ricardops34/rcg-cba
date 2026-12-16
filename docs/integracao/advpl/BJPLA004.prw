@@ -6,7 +6,7 @@
 //    ZZ_TIPO     "E" entrada (plataforma -> ERP)
 //    ZZ_STATUS   "1" pendente   "2" executada   "3" erro
 //
-//    Entidades:  "orcamentos-pendentes"   "clientes-alteracoes"
+//    Entidades:  "orcamentos-pendentes"   "clientes-alteracoes"   "produtos-pesos"
 //    Rotas:      /integracao/orcamentos/pendentes   /integracao/clientes/alteracoes
 
 /*/{Protheus.doc} BJPLA004
@@ -113,6 +113,13 @@ User Function BJRETORNO(aJob)
 	aAntes := aClone(aTotal)
 	cLote  := U_BJABRELT(98)
 	BJLeDocs(@aTotal, cLote)
+	BJFechaRet(cLote, aTotal, aAntes)
+
+	// 2d. Peso bruto de produto calculado do CT-e ou digitado na plataforma
+	// (16/12/2026). Por ultimo entre os cadastros: nada depende dele.
+	aAntes := aClone(aTotal)
+	cLote  := U_BJABRELT(98)
+	BJLePeso(@aTotal, cLote)
 	BJFechaRet(cLote, aTotal, aAntes)
 
 	// 3. Orcamento que chegou durante as alteracoes. Ate tres voltas: aVistos
@@ -3231,6 +3238,266 @@ Static Function BJRecSA5(cProd, cParc, cLoja, cCodPar)
 	oStmt:Destroy()
 
 Return nRec
+
+// ===========================================================================
+// PESO BRUTO DO PRODUTO (SB1)
+// ===========================================================================
+
+/*/{Protheus.doc} BJLePeso
+Le na plataforma os produtos cujo peso bruto precisa chegar a SB1: o calculado
+do CT-e e o digitado na tela (decisao do usuario, 16/12/2026).
+Vem no maximo 30 por ciclo: cada item gasta uma confirmacao, e o limite da API
+(60 por minuto) e dividido com orcamento, estoque e preco, que importam mais.
+O resto sai nos ciclos seguintes, porque a plataforma mantem o item na fila
+ate a confirmacao ou o erro.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   16/12/2026
+@param   aTotal , array    , [Referencia] Totalizadores
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJLePeso(aTotal, cSeqMae)
+
+	Local cRota  := "/integracao/produtos/pesos/pendentes"
+	Local cResp  := ""
+	Local cErro  := ""
+	Local nHttp  := 0
+	Local nX     := 0
+	Local oJson  := Nil
+	Local aDados := {}
+
+	// Sem o campo no dicionario nao ha o que gravar: nem busca
+	If SB1->(FieldPos("B1_PESBRU")) == 0
+		Return Nil
+	EndIf
+
+	If !U_BJHTTP("GET", cRota + "?pageSize=30&page=1", "", @cResp, @nHttp, @cErro)
+
+		If nHttp == 404
+			FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Rota " + cRota + " ainda nao existe na API. " + ;
+				"Peso de produto ignorado neste ciclo.", 0, 0, {})
+		Else
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao listar os pesos pendentes: " + cErro, 0, 0, {})
+			aTotal[4] += 1
+		EndIf
+
+		Return Nil
+
+	EndIf
+
+	oJson := JsonObject():New()
+
+	If oJson:FromJson(cResp) != Nil
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Resposta invalida ao listar os pesos pendentes.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	aDados := oJson:GetJsonObject("data")
+
+	If ValType(aDados) != "A"
+		aDados := {}
+	EndIf
+
+	For nX := 1 To Len(aDados)
+		aTotal[1] += 1
+		BJGrvPeso(aDados[nX], @aTotal, cSeqMae)
+	Next nX
+
+Return Nil
+
+/*/{Protheus.doc} BJGrvPeso
+Grava o peso bruto de um produto no B1_PESBRU pelo MATA010 e confirma na
+plataforma com o valor que ficou na SB1. Regra:
+- calculado do CT-e: so entra quando o B1_PESBRU esta zerado. Ja preenchido, o
+  do ERP vale, e a confirmacao leva ele para a plataforma;
+- digitado na tela: substitui o que houver.
+@type    Static Function
+@author  Ricardo P Sotomayor
+@since   16/12/2026
+@param   oItem  , object   , Item de .../pesos/pendentes
+@param   aTotal , array    , [Referencia] Totalizadores: [1] lidos [2] aplicados [3] ignorados [4] erros
+@param   cSeqMae, character, ZY_CODIGO do lote (SZY) deste retorno
+@return  Nil
+/*/
+Static Function BJGrvPeso(oItem, aTotal, cSeqMae)
+
+	Local cRota     := "/integracao/produtos/pesos/pendentes/"
+	Local cIdPlat   := ""
+	Local cAltEm    := ""
+	Local cProd     := ""
+	Local cOrigem   := ""
+	Local cSeq      := ""
+	Local cErro     := ""
+	Local cRetorn   := ""
+	Local cResp     := ""
+	Local cErroHttp := ""
+	Local nHttp     := 0
+	Local nPeso     := 0
+	Local lOk       := .F.
+	Local aProd     := {}
+	Local oBody     := Nil
+	Local oErrExec  := Nil
+	Local bErro     := Nil
+
+	Private lMsErroAuto    := .F.
+	Private lMsHelpAuto    := .T.
+	Private lAutoErrNoFile := .T.
+
+	// Item de array lido de um JsonObject e "J", nao "O"
+	If ValType(oItem) != "J"
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Peso de produto com formato invalido na resposta. Registro ignorado.", 0, 0, {})
+		aTotal[4] += 1
+		Return Nil
+	EndIf
+
+	cIdPlat := BJJsTxt(oItem, "id")                                                  // id na plataforma
+	cAltEm  := BJJsTxt(oItem, "alteradoEm")                                          // versao lida
+	cOrigem := BJJsTxt(oItem, "origem")                                              // "calculado" ou "digitado"
+	cProd   := PadR(BJJsTxt(oItem, "produtoCodigo"), TamSX3("B1_COD")[1])            // produtoCodigo -> B1_COD
+	nPeso   := Round(BJJsNum(oItem, "pesoBruto"), TamSX3("B1_PESBRU")[2])            // pesoBruto     -> B1_PESBRU
+
+	If Empty(cIdPlat) .Or. Empty(cAltEm)
+		FwLogMsg("WARN", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Peso de produto sem id ou sem versao. Ignorado.", 0, 0, {})
+		aTotal[3] += 1
+		Return Nil
+	EndIf
+
+	cSeq := U_BJENFILA("E", "produtos-pesos", cIdPlat, "GET", oItem:ToJson(), cSeqMae)
+
+	If Empty(cSeq)
+		cErro := "Nao foi possivel gravar a mensagem na fila (SZZ)."
+	EndIf
+
+	If Empty(cErro) .And. nPeso <= 0
+		cErro := "Peso bruto zerado na precisao do campo B1_PESBRU."
+	EndIf
+
+	If Empty(cErro)
+
+		dbSelectArea("SB1")
+		SB1->(dbSetOrder(1))   // B1_FILIAL + B1_COD
+
+		If !SB1->(dbSeek(xFilial("SB1") + cProd))
+			cErro := "Produto " + AllTrim(cProd) + " nao encontrado na SB1."
+		EndIf
+
+	EndIf
+
+	// Gravacao e marcacao da mensagem andam juntas: se uma falha, a outra volta.
+	// Nenhuma saida por Return/Exit de dentro da transacao.
+	If Empty(cErro)
+
+		Begin Transaction
+
+			If SB1->B1_PESBRU == nPeso .Or. (SB1->B1_PESBRU > 0 .And. cOrigem != "digitado")
+
+				// Ja esta como deve ficar: nada a gravar, so a confirmar
+				lOk     := .T.
+				cRetorn := "Produto " + AllTrim(cProd) + " ja tinha peso bruto " + cValToChar(SB1->B1_PESBRU) + "."
+
+			Else
+
+				aProd := {}
+				aAdd(aProd, {"B1_COD"   , cProd, Nil})
+				aAdd(aProd, {"B1_PESBRU", nPeso, Nil})
+
+				bErro := ErrorBlock({|e| Break(e)})
+
+				Begin Sequence
+
+					lMsErroAuto := .F.
+					MSExecAuto({|x, y| MATA010(x, y)}, aProd, 4)
+
+					If lMsErroAuto
+						cErro := "MATA010 recusou o peso: " + BJLogAuto()
+					EndIf
+
+				Recover Using oErrExec
+
+					cErro := "Erro nao tratado ao gravar o peso pelo MATA010."
+					If ValType(oErrExec) == "O"
+						cErro += " " + AllTrim(oErrExec:Description)
+					EndIf
+
+				End Sequence
+
+				ErrorBlock(bErro)
+
+				// "Sem erro" nao prova gravacao (CRMA980, 14/12/2026): rele a SB1
+				If Empty(cErro)
+					dbSelectArea("SB1")
+					SB1->(dbSetOrder(1))   // B1_FILIAL + B1_COD
+
+					If SB1->(dbSeek(xFilial("SB1") + cProd)) .And. SB1->B1_PESBRU == nPeso
+						lOk     := .T.
+						cRetorn := "Produto " + AllTrim(cProd) + " com peso bruto " + cValToChar(nPeso) + " gravado."
+					Else
+						cErro := "MATA010 terminou sem erro, mas o B1_PESBRU nao ficou gravado."
+					EndIf
+				EndIf
+
+			EndIf
+
+			If lOk
+				nPeso := SB1->B1_PESBRU   // o que vale no ERP volta na confirmacao
+
+				If !U_BJGRAVA(cSeqMae, cSeq, "2", 0, cRetorn, xFilial("SB1") + "-" + AllTrim(cProd))
+					lOk   := .F.
+					cErro := "Peso gravado, mas a mensagem " + cSeq + " nao pode ser marcada."
+				EndIf
+			EndIf
+
+			If !lOk
+				DisarmTransaction()
+			EndIf
+
+		End Transaction
+
+	EndIf
+
+	oBody := JsonObject():New()
+	oBody["alteradoEm"] := cAltEm
+
+	// Recusa: a mensagem fica com erro na SZZ e a plataforma mostra o motivo no
+	// cadastro do produto. O item sai da fila la ate o peso mudar.
+	If !Empty(cErro)
+
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Peso do produto " + AllTrim(cProd) + ": " + cErro, 0, 0, {})
+
+		If !Empty(cSeq)
+			U_BJGRAVA(cSeqMae, cSeq, "3", 0, cErro, "")
+		EndIf
+
+		oBody["mensagem"] := SubStr(cErro, 1, 2000)
+
+		If !U_BJHTTP("PATCH", cRota + cIdPlat + "/erro", oBody:ToJson(), @cResp, @nHttp, @cErroHttp) .And. nHttp != 409
+			FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao devolver o erro do peso " + cIdPlat + ;
+				" (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		EndIf
+
+		aTotal[4] += 1
+		Return Nil
+
+	EndIf
+
+	// 409 = o peso mudou na tela depois da leitura: volta no proximo ciclo
+	oBody["pesoBruto"] := nPeso
+
+	If U_BJHTTP("PATCH", cRota + cIdPlat, oBody:ToJson(), @cResp, @nHttp, @cErroHttp)
+		aTotal[2] += 1
+	ElseIf nHttp == 409
+		FwLogMsg("INFO", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Peso " + cIdPlat + " mudou na plataforma depois da leitura. " + ;
+			"Volta no proximo ciclo.", 0, 0, {})
+		aTotal[3] += 1
+	Else
+		FwLogMsg("ERROR", /*cTransactionId*/, "BJPLA", FunName(), "", "01", "Falha ao confirmar o peso " + cIdPlat + ;
+			" na plataforma (HTTP " + cValToChar(nHttp) + "): " + cErroHttp, 0, 0, {})
+		aTotal[4] += 1
+	EndIf
+
+Return Nil
 
 // ===========================================================================
 // NF-E DA CENTRAL DE NOTAS NO IMPORTADOR DE XML (SDS/SDT)

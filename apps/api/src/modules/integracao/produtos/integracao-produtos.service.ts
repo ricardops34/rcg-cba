@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,7 +19,10 @@ import type {
   IntegracaoProdutoQuery,
   IntegracaoProdutoUpdate,
   IntegracaoProdutoLoteItem,
+  IntegracaoAmarracaoErro,
   IntegracaoLoteResultado,
+  IntegracaoPesoConfirmado,
+  PaginationQuery,
 } from '@plataforma/contracts';
 import { autorIntegracao } from '../common/autor-integracao';
 import {
@@ -43,6 +47,33 @@ const INCLUDE = {
   },
 } satisfies Prisma.ProdutoInclude;
 type ProdutoComRelacoes = Prisma.ProdutoGetPayload<{ include: typeof INCLUDE }>;
+
+type PesoAtual = {
+  pesoBruto: number | null;
+  pesoBrutoOrigem: string | null;
+  pesoBrutoErp: string | null;
+};
+
+/**
+ * O peso bruto que veio do ERP vale, menos quando há um digitado na tela ainda
+ * esperando envio. Zero ou ausente não apaga nada: é o ERP sem a informação,
+ * e o calculado do CT-e ainda vai para lá.
+ */
+export function pesoBrutoDoErp(
+  informado: number | null | undefined,
+  atual: PesoAtual | null,
+) {
+  if (!informado) return {};
+  if (atual?.pesoBrutoErp === 'pendente' && !atual.pesoBrutoOrigem) return {};
+  // O mesmo valor é o eco do que a plataforma mandou: continua sendo do CT-e.
+  const eco = Math.abs((atual?.pesoBruto ?? 0) - informado) <= 0.001;
+  return {
+    pesoBruto: informado,
+    ...(eco ? {} : { pesoBrutoOrigem: null }),
+    pesoBrutoErp: eco && atual?.pesoBrutoOrigem ? 'gravado' : null,
+    pesoBrutoErro: null,
+  };
+}
 
 @Injectable()
 export class IntegracaoProdutosService {
@@ -77,6 +108,7 @@ export class IntegracaoProdutosService {
       tipoConversao: (row.tipoConversao as 'M' | 'D' | null) ?? null,
       qtdEmbalagem: row.qtdEmbalagem,
       peso: row.peso,
+      pesoBruto: row.pesoBruto ?? null,
       ultimoPreco: row.ultimoPreco,
       observacao: row.observacao,
       regraDescontoChave: row.regraDesconto?.chave ?? null,
@@ -207,6 +239,7 @@ export class IntegracaoProdutosService {
         ncm: input.ncm ?? null,
         qtdEmbalagem: input.qtdEmbalagem ?? null,
         peso: input.peso ?? null,
+        ...pesoBrutoDoErp(input.pesoBruto, existente),
         ultimoPreco: input.ultimoPreco ?? null,
         observacao: input.observacao ?? null,
         regraDescontoId: regraDescontoId ?? null,
@@ -353,6 +386,7 @@ export class IntegracaoProdutosService {
             ? { qtdEmbalagem: input.qtdEmbalagem }
             : {}),
           ...(input.peso !== undefined ? { peso: input.peso } : {}),
+          ...pesoBrutoDoErp(input.pesoBruto, existente),
           ...(input.ultimoPreco !== undefined
             ? { ultimoPreco: input.ultimoPreco }
             : {}),
@@ -383,6 +417,111 @@ export class IntegracaoProdutosService {
         where: { id: existente.id },
         data: { deletedAt: new Date(), deletedBy: autor, ativo: false },
       });
+    });
+  }
+
+  // ------------------------------------------------------- peso bruto → ERP
+
+  /** Fila do peso bruto; o item sai dela na confirmação ou no erro. */
+  pesosPendentes(empresaId: string, query: PaginationQuery) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const where = {
+        empresaId,
+        deletedAt: null,
+        pesoBrutoErp: 'pendente',
+        chave: { not: null },
+        pesoBruto: { gt: 0 },
+      };
+      const [rows, total] = await Promise.all([
+        tx.produto.findMany({
+          where,
+          select: {
+            id: true,
+            chave: true,
+            pesoBruto: true,
+            pesoBrutoOrigem: true,
+            pesoBrutoAlteradoEm: true,
+          },
+          orderBy: [{ pesoBrutoAlteradoEm: 'asc' }, { id: 'asc' }],
+          ...paginationToSkipTake(query),
+        }),
+        tx.produto.count({ where }),
+      ]);
+      const data = rows.map((p) => ({
+        id: p.id,
+        alteradoEm: p.pesoBrutoAlteradoEm?.toISOString() ?? null,
+        produtoChave: p.chave,
+        // B1_COD: o que vem depois da filial; o código pode ter hífen.
+        produtoCodigo: p.chave!.slice(p.chave!.indexOf('-') + 1),
+        pesoBruto: p.pesoBruto,
+        origem: p.pesoBrutoOrigem
+          ? ('calculado' as const)
+          : ('digitado' as const),
+      }));
+      return buildPaginatedResult(data, total, query);
+    });
+  }
+
+  confirmarPeso(
+    empresaId: string,
+    apiKeyId: string,
+    id: string,
+    dto: IntegracaoPesoConfirmado,
+  ) {
+    return this.baixarPeso(empresaId, id, dto.alteradoEm, (atual) => ({
+      pesoBruto: dto.pesoBruto,
+      // O ERP já tinha outro peso: o dele vale, e não é mais o do CT-e. A
+      // diferença mínima é o arredondamento do campo de lá.
+      ...(Math.abs((atual ?? 0) - dto.pesoBruto) > 0.001
+        ? { pesoBrutoOrigem: null }
+        : {}),
+      pesoBrutoErp: 'gravado',
+      pesoBrutoErro: null,
+      updatedBy: autorIntegracao(apiKeyId),
+    }));
+  }
+
+  erroDoPeso(
+    empresaId: string,
+    apiKeyId: string,
+    id: string,
+    dto: IntegracaoAmarracaoErro,
+  ) {
+    return this.baixarPeso(empresaId, id, dto.alteradoEm, () => ({
+      pesoBrutoErp: 'erro',
+      pesoBrutoErro: dto.mensagem,
+      updatedBy: autorIntegracao(apiKeyId),
+    }));
+  }
+
+  /** Tira da fila só a versão lida: se mudou depois, 409 e ela volta. */
+  private baixarPeso(
+    empresaId: string,
+    id: string,
+    alteradoEm: string,
+    dados: (atual: number | null) => Prisma.ProdutoUpdateManyMutationInput,
+  ) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const produto = await tx.produto.findFirst({
+        where: { id, empresaId, deletedAt: null },
+        select: { pesoBruto: true },
+      });
+      if (!produto) throw new NotFoundException('Produto não encontrado');
+      const data = dados(produto.pesoBruto);
+      const { count } = await tx.produto.updateMany({
+        where: {
+          id,
+          empresaId,
+          pesoBrutoErp: 'pendente',
+          pesoBrutoAlteradoEm: new Date(alteradoEm),
+        },
+        data,
+      });
+      if (count === 0)
+        throw new ConflictException(
+          'O peso mudou depois da leitura ou já foi confirmado — leia a fila de novo.',
+        );
+      return { id, situacaoErp: data.pesoBrutoErp };
     });
   }
 

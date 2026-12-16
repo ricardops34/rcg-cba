@@ -38,9 +38,27 @@ describe('Peso do produto pelo CT-e', () => {
     const tx = {
       $queryRaw: () =>
         Promise.resolve([
-          { documentoId: 'd1', numero: '1', produtoId: 'p', quantidade: 100 },
-          { documentoId: 'd2', numero: '2', produtoId: 'p', quantidade: 50 },
-          { documentoId: 'd3', numero: '3', produtoId: 'p', quantidade: 10 },
+          {
+            documentoId: 'd1',
+            numero: '1',
+            produtoId: 'p',
+            noErp: true,
+            quantidade: 100,
+          },
+          {
+            documentoId: 'd2',
+            numero: '2',
+            produtoId: 'p',
+            noErp: true,
+            quantidade: 50,
+          },
+          {
+            documentoId: 'd3',
+            numero: '3',
+            produtoId: 'p',
+            noErp: true,
+            quantidade: 10,
+          },
         ]),
       documentoRecebidoXml: {
         findMany: () =>
@@ -63,7 +81,11 @@ describe('Peso do produto pelo CT-e', () => {
         empresaId: 'e',
         OR: [{ pesoBruto: null }, { pesoBruto: 0 }],
       },
-      data: { pesoBruto: 4, pesoBrutoOrigem: 'CT-e 2' },
+      data: expect.objectContaining({
+        pesoBruto: 4,
+        pesoBrutoOrigem: 'CT-e 2',
+        pesoBrutoErp: 'pendente',
+      }) as unknown,
     });
   });
 });

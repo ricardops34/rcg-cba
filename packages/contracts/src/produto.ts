@@ -84,6 +84,9 @@ export const produtoSchema = produtoCreateSchema.extend({
   chave: z.string().nullable().optional(),
   /** De qual CT-e o peso bruto foi calculado; nulo = digitado. Só leitura. */
   pesoBrutoOrigem: z.string().nullable().optional(),
+  /** Envio do peso bruto ao ERP; nulo = nada a enviar. Só leitura. */
+  pesoBrutoErp: z.enum(["pendente", "gravado", "erro"]).nullable().optional(),
+  pesoBrutoErro: z.string().nullable().optional(),
   fabricanteId: z.string().uuid().nullable().optional(),
   fabricanteChave: z.string().nullable().optional(),
   codigoFabricante: z.string().nullable().optional(),

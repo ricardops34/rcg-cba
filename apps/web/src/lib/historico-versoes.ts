@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Produtos",
+        texto:
+          "O peso bruto vai ao ERP: o calculado pelo CT-e quando o produto estiver sem peso lá, e o digitado sempre. O cadastro mostra se está aguardando envio ou se foi recusado.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1913",
     notas: [
       {
