@@ -18,6 +18,7 @@ import {
   buildPaginatedResult,
   paginationToSkipTake,
 } from '../../common/pagination/paginate';
+import { parametrosDaRota, situacaoDosParametros } from '@plataforma/contracts';
 import type {
   ParametroEmpresaCreate,
   ParametroEmpresaQuery,
@@ -185,6 +186,23 @@ export class ParametrosService {
         query,
       );
     });
+  }
+
+  /** Parâmetros que afetam a tela e o valor em vigor (botão da barra do topo). */
+  async daTela(empresaId: string, rota: string) {
+    const chaves = parametrosDaRota(rota.split(/[?#]/)[0].replace(/\/+$/, ''));
+    if (chaves.length === 0) return { data: [] };
+    const linhas = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.parametroEmpresa.findMany({
+        where: { empresaId, parametro: { in: chaves }, deletedAt: null },
+      }),
+    );
+    return {
+      data: situacaoDosParametros(
+        chaves,
+        linhas.map((l) => this.paraLeitura(l)),
+      ),
+    };
   }
 
   async findOne(empresaId: string, id: string) {

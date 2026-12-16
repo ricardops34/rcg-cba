@@ -25,6 +25,7 @@ import type { CurrentUser } from "@plataforma/contracts";
 import { avatarColorClass, initials } from "@/lib/avatar-color";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/layout/global-search";
+import { ParametrosDaTela } from "@/components/layout/parametros-da-tela";
 import { NotificacoesSino } from "@/components/layout/notificacoes-sino";
 import { AgenteBotaoTopbar } from "@/components/agente/agente-botao-topbar";
 import { OrcamentoCarrinhoTopbar } from "@/components/crud/orcamento-janela";
@@ -129,6 +130,8 @@ export function AppTopbar({
           )}
         </div>
       )}
+
+      <ParametrosDaTela />
 
       <button
         data-tour="busca-global"

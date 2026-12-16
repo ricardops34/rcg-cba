@@ -219,3 +219,9 @@ nas páginas públicas (link do orçamento, segunda via).
 - Botões nas variantes certas, um principal só, textos no infinitivo?
 - Confirmação por `confirmar()`?
 - Celular conferido (`mobileCard`, quebra da barra)?
+
+## Parâmetros da tela
+
+O botão **Parâmetros** da barra do topo (só para o administrador) mostra o que
+muda o comportamento da tela e o valor em vigor. Parâmetro novo lido por uma tela
+entra no catálogo e na rota em `packages/contracts/src/parametros-tela.ts`.

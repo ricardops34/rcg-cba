@@ -23,6 +23,7 @@ import { ParametrosService } from './parametros.service';
 import {
   ParametroCreateDto,
   ParametroQueryDto,
+  ParametrosDaTelaQueryDto,
   ParametroUpdateDto,
 } from './dto/parametro.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -59,6 +60,23 @@ export class ParametrosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.findAll(user.empresaAtivaId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Parâmetros que afetam uma tela',
+    description:
+      'Chave, nome e valor em vigor dos parâmetros que mudam o comportamento da tela ' +
+      'informada; sem valor da empresa, devolve o padrão (`usaPadrao`). Parâmetro de tipo ' +
+      '"senha" só diz se está preenchido. Requer parametros.visualizar, que só o ' +
+      'administrador tem.',
+  })
+  @RequirePermission('parametros', 'visualizar')
+  @Get('da-tela')
+  daTela(
+    @Query() query: ParametrosDaTelaQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.daTela(user.empresaAtivaId, query.rota);
   }
 
   @ApiOperation({

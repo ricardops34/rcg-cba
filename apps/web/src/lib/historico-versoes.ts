@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Geral",
+        texto:
+          "Botão Parâmetros na barra do topo: nas telas que dependem de parâmetros, o administrador vê quais são e o valor em vigor de cada um. Os demais perfis não veem o botão.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Acessos",
         texto:

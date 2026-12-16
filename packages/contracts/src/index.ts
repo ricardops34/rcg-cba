@@ -55,6 +55,7 @@ export * from "./notificacao";
 export * from "./orcamento";
 export * from "./orcamento-config";
 export * from "./parametro-empresa";
+export * from "./parametros-tela";
 export * from "./integracao";
 export * from "./integracao-api-key";
 export * from "./integracao-endpoint";
