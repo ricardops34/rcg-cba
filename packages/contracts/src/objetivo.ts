@@ -39,6 +39,33 @@ export const objetivoVendedorCategoriaSchema = z.object({
 });
 export type ObjetivoVendedorCategoria = z.infer<typeof objetivoVendedorCategoriaSchema>;
 
+// ------------------------------------------------------------------
+// Origem do objetivo (quem calculou, como e com quais parâmetros)
+// ------------------------------------------------------------------
+export const OBJETIVO_ORIGENS = [
+  "manual",
+  "copia",
+  "realizado",
+  "automatico",
+  "integracao",
+] as const;
+export type ObjetivoOrigem = (typeof OBJETIVO_ORIGENS)[number];
+
+/**
+ * Parâmetros do cálculo, gravados na criação e nunca alterados. Os campos
+ * dependem da origem: cópia e automático trazem o período de origem e o
+ * reajuste; realizado traz o período base, o modo e o incremento.
+ */
+export const objetivoOrigemParametrosSchema = z.object({
+  mesOrigem: z.number().int().describe("Mês copiado, ou mês base do realizado"),
+  anoOrigem: z.number().int(),
+  percentual: z.number().describe("Reajuste da cópia ou incremento sobre o realizado"),
+  modo: z.enum(["geral", "categoria"]).optional().describe("Só no cálculo pelo realizado"),
+  valorOrigem: z.number().describe("Meta copiada, ou realizado do vendedor no período base"),
+  valorCalculado: z.number().describe("Meta gravada na criação, antes de qualquer edição"),
+});
+export type ObjetivoOrigemParametros = z.infer<typeof objetivoOrigemParametrosSchema>;
+
 export const objetivoVendedorMesSchema = z.object({
   id: z.string().uuid(),
   empresaId: z.string().uuid(),
@@ -56,6 +83,15 @@ export const objetivoVendedorMesSchema = z.object({
     nomeReduzido: z.string().nullable(),
   }),
   categorias: z.array(objetivoVendedorCategoriaSchema),
+  // Texto livre na leitura: registro antigo tem nulo.
+  origem: z.enum(OBJETIVO_ORIGENS).nullable(),
+  origemParametros: objetivoOrigemParametrosSchema.nullable(),
+  criadoPorNome: z.string().nullable().describe("Quem criou; nulo quando não foi um usuário"),
+  alteradoPorNome: z
+    .string()
+    .nullable()
+    .describe("Quem fez a última alteração depois da criação; nulo se nunca foi alterado"),
+  alteradoEm: z.string().nullable().describe("Última alteração depois da criação"),
   ...auditFieldsSchema.shape,
 });
 export type ObjetivoVendedorMes = z.infer<typeof objetivoVendedorMesSchema>;
@@ -67,6 +103,7 @@ export const objetivoVendedorMesQuerySchema = paginationQuerySchema.extend({
   vendedorIds: vendedorIdsSchema,
   vendedorId: z.string().uuid().optional(),
   ativo: booleanQueryParam,
+  origem: z.enum(OBJETIVO_ORIGENS).optional().describe("Como o objetivo foi criado"),
 });
 export type ObjetivoVendedorMesQuery = z.infer<typeof objetivoVendedorMesQuerySchema>;
 
@@ -90,6 +127,17 @@ export const OBJETIVO_VENDEDOR_MES_EXAMPLE: ObjetivoVendedorMes = {
       categoria: { codigoErp: "02", descricao: "COZINHA" },
     },
   ],
+  origem: "copia",
+  origemParametros: {
+    mesOrigem: 6,
+    anoOrigem: 2026,
+    percentual: 7,
+    valorOrigem: 80000,
+    valorCalculado: 85600,
+  },
+  criadoPorNome: "MARIA SOUZA",
+  alteradoPorNome: null,
+  alteradoEm: null,
   createdAt: "2026-07-24T12:00:00.000Z",
   updatedAt: "2026-07-24T12:00:00.000Z",
   createdBy: null,
@@ -151,6 +199,20 @@ export const OBJETIVO_COPIAR_PERIODO_EXAMPLE: ObjetivoCopiarPeriodo = {
   anoDestino: 2026,
   percReajuste: 8,
 };
+
+// ------------------------------------------------------------------
+// Exclusão em lote (correção de lançamentos errados)
+// ------------------------------------------------------------------
+export const objetivoExcluirLoteSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "Selecione ao menos um objetivo").max(500),
+});
+export type ObjetivoExcluirLote = z.infer<typeof objetivoExcluirLoteSchema>;
+
+export const objetivoExcluirLoteResultadoSchema = z.object({
+  excluidos: z.number().int(),
+  ignorados: z.number().int().describe("Já excluídos ou fora do seu escopo"),
+});
+export type ObjetivoExcluirLoteResultado = z.infer<typeof objetivoExcluirLoteResultadoSchema>;
 
 // ------------------------------------------------------------------
 // Geração de objetivos a partir do realizado

@@ -206,6 +206,7 @@ export class IntegracaoObjetivosService {
         data: {
           ...dados,
           empresaId,
+          origem: 'integracao',
           createdBy: autor,
           categorias: { create: categoriasData },
         },

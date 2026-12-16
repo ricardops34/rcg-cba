@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService, type TenantTx } from '../../common/prisma/prisma.service';
+import { Prisma, PrismaService, type TenantTx } from '../../common/prisma/prisma.service';
 import {
   combinarFiltroVendedor,
   resolverEscopoVendedores,
@@ -19,6 +19,8 @@ import type {
   ObjetivoGerar,
   ObjetivoGerarResultado,
   ObjetivoCopiarPeriodo,
+  ObjetivoExcluirLoteResultado,
+  ObjetivoOrigemParametros,
   ObjetivoDashboardMunicipiosQuery,
   ObjetivoDashboardCategoriaDetalhe,
   ObjetivoDashboardQuery,
@@ -28,6 +30,40 @@ import type {
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { ParametrosService } from '../parametros/parametros.service';
+import { nomesDeUsuarios } from '../clientes/comodato-sql';
+
+/** Autor gravado nos objetivos criados pela cópia automática do dia 1. */
+export const AUTOR_COPIA_AUTOMATICA = 'sistema:copia-automatica';
+
+/**
+ * A criação também grava `updatedAt`, milissegundos depois de `createdAt`:
+ * só acima desta folga houve alteração de verdade.
+ */
+const FOLGA_CRIACAO_MS = 2_000;
+
+type ObjetivoAuditado = {
+  createdAt: Date;
+  updatedAt: Date;
+  createdBy: string | null;
+  updatedBy: string | null;
+};
+
+/** Acrescenta os nomes de quem criou e de quem alterou depois. */
+async function comAutores<T extends ObjetivoAuditado>(tx: TenantTx, linhas: T[]) {
+  const nomes = await nomesDeUsuarios(
+    tx,
+    linhas.flatMap((l) => [l.createdBy, l.updatedBy]),
+  );
+  return linhas.map((l) => {
+    const alterado = l.updatedAt.getTime() - l.createdAt.getTime() > FOLGA_CRIACAO_MS;
+    return {
+      ...l,
+      criadoPorNome: (l.createdBy && nomes.get(l.createdBy)) || null,
+      alteradoPorNome: (alterado && l.updatedBy && nomes.get(l.updatedBy)) || null,
+      alteradoEm: alterado ? l.updatedAt : null,
+    };
+  });
+}
 
 const SORT_FIELDS = new Set(['ano', 'mes', 'valor', 'ativo', 'createdAt']);
 
@@ -74,6 +110,7 @@ export class ObjetivosService {
         ...(query.ano !== undefined ? { ano: query.ano } : {}),
         ...(query.mes !== undefined ? { mes: query.mes } : {}),
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),
+        ...(query.origem ? { origem: query.origem } : {}),
       };
       const sortField = query.sortBy && SORT_FIELDS.has(query.sortBy) ? query.sortBy : 'ano';
       const [data, total] = await Promise.all([
@@ -85,7 +122,7 @@ export class ObjetivosService {
         }),
         tx.objetivoVendedorMes.count({ where }),
       ]);
-      return buildPaginatedResult(data, total, query);
+      return buildPaginatedResult(await comAutores(tx, data), total, query);
     });
   }
 
@@ -102,7 +139,7 @@ export class ObjetivosService {
         include: { vendedor: VENDEDOR_SELECT, ...CATEGORIA_LINHA_INCLUDE },
       });
       if (!objetivo) throw new NotFoundException('Objetivo não encontrado');
-      return objetivo;
+      return (await comAutores(tx, [objetivo]))[0];
     });
   }
 
@@ -147,6 +184,7 @@ export class ObjetivosService {
           ...header,
           tipo: tipo || null,
           empresaId,
+          origem: 'manual',
           createdBy: user.id,
           updatedBy: user.id,
           categorias: {
@@ -222,6 +260,130 @@ export class ObjetivosService {
   }
 
   /**
+   * Exclui vários de uma vez. Quem está fora do escopo do usuário (ou já foi
+   * excluído) é ignorado em vez de derrubar o lote: a tela mostra só o que ele
+   * alcança, então isso só acontece por concorrência ou chamada direta.
+   */
+  excluirLote(
+    empresaId: string,
+    user: AuthenticatedUser,
+    ids: string[],
+  ): Promise<ObjetivoExcluirLoteResultado> {
+    const unicos = [...new Set(ids)];
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+      const { count } = await tx.objetivoVendedorMes.updateMany({
+        where: {
+          id: { in: unicos },
+          empresaId,
+          deletedAt: null,
+          ...(escopo ? { vendedorId: { in: escopo } } : {}),
+        },
+        data: { deletedAt: new Date(), deletedBy: user.id, ativo: false },
+      });
+      return { excluidos: count, ignorados: unicos.length - count };
+    });
+  }
+
+  /**
+   * Cópia automática da virada do mês: repete, sem reajuste, a meta do mês
+   * anterior de quem ainda não tem objetivo no mês. Chamada pela varredura do
+   * dia 1, sem usuário logado — por isso vale para a empresa inteira.
+   *
+   * Conta como "já tem" até o objetivo **excluído** no mês: a varredura repete
+   * durante o dia 1, e recriar o que alguém acabou de apagar desfaria a
+   * correção da pessoa. Vendedor ou objetivo inativo não é copiado.
+   */
+  copiarAutomatico(
+    empresaId: string,
+    destino: { mes: number; ano: number },
+  ): Promise<number> {
+    const origem =
+      destino.mes === 1
+        ? { mes: 12, ano: destino.ano - 1 }
+        : { mes: destino.mes - 1, ano: destino.ano };
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const anteriores = await tx.objetivoVendedorMes.findMany({
+        where: {
+          empresaId,
+          ...origem,
+          deletedAt: null,
+          ativo: true,
+          vendedor: { is: { deletedAt: null, ativo: true } },
+        },
+        include: { categorias: { where: { deletedAt: null } } },
+      });
+      if (anteriores.length === 0) return 0;
+      const doMes = await tx.objetivoVendedorMes.findMany({
+        where: {
+          empresaId,
+          ...destino,
+          vendedorId: { in: anteriores.map((o) => o.vendedorId) },
+        },
+        select: { vendedorId: true },
+      });
+      const ocupados = new Set(doMes.map((o) => o.vendedorId));
+      const aCopiar = anteriores.filter((o) => !ocupados.has(o.vendedorId));
+      for (const objetivo of aCopiar) {
+        await this.criarCopia(tx, objetivo, {
+          destino,
+          percReajuste: 0,
+          origem: 'automatico',
+          autor: AUTOR_COPIA_AUTOMATICA,
+        });
+      }
+      return aCopiar.length;
+    });
+  }
+
+  /** Grava a cópia de um objetivo em outro mês — à mão ou automática. */
+  private async criarCopia(
+    tx: TenantTx,
+    objetivo: Prisma.ObjetivoVendedorMesGetPayload<{ include: { categorias: true } }>,
+    opcoes: {
+      destino: { mes: number; ano: number };
+      percReajuste: number;
+      origem: 'copia' | 'automatico';
+      autor: string;
+    },
+  ) {
+    const fator = 1 + opcoes.percReajuste / 100;
+    const ajustar = (valor: number) => Math.round(valor * fator * 100) / 100;
+    const valor = ajustar(objetivo.valor);
+    const autoria = { createdBy: opcoes.autor, updatedBy: opcoes.autor };
+    await tx.objetivoVendedorMes.create({
+      data: {
+        empresaId: objetivo.empresaId,
+        vendedorId: objetivo.vendedorId,
+        ...opcoes.destino,
+        valor,
+        numeroCliente: objetivo.numeroCliente,
+        novoCliente: objetivo.novoCliente,
+        tipo: objetivo.tipo,
+        ativo: objetivo.ativo,
+        // codigoErp fica nulo: a cópia nasce aqui, não veio do ERP.
+        origem: opcoes.origem,
+        origemParametros: {
+          mesOrigem: objetivo.mes,
+          anoOrigem: objetivo.ano,
+          percentual: opcoes.percReajuste,
+          valorOrigem: objetivo.valor,
+          valorCalculado: valor,
+        } satisfies ObjetivoOrigemParametros,
+        ...autoria,
+        categorias: {
+          create: objetivo.categorias.map((c) => ({
+            empresaId: objetivo.empresaId,
+            categoriaId: c.categoriaId,
+            valor: ajustar(c.valor),
+            ...autoria,
+          })),
+        },
+      },
+    });
+  }
+
+  /**
    * Copia os objetivos de um mês/ano para outro, aplicando um percentual de
    * reajuste (negativo reduz) sobre os valores em R$ — meta do mês e linhas
    * por categoria, na mesma proporção. Quantidades (nº de clientes, novos
@@ -241,8 +403,6 @@ export class ObjetivosService {
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const escopo = await resolverEscopoVendedores(tx, empresaId, user);
-      const fator = 1 + input.percReajuste / 100;
-      const ajustar = (valor: number) => Math.round(valor * fator * 100) / 100;
 
       const origem = await tx.objetivoVendedorMes.findMany({
         where: {
@@ -277,30 +437,11 @@ export class ObjetivosService {
 
       const aCopiar = origem.filter((o) => !ocupados.has(o.vendedorId));
       for (const objetivo of aCopiar) {
-        await tx.objetivoVendedorMes.create({
-          data: {
-            empresaId,
-            vendedorId: objetivo.vendedorId,
-            mes: input.mesDestino,
-            ano: input.anoDestino,
-            valor: ajustar(objetivo.valor),
-            numeroCliente: objetivo.numeroCliente,
-            novoCliente: objetivo.novoCliente,
-            tipo: objetivo.tipo,
-            ativo: objetivo.ativo,
-            // codigoErp fica nulo: a cópia nasce aqui, não veio do ERP.
-            createdBy: user.id,
-            updatedBy: user.id,
-            categorias: {
-              create: objetivo.categorias.map((c) => ({
-                empresaId,
-                categoriaId: c.categoriaId,
-                valor: ajustar(c.valor),
-                createdBy: user.id,
-                updatedBy: user.id,
-              })),
-            },
-          },
+        await this.criarCopia(tx, objetivo, {
+          destino: { mes: input.mesDestino, ano: input.anoDestino },
+          percReajuste: input.percReajuste,
+          origem: 'copia',
+          autor: user.id,
         });
       }
 
@@ -467,6 +608,15 @@ export class ObjetivosService {
               mes: input.mesDestino,
               ano: input.anoDestino,
               valor: l.valor,
+              origem: 'realizado',
+              origemParametros: {
+                mesOrigem: input.mesBase,
+                anoOrigem: input.anoBase,
+                percentual: input.percIncremento,
+                modo: input.modo,
+                valorOrigem: l.realizadoBase,
+                valorCalculado: l.valor,
+              } satisfies ObjetivoOrigemParametros,
               createdBy: user.id,
               updatedBy: user.id,
               categorias: {

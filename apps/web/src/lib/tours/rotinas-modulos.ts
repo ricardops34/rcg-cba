@@ -799,7 +799,11 @@ export const ROTINAS_GUIADAS: RotinaGuiada[] = [
       },
       {
         "titulo": "Copie com atenção ao período",
-        "descricao": "A ação de copiar objetivos permite reaproveitar metas. Confira origem, destino e opções apresentadas no diálogo antes de confirmar."
+        "descricao": "A ação de copiar objetivos permite reaproveitar metas. Confira origem, destino e opções apresentadas no diálogo antes de confirmar. No dia 1, quem ainda não tem meta no mês recebe sozinho a do mês anterior, sem reajuste."
+      },
+      {
+        "titulo": "Confira a origem e corrija em lote",
+        "descricao": "A coluna Origem mostra como a meta foi criada e por quem; abra o registro para ver os parâmetros do cálculo. Para corrigir lançamentos errados, marque as linhas e use Excluir selecionados."
       }
     ],
     "seletorPronto": "[data-tour=\"rotina\"]"

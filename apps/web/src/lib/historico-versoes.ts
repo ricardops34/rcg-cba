@@ -30,6 +30,34 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Objetivos",
+        texto:
+          "No dia 1 de cada mês, à 01:00, o vendedor que ainda não tem objetivo no mês recebe automaticamente o do mês anterior, sem reajuste.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Objetivos",
+        texto:
+          "A lista mostra a origem de cada objetivo (digitado, cópia, calculado ou automático), quem criou e quando. Ao abrir o registro aparecem os parâmetros do cálculo: período de origem, percentual, valor de partida e meta calculada.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Objetivos",
+        texto: "Exclusão em lote: marque as linhas e use Excluir selecionados para corrigir lançamentos errados.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Objetivos",
+        texto:
+          "Depois de excluir um objetivo, já é possível cadastrar, copiar ou calcular outro para o mesmo vendedor e mês.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1438",
     notas: [
       {

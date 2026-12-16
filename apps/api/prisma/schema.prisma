@@ -5259,6 +5259,14 @@ model ObjetivoVendedorMes {
   tipo          String?
   ativo         Boolean @default(true)
 
+  /// De onde veio: manual | copia | realizado | automatico | integracao.
+  /// Nulo = criado antes deste registro existir (16/12/2026).
+  origem           String?
+  /// Parâmetros do cálculo que criou o objetivo (período de origem,
+  /// percentual, valor de partida e valor calculado). Não muda na edição: é o
+  /// que permite comparar o calculado com o que está valendo.
+  origemParametros Json?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -5270,7 +5278,10 @@ model ObjetivoVendedorMes {
   vendedor   Vendedor                    @relation(fields: [vendedorId], references: [id])
   categorias ObjetivoVendedorCategoria[]
 
-  @@unique([empresaId, vendedorId, mes, ano])
+  // Um objetivo por vendedor e mês **entre os não excluídos**: índice único
+  // parcial, criado por SQL na migration 20261216150000_objetivos_origem (o
+  // Prisma não representa índice parcial). Contando os excluídos, recadastrar
+  // um mês apagado por engano dava erro de duplicidade.
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
   @@index([empresaId, ano, mes])

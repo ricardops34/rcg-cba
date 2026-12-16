@@ -4,9 +4,15 @@ import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { ObjetivoVendedorMes } from "@plataforma/contracts";
+import {
+  OBJETIVO_ORIGENS,
+  type ObjetivoExcluirLoteResultado,
+  type ObjetivoOrigem,
+  type ObjetivoVendedorMes,
+} from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
-import { ApiError } from "@/lib/api-client";
+import { apiFetch, ApiError } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";
@@ -17,6 +23,7 @@ import {
 } from "@/components/crud/status-quick-filter";
 import { FiltersPopover } from "@/components/crud/filters-popover";
 import { ObjetivoCopiarDialog } from "@/components/crud/objetivo-copiar-dialog";
+import { ORIGEM_LABEL, ObjetivoOrigemCelula } from "@/components/crud/objetivo-origem";
 import { ObjetivoGerarDialog } from "@/components/crud/objetivo-gerar-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,6 +73,17 @@ export default function ObjetivosPage() {
   const [ano, setAno] = useState("");
   const [mes, setMes] = useState<string | undefined>(undefined);
   const [vendedorIds, setVendedorIds] = useState<string[]>([]);
+  const [origem, setOrigem] = useState<ObjetivoOrigem | undefined>(undefined);
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [excluindo, setExcluindo] = useState(false);
+  const podeExcluir = useAuthStore((s) => s.hasPermission("objetivos", "excluir"));
+
+  // Filtro novo volta à primeira página e desfaz a seleção: excluir em lote um
+  // registro que saiu da vista seria surpresa.
+  const aoFiltrar = () => {
+    setPage(1);
+    setSelecionados([]);
+  };
 
   const vendedoresEscopoQuery = useVendedoresEscopo();
   const opcoesVendedor = vendedoresEscopoQuery.data?.data ?? [];
@@ -81,6 +99,7 @@ export default function ObjetivosPage() {
       ...(ano && /^\d{4}$/.test(ano) ? { ano: Number(ano) } : {}),
       ...(mes ? { mes: Number(mes) } : {}),
       ...(vendedorIds.length ? { vendedorIds } : {}),
+      ...(origem ? { origem } : {}),
     });
 
   const { remove } = useResourceMutations("objetivos");
@@ -97,6 +116,7 @@ export default function ObjetivosPage() {
       return;
     try {
       await remove.mutateAsync(o.id);
+      setSelecionados((atual) => atual.filter((id) => id !== o.id));
       toast.success("Objetivo excluído");
     } catch (err) {
       toast.error(
@@ -105,12 +125,48 @@ export default function ObjetivosPage() {
     }
   };
 
-  const filtrosAtivos = !!ano || !!mes || vendedorIds.length > 0;
+  const onExcluirLote = async () => {
+    const quantos =
+      selecionados.length === 1 ? "1 objetivo" : `${selecionados.length} objetivos`;
+    if (
+      !(await confirmar({
+        titulo: `Excluir ${quantos}?`,
+        descricao:
+          "Inclui os marcados em outras páginas. As metas deixam de contar nos dashboards, e o mês fica livre para cadastrar, copiar ou calcular de novo.",
+        acao: "Excluir",
+        destrutiva: true,
+      }))
+    )
+      return;
+    setExcluindo(true);
+    try {
+      const resultado = await apiFetch<ObjetivoExcluirLoteResultado>("/objetivos/excluir-lote", {
+        method: "POST",
+        body: { ids: selecionados },
+      });
+      toast.success(
+        `${resultado.excluidos} objetivo(s) excluído(s).` +
+          (resultado.ignorados
+            ? ` ${resultado.ignorados} já não estavam disponíveis.`
+            : ""),
+      );
+      setSelecionados([]);
+      setPage(1);
+      await refetch();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao excluir objetivos");
+    } finally {
+      setExcluindo(false);
+    }
+  };
+
+  const filtrosAtivos = !!ano || !!mes || vendedorIds.length > 0 || !!origem;
   const limparFiltros = () => {
     setAno("");
     setMes(undefined);
     setVendedorIds([]);
-    setPage(1);
+    setOrigem(undefined);
+    aoFiltrar();
   };
 
   const columns: ColumnDef<ObjetivoVendedorMes>[] = [
@@ -137,6 +193,10 @@ export default function ObjetivosPage() {
       header: "Nº clientes (meta)",
       className: "text-right",
       cell: (o) => o.numeroCliente ?? "—",
+    },
+    {
+      header: "Origem",
+      cell: (o) => <ObjetivoOrigemCelula objetivo={o} />,
     },
     {
       header: "Status",
@@ -177,7 +237,7 @@ export default function ObjetivosPage() {
         search={search}
         onSearchChange={(v) => {
           setSearch(v);
-          setPage(1);
+          aoFiltrar();
         }}
         onRefresh={() => refetch()}
         isRefreshing={isFetching}
@@ -196,7 +256,7 @@ export default function ObjetivosPage() {
                   value={ano}
                   onChange={(e) => {
                     setAno(e.target.value.replace(/\D/g, ""));
-                    setPage(1);
+                    aoFiltrar();
                   }}
                 />
               </div>
@@ -207,7 +267,7 @@ export default function ObjetivosPage() {
                   value={mes ?? "none"}
                   onValueChange={(v) => {
                     setMes(v === "none" ? undefined : v);
-                    setPage(1);
+                    aoFiltrar();
                   }}
                 >
                   <SelectTrigger className="w-full">
@@ -232,10 +292,33 @@ export default function ObjetivosPage() {
                   value={vendedorIds}
                   onChange={(ids) => {
                     setVendedorIds(ids);
-                    setPage(1);
+                    aoFiltrar();
                   }}
                   opcoes={opcoesVendedor}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel>Origem</FieldLabel>
+                <Select
+                  value={origem ?? "none"}
+                  onValueChange={(v) => {
+                    setOrigem(v === "none" ? undefined : (v as ObjetivoOrigem));
+                    aoFiltrar();
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Todas</SelectItem>
+                    {OBJETIVO_ORIGENS.map((o) => (
+                      <SelectItem key={o} value={o}>
+                        {ORIGEM_LABEL[o]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </FiltersPopover>
             <Button variant="outline" onClick={() => setCopiarAberto(true)}>
@@ -255,10 +338,22 @@ export default function ObjetivosPage() {
           value={status}
           onChange={(v) => {
             setStatus(v);
-            setPage(1);
+            aoFiltrar();
           }}
         />
       </div>
+
+      {podeExcluir && selecionados.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
+          <span className="text-sm font-medium">{selecionados.length} selecionado(s)</span>
+          <Button size="sm" variant="destructive" disabled={excluindo} onClick={onExcluirLote}>
+            <Trash2 className="size-4" /> Excluir selecionados
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelecionados([])}>
+            Limpar seleção
+          </Button>
+        </div>
+      )}
 
       <EntityTable
         columns={columns}
@@ -283,6 +378,9 @@ export default function ObjetivosPage() {
           setSortBy(key);
           setSortOrder(order);
         }}
+        {...(podeExcluir
+          ? { selectedKeys: selecionados, onSelectedKeysChange: setSelecionados }
+          : {})}
         storageKey="objetivos"
       />
 

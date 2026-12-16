@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -17,6 +18,7 @@ import {
   DashboardGerencialVendedorQueryDto,
   ObjetivoCopiarPeriodoDto,
   ObjetivoCreateDto,
+  ObjetivoExcluirLoteDto,
   ObjetivoGerarDto,
   ObjetivoDashboardMunicipiosQueryDto,
   ObjetivoDashboardQueryDto,
@@ -228,6 +230,23 @@ export class ObjetivosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.copiarPeriodo(user.empresaAtivaId, user, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Excluir objetivos em lote (soft delete)',
+    description:
+      'Exclui os objetivos informados de uma vez, para corrigir lançamentos errados. O que já ' +
+      'foi excluído ou está fora do escopo do usuário é ignorado e contado no retorno. ' +
+      'Requer objetivos.excluir.',
+  })
+  @RequirePermission('objetivos', 'excluir')
+  @HttpCode(200)
+  @Post('excluir-lote')
+  excluirLote(
+    @Body() dto: ObjetivoExcluirLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.excluirLote(user.empresaAtivaId, user, dto.ids);
   }
 
   @ApiOperation({

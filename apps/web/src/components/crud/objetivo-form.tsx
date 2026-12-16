@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { ObjetivoOrigemCard } from "@/components/crud/objetivo-origem";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
 const LIST_ROUTE = "/gerencial/objetivos";
@@ -267,6 +268,8 @@ export function ObjetivoForm({ objetivo }: { objetivo?: ObjetivoVendedorMes }) {
           </CardFooter>
         </form>
       </Card>
+
+      {objetivo && <ObjetivoOrigemCard objetivo={objetivo} />}
     </div>
   );
 }
