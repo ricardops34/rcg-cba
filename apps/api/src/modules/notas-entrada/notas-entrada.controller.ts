@@ -6,6 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { NOTA_ENTRADA_EXAMPLE } from '@plataforma/contracts';
+import { EntregaCompraService } from '../rastreio/entrega-compra.service';
 import { NotasEntradaService } from './notas-entrada.service';
 import { NotaEntradaQueryDto } from './dto/nota-entrada.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -22,7 +23,10 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('notas-entrada')
 export class NotasEntradaController {
-  constructor(private readonly service: NotasEntradaService) {}
+  constructor(
+    private readonly service: NotasEntradaService,
+    private readonly entregas: EntregaCompraService,
+  ) {}
 
   @ApiOperation({
     summary: 'Listar notas de entrada',
@@ -58,5 +62,24 @@ export class NotasEntradaController {
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findOne(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Entrega da nota de compra',
+    description:
+      'Andamento da transportadora, pelo XML da nota na Central de Notas. ' +
+      'Requer notas-entrada.visualizar.',
+  })
+  @RequirePermission('notas-entrada', 'visualizar')
+  @Get(':id/entrega')
+  async entrega(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const nota = await this.service.findOne(user.empresaAtivaId, user, id);
+    // Sem chave (nota de papel, serviço) nenhum documento casa.
+    return this.entregas.daNota(user.empresaAtivaId, {
+      chave: nota.chaveNfe ?? '',
+    });
   }
 }

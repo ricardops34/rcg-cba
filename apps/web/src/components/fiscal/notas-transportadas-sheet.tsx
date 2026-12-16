@@ -292,7 +292,7 @@ function Conteudo({ alvo }: { alvo: NotasTransportadasAlvo }) {
           />
         )}
       </div>
-      <NotaSaidaSheet id={notaId} rotinaExportar="fretes" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
     </>
   );
 }

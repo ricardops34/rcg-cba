@@ -33,6 +33,24 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "No e-mail dos documentos enviados ao ERP, cada DANFE e DACTE vai num PDF próprio, com o número e o fornecedor no nome do arquivo (NF - 000001236 - Fornecedor), todos juntos num arquivo ZIP.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Administrativo",
+        texto:
+          "Ver, imprimir e baixar DANFE, DACTE, DANFSe e XML não depende mais da permissão Exportar: basta ter acesso à nota. A permissão continua valendo para o Excel de Fretes e Entregas.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Notas de compra",
+        texto:
+          "A nota de compra que vem por transportadora mostra a mesma régua de entrega do orçamento, com o botão Ver detalhes: nota emitida, em trânsito, saiu para entrega, entregue e entrada no ERP. Aparece no detalhe da NF-e na Central de Notas e em Notas de Entrada, com o rastreio de entregas ligado.",
+      },
+      {
         tipo: "novidade",
         modulo: "Perfis",
         texto:

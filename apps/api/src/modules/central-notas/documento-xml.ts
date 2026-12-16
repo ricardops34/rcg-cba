@@ -103,6 +103,12 @@ export type DocumentoLido = {
     valor: number;
   }[];
   informacoesComplementares: string | null;
+  /** NF-e: quem traz a mercadoria (grupo `transp`). */
+  transporte?: {
+    modalidadeFrete: string | null;
+    transportadoraNome: string | null;
+    transportadoraDocumento: string | null;
+  };
   /** NFS-e: o serviço, o ISS e as retenções. */
   servico?: NfseServico;
 };
@@ -203,6 +209,7 @@ function lerNfe(raiz: NoXml, infNFe: NoXml): DocumentoLido {
     );
   }
 
+  const transp = buscar(infNFe, 'transp');
   return {
     chave,
     modelo: '55',
@@ -233,6 +240,12 @@ function lerNfe(raiz: NoXml, infNFe: NoXml): DocumentoLido {
       valor: n0(d, 'vDup'),
     })),
     informacoesComplementares: texto(buscar(infNFe, 'infAdic'), 'infCpl'),
+    transporte: {
+      modalidadeFrete: texto(transp, 'modFrete'),
+      transportadoraNome: texto(transp, 'transporta/xNome'),
+      transportadoraDocumento:
+        texto(transp, 'transporta/CNPJ') ?? texto(transp, 'transporta/CPF'),
+    },
   };
 }
 

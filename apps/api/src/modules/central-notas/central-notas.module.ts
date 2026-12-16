@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientesModule } from '../clientes/clientes.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { ParametrosModule } from '../parametros/parametros.module';
+import { RastreioModule } from '../rastreio/rastreio.module';
 import { CentralNotasController } from './central-notas.controller';
 import { CentralNotasService } from './central-notas.service';
 import { DocumentoErpService } from './documento-erp.service';
@@ -15,7 +16,7 @@ import { SefazColetaService } from './sefaz/sefaz-coleta.service';
  * e a coleta na SEFAZ com o certificado A1 da empresa.
  */
 @Module({
-  imports: [ClientesModule, EmpresasModule, ParametrosModule],
+  imports: [ClientesModule, EmpresasModule, ParametrosModule, RastreioModule],
   controllers: [CentralNotasController],
   providers: [
     CentralNotasService,

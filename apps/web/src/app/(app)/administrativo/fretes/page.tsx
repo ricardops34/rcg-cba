@@ -721,7 +721,7 @@ export default function FretesPage() {
         onAlterado={() => void consulta.refetch()}
       />
       <NotasTransportadasSheet alvo={notas} onOpenChange={(aberto) => !aberto && setNotas(null)} />
-      <NotaSaidaSheet id={notaId} rotinaExportar="fretes" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
       <PosicaoClienteSheet clienteId={clienteId} onOpenChange={(aberto) => !aberto && setClienteId(null)} />
     </div>
   );

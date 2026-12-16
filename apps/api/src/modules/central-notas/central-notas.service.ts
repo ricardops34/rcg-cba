@@ -933,6 +933,7 @@ export class CentralNotasService {
       documentosReferenciados: lido.referenciados,
       papelFrete: papelDoFrete(lido, cnpjEmpresa),
       ...lido.carga,
+      ...lido.transporte,
     };
   }
 

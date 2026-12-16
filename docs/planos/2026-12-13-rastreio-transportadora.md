@@ -116,6 +116,21 @@ Chaves reais, só de leitura. Detalhe por transportadora na tabela:
   nenhum dos 10 testes; na FL o link do comprovante é mostrado quando existe.
 - Não feito: aviso ao vendedor, "atrasada" (o SSW não dá previsão).
 
+## Notas de compra (pedido do usuário, 16/12/2026)
+
+A mesma régua do orçamento, com Ver detalhes (`trilha-entrega.tsx`), no detalhe da
+NF-e na Central de Notas e em Notas de Entrada.
+
+- **Guardado** em `documentos_recebidos` (migration `20261217090000_entrega_compra`):
+  a nota chega à Central antes da mercadoria e antes da nota de entrada.
+- **Quando aparece** (`entrega-compra.ts`): rastreio ligado e transportadora na nota;
+  sem ela, vale a do CT-e que cita a nota. Não aparece sem frete, com carro do
+  fornecedor ou da empresa (modFrete 3 e 4), nem em devolução de venda.
+- **Etapas:** nota emitida, em trânsito, saiu para entrega (ou ocorrência), entregue
+  e entrada no ERP (nota classificada; pré-nota não conta).
+- **Consulta:** mesmos parâmetros da venda e cota própria de 30 notas por varredura.
+- Nota que não está na Central (sem XML) não tem régua.
+
 ## Pendências
 
 - Compilar o BJPLA003 e publicar. Pedido antigo só ganha a transportadora quando

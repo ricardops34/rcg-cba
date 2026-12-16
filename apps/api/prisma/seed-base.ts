@@ -143,7 +143,7 @@ const PARAMETROS_PADRAO = [
     tipo: 'booleano' as const,
     conteudo: 'false',
     descricao:
-      'Entregas: consulta sozinha o andamento das notas que saem por transportadora (true/false). Envia a chave da NF-e ao serviço de rastreio SSW, usado pelas transportadoras',
+      'Entregas: consulta sozinha o andamento das notas de venda e de compra que vão por transportadora (true/false). Envia a chave da NF-e ao serviço de rastreio SSW, usado pelas transportadoras',
   },
   {
     parametro: 'RASTREIO_ENTREGA_DIAS',

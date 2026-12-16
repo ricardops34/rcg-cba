@@ -139,7 +139,6 @@ export default function CentralNotasPage() {
   const queryClient = useQueryClient();
   const podeEnviar = useAuthStore((s) => s.hasPermission("central-notas", "cadastrar"));
   const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
-  const podeExportar = useAuthStore((s) => s.hasPermission("central-notas", "exportar"));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useTamanhoPagina(20);
@@ -326,7 +325,7 @@ export default function CentralNotasPage() {
       header: "",
       id: "acoes",
       className: "w-20 text-right",
-      cell: (d) => podeExportar && (
+      cell: (d) => (
         <span className="flex justify-end gap-1">
           <BotaoLinha
             rotulo={`Ver ${nomeImpresso(d.modelo)}`}
@@ -474,41 +473,37 @@ export default function CentralNotasPage() {
       {selecionados.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
           <span className="text-sm font-medium">{selecionados.length} selecionado(s)</span>
-          {podeExportar && (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={processando}
-                onClick={() =>
-                  lote(async () => {
-                    await apiDownload("/central-notas/lote/xml", "xml.zip", { ids: selecionados });
-                  })
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={processando}
+            onClick={() =>
+              lote(async () => {
+                await apiDownload("/central-notas/lote/xml", "xml.zip", { ids: selecionados });
+              })
+            }
+          >
+            <Download className="size-4" /> Baixar XML (zip)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={processando}
+            onClick={() =>
+              lote(async () => {
+                const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "documentos.pdf", {
+                  ids: selecionados,
+                });
+                imprimirPdf(blob);
+                const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
+                if (fora > 0) {
+                  toast.info(`${fora} fora da impressão: documento ainda sem XML ou de modelo sem impressão.`);
                 }
-              >
-                <Download className="size-4" /> Baixar XML (zip)
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={processando}
-                onClick={() =>
-                  lote(async () => {
-                    const { blob, nome } = await apiArquivo("/central-notas/lote/danfe", "documentos.pdf", {
-                      ids: selecionados,
-                    });
-                    imprimirPdf(blob);
-                    const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
-                    if (fora > 0) {
-                      toast.info(`${fora} fora da impressão: documento ainda sem XML ou de modelo sem impressão.`);
-                    }
-                  })
-                }
-              >
-                <Printer className="size-4" /> Imprimir DANFE/DACTE/DANFSe
-              </Button>
-            </>
-          )}
+              })
+            }
+          >
+            <Printer className="size-4" /> Imprimir DANFE/DACTE/DANFSe
+          </Button>
           {podeEnviar && (
             <Button
               size="sm"

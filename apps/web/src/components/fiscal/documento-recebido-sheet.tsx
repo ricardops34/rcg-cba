@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { CteNotas } from "./cte-notas";
+import { EntregaCompraTrilha } from "./entrega-compra";
 import { Info } from "./documento-info";
 import { NfseServicoDetalhe, NfseTotais } from "./nfse-servico";
 import { NotaNoErpDetalhe } from "./nota-no-erp";
@@ -121,8 +122,6 @@ export function DocumentoRecebidoSheet({
 }) {
   const queryClient = useQueryClient();
   const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
-  // PDF e arquivo só com Exportar (usuário, 16/12/2026); o XML segue legível na tela.
-  const podeExportar = useAuthStore((s) => s.hasPermission("central-notas", "exportar"));
   // Amarrar pela Central: quem pode enviar XML, ou quem cadastra amarração
   // (decisão do usuário, 12/12/2026 — a mesma regra do fornecedor).
   const podeAmarrar = useAuthStore(
@@ -233,7 +232,7 @@ export function DocumentoRecebidoSheet({
   const ehCte = d?.modelo === "57" || d?.modelo === "67";
   const ehNfse = d?.modelo === "NFSE";
   const servico = d?.detalhe?.servico ?? null;
-  const temImpressao = podeExportar && !!d?.temXml && !semImpressao(d.modelo);
+  const temImpressao = !!d?.temXml && !semImpressao(d.modelo);
   const participante = d?.fornecedor ?? d?.cliente ?? null;
   const itens = d?.detalhe?.itens ?? [];
   const semAmarracao = itens.filter((i) => !i.produto).length;
@@ -268,7 +267,7 @@ export function DocumentoRecebidoSheet({
           {d && (
             <>
               <div className="flex flex-wrap justify-end gap-2">
-                {podeExportar && d.temXml && (
+                {d.temXml && (
                   <Button variant="outline" onClick={baixarXml} disabled={baixando}>
                     {baixando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                     Baixar XML
@@ -305,6 +304,8 @@ export function DocumentoRecebidoSheet({
                   </Button>
                 )}
               </div>
+
+              {d.modelo === "55" && <EntregaCompraTrilha recurso="central-notas" id={d.id} />}
 
               <Card>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -633,7 +634,7 @@ export function DocumentoRecebidoSheet({
                 )}
                 {d.temXml && (
                   <TabsContent value="xml">
-                    <XmlVisualizacao documentoId={d.id} nomePadrao={`${d.chave}.xml`} podeBaixar={podeExportar} />
+                    <XmlVisualizacao documentoId={d.id} nomePadrao={`${d.chave}.xml`} />
                   </TabsContent>
                 )}
               </Tabs>

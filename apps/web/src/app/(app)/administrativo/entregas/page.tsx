@@ -594,7 +594,7 @@ export default function EntregasPage() {
         />
       )}
 
-      <NotaSaidaSheet id={notaId} rotinaExportar="entregas" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
       <PosicaoClienteSheet clienteId={clienteId} onOpenChange={(aberto) => !aberto && setClienteId(null)} />
     </div>
   );

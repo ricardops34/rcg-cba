@@ -6,6 +6,7 @@ import {
 import {
   ResumoEmailCentralService,
   mesAnterior,
+  nomeDoPdf,
   periodoDaCentral,
 } from './resumo-email-central.service';
 import { tipoDoPeriodo } from './resumo-email-envio.service';
@@ -202,10 +203,13 @@ describe('Resumo por e-mail — Central de Notas', () => {
     expect(r.html).toContain('DISTRIBUIDORA TESTE');
     expect(r.assunto).toContain('1 documento enviado ao ERP');
     expect(r.anexos.map((a) => a.nome)).toEqual([
-      'danfe_dacte_2026-12-14.pdf',
+      'danfe_dacte_2026-12-14.zip',
       'xml_2026-12-14.zip',
     ]);
-    expect(r.anexos[0].conteudo.subarray(0, 4).toString()).toBe('%PDF');
+    // O nome dos arquivos fica legível no zip.
+    expect(r.anexos[0].conteudo.toString('latin1')).toContain(
+      'NF - 000004567 - Distribuidora.pdf',
+    );
     expect(r.anexos[1].conteudo.subarray(0, 2).toString()).toBe('PK');
     expect(tx.documentoRecebido.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -216,6 +220,29 @@ describe('Resumo por e-mail — Central de Notas', () => {
         }) as unknown,
       }),
     );
+  });
+
+  it('um PDF por nota, sem um apagar o outro no zip', async () => {
+    const { s } = servico([doc(), doc({ serie: '2' })]);
+    const zip = (await s.montar('emp', terca)).anexos[0].conteudo.toString(
+      'latin1',
+    );
+    expect(zip).toContain('NF - 000004567 - Distribuidora.pdf');
+    expect(zip).toContain('NF - 000004567 - Distribuidora (2).pdf');
+  });
+
+  it.each([
+    [{ fornecedor: { nomeFantasia: 'UNILEVER BRASIL' } }, 'NF', 'Unilever'],
+    [{ fornecedor: { nomeFantasia: ' ' } }, 'NF', 'Distribuidora'],
+    [{ emitenteNome: 'J R ATACADO LTDA' }, 'NF', 'J R Atacado'],
+    [{ emitenteNome: 'BRF S.A.' }, 'NF', 'BRF'],
+    [{ emitenteNome: 'A/B COMERCIO' }, 'NF', 'A B Comercio'],
+    [{ modelo: '57' }, 'CT-e', 'Distribuidora'],
+    [{ clienteId: 'c' }, 'NF', 'Devolução de cliente'],
+    [{ emitenteDocumento: '12345678901' }, 'NF', 'Pessoa física'],
+  ])('nome do PDF: %j', (o, tipo, nome) => {
+    const d = { ...doc(), fornecedor: null, ...o } as never;
+    expect(nomeDoPdf(d)).toBe(`${tipo} - 000004567 - ${nome}`);
   });
 
   it('cartão só do tipo com envio ligado ou com documento', async () => {

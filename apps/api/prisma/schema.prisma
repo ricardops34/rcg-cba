@@ -4258,6 +4258,18 @@ model DocumentoRecebido {
 
   notaEntradaId String?
 
+  // ---- Entrega da compra (docs/planos/2026-12-13-rastreio-transportadora.md) ----
+  // NF-e: quem traz, do grupo `transp` do XML. A situação só é gravada quando a
+  // transportadora responde; nula = nada informado.
+  modalidadeFrete         String?
+  transportadoraNome      String?
+  transportadoraDocumento String?
+  entregaSituacao         String?
+  entregueEm              DateTime?
+  entregaEventos          Json?
+  rastreioEm              DateTime?
+  rastreioErro            String?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?

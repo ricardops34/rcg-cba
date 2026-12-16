@@ -8,7 +8,9 @@ import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ParametrosService } from '../parametros/parametros.service';
+import { ctesPorChave } from '../notas-saida/ctes-da-nota';
 import { situacaoPelosEventos } from './entrega';
+import { transporteDaCompra, WHERE_NF_DE_COMPRA } from './entrega-compra';
 import { regrasDeEntrega } from './regras-entrega';
 import { ehDaFl, rastrearNaFl } from './fl';
 import { rastrearNoSsw, type ResultadoRastreio } from './ssw';
@@ -29,8 +31,16 @@ type EmpresaVarredura = {
   cnpj: string | null;
 };
 
+/** Onde a nota está: a de venda em `notas_saida`, a de compra na Central. */
+type NotaARastrear = {
+  origem: 'venda' | 'compra';
+  id: string;
+  chaveNfe: string | null;
+  transportadoraNome: string | null;
+};
+
 /**
- * Entrega das notas de saída: diz quem entrega cada uma e, se for
+ * Entrega das notas de saída e de compra: diz quem entrega cada uma e, se for
  * transportadora e o rastreio estiver ligado, acompanha até a entrega
  * (docs/planos/2026-12-13-rastreio-transportadora.md).
  */
@@ -65,7 +75,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       for (const empresa of empresas) {
         try {
           await this.classificar(empresa);
-          await this.rastrear(empresa.id);
+          await this.rastrear(empresa);
         } catch (e) {
           this.logger.error(
             `Acompanhamento de entregas da empresa ${empresa.id} falhou: ${e instanceof Error ? e.message : e}`,
@@ -125,7 +135,8 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Consulta o rastreio das notas em aberto. Só com o parâmetro ligado. */
-  async rastrear(empresaId: string) {
+  async rastrear(empresa: EmpresaVarredura) {
+    const empresaId = empresa.id;
     const ativo = await this.parametros.obterBoolean(
       empresaId,
       'RASTREIO_ENTREGA_ATIVO',
@@ -148,14 +159,15 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       cnpj && senha ? { cnpj: cnpj.replace(/\D/g, ''), senha } : null;
     const agora = Date.now();
     const antes = new Date(agora - HORAS_ENTRE_CONSULTAS * 3_600_000);
-    const notas = await this.prisma.withTenant(empresaId, (tx) =>
+    const desde = new Date(agora - dias * DIA_MS);
+    const vendas = await this.prisma.withTenant(empresaId, (tx) =>
       tx.notaSaida.findMany({
         where: {
           empresaId,
           deletedAt: null,
           ativo: true,
           entregaSituacao: { in: ENTREGA_EM_ABERTO },
-          dtEmissao: { gte: new Date(agora - dias * DIA_MS) },
+          dtEmissao: { gte: desde },
           chaveNfe: { not: null },
           AND: [
             { OR: [{ situacaoNfe: null }, { situacaoNfe: 'autorizada' }] },
@@ -167,13 +179,17 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         take: POR_VARREDURA,
       }),
     );
+    const notas: NotaARastrear[] = [
+      ...vendas.map((n) => ({ ...n, origem: 'venda' as const })),
+      ...(await this.comprasARastrear(empresa, desde, antes)),
+    ];
 
     // Por serviço: a senha recusada por um não pode parar o outro.
     const falhas = { fl: 0, ssw: 0 };
     for (const nota of notas) {
       const chave = (nota.chaveNfe ?? '').replace(/\D/g, '');
       if (chave.length !== 44) {
-        await this.gravar(empresaId, nota.id, {
+        await this.gravar(empresaId, nota, {
           ok: false,
           motivo: 'Nota sem chave de acesso válida',
         });
@@ -183,7 +199,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       if (falhas[servico] >= FALHAS_PARA_PARAR) continue;
       // A FL não responde pelo SSW: sem o acesso dela, não há a quem perguntar.
       if (servico === 'fl' && !acessoFl) {
-        await this.gravar(empresaId, nota.id, {
+        await this.gravar(empresaId, nota, {
           ok: false,
           motivo: 'Falta o acesso ao rastreio desta transportadora',
         });
@@ -193,7 +209,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         servico === 'fl' && acessoFl
           ? await rastrearNaFl(chave, acessoFl)
           : await rastrearNoSsw(chave);
-      await this.gravar(empresaId, nota.id, r);
+      await this.gravar(empresaId, nota, r);
       falhas[servico] = r.ok ? 0 : falhas[servico] + 1;
       if (!r.ok && falhas[servico] >= FALHAS_PARA_PARAR) {
         this.logger.warn(
@@ -204,26 +220,98 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async gravar(empresaId: string, id: string, r: ResultadoRastreio) {
+  /**
+   * Notas de compra em aberto que vêm por transportadora. Quem traz se decide
+   * aqui, e não numa coluna: depende do CT-e, que chega depois da nota.
+   */
+  private async comprasARastrear(
+    empresa: EmpresaVarredura,
+    desde: Date,
+    antes: Date,
+  ): Promise<NotaARastrear[]> {
+    const quemLeva = await regrasDeEntrega(
+      this.prisma,
+      this.parametros,
+      empresa,
+    );
+    return this.prisma.withTenant(empresa.id, async (tx) => {
+      const docs = await tx.documentoRecebido.findMany({
+        where: {
+          ...WHERE_NF_DE_COMPRA,
+          empresaId: empresa.id,
+          dtEmissao: { gte: desde },
+          AND: [
+            ...WHERE_NF_DE_COMPRA.AND,
+            {
+              OR: [
+                { entregaSituacao: null },
+                { entregaSituacao: { in: ENTREGA_EM_ABERTO } },
+              ],
+            },
+            { OR: [{ rastreioEm: null }, { rastreioEm: { lt: antes } }] },
+          ],
+        },
+        select: {
+          id: true,
+          chave: true,
+          emitenteDocumento: true,
+          modalidadeFrete: true,
+          transportadoraNome: true,
+          transportadoraDocumento: true,
+        },
+        orderBy: { rastreioEm: { sort: 'asc', nulls: 'first' } },
+      });
+      const ctes = await ctesPorChave(
+        tx,
+        empresa.id,
+        docs.map((d) => d.chave),
+      );
+      return docs
+        .map((d) => ({
+          id: d.id,
+          chaveNfe: d.chave,
+          ...transporteDaCompra(
+            d,
+            ctes.get(d.chave)?.[0]?.emitenteNome ?? null,
+            quemLeva,
+          ),
+        }))
+        .filter((d) => d.quem === 'transportadora')
+        .slice(0, POR_VARREDURA)
+        .map(({ id, chaveNfe, nome }) => ({
+          origem: 'compra' as const,
+          id,
+          chaveNfe,
+          transportadoraNome: nome,
+        }));
+    });
+  }
+
+  async gravar(
+    empresaId: string,
+    nota: Pick<NotaARastrear, 'id' | 'origem'>,
+    r: ResultadoRastreio,
+  ) {
     const eventos = r.ok ? r.eventos : [];
     const { situacao, entregueEm } = situacaoPelosEventos(eventos);
+    const where = { id: nota.id, empresaId };
+    const data = {
+      rastreioEm: new Date(),
+      rastreioErro: r.ok ? null : r.motivo,
+      // Resposta vazia depois de já haver eventos não apaga o que se sabe.
+      ...(eventos.length
+        ? {
+            entregaSituacao: situacao,
+            entregaEventos: eventos,
+            entregueEm: entregueEm ? new Date(`${entregueEm}Z`) : null,
+          }
+        : {}),
+    };
     await this.prisma.withTenant(empresaId, (tx) =>
       // updateMany: a nota pode ter sido excluída enquanto se consultava.
-      tx.notaSaida.updateMany({
-        where: { id, empresaId },
-        data: {
-          rastreioEm: new Date(),
-          rastreioErro: r.ok ? null : r.motivo,
-          // Resposta vazia depois de já haver eventos não apaga o que se sabe.
-          ...(eventos.length
-            ? {
-                entregaSituacao: situacao,
-                entregaEventos: eventos,
-                entregueEm: entregueEm ? new Date(`${entregueEm}Z`) : null,
-              }
-            : {}),
-        },
-      }),
+      nota.origem === 'venda'
+        ? tx.notaSaida.updateMany({ where, data })
+        : tx.documentoRecebido.updateMany({ where, data }),
     );
   }
 }

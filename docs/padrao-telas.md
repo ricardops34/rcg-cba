@@ -170,7 +170,8 @@ e **Novo feriado** no mesmo `CrudHeader`.
 - **PDF e Excel só aparecem para quem tem `exportar` na rotina** (usuário,
   16/12/2026, módulo Administrativo; Relatórios e Consultas já eram assim):
   `hasPermission(rotina, "exportar")`. Arquivo gerado na API tem a mesma trava
-  na rota.
+  na rota. **Documento fiscal fica fora dela** (DANFE, DACTE, DANFSe, XML): quem vê a
+  nota vê, imprime e baixa.
 - Durante o envio, o botão fica desabilitado; o ícone pode girar
   (`animate-spin`).
 

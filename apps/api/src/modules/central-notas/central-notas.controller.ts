@@ -33,6 +33,7 @@ import {
   documentoRecebidoQuerySchema,
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
+import { EntregaCompraService } from '../rastreio/entrega-compra.service';
 import { CentralNotasService } from './central-notas.service';
 import { zipDosXml } from './zip-xml';
 import { DocumentoErpService } from './documento-erp.service';
@@ -101,6 +102,7 @@ export class CentralNotasController {
     private readonly fornecedores: FornecedorCentralService,
     private readonly documentosErp: DocumentoErpService,
     private readonly painel: DocumentoPainelService,
+    private readonly entregas: EntregaCompraService,
   ) {}
 
   @ApiOperation({
@@ -199,10 +201,20 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'O XML do documento',
+    summary: 'Entrega da nota de compra',
     description:
-      'Alimenta a leitura do XML na tela, por isso basta central-notas.visualizar; o botão de ' +
-      'baixar e o lote pedem central-notas.exportar.',
+      'Andamento da transportadora que traz a mercadoria; `acompanhar` falso = ' +
+      'não há o que mostrar. Requer central-notas.visualizar.',
+  })
+  @RequirePermission('central-notas', 'visualizar')
+  @Get(':id/entrega')
+  entrega(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.entregas.daNota(user.empresaAtivaId, { id });
+  }
+
+  @ApiOperation({
+    summary: 'Baixar o XML do documento',
+    description: 'Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')
   @Get(':id/xml')
@@ -266,9 +278,9 @@ export class CentralNotasController {
     summary: 'DANFE, DACTE ou DANFSe (PDF gerado do XML)',
     description:
       'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e, DANFSe da NFS-e. 409 no CT-e OS e na ' +
-      'NFS-e do DANFSe Especial (locação, condomínio), que têm outro leiaute. Requer central-notas.exportar.',
+      'NFS-e do DANFSe Especial (locação, condomínio), que têm outro leiaute. Requer central-notas.visualizar.',
   })
-  @RequirePermission('central-notas', 'exportar')
+  @RequirePermission('central-notas', 'visualizar')
   @Get(':id/danfe')
   async danfe(
     @Param('id') id: string,
@@ -290,9 +302,9 @@ export class CentralNotasController {
   @ApiOperation({
     summary: 'Baixar os XML dos documentos marcados (zip)',
     description:
-      'Até 200 documentos; os que não têm XML ficam de fora. Requer central-notas.exportar.',
+      'Até 200 documentos; os que não têm XML ficam de fora. Requer central-notas.visualizar.',
   })
-  @RequirePermission('central-notas', 'exportar')
+  @RequirePermission('central-notas', 'visualizar')
   @Post('lote/xml')
   async xmlLote(
     @Body() dto: DocumentoRecebidoLoteDto,
@@ -316,9 +328,9 @@ export class CentralNotasController {
     summary: 'DANFEs, DACTEs e DANFSes dos documentos marcados, num PDF só',
     description:
       'Para imprimir de uma vez. Só os que têm XML; os demais ficam de fora. O nome do arquivo ' +
-      'traz a quantidade. Requer central-notas.exportar.',
+      'traz a quantidade. Requer central-notas.visualizar.',
   })
-  @RequirePermission('central-notas', 'exportar')
+  @RequirePermission('central-notas', 'visualizar')
   @Post('lote/danfe')
   async danfeLote(
     @Body() dto: DocumentoRecebidoLoteDto,

@@ -8,7 +8,7 @@ import {
   PARAMETRO_NFE,
 } from '../central-notas/envio-erp-automatico.service';
 import { desenhoDoDocumento } from '../central-notas/impresso';
-import { zipDosXml } from '../central-notas/zip-xml';
+import { zipar, zipDosXml } from '../central-notas/zip-xml';
 import { ParametrosService } from '../parametros/parametros.service';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
 import {
@@ -95,6 +95,8 @@ interface Documento {
   valorTotal: number;
   emitenteNome: string | null;
   emitenteDocumento: string | null;
+  /** Só no resumo diário, para o nome do PDF. */
+  fornecedor?: { nomeFantasia: string | null } | null;
   fornecedorId: string | null;
   clienteId: string | null;
   situacaoSefaz: string | null;
@@ -154,6 +156,7 @@ export class ResumoEmailCentralService {
           modelo: true,
           emitenteNome: true,
           emitenteDocumento: true,
+          fornecedor: { select: { nomeFantasia: true } },
           fornecedorId: true,
           clienteId: true,
           numero: true,
@@ -371,7 +374,8 @@ export class ResumoEmailCentralService {
   }
 
   /**
-   * Um PDF com todos os DANFEs e DACTEs e um zip com os XML. O que não couber
+   * Um zip com um PDF por documento (usuário, 16/12/2026; antes era um PDF só)
+   * e outro com os XML. O que não couber
    * no e-mail fica de fora, e o corpo avisa: mensagem grande demais seria
    * recusada inteira pelo servidor.
    */
@@ -409,25 +413,38 @@ export class ResumoEmailCentralService {
       return { anexos, avisos };
     }
     // Só NF-e e CT-e entram aqui: os nomes de município são da NFS-e.
-    const desenhos = docs.flatMap((d) => {
+    const pdfs: { nome: string; conteudo: Buffer }[] = [];
+    const usados = new Map<string, number>();
+    for (const d of docs) {
       try {
         const desenho = desenhoDoDocumento(d, new Map());
-        return desenho ? [desenho] : [];
+        if (!desenho) continue;
+        const conteudo = await juntarNumPdf([desenho]);
+        // Outro fornecedor pode ter o mesmo número e o mesmo primeiro nome.
+        const base = nomeDoPdf(d);
+        const vez = (usados.get(base) ?? 0) + 1;
+        usados.set(base, vez);
+        pdfs.push({
+          nome: `${base}${vez > 1 ? ` (${vez})` : ''}.pdf`,
+          conteudo,
+        });
       } catch {
-        return []; // XML ilegível: entra na contagem do aviso.
+        // XML ilegível: entra na contagem do aviso.
       }
-    });
-    if (desenhos.length < xmls.length)
+      // Desenhar é síncrono: devolve a vez para a API não parar.
+      await new Promise((r) => setImmediate(r));
+    }
+    if (pdfs.length < xmls.length)
       avisos.push(
-        `${plural(xmls.length - desenhos.length, 'documento ficou', 'documentos ficaram')} sem o DANFE ou DACTE, porque o XML não pôde ser lido.`,
+        `${plural(xmls.length - pdfs.length, 'documento ficou', 'documentos ficaram')} sem o DANFE ou DACTE, porque o XML não pôde ser lido.`,
       );
-    if (!desenhos.length) return { anexos, avisos };
-    const pdf = await juntarNumPdf(desenhos);
-    if (pdf.length <= livre)
+    if (!pdfs.length) return { anexos, avisos };
+    const zipPdfs = await zipar(pdfs);
+    if (zipPdfs.length <= livre)
       anexos.unshift({
-        nome: `danfe_dacte_${sufixo}.pdf`,
-        conteudo: pdf,
-        mime: 'application/pdf',
+        nome: `danfe_dacte_${sufixo}.zip`,
+        conteudo: zipPdfs,
+        mime: 'application/zip',
       });
     else
       avisos.push(
@@ -450,6 +467,45 @@ export function nomeDoEmitente(
   if (d.clienteId && !d.fornecedorId) return 'Devolução de cliente';
   if (d.emitenteDocumento?.length === 11) return 'Pessoa física';
   return d.emitenteNome ?? '—';
+}
+
+/**
+ * "NF - 000001236 - Unilever" (usuário, 16/12/2026): o número com 9 dígitos e o
+ * primeiro nome da fantasia do cadastro ou, sem ela, da razão social. Iniciais
+ * no começo vão junto ("J R Distribuidora"). O nome do arquivo segue a mesma
+ * regra do corpo: cliente e pessoa física não aparecem.
+ */
+export function nomeDoPdf(
+  d: Pick<
+    Documento,
+    | 'modelo'
+    | 'numero'
+    | 'chave'
+    | 'emitenteNome'
+    | 'emitenteDocumento'
+    | 'fornecedor'
+    | 'fornecedorId'
+    | 'clienteId'
+  >,
+) {
+  const tipo = d.modelo === '55' ? 'NF' : 'CT-e';
+  const numero = (d.numero ?? d.chave.slice(25, 34)).padStart(9, '0');
+  const exibido = nomeDoEmitente(d);
+  let nome = exibido;
+  if (exibido === d.emitenteNome) {
+    const palavras = (d.fornecedor?.nomeFantasia?.trim() || exibido)
+      .replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ')
+      .trim()
+      .split(/\s+/);
+    const fim = palavras.findIndex((p) => p.length > 2);
+    nome = palavras
+      .slice(0, fim < 0 ? palavras.length : fim + 1)
+      .map((p) =>
+        p.length > 3 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : p,
+      )
+      .join(' ');
+  }
+  return `${tipo} - ${numero} - ${nome.slice(0, 60)}`;
 }
 
 /** Linhas de mês no e-mail; os mais antigos somam numa só. */

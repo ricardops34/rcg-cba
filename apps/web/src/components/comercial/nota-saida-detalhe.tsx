@@ -207,18 +207,11 @@ export function NotaSaidaSheet({
   id,
   onOpenChange,
   onSelecionarProduto,
-  rotinaExportar,
 }: {
   id: string | null;
   onOpenChange: (open: boolean) => void;
   onSelecionarProduto?: (produtoId: string) => void;
-  /**
-   * Aberta de dentro do módulo Administrativo: DANFE e XML só para quem tem
-   * Exportar nesta rotina. Ausente (Comercial), vale só o acesso à nota.
-   */
-  rotinaExportar?: string;
 }) {
-  const podeArquivo = useAuthStore((s) => !rotinaExportar || s.hasPermission(rotinaExportar, "exportar"));
   const { data: nota, isLoading, isError } = useQuery({
     queryKey: ["notas-saida", id],
     queryFn: () => apiFetch<NotaSaidaDetalhe>(`/notas-saida/${id}`),
@@ -243,7 +236,7 @@ export function NotaSaidaSheet({
           </SheetTitle>
           {/* DANFE e XML (17/11/2026): os mesmos botões da listagem; sem o XML
               do ERP ficam desabilitados, com o motivo. */}
-          {nota && podeArquivo && <SegundaViaNota notaId={nota.id} numero={nota.numero} temXml={nota.temXml} />}
+          {nota && <SegundaViaNota notaId={nota.id} numero={nota.numero} temXml={nota.temXml} />}
         </SheetHeader>
         <div className="px-4 pb-4">
           {isLoading && (

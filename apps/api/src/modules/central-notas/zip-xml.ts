@@ -1,12 +1,9 @@
 import archiver from 'archiver';
 import { xmlParaArquivo } from './documento-erp';
 
-/**
- * Junta os XML num zip em memória (algumas centenas de até 5 MB, comprimidos),
- * cada um na codificação que o prólogo dele declara.
- */
-export async function zipDosXml(
-  arquivos: { nome: string; conteudo: string }[],
+/** Junta os arquivos num zip em memória (algumas centenas de até 5 MB). */
+export async function zipar(
+  arquivos: { nome: string; conteudo: string | Buffer }[],
 ): Promise<Buffer> {
   const zip = archiver('zip', { zlib: { level: 6 } });
   const partes: Buffer[] = [];
@@ -15,9 +12,17 @@ export async function zipDosXml(
     zip.on('end', () => ok());
     zip.on('error', falha);
   });
-  for (const a of arquivos)
-    zip.append(xmlParaArquivo(a.conteudo), { name: a.nome });
+  for (const a of arquivos) zip.append(a.conteudo, { name: a.nome });
   await zip.finalize();
   await fim;
   return Buffer.concat(partes);
 }
+
+/** Os XML num zip, cada um na codificação que o prólogo dele declara. */
+export const zipDosXml = (arquivos: { nome: string; conteudo: string }[]) =>
+  zipar(
+    arquivos.map((a) => ({
+      nome: a.nome,
+      conteudo: xmlParaArquivo(a.conteudo),
+    })),
+  );

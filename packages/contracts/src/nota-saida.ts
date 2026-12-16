@@ -121,6 +121,16 @@ export const entregasOrcamentoSchema = z.object({
 });
 export type EntregasOrcamento = z.infer<typeof entregasOrcamentoSchema>;
 
+/**
+ * Entrega da nota de compra — GET /central-notas/{id}/entrega e
+ * /notas-entrada/{id}/entrega. `notas` tem no máximo uma.
+ */
+export const entregaCompraSchema = entregasOrcamentoSchema.extend({
+  /** Nota lançada no ERP (a pré-nota não conta) e a data da entrada. */
+  entrada: z.object({ em: z.string().datetime().nullable() }).nullable(),
+});
+export type EntregaCompra = z.infer<typeof entregaCompraSchema>;
+
 export const notaSaidaSchema = z.object({
   id: z.string().uuid(),
   empresaId: z.string().uuid(),

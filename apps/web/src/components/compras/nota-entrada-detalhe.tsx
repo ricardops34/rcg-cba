@@ -19,6 +19,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { moeda } from "@/lib/formato";
+import { useAuthStore } from "@/stores/auth-store";
+import { EntregaCompraTrilha } from "@/components/fiscal/entrega-compra";
 
 export type NotaEntradaDetalhe = NotaEntrada & {
   fornecedor?: {
@@ -66,10 +68,15 @@ export function NotaEntradaDetalheContent({
   /** Clique no item abre o produto (na Posição de Cliente, a cortina do produto). */
   onSelecionarProduto?: (produtoId: string) => void;
 }) {
+  // Quem chega pela Posição de Cliente só vê devolução, que não é compra.
+  const veCompras = useAuthStore((s) => s.hasPermission("notas-entrada", "visualizar"));
   const abrirProduto = (it: { produto?: { id: string } | null }) =>
     onSelecionarProduto && it.produto ? () => onSelecionarProduto(it.produto!.id) : undefined;
   return (
     <div className="space-y-4">
+      {veCompras && nota.tipo !== "D" && nota.chaveNfe && (
+        <EntregaCompraTrilha recurso="notas-entrada" id={nota.id} />
+      )}
       <Card className="@container">
         <CardContent className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:gap-4 @xl:grid-cols-4">
           <Info label="Emissão" value={dataBr(nota.dtEmissao)} />
