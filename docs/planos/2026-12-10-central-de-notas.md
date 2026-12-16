@@ -657,7 +657,11 @@ perfis — permissão que só vive em migration some no próximo seed.
     - Fonte Helvetica: Arial e Microsoft Sans Serif não podem ir embutidas.
     - **Não é impresso** o "DANFSe Especial" (código nacional 99: locação,
       condomínio e outros fatos novos do IBS/CBS), que tem outro modelo.
-    - **Falta** comparar com o DANFSe oficial de uma nota real.
+    - **Conferido em 2026-12-16 com uma nota real** (leiaute 1.01) e o DANFSe
+      oficial dela, ainda na v2.0. Os valores bateram; corrigidos a finalidade
+      (na 1.01 fica em `IBSCBS/finNFSe`), o país (só o que vem no XML) e os
+      formatos. O bloco Simples Nacional e os rótulos novos são da v2.1.
+    - **Falta** conferir uma nota do leiaute 1.02 e uma com retenções.
   - **Não entrou:** envio ao ERP. A NFS-e é lançada direto no ERP; enviar pela Central pede a regra do usuário (produto de serviço,
     TES, condição, natureza e retenções).
 

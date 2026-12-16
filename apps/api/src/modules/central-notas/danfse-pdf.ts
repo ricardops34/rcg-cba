@@ -58,8 +58,12 @@ function caber(doc: jsPDF, valor: string, largura: number) {
 }
 
 /** Quebra em até `maximo` linhas, com reticências na última. */
-function quebrar(doc: jsPDF, valor: string, maximo: number): string[] {
-  const largura = LARGURA - 2 * R;
+function quebrar(
+  doc: jsPDF,
+  valor: string,
+  maximo: number,
+  largura = LARGURA - 2 * R,
+): string[] {
   const partir = (t: string) => doc.splitTextToSize(t, largura) as string[];
   const t = limpo(valor).trim();
   let linhas = partir(t);
@@ -209,10 +213,15 @@ function parte(
     [2, 'Município / Sigla UF', p.municipio],
     [3, 'Código IBGE / CEP', p.ibgeCep],
   ]);
-  return linha(doc, y, [
-    [0, 'Endereço', p.endereco, 2],
-    [2, 'E-mail', p.email, 2],
-  ]);
+  linha(doc, y, [[2, 'E-mail', p.email, 2]]);
+  // O endereço comprido segue na linha de baixo, e o bloco cresce.
+  const x = X0 + R;
+  fonte(doc, 'bold', 6);
+  doc.text('Endereço', x, y + 2.4);
+  fonte(doc, 'normal', 7);
+  const endereco = quebrar(doc, p.endereco, 2, 2 * LC - R - 0.5);
+  doc.text(endereco, x, y + 5.3, PARAGRAFO);
+  return y + LINHA + (endereco.length - 1) * ENTRELINHA;
 }
 
 /** Da tributação municipal ao valor total; devolve onde terminou. */
@@ -229,12 +238,14 @@ function tributosETotais(doc: jsPDF, y: number, d: DanfseDados) {
         2,
       ],
     ]);
-    y = linha(doc, y, [
-      [0, 'Regime Especial de Tributação do ISSQN', iss.regimeEspecial],
-      [1, 'Tipo de Imunidade do ISSQN', iss.imunidade],
-      [2, 'Suspensão da Exigibilidade do ISSQN', iss.suspensao],
-      [3, 'Número Processo Suspensão', iss.processo],
-    ]);
+    if (iss.regime) {
+      y = linha(doc, y, [
+        [0, 'Regime Especial de Tributação do ISSQN', iss.regime.especial],
+        [1, 'Tipo de Imunidade do ISSQN', iss.regime.imunidade],
+        [2, 'Suspensão da Exigibilidade do ISSQN', iss.regime.suspensao],
+        [3, 'Número Processo Suspensão', iss.regime.processo],
+      ]);
+    }
     y = linha(doc, y, [
       [0, 'Benefício Municipal', iss.beneficio],
       [1, 'Cálculo do BM', iss.calculoBeneficio],
@@ -338,7 +349,7 @@ function tributosETotais(doc: jsPDF, y: number, d: DanfseDados) {
 
 /** A altura do que `tributosETotais` vai desenhar. */
 const alturaTributos = ({ iss, federal, simples }: DanfseDados) =>
-  (iss ? 4 * LINHA : FAIXA) +
+  (iss ? (iss.regime ? 4 : 3) * LINHA : FAIXA) +
   (federal.proprias ? 2 : 1) * LINHA +
   4 * LINHA +
   (simples ? (simples.tributos ? 2 : 1) * LINHA : 0) +

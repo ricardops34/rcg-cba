@@ -40,7 +40,8 @@ describe('DANFSe', () => {
         documento: '12.345.678/0001-95',
         nome: 'OFICINA EXEMPLO LTDA',
         municipio: 'São Paulo / SP',
-        ibgeCep: '3550308 / 01001-000',
+        ibgeCep: '3550308 / 01.001-000',
+        telefone: '(11) 3333-4444',
         endereco: 'RUA DAS FLORES, 10, CENTRO',
         email: '-',
       },
@@ -48,13 +49,32 @@ describe('DANFSe', () => {
       destinatario: null,
       destinatarioEhTomador: true,
       intermediario: null,
-      servico: { tributacao: '14.01.01', local: 'Belo Horizonte / MG / BR' },
-      iss: { incidencia: 'São Paulo / SP / BR', aliquota: '5,00%' },
+      servico: { tributacao: '14.01.01', local: 'Belo Horizonte / MG / -' },
+      iss: {
+        incidencia: 'São Paulo / SP / -',
+        aliquota: '5,00 %',
+        regime: null,
+      },
       federal: { irrf: 'R$ 14,25', previdencia: '-', contribuicoes: '-' },
       simples: null,
       // Sem IBS/CBS na DPS, o líquido com os dois repete o líquido.
       total: { liquido: 'R$ 888,25', liquidoComIbsCbs: 'R$ 888,25' },
       informacoes: { itens: ['Núm. Ped.: 4500'] },
+    });
+  });
+
+  it('lê o leiaute 1.01, que ainda circula', () => {
+    let xml = trocar('<finNFSe>0</finNFSe>', '');
+    xml = trocar('<indDest>0</indDest>', '', xml);
+    xml = trocar(
+      '</valores></infDPS>',
+      '</valores><IBSCBS><finNFSe>0</finNFSe><cIndOp>100301</cIndOp><indDest>0</indDest><valores><trib><gIBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib></gIBSCBS></trib></valores></IBSCBS></infDPS>',
+      xml,
+    );
+    expect(ler(xml)).toMatchObject({
+      finalidade: 'NFS-e regular',
+      destinatarioEhTomador: true,
+      ibsCbs: { classificacao: '000 / 000001' },
     });
   });
 

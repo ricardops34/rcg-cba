@@ -43,7 +43,13 @@ const ou = (v: string | null | undefined) => v || VAZIO;
 const juntar = (partes: (string | null | undefined)[], sep = ' / ') =>
   partes.filter(Boolean).join(sep) || VAZIO;
 const reais = (v: number | null) => (v === null ? VAZIO : `R$ ${decimal(v)}`);
-const pct = (v: number | null) => (v === null ? VAZIO : `${decimal(v)}%`);
+const pct = (v: number | null) => (v === null ? VAZIO : `${decimal(v)} %`);
+/** A NT pede nn.nnn-nnn; o `cep` do DANFE sai sem o ponto. */
+const cepNfse = (v: string | null) =>
+  cep(v).replace(/^(\d{2})(\d{3}-)/, '$1.$2') || null;
+/** (67) 3029-2680; com outro tamanho sai como veio. */
+const telefone = (v: string | null) =>
+  ou(v?.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3'));
 const opcao = (mapa: Record<string, string>, v: string | null) =>
   v ? (mapa[v] ?? v) : VAZIO;
 /** Soma só o que veio; nada veio = null, que sai como traço. */
@@ -51,6 +57,9 @@ const somar = (...valores: (number | null)[]) => {
   const veio = valores.filter((v) => v !== null);
   return veio.length ? veio.reduce((t, v) => t + v, 0) : null;
 };
+/** O país só vem no XML quando é outro; com município, sai o traço. */
+const pais = (codigo: string | null, municipio: string | null) =>
+  codigo ?? (municipio ? VAZIO : null);
 const dataHora = (v: string | null) =>
   v ? `${dataBr(v)} ${horaBr(v)}`.trim() : VAZIO;
 
@@ -63,8 +72,6 @@ const SITUACAO = {
   '107': 'NFS-e MEI',
 };
 const FINALIDADE = { '0': 'NFS-e regular' };
-const GERADOR = { '1': 'Prefeitura', '2': 'Sistema Nacional da NFS-e' };
-const AMBIENTE = { '1': 'Produção', '2': 'Homologação' };
 const SIMPLES = {
   '1': 'Não Optante',
   '2': 'Optante - Microempreendedor Individual (MEI)',
@@ -72,7 +79,7 @@ const SIMPLES = {
   '4': 'Pendente',
 };
 const REGIME_SN = {
-  '1': 'Regime de apuração dos tributos federais e municipal pelo SN',
+  '1': 'Regime de apuração dos tributos federais e municipal pelo Simples Nacional',
   '2': 'Regime de apuração dos tributos federais pelo SN e ISSQN por fora do SN',
   '3': 'Regime de apuração dos tributos federais e municipal por fora do SN',
 };
@@ -173,7 +180,7 @@ function lerParte(
   return {
     documento: documento(ler('CNPJ') ?? ler('CPF')) || ou(ler('NIF')),
     inscricao: ou(ler('IM')),
-    telefone: ou(ler('fone')),
+    telefone: telefone(ler('fone')),
     nome: ou(ler('xNome')),
     municipio: exterior
       ? juntar([
@@ -184,7 +191,7 @@ function lerParte(
       : juntar([municipios.get(codigo ?? ''), ufDoMunicipio(codigo)]),
     ibgeCep: exterior
       ? ou(texto(exterior, 'cEndPost'))
-      : juntar([codigo, cep(texto(nacional, 'CEP'))]),
+      : juntar([codigo, cepNfse(texto(nacional, 'CEP'))]),
     endereco: juntar(
       ['xLgr', 'nro', 'xCpl', 'xBairro'].map((c) => texto(end, c)),
       ', ',
@@ -206,14 +213,14 @@ function informacoes(inf: NoXml, dps: NoXml) {
   const obra = no(dps, 'serv/obra');
   por('Inf. Obra - Cód. Obra', texto(obra, 'cObra'));
   por('Inf. Obra - CIB', texto(obra, 'cCIB'));
-  por('Inf. Obra - CEP', cep(texto(obra, 'end/CEP')) || null);
+  por('Inf. Obra - CEP', cepNfse(texto(obra, 'end/CEP')));
   por('Inf. Obra - CEP Ext.', texto(obra, 'end/endExt/cEndPost'));
   por('Insc. Imob.', texto(obra, 'inscImobFisc'));
 
   const imovel = no(dps, 'IBSCBS/imovel');
   for (const u of imovel ? [imovel, ...filhos(imovel, 'gUnidImob')] : []) {
     por('Inf. Imóvel - CIB', texto(u, 'cCIB'));
-    por('Inf. Imóvel - CEP', cep(texto(u, 'end/CEP')) || null);
+    por('Inf. Imóvel - CEP', cepNfse(texto(u, 'end/CEP')));
     por('Insc. Imob.', texto(u, 'inscImobFisc'));
   }
 
@@ -322,8 +329,9 @@ export function extrairDanfse(conteudo: string, municipios: Municipios) {
       texto(inf, 'xLocEmi'),
       ufDoMunicipio(texto(dps, 'cLocEmi')),
     ]),
-    ambienteGerador: opcao(GERADOR, texto(inf, 'ambGer')),
-    tipoAmbiente: opcao(AMBIENTE, texto(dps, 'tpAmb')),
+    // Nestes dois a NT imprime o código (1 posição), não a descrição.
+    ambienteGerador: ou(texto(inf, 'ambGer')),
+    tipoAmbiente: ou(texto(dps, 'tpAmb')),
     numero: ou(texto(inf, 'nNFSe')),
     competencia: dataBr(competencia) || VAZIO,
     emissao: dataHora(texto(inf, 'dhProc')),
@@ -332,7 +340,11 @@ export function extrairDanfse(conteudo: string, municipios: Municipios) {
     emissaoDps: dataHora(texto(dps, 'dhEmi')),
     emitente: opcao(EMITENTE, tpEmit),
     situacao: opcao(SITUACAO, texto(inf, 'cStat')),
-    finalidade: opcao(FINALIDADE, texto(dps, 'finNFSe')),
+    finalidade: opcao(
+      FINALIDADE,
+      // Até a 1.01 a finalidade ficava no grupo do IBS/CBS.
+      texto(dps, 'finNFSe') ?? texto(dps, 'IBSCBS/finNFSe'),
+    ),
 
     prestador: lerParte(prestador, municipios, emitente),
     regime: {
@@ -354,8 +366,7 @@ export function extrairDanfse(conteudo: string, municipios: Municipios) {
       local: juntar([
         texto(inf, 'xLocPrestacao'),
         ufDoMunicipio(localPrestacao),
-        texto(serv, 'locPrest/cPaisPrestacao') ??
-          (localPrestacao ? 'BR' : null),
+        pais(texto(serv, 'locPrest/cPaisPrestacao'), localPrestacao),
       ]),
       descricaoCodigo: ou(texto(inf, 'xTribMun') ?? texto(inf, 'xTribNac')),
       /** Null = linha suprimida (nota 6). */
@@ -373,12 +384,23 @@ export function extrairDanfse(conteudo: string, municipios: Municipios) {
             incidencia: juntar([
               texto(inf, 'xLocIncid'),
               ufDoMunicipio(localIncidencia),
-              texto(iss, 'cPaisResult') ?? (localIncidencia ? 'BR' : null),
+              pais(texto(iss, 'cPaisResult'), localIncidencia),
             ]),
-            regimeEspecial: opcao(REGIME_ESPECIAL, texto(regime, 'regEspTrib')),
-            imunidade: opcao(IMUNIDADE, texto(iss, 'tpImunidade')),
-            suspensao: opcao(SUSPENSAO, texto(iss, 'exigSusp/tpSusp')),
-            processo: ou(texto(iss, 'exigSusp/nProcesso')),
+            /** Null = linha suprimida (nota 6); regime 0 é "Nenhum". */
+            regime:
+              (texto(regime, 'regEspTrib') ?? '0') === '0' &&
+              !texto(iss, 'tpImunidade') &&
+              !no(iss, 'exigSusp')
+                ? null
+                : {
+                    especial: opcao(
+                      REGIME_ESPECIAL,
+                      texto(regime, 'regEspTrib'),
+                    ),
+                    imunidade: opcao(IMUNIDADE, texto(iss, 'tpImunidade')),
+                    suspensao: opcao(SUSPENSAO, texto(iss, 'exigSusp/tpSusp')),
+                    processo: ou(texto(iss, 'exigSusp/nProcesso')),
+                  },
             beneficio: opcao(BENEFICIO, texto(apurado, 'tpBM')),
             calculoBeneficio: reais(
               numero(apurado, 'vCalcBM') ?? numero(iss, 'BM/vRedBCBM'),

@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Central de Notas",
+        texto:
+          "DANFSe conferido com o do portal nacional: a finalidade aparece também nas notas do leiaute 1.01, o endereço comprido sai inteiro, e telefone, CEP, país e ambiente seguem o formato oficial.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1344",
     notas: [
       {
