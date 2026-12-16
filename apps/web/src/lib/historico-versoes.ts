@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "O perfil Administrativo não recebe mais o resumo de vendas nem o acompanhamento de metas. Aniversário, Central de Notas e fretes pendentes continuam iguais.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1607",
     notas: [
       {

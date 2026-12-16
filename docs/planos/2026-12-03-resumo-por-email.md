@@ -31,6 +31,8 @@ Conferido em dev (03/12): 2 vendedores, 1 supervisor, 1 gerente e 1 diretoria, t
   "superior").
 - **Diretoria** (extra, desligado por padrão): usuários com carteira completa
   (Diretor, administradores) sem cadastro de vendedor recebem o resumo da empresa.
+- **Administrativo não recebe** resumo nem metas (usuário, 16/12/2026), mesmo com
+  carteira completa ou cadastro de vendedor. Os demais e-mails da tela seguem iguais.
 - Destino (decisão de 03/12): o **e-mail do cadastro de vendedor**; vazio, o
   e-mail do usuário vinculado (o de login). A diretoria, sem cadastro de
   vendedor, recebe no e-mail do usuário. Sem nenhum, não sai (fica no histórico).
