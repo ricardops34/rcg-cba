@@ -107,6 +107,10 @@ e **Novo feriado** no mesmo `CrudHeader`.
 - Rótulo de campo em cima do campo, curto, sem dois-pontos.
 - Busca de cliente pesquisa razão social, nome fantasia e código; a de produto,
   código e descrição.
+- **Nome do vendedor** em tela, relatório, exportação e e-mail é o **reduzido**
+  (`nomeReduzido || nome`; no SQL, `COALESCE(NULLIF(v."nomeReduzido", ''),
+  v."nome")`). O completo fica no cadastro de Vendedores e para desempatar
+  reduzidos iguais (usuário, 16/12/2026).
 - Filtro de **Vendedor** é sempre o `VendedoresMultiSelect`; vazio = toda a
   carteira. Nunca um `Select` simples com a lista de nomes.
 - Campo que escolhe **um** vendedor (entregar um lead, dono de algo) usa o

@@ -349,10 +349,12 @@ export class LeadsService {
       const vendedores = vendedorIds.length
         ? await tx.vendedor.findMany({
             where: { empresaId, id: { in: vendedorIds } },
-            select: { id: true, nome: true },
+            select: { id: true, nome: true, nomeReduzido: true },
           })
         : [];
-      const nomePorId = new Map(vendedores.map((v) => [v.id, v.nome]));
+      const nomePorId = new Map(
+        vendedores.map((v) => [v.id, v.nomeReduzido || v.nome]),
+      );
 
       const data = linhas.map(({ cnaes, etiquetas, ...l }) => ({
         ...l,
@@ -723,10 +725,10 @@ export class LeadsService {
     const linhas = validos.length
       ? await tx.vendedor.findMany({
           where: { empresaId, id: { in: validos } },
-          select: { id: true, nome: true },
+          select: { id: true, nome: true, nomeReduzido: true },
         })
       : [];
-    return new Map(linhas.map((v) => [v.id, v.nome]));
+    return new Map(linhas.map((v) => [v.id, v.nomeReduzido || v.nome]));
   }
 
   /**

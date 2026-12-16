@@ -76,7 +76,7 @@ export class PortalClienteService {
           clienteDecididoEm: true,
           clienteDecisao: true,
           clienteDecisaoObservacao: true,
-          vendedor: { select: { nome: true } },
+          vendedor: { select: { nome: true, nomeReduzido: true } },
           condicaoPagamento: {
             select: {
               descricao: true,
@@ -106,7 +106,8 @@ export class PortalClienteService {
       const vlrAcrescimo = percAcrescimo
         ? Math.round(o.vlrTotal * (percAcrescimo / 100) * 100) / 100
         : 0;
-      return { ...o, vlrAcrescimo };
+      const vendedor = { nome: o.vendedor.nomeReduzido || o.vendedor.nome };
+      return { ...o, vendedor, vlrAcrescimo };
     });
   }
 

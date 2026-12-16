@@ -218,7 +218,7 @@ export class OrcamentoLinkService implements OnModuleInit {
               select: { nomeFantasia: true, razaoSocial: true, logoUrl: true },
             },
             cliente: { select: { razaoSocial: true, nomeFantasia: true } },
-            vendedor: { select: { nome: true } },
+            vendedor: { select: { nome: true, nomeReduzido: true } },
             condicaoPagamento: {
               select: {
                 descricao: true,
@@ -248,7 +248,11 @@ export class OrcamentoLinkService implements OnModuleInit {
       const vlrAcrescimo = percAcrescimo
         ? Math.round(publico.vlrTotal * (percAcrescimo / 100) * 100) / 100
         : 0;
-      return { ...publico, vlrAcrescimo, situacao };
+      // O mesmo nome do PDF do orçamento: o reduzido.
+      const vendedor = {
+        nome: publico.vendedor.nomeReduzido || publico.vendedor.nome,
+      };
+      return { ...publico, vendedor, vlrAcrescimo, situacao };
     });
   }
 

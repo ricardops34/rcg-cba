@@ -738,6 +738,17 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         select: { id: true, nome: true },
       });
       const nome = new Map(usuarios.map((u) => [u.id, u.nome]));
+      // Vendedor aparece sempre pelo nome reduzido (usuário, 16/12/2026).
+      const vendedores = await tx.vendedor.findMany({
+        where: {
+          empresaId,
+          id: { in: [...new Set(linhas.flatMap((l) => l.vendedorId ?? []))] },
+        },
+        select: { id: true, nome: true, nomeReduzido: true },
+      });
+      const nomeVendedor = new Map(
+        vendedores.map((v) => [v.id, v.nomeReduzido?.trim() || v.nome]),
+      );
       const abertos = await tx.emailEnviado.findMany({
         where: {
           empresaId,
@@ -750,7 +761,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       return linhas.map((l) => ({
         id: l.id,
         tipo: tipoDoPeriodo(l.periodo),
-        usuarioNome: nome.get(l.usuarioId) ?? null,
+        usuarioNome:
+          (l.vendedorId ? nomeVendedor.get(l.vendedorId) : undefined) ??
+          nome.get(l.usuarioId) ??
+          null,
         publico: l.publico as ResumoDestino,
         periodo: l.periodo,
         destino: l.destino,

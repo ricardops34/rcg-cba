@@ -265,7 +265,7 @@ export class RotasVisitaService {
             : {}),
         },
         include: {
-          vendedor: { select: { nome: true } },
+          vendedor: { select: { nome: true, nomeReduzido: true } },
           paradas: { select: { atividadeId: true } },
         },
         orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
@@ -287,7 +287,7 @@ export class RotasVisitaService {
         nome: r.nome,
         data: r.data.toISOString().slice(0, 10),
         vendedorId: r.vendedorId,
-        vendedorNome: r.vendedor.nome,
+        vendedorNome: r.vendedor.nomeReduzido || r.vendedor.nome,
         calculadaPor: calculadaPor(r.calculadaPor),
         distanciaMetros: r.distanciaMetros,
         duracaoSegundos: r.duracaoSegundos,
@@ -315,7 +315,7 @@ export class RotasVisitaService {
           ...(escopo ? { vendedorId: { in: escopo } } : {}),
         },
         include: {
-          vendedor: { select: { nome: true } },
+          vendedor: { select: { nome: true, nomeReduzido: true } },
           paradas: {
             orderBy: { ordem: 'asc' },
             include: {
@@ -364,7 +364,7 @@ export class RotasVisitaService {
         nome: r.nome,
         data: r.data.toISOString().slice(0, 10),
         vendedorId: r.vendedorId,
-        vendedorNome: r.vendedor.nome,
+        vendedorNome: r.vendedor.nomeReduzido || r.vendedor.nome,
         calculadaPor: calculadaPor(r.calculadaPor),
         distanciaMetros: r.distanciaMetros,
         duracaoSegundos: r.duracaoSegundos,

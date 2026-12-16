@@ -37,7 +37,7 @@ const SELECT_REGIAO = {
   tipo: true,
   municipioId: true,
   geometria: true,
-  vendedor: { select: { nome: true } },
+  vendedor: { select: { nome: true, nomeReduzido: true } },
   municipio: {
     select: { descricao: true, estado: { select: { sigla: true } } },
   },
@@ -52,7 +52,7 @@ function paraRegiao(r: RegiaoLida): VendedorRegiao {
     id: r.id,
     nome: r.nome,
     vendedorId: r.vendedorId,
-    vendedorNome: r.vendedor?.nome ?? null,
+    vendedorNome: r.vendedor?.nomeReduzido || r.vendedor?.nome || null,
     tipo: r.tipo === 'municipio' ? 'municipio' : 'area',
     municipioId: r.municipioId,
     municipioNome: r.municipio?.descricao ?? null,
@@ -267,7 +267,7 @@ export class VendedorRegioesService {
         id: r.id,
         nome: r.nome,
         vendedorId: r.vendedorId,
-        vendedorNome: r.vendedor?.nome ?? null,
+        vendedorNome: r.vendedor?.nomeReduzido || r.vendedor?.nome || null,
         tipo: r.tipo === 'municipio' ? 'municipio' : 'area',
         municipioChave: r.municipio
           ? `${normalizarNome(r.municipio.descricao)}|${r.municipio.estado?.sigla ?? ''}`
@@ -294,7 +294,7 @@ export class VendedorRegioesService {
           latitude: true,
           longitude: true,
           vendedorId: true,
-          vendedor: { select: { nome: true } },
+          vendedor: { select: { nome: true, nomeReduzido: true } },
         },
       });
 
@@ -331,7 +331,7 @@ export class VendedorRegioesService {
           latitude: c.latitude,
           longitude: c.longitude,
           vendedorId: c.vendedorId!,
-          vendedorNome: c.vendedor?.nome ?? '—',
+          vendedorNome: c.vendedor?.nomeReduzido || c.vendedor?.nome || '—',
           regioes: resultado.invasoras.map((r) => ({
             id: r.id,
             nome: r.nome,
@@ -340,7 +340,10 @@ export class VendedorRegioesService {
           })),
           porMunicipio: resultado.porMunicipio,
         });
-        doResumo(c.vendedorId!, c.vendedor?.nome ?? '—').invadindo++;
+        doResumo(
+          c.vendedorId!,
+          c.vendedor?.nomeReduzido || c.vendedor?.nome || '—',
+        ).invadindo++;
         for (const dono of new Map(
           resultado.invasoras.map((r) => [
             r.vendedorId!,

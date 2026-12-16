@@ -140,6 +140,7 @@ describe('Resumo diário automático', () => {
       },
       select: {
         nome: true,
+        nomeReduzido: true,
         usuarioId: true,
         ...SELECT_ANIVERSARIO_VENDEDOR,
       },

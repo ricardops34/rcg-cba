@@ -1814,7 +1814,8 @@ export class ClientesService {
           SELECT
             c.id, c."codigoErp", c."razaoSocial", c."nomeFantasia",
             c."municipio", c."uf", c."latitude", c."longitude", c."ativo",
-            c."tipoPessoa", c."vendedorId", vd."nome" AS "vendedorNome",
+            c."tipoPessoa", c."vendedorId",
+            COALESCE(NULLIF(vd."nomeReduzido", ''), vd."nome") AS "vendedorNome",
             v12.total::float8 AS "vendaPeriodo",
             cn."codigoErp" AS "cnaeCodigo", cn."descricao" AS "cnaeDescricao",
             COALESCE(u."ultimaData", c."ultimaCompra") AS "ultimaCompra",
@@ -1960,10 +1961,10 @@ export class ClientesService {
       (ids.length
         ? await tx.vendedor.findMany({
             where: { empresaId, id: { in: ids } },
-            select: { id: true, nome: true },
+            select: { id: true, nome: true, nomeReduzido: true },
           })
         : []
-      ).map((v) => [v.id, v.nome]),
+      ).map((v) => [v.id, v.nomeReduzido || v.nome]),
     );
     return linhas.map((l) => ({
       id: l.id,
@@ -2166,7 +2167,7 @@ export class ClientesService {
           c."municipio",
           c."uf",
           c."ativo",
-          v."nome" AS "vendedorNome",
+          COALESCE(NULLIF(v."nomeReduzido", ''), v."nome") AS "vendedorNome",
           COALESCE(u."ultimaData", c."ultimaCompra") AS "ultimaCompra",
           COALESCE(v30.total, 0) AS "vendaUltimos30Dias",
           COALESCE(v90.total, 0) / 3.0 AS "vendaMedia90Dias",

@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Relatórios e e-mails",
+        texto:
+          "O vendedor aparece pelo nome reduzido também nos e-mails do Resumo por e-mail e no histórico deles, na Posição de Clientes, nos mapas, nos leads, nas regiões, nas rotas de visita e no orçamento aberto pelo cliente.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1846",
     notas: [
       {

@@ -11,6 +11,7 @@ describe('Histórico dos e-mails automáticos', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      vendedor: { findMany: jest.fn().mockResolvedValue([]) },
       usuario: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const prisma = {
@@ -83,6 +84,28 @@ describe('Histórico dos e-mails automáticos', () => {
       '2026-12-16T13:00:00.000Z',
       null,
     ]);
+  });
+
+  it('o vendedor aparece pelo nome reduzido; sem ele, pelo completo', async () => {
+    const { s, tx } = montar();
+    const linha = (id: string, vendedorId: string | null) => ({
+      id,
+      usuarioId: 'u',
+      vendedorId,
+      periodo: '2026-12-16',
+      createdAt: new Date(),
+    });
+    tx.resumoEmailEnvio.findMany.mockResolvedValue([
+      linha('1', 'v1'),
+      linha('2', 'v2'),
+      linha('3', null),
+    ]);
+    tx.vendedor.findMany.mockResolvedValue([
+      { id: 'v1', nome: 'CARLOS SILVA', nomeReduzido: 'CARLOS' },
+      { id: 'v2', nome: 'ANA SOUZA', nomeReduzido: null },
+    ]);
+    const r = await s.historico('e');
+    expect(r.map((l) => l.usuarioNome)).toEqual(['CARLOS', 'ANA SOUZA', null]);
   });
 
   it('limpa uma vez por dia o que passou dos meses guardados, com tudo desligado', async () => {

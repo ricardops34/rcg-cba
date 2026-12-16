@@ -238,7 +238,7 @@ export function EvolucaoVendasView() {
     filtros.vendedorIds.length === 0
       ? "Todos"
       : filtros.vendedorIds.length === 1
-        ? ((vendedores.data?.data ?? []).find((v) => v.id === filtros.vendedorIds[0])?.nome ?? "1")
+        ? ((vendedores.data?.data ?? []).find((v) => v.id === filtros.vendedorIds[0])?.nomeReduzido ?? "1")
         : `${filtros.vendedorIds.length} vendedores`;
   const produtoEscolhido = valorExtra(filtros, "produtoId") !== TODOS;
 

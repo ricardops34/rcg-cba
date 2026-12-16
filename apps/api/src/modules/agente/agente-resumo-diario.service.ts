@@ -119,6 +119,7 @@ export class AgenteResumoDiarioService {
               },
               select: {
                 nome: true,
+                nomeReduzido: true,
                 usuarioId: true,
                 ...SELECT_ANIVERSARIO_VENDEDOR,
               },
@@ -133,7 +134,7 @@ export class AgenteResumoDiarioService {
         );
         if (aniversariantes.length)
           linhas.push(
-            `**Aniversariantes da equipe hoje:** ${aniversariantes.map((v) => v.nome).join(', ')}.`,
+            `**Aniversariantes da equipe hoje:** ${aniversariantes.map((v) => v.nomeReduzido || v.nome).join(', ')}.`,
           );
       } catch {
         linhas.push(

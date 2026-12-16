@@ -756,6 +756,7 @@ export class ResumoEmailConfigService {
       select: {
         id: true,
         nome: true,
+        nomeReduzido: true,
         email: true,
         superiorId: true,
         usuarioId: true,
@@ -801,7 +802,8 @@ export class ResumoEmailConfigService {
       lista.push({
         publico,
         usuarioId: u.id,
-        nome: v.nome,
+        // Vendedor aparece sempre pelo nome reduzido (usuário, 16/12/2026).
+        nome: v.nomeReduzido?.trim() || v.nome,
         email: v.email?.trim() || u.email?.trim() || null,
         vendedorId: v.id,
         aniversario: mesDiaDe(u.aniversariante),
