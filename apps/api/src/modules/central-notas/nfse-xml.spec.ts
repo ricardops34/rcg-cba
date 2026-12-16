@@ -7,7 +7,7 @@ import {
   lerDocumentoFiscal,
   lerEmitente,
 } from './documento-xml';
-import { chaveCanceladaNfse } from './nfse-xml';
+import { canceladaNfse } from './nfse-xml';
 import { lerRetornoAdn } from './sefaz/adn-cliente';
 
 /** Segue o NFSe_v1.02.xsd oficial, sem a assinatura; dados fictícios. */
@@ -93,9 +93,12 @@ describe('NFS-e do padrão nacional', () => {
 
   it('só os eventos de cancelamento cancelam', () => {
     for (const t of ['e101101', 'e105102', 'e105104', 'e305101'])
-      expect(chaveCanceladaNfse(evento(t))).toBe(CHAVE);
+      expect(canceladaNfse(evento(t))).toEqual({
+        chave: CHAVE,
+        situacao: t === 'e105102' ? 'substituida' : 'cancelada',
+      });
     for (const t of ['e101103', 'e105105', 'e203202', 'e305102'])
-      expect(chaveCanceladaNfse(evento(t))).toBeNull();
+      expect(canceladaNfse(evento(t))).toBeNull();
   });
 });
 

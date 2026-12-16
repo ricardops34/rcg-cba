@@ -261,10 +261,10 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'DANFE ou DACTE (PDF gerado do XML)',
+    summary: 'DANFE, DACTE ou DANFSe (PDF gerado do XML)',
     description:
-      'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e. 409 na NFS-e e no CT-e OS, que tem outro ' +
-      'leiaute. Requer central-notas.visualizar.',
+      'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e, DANFSe da NFS-e. 409 no CT-e OS e na ' +
+      'NFS-e do DANFSe Especial (locação, condomínio), que têm outro leiaute. Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')
   @Get(':id/danfe')
@@ -311,7 +311,7 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'DANFEs e DACTEs dos documentos marcados, num PDF só',
+    summary: 'DANFEs, DACTEs e DANFSes dos documentos marcados, num PDF só',
     description:
       'Para imprimir de uma vez. Só os que têm XML; os demais ficam de fora. O nome do arquivo ' +
       'traz a quantidade. Requer central-notas.visualizar.',

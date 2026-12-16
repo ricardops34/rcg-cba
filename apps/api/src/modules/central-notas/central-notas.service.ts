@@ -31,7 +31,7 @@ import {
 import { notaNoErp } from './nota-no-erp';
 import { notasDoCte } from './notas-do-cte';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
-import { desenhoDoDocumento } from './impresso';
+import { desenhoDoDocumento, municipiosDosImpressos } from './impresso';
 import { NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
 import {
   type DocumentoLido,
@@ -66,7 +66,7 @@ const INCLUDE = {
 } as const;
 type Linha = Prisma.DocumentoRecebidoGetPayload<{ include: typeof INCLUDE }>;
 
-const CANCELADO = ['cancelada', 'denegada'];
+const CANCELADO = ['cancelada', 'substituida', 'denegada'];
 const VALIDO: Prisma.DocumentoRecebidoWhereInput = {
   OR: [{ situacaoSefaz: null }, { situacaoSefaz: 'autorizada' }],
 };
@@ -697,8 +697,8 @@ export class CentralNotasService {
   }
 
   /**
-   * DANFE ou DACTE do XML recebido, para ver na tela — sem logo (o documento
-   * é do fornecedor ou da transportadora).
+   * DANFE, DACTE ou DANFSe do XML recebido, para ver na tela — sem logo da
+   * empresa (o documento é do fornecedor ou da transportadora).
    */
   async impresso(
     empresaId: string,
@@ -715,10 +715,11 @@ export class CentralNotasService {
       throw new NotFoundException('XML não disponível para este documento');
     }
     try {
-      const tipo = doc.modelo === '55' ? 'danfe' : 'dacte';
+      const tipo = { '55': 'danfe', NFSE: 'danfse' }[doc.modelo] ?? 'dacte';
+      const municipios = await municipiosDosImpressos(this.prisma, [doc]);
       return {
         nome: `${tipo}-${doc.numero ?? doc.chave}.pdf`,
-        conteudo: await juntarNumPdf([desenhoDoDocumento(doc)!]),
+        conteudo: await juntarNumPdf([desenhoDoDocumento(doc, municipios)!]),
       };
     } catch (erro) {
       if (erro instanceof NfeXmlInvalidoError) {
@@ -827,8 +828,11 @@ export class CentralNotasService {
       const dados = await this.dadosDoDocumento(tx, empresaId, lido, cnpj);
       // O cancelamento pode chegar da SEFAZ antes do XML completo (que traz
       // só o protocolo de autorização): o cancelado não volta a autorizado.
-      if (existente?.situacaoSefaz === 'cancelada') {
-        dados.situacaoSefaz = 'cancelada';
+      if (
+        existente?.situacaoSefaz === 'cancelada' ||
+        existente?.situacaoSefaz === 'substituida'
+      ) {
+        dados.situacaoSefaz = existente.situacaoSefaz;
       }
       const itens = lido.itens.map((i) => ({ ...i, empresaId }));
       const xml = {
@@ -1123,11 +1127,24 @@ export class CentralNotasService {
    * Evento de cancelamento vindo da SEFAZ. Só marca o que já está na Central;
    * a manifestação pendente sai da fila (a SEFAZ recusaria).
    */
-  marcarCanceladoSefaz(empresaId: string, chave: string): Promise<boolean> {
+  marcarCanceladoSefaz(
+    empresaId: string,
+    chave: string,
+    situacao: 'cancelada' | 'substituida' = 'cancelada',
+  ): Promise<boolean> {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const { count } = await tx.documentoRecebido.updateMany({
-        where: { empresaId, chave, NOT: { situacaoSefaz: 'cancelada' } },
-        data: { situacaoSefaz: 'cancelada', updatedBy: AUTOR_SEFAZ },
+        where: {
+          empresaId,
+          chave,
+          // XML sem protocolo grava a situação nula, que o `notIn` sozinho
+          // deixaria de fora.
+          OR: [
+            { situacaoSefaz: null },
+            { situacaoSefaz: { notIn: ['cancelada', 'substituida'] } },
+          ],
+        },
+        data: { situacaoSefaz: situacao, updatedBy: AUTOR_SEFAZ },
       });
       await tx.documentoRecebido.updateMany({
         where: { empresaId, chave, manifestacao: 'pendente' },
@@ -1357,7 +1374,7 @@ export class CentralNotasService {
   }
 
   /**
-   * Lote: os DANFEs e DACTEs dos marcados num PDF só, para imprimir. Quem não
+   * Lote: os DANFEs, DACTEs e DANFSes dos marcados num PDF só, para imprimir. Quem não
    * tem XML, XML ilegível e CT-e OS ficam de fora — a tela avisa quantos.
    */
   async impressosLote(empresaId: string, ids: string[]) {
@@ -1368,9 +1385,10 @@ export class CentralNotasService {
         orderBy: [{ modelo: 'asc' }, { dtEmissao: 'asc' }, { numero: 'asc' }],
       }),
     );
+    const municipios = await municipiosDosImpressos(this.prisma, rows);
     const desenhos = rows.flatMap((r) => {
       try {
-        const desenho = desenhoDoDocumento(r);
+        const desenho = desenhoDoDocumento(r, municipios);
         return desenho ? [desenho] : [];
       } catch (erro) {
         if (erro instanceof NfeXmlInvalidoError) return [];

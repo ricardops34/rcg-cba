@@ -70,7 +70,7 @@ function faixa(doc: jsPDF, y: number, titulo: string) {
 }
 
 /** O QR Code do XML, desenhado em quadradinhos: sem imagem, sai nítido. */
-function qrCode(
+export function qrCode(
   doc: jsPDF,
   conteudo: string,
   x: number,

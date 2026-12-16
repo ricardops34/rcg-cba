@@ -39,6 +39,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
           "NFS-e dos serviços tomados pela empresa: busca no portal nacional com o certificado A1, ou envio do XML pela tela. O detalhe mostra o serviço, o ISS, as retenções e o valor líquido. A busca nasce desligada (parâmetro SEFAZ_DFE_NFSE) e só traz notas do padrão nacional.",
       },
       {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "Impressão da NFS-e (DANFSe) no modelo oficial, com QR Code: no detalhe, na linha e em lote, junto com DANFE e DACTE. Nota cancelada ou substituída sai identificada.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Central de Notas",
         texto:

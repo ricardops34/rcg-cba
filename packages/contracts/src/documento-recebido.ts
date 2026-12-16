@@ -205,7 +205,7 @@ export const documentoRecebidoSchema = z.object({
   cfop: z.string().nullable(),
   valorTotal: z.number(),
   protocolo: z.string().nullable(),
-  situacaoSefaz: z.enum(["autorizada", "cancelada", "denegada"]).nullable(),
+  situacaoSefaz: z.enum(["autorizada", "cancelada", "substituida", "denegada"]).nullable(),
   grupo: documentoRecebidoGrupoSchema,
   motivoIgnorado: z.string().nullable(),
   origem: documentoRecebidoOrigemSchema,

@@ -33,11 +33,13 @@ export const MODELO_DOCUMENTO_LABEL: Record<DocumentoRecebidoModelo, string> = {
   NFSE: "NFS-e",
 };
 
-/** Por que o documento não tem impressão (DANFE/DACTE); null = tem, havendo o XML. */
+/** O nome do impresso de cada documento. */
+export const nomeImpresso = (modelo: DocumentoRecebidoModelo) =>
+  modelo === "55" ? "DANFE" : modelo === "NFSE" ? "DANFSe" : "DACTE";
+
+/** Por que o documento não tem impressão; null = tem, havendo o XML. */
 export function semImpressao(modelo: DocumentoRecebidoModelo): string | null {
-  if (modelo === "67") return "CT-e OS ainda não tem impressão";
-  if (modelo === "NFSE") return "NFS-e ainda não tem impressão: os dados estão no detalhe";
-  return null;
+  return modelo === "67" ? "CT-e OS ainda não tem impressão" : null;
 }
 
 export const ORIGEM_DOCUMENTO_LABEL: Record<DocumentoRecebidoOrigem, string> = {

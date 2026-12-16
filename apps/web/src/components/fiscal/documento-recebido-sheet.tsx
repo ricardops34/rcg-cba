@@ -33,6 +33,7 @@ import {
   GRUPO_DOCUMENTO_VARIANT,
   MODELO_DOCUMENTO_LABEL,
   ORIGEM_DOCUMENTO_LABEL,
+  nomeImpresso,
   semImpressao,
 } from "./documento-recebido-status";
 
@@ -449,7 +450,7 @@ export function DocumentoRecebidoSheet({
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
                   {d.detalhe?.notaErp && <TabsTrigger value="erp">No ERP</TabsTrigger>}
                   {temImpressao && (
-                    <TabsTrigger value="danfe">{ehCte ? "DACTE" : "DANFE"}</TabsTrigger>
+                    <TabsTrigger value="danfe">{nomeImpresso(d.modelo)}</TabsTrigger>
                   )}
                   {d.temXml && <TabsTrigger value="xml">XML</TabsTrigger>}
                 </TabsList>
@@ -625,7 +626,7 @@ export function DocumentoRecebidoSheet({
                     não lançado, lançado ou classificado (pedido do usuário, 12/12/2026). */}
                 {temImpressao && (
                   <TabsContent value="danfe">
-                    <DanfeVisualizacao documentoId={d.id} nomePadrao={`${ehCte ? "dacte" : "danfe"}-${d.numero ?? d.chave}.pdf`} />
+                    <DanfeVisualizacao documentoId={d.id} nomePadrao={`${nomeImpresso(d.modelo).toLowerCase()}-${d.numero ?? d.chave}.pdf`} />
                   </TabsContent>
                 )}
                 {d.temXml && (

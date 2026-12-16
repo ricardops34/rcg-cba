@@ -45,6 +45,7 @@ import {
   GRUPO_DOCUMENTO_VARIANT,
   MODELO_DOCUMENTO_LABEL,
   ORIGEM_DOCUMENTO_LABEL,
+  nomeImpresso,
   semImpressao,
 } from "@/components/fiscal/documento-recebido-status";
 
@@ -81,7 +82,6 @@ function Idade({ d }: { d: DocumentoRecebido }) {
   );
 }
 
-const nomeImpresso = (d: DocumentoRecebido) => (d.modelo === "55" ? "DANFE" : "DACTE");
 
 /** Botão de ícone na linha; impedido, fica apagado e a dica diz por quê. */
 function BotaoLinha({
@@ -328,9 +328,9 @@ export default function CentralNotasPage() {
       cell: (d) => (
         <span className="flex justify-end gap-1">
           <BotaoLinha
-            rotulo={`Ver ${nomeImpresso(d)}`}
+            rotulo={`Ver ${nomeImpresso(d.modelo)}`}
             impedimento={
-              semImpressao(d.modelo) ?? (d.temXml ? null : `Sem o XML completo não há ${nomeImpresso(d)}`)
+              semImpressao(d.modelo) ?? (d.temXml ? null : `Sem o XML completo não há ${nomeImpresso(d.modelo)}`)
             }
             onClick={() => setImpresso(d)}
           >
@@ -497,12 +497,12 @@ export default function CentralNotasPage() {
                 imprimirPdf(blob);
                 const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
                 if (fora > 0) {
-                  toast.info(`${fora} fora da impressão: documento ainda sem XML, CT-e OS ou NFS-e.`);
+                  toast.info(`${fora} fora da impressão: documento ainda sem XML ou de modelo sem impressão.`);
                 }
               })
             }
           >
-            <Printer className="size-4" /> Imprimir DANFE/DACTE
+            <Printer className="size-4" /> Imprimir DANFE/DACTE/DANFSe
           </Button>
           {podeEnviar && (
             <Button
@@ -596,13 +596,13 @@ export default function CentralNotasPage() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {nomeImpresso(impresso)} {impresso.numero ?? ""}
+                  {nomeImpresso(impresso.modelo)} {impresso.numero ?? ""}
                 </DialogTitle>
                 <DialogDescription>{impresso.emitenteNome ?? "—"}</DialogDescription>
               </DialogHeader>
               <DanfeVisualizacao
                 documentoId={impresso.id}
-                nomePadrao={`${nomeImpresso(impresso).toLowerCase()}-${impresso.numero ?? impresso.chave}.pdf`}
+                nomePadrao={`${nomeImpresso(impresso.modelo).toLowerCase()}-${impresso.numero ?? impresso.chave}.pdf`}
               />
             </>
           )}

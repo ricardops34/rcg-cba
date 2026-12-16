@@ -644,8 +644,21 @@ perfis — permissão que só vive em migration some no próximo seed.
   - **Conferido em dev** com documento de teste (apagado). O portal responde
     nos dois ambientes; **falta testar com um A1 real**, que é quem confirma o
     formato do JSON (o manual não o traz).
-  - **Não entrou:** impressão (DANFSe) e envio ao ERP. A NFS-e é lançada direto
-    no ERP; enviar pela Central pede a regra do usuário (produto de serviço,
+  - **Impressão (DANFSe), 2026-12-16:** modelo padrão da **NT 008 SE/CGNFS-e
+    v1.03** (DANFSe v2.1), em `danfse-dados.ts` (o texto de cada campo) e
+    `danfse-pdf.ts` (o desenho, sempre em uma página). Detalhe, linha e lote.
+    - Blocos suprimidos viram uma linha, como a norma permite; o espaço vai para
+      a descrição do serviço e as informações complementares. Sem canhoto
+      (opcional).
+    - O nome do município de tomador, destinatário e intermediário vem da tabela
+      `municipios`: a nota só traz o código IBGE.
+    - Marca d'água "CANCELADA" ou "SUBSTITUÍDA". Para distinguir, a situação
+      ganhou o valor `substituida` (evento 105102).
+    - Fonte Helvetica: Arial e Microsoft Sans Serif não podem ir embutidas.
+    - **Não é impresso** o "DANFSe Especial" (código nacional 99: locação,
+      condomínio e outros fatos novos do IBS/CBS), que tem outro modelo.
+    - **Falta** comparar com o DANFSe oficial de uma nota real.
+  - **Não entrou:** envio ao ERP. A NFS-e é lançada direto no ERP; enviar pela Central pede a regra do usuário (produto de serviço,
     TES, condição, natureza e retenções).
 
 ## Fases (proposta)

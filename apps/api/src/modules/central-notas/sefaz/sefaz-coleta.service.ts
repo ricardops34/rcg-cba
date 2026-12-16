@@ -12,7 +12,7 @@ import { EmpresaCertificadoService } from '../../empresas/empresa-certificado.se
 import { ParametrosService } from '../../parametros/parametros.service';
 import { AUTOR_SEFAZ, CentralNotasService } from '../central-notas.service';
 import { lerDocumentoFiscal } from '../documento-xml';
-import { chaveCanceladaNfse } from '../nfse-xml';
+import { canceladaNfse } from '../nfse-xml';
 import {
   consultarAdn,
   type DocumentoAdn,
@@ -564,9 +564,13 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       if (doc.tipo !== 'NFSE' && doc.tipo !== 'EVENTO') return 'nada';
       if (!doc.xml) throw new Error('arquivo compactado ilegível');
       if (doc.tipo === 'EVENTO') {
-        const chave = chaveCanceladaNfse(doc.xml);
-        return chave &&
-          (await this.central.marcarCanceladoSefaz(empresaId, chave))
+        const evento = canceladaNfse(doc.xml);
+        return evento &&
+          (await this.central.marcarCanceladoSefaz(
+            empresaId,
+            evento.chave,
+            evento.situacao,
+          ))
           ? 'gravado'
           : 'nada';
       }

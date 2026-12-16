@@ -27,7 +27,9 @@ export class DocumentoXmlInvalidoError extends NfeXmlInvalidoError {}
 
 /** A NFS-e não tem código de modelo: vale o nome. */
 export type ModeloDocumento = '55' | '57' | '67' | 'NFSE';
-export type SituacaoSefaz = 'autorizada' | 'cancelada' | 'denegada';
+/** `substituida` só existe na NFS-e: cancelada porque outra nota tomou o lugar. */
+export type SituacaoSefaz =
+  'autorizada' | 'cancelada' | 'substituida' | 'denegada';
 
 export type ParteLida = {
   papel: string;

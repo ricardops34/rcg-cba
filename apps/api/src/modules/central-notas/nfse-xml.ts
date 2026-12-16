@@ -57,6 +57,20 @@ function parteDps(no: NoXml | null, papel: string): ParteLida {
   };
 }
 
+/**
+ * CSLL, PIS e COFINS retidos. Com `tpRetPisCofins` 1, `vPis` e `vCofins` são a
+ * retenção e somam ao `vRetCSLL`; nos demais, o `vRetCSLL` já é o total (NT 008).
+ */
+export function contribuicoesRetidas(tribFed: NoXml | null): number | null {
+  const csll = numero(tribFed, 'vRetCSLL');
+  if (texto(tribFed, 'piscofins/tpRetPisCofins') !== '1') return csll;
+  return (
+    (csll ?? 0) +
+    n0(tribFed, 'piscofins/vPis') +
+    n0(tribFed, 'piscofins/vCofins')
+  );
+}
+
 export function lerServico(inf: NoXml): NfseServico {
   const d = dps(inf);
   const serv = filho(d, 'serv');
@@ -84,7 +98,7 @@ export function lerServico(inf: NoXml): NfseServico {
       tpRet === '2' ? 'tomador' : tpRet === '3' ? 'intermediario' : null,
     retencaoInss: n0(federal, 'vRetCP'),
     retencaoIrrf: n0(federal, 'vRetIRRF'),
-    retencaoContribuicoes: n0(federal, 'vRetCSLL'),
+    retencaoContribuicoes: contribuicoesRetidas(federal) ?? 0,
     totalRetido: n0(apurado, 'vTotalRet'),
     valorLiquido: n0(apurado, 'vLiq'),
   };
@@ -210,17 +224,31 @@ export function lerPrestador(inf: NoXml): EmitenteCadastro {
   };
 }
 
+const EVENTO_SUBSTITUICAO = 'e105102';
 /** Cancelamento, por substituição, deferido por análise fiscal e por ofício. */
-const EVENTOS_CANCELAMENTO = ['e101101', 'e105102', 'e105104', 'e305101'];
+const EVENTOS_CANCELAMENTO = [
+  'e101101',
+  EVENTO_SUBSTITUICAO,
+  'e105104',
+  'e305101',
+];
 
 /** A chave da NFS-e que o evento cancela; null = outro evento (manifestação, bloqueio). */
-export function chaveCanceladaNfse(conteudo: string): string | null {
+export function canceladaNfse(
+  conteudo: string,
+): { chave: string; situacao: 'cancelada' | 'substituida' } | null {
   const pedido = buscar(lerXml(conteudo), 'infPedReg');
   if (!pedido) return null;
   const chave = texto(pedido, 'chNFSe');
-  return chave &&
-    CHAVE_NFSE.test(chave) &&
-    EVENTOS_CANCELAMENTO.some((e) => filho(pedido, e))
-    ? chave
-    : null;
+  if (
+    !chave ||
+    !CHAVE_NFSE.test(chave) ||
+    !EVENTOS_CANCELAMENTO.some((e) => filho(pedido, e))
+  ) {
+    return null;
+  }
+  return {
+    chave,
+    situacao: filho(pedido, EVENTO_SUBSTITUICAO) ? 'substituida' : 'cancelada',
+  };
 }

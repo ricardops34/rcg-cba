@@ -408,9 +408,10 @@ export class ResumoEmailCentralService {
       );
       return { anexos, avisos };
     }
+    // Só NF-e e CT-e entram aqui: os nomes de município são da NFS-e.
     const desenhos = docs.flatMap((d) => {
       try {
-        const desenho = desenhoDoDocumento(d);
+        const desenho = desenhoDoDocumento(d, new Map());
         return desenho ? [desenho] : [];
       } catch {
         return []; // XML ilegível: entra na contagem do aviso.
