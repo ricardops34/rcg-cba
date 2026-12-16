@@ -7,12 +7,12 @@ import { ENTREGAS_MAX_DIAS, type EntregaLinha } from "./entrega";
 
 const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
 
-/** Emissão do CT-e; nas notas sem CT-e e nas vendas, a emissão da nota. */
+/** Emissão do CT-e; nas notas sem CT-e, a emissão da nota. */
 export const fretesQuerySchema = z
   .object({
     de: dataIso,
     ate: dataIso,
-    /** `chave` de FreteTransportadora; as vendas continuam as da empresa. */
+    /** `chave` de FreteTransportadora. */
     transportadora: z.string().trim().min(1).max(200).optional(),
   })
   .refine((q) => q.de <= q.ate, { message: "A data inicial é maior que a final", path: ["ate"] })
@@ -91,9 +91,6 @@ export interface FreteCliente extends FreteCarga {
   vlrFrete: number;
   vlrNotas: number;
   percFrete: number | null;
-  /** Vendas do período, com ou sem CT-e. */
-  vlrVendas: number;
-  percVendas: number | null;
 }
 
 export interface FreteMes extends FreteCarga {
@@ -101,8 +98,9 @@ export interface FreteMes extends FreteCarga {
   mes: string;
   ctes: number;
   vlrFrete: number;
-  vlrVendas: number;
-  percVendas: number | null;
+  /** As notas transportadas nos CT-e do mês. */
+  vlrNotas: number;
+  percFrete: number | null;
 }
 
 /** Nota com frete por conta da empresa e transportadora, sem CT-e recebido. */
@@ -126,8 +124,12 @@ export interface FretesResultado {
   meses: FreteMes[];
   semCte: FreteNotaSemCte[];
   vlrFrete: number;
-  vlrVendas: number;
-  percVendas: number | null;
+  /**
+   * Só as notas transportadas, cada uma uma vez: é a base do percentual do
+   * frete, nunca o faturamento total (usuário, 16/12/2026).
+   */
+  vlrNotas: number;
+  percFrete: number | null;
 }
 
 /**

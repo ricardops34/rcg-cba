@@ -12,7 +12,7 @@ tabela nova: sai dos CT-e da Central de Notas e das notas de saída.
 - **CT-e que conta:** modelo 57, não cancelado, com a empresa como tomadora (ou
   sem tomador no XML). O que o cliente contratou não é custo nosso; o de compra
   e o ignorado ficam de fora.
-- **Dashboard:** frete, % das vendas, R$/kg, médio por CT-e, peso, volumes,
+- **Dashboard:** frete, % das notas transportadas, R$/kg, médio por CT-e, peso, volumes,
   repetidos e notas sem CT-e; gráficos por mês, transportadora, cliente e
   destino, medidos em R$, %, R$/kg ou kg. O clique leva à consulta.
 - **Período:** atalhos (este mês, mês passado, 3, 6 e 12 meses) ou datas, até um
@@ -24,7 +24,6 @@ tabela nova: sai dos CT-e da Central de Notas e das notas de saída.
   para a mesma nota. Redespacho, complemento e substituto não contam.
 - **Nota sem CT-e:** frete por conta do emitente e transportadora informada.
 - **Rateio:** CT-e com várias notas reparte frete e carga pelo valor de cada uma.
-- **Vendas:** o mesmo corte dos painéis de venda.
 
 ## Peso, volumes e cubagem
 
@@ -48,3 +47,9 @@ pela distância entre eles, se o usuário quiser.
 - Aba nova **CT-e × NF-e** (pedido do usuário): uma linha por NF-e transportada, com o
   frete do CT-e repartido pelo valor das notas. Só os CT-e das vendas, pagos pela
   empresa; o CT-e de compra mostra as notas dele no detalhe da Central de Notas.
+- **O faturamento saiu do cálculo** (usuário): todo percentual de frete é sobre as
+  notas transportadas, cada nota contada uma vez. Nota fora da plataforma não tem
+  valor: ela e a parte dela no frete ficam fora do percentual, mas o frete total não muda.
+- Clicar no total das notas abre a cortina `NotasTransportadasSheet`, em Fretes
+  (resumo e coluna Vl. Notas) e no Dashboard de Fretes. Nos gráficos de
+  destinos e clientes, o clique abre a mesma cortina, com a aba Clientes atendidos.

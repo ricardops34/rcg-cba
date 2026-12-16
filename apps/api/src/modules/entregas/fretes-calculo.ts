@@ -137,7 +137,10 @@ export function montarCtes(
  * Frete por nota, só onde se sabe o valor dela: é a única base em que o
  * percentual faz sentido. Nota em dois CT-e soma os dois fretes e conta uma vez.
  */
-function baseDoPercentual(ctes: CteComChaves[], notas: Map<string, FreteNota>) {
+export function baseDoPercentual(
+  ctes: CteComChaves[],
+  notas: Map<string, FreteNota>,
+) {
   const frete = ratearFrete(
     ctes.map((c) => ({ valorTotal: c.vlrFrete, chaves: c.chaves })),
     new Map([...notas].map(([k, n]) => [k, n.valor ?? 0])),
@@ -192,7 +195,6 @@ const SEM_PARCEIRO = 'sem-nota';
 export function porCliente(
   ctes: CteComChaves[],
   notas: Map<string, FreteNota>,
-  vendas: Map<string, number>,
 ): FreteCliente[] {
   const { frete } = baseDoPercentual(ctes, notas);
   // A carga se reparte como o frete; com uma nota só no CT-e, é exata.
@@ -245,43 +247,32 @@ export function porCliente(
   const soltos = somaFrete(ctes.filter((c) => c.chaves.length === 0));
   if (soltos > 0) linha(undefined).vlrFrete += soltos;
   return [...linhas.values()]
-    .map(({ pesado, ...l }) => {
-      const vlrVendas = l.parceiro?.id ? (vendas.get(l.parceiro.id) ?? 0) : 0;
-      return {
-        ...l,
-        percFrete: perc(l.vlrFrete, l.vlrNotas),
-        vlrVendas,
-        percVendas: perc(l.vlrFrete, vlrVendas),
-        pesoKg: ou(l.pesoKg),
-        volumes: ou(l.volumes),
-        cubagemM3: ou(l.cubagemM3),
-        freteKg: l.pesoKg > 0 ? pesado / l.pesoKg : null,
-      };
-    })
+    .map(({ pesado, ...l }) => ({
+      ...l,
+      percFrete: perc(l.vlrFrete, l.vlrNotas),
+      pesoKg: ou(l.pesoKg),
+      volumes: ou(l.volumes),
+      cubagemM3: ou(l.cubagemM3),
+      freteKg: l.pesoKg > 0 ? pesado / l.pesoKg : null,
+    }))
     .sort((a, b) => b.vlrFrete - a.vlrFrete);
 }
 
 export function porMes(
   ctes: CteComChaves[],
-  vendas: Map<string, number>,
+  notas: Map<string, FreteNota>,
 ): FreteMes[] {
-  const g = agrupar(ctes, (c) => c.dtEmissao.slice(0, 7));
-  return [...new Set([...g.keys(), ...vendas.keys()])]
-    .sort()
-    .reverse()
-    .map((mes) => {
-      const dele = g.get(mes) ?? [];
-      const vlrFrete = somaFrete(dele);
-      const vlrVendas = vendas.get(mes) ?? 0;
+  return [...agrupar(ctes, (c) => c.dtEmissao.slice(0, 7))]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([mes, dele]) => {
+      const { vlrNotas, percFrete } = baseDoPercentual(dele, notas);
       return {
         mes,
         ctes: dele.length,
-        vlrFrete,
-        vlrVendas,
-        percVendas: perc(vlrFrete, vlrVendas),
+        vlrFrete: somaFrete(dele),
+        vlrNotas,
+        percFrete,
         ...somarCarga(dele),
       };
     });
 }
-
-export { perc };

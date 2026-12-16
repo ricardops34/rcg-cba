@@ -30,6 +30,35 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Fretes",
+        texto:
+          "O percentual do frete, no Dashboard de Fretes e na consulta, passa a ser calculado só sobre o valor das notas transportadas, e não mais sobre o faturamento total. A consulta por mês ganhou as colunas Vl. Notas e Frete %.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Fretes",
+        texto:
+          "Clique no total das notas (no resumo, no indicador do dashboard ou na coluna Vl. Notas) para abrir as notas transportadas que o compõem, com CT-e, cliente, valor, frete e percentual.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Dashboard de Fretes",
+        texto:
+          "Clique em um destino ou em um cliente nos gráficos para ver os detalhes: os clientes atendidos e as notas transportadas.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "A busca de NFS-e tenta de novo quando o portal nacional derruba a conexão, e a mensagem de erro diz em que etapa ela caiu.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1458",
     notas: [
       {

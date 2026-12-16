@@ -1,10 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { FreteCarga, FretesResultado } from "@plataforma/contracts";
+import type { FreteCarga, FreteParceiro, FretesResultado } from "@plataforma/contracts";
 import { moeda, numero, percentual } from "@/lib/formato";
 import { mesesDoPeriodo, type Periodo } from "@/lib/periodo-comparativo";
 import { GraficoComparativo } from "@/components/graficos/grafico-comparativo";
+import {
+  NotasTransportadasSheet,
+  notaDoCliente,
+  type NotasTransportadasAlvo,
+} from "@/components/fiscal/notas-transportadas-sheet";
 import { Escolha, Indicador, Quadro, Ranking, Variacao, type ItemRanking } from "@/components/graficos/painel";
 
 /** O que os gráficos medem. `perc`: variação em pontos, não em %. */
@@ -23,6 +28,8 @@ type Linha = {
   detalhe?: string;
   vlrFrete: number;
   vlrBase: number;
+  /** Já calculado pela API, que deixa de fora o frete de nota sem valor. */
+  perc?: number | null;
   pesoKg: number;
   /** Frete de quem informou o peso, a base do R$/kg. */
   vlrPesado: number;
@@ -35,15 +42,19 @@ const medir = (l: Linha, m: Medida): number | null =>
       ? l.pesoKg || null
       : m === "kg"
         ? razao(l.vlrPesado, l.pesoKg)
-        : razao(l.vlrFrete * 100, l.vlrBase);
+        : l.perc !== undefined
+          ? l.perc
+          : razao(l.vlrFrete * 100, l.vlrBase);
 
 const pesado = (c: FreteCarga) => (c.freteKg ?? 0) * (c.pesoKg ?? 0);
+
+const destinoDe = (p: FreteParceiro | null) =>
+  p?.municipio ? `${p.municipio}${p.uf ? ` - ${p.uf}` : ""}` : "Não identificado";
 
 function porDestino(clientes: FretesResultado["clientes"]): Linha[] {
   const m = new Map<string, Linha>();
   for (const c of clientes) {
-    const p = c.parceiro;
-    const nome = p?.municipio ? `${p.municipio}${p.uf ? ` - ${p.uf}` : ""}` : "Não identificado";
+    const nome = destinoDe(c.parceiro);
     const l = m.get(nome) ?? { chave: nome, nome, vlrFrete: 0, vlrBase: 0, pesoKg: 0, vlrPesado: 0 };
     l.vlrFrete += c.vlrFrete;
     l.vlrBase += c.vlrNotas;
@@ -53,9 +64,10 @@ function porDestino(clientes: FretesResultado["clientes"]): Linha[] {
   }
   return [...m.values()];
 }
-const linhaDe = (l: FreteCarga & { vlrFrete: number; vlrNotas: number }) => ({
+const linhaDe = (l: FreteCarga & { vlrFrete: number; vlrNotas: number; percFrete: number | null }) => ({
   vlrFrete: l.vlrFrete,
   vlrBase: l.vlrNotas,
+  perc: l.percFrete,
   pesoKg: l.pesoKg ?? 0,
   vlrPesado: pesado(l),
 });
@@ -77,7 +89,7 @@ function totais(r: FretesResultado) {
   const peso = soma((c) => c.pesoKg ?? 0);
   return {
     frete: r.vlrFrete,
-    perc: r.percVendas,
+    perc: r.percFrete,
     kg: razao(soma(pesado), peso),
     medio: razao(r.vlrFrete, r.ctes.length),
     peso: peso || null,
@@ -117,6 +129,7 @@ export function FretesDashboard({
   onTransportadora: (chave: string) => void;
 }) {
   const [medida, setMedida] = useState<Medida>("frete");
+  const [notas, setNotas] = useState<NotasTransportadasAlvo | null>(null);
   const t = totais(r);
   const a = antes && totais(antes);
 
@@ -143,7 +156,7 @@ export function FretesDashboard({
     return medida === "frete"
       ? m.vlrFrete
       : medida === "perc"
-        ? m.percVendas
+        ? m.percFrete
         : medida === "kg"
           ? m.freteKg
           : m.pesoKg;
@@ -168,10 +181,11 @@ export function FretesDashboard({
           onClick={onConsulta && (() => onConsulta("ctes"))}
         />
         <Indicador
-          titulo="Frete sobre as vendas"
+          titulo="Frete sobre as notas transportadas"
           valor={percentual(t.perc)}
           variacao={<Variacao atual={t.perc} antes={a?.perc} pontos melhor="menor" />}
-          detalhe={`de ${moeda(r.vlrVendas)}`}
+          detalhe={`de ${moeda(r.vlrNotas)}`}
+          onClick={() => setNotas({ titulo: "Todas as notas dos CT-e do período", ctes: r.ctes })}
         />
         <Indicador
           titulo="Frete por quilo"
@@ -216,9 +230,7 @@ export function FretesDashboard({
         <span className="text-sm text-muted-foreground">Gráficos por</span>
         <Escolha opcoes={ROTULOS} valor={medida} onChange={setMedida} />
         {medida === "perc" && (
-          <span className="text-xs text-muted-foreground">
-            Por mês, sobre as vendas; nos demais, sobre as notas transportadas
-          </span>
+          <span className="text-xs text-muted-foreground">Sobre o valor das notas transportadas</span>
         )}
       </div>
 
@@ -242,6 +254,10 @@ export function FretesDashboard({
           titulo="Clientes com mais frete"
           itens={itens(porCliente(r))}
           antes={antes && itens(porCliente(antes))}
+          onAbrir={(chave) => {
+            const c = r.clientes.find((x) => x.chave === chave);
+            if (c) setNotas({ titulo: c.parceiro?.nome ?? "Sem nota de saída", ctes: r.ctes, filtro: notaDoCliente(c) });
+          }}
           onVerTodos={onConsulta && (() => onConsulta("clientes"))}
           {...ranking}
         />
@@ -249,9 +265,19 @@ export function FretesDashboard({
           titulo="Destinos com mais frete"
           itens={itens(porDestino(r.clientes))}
           antes={antes && itens(porDestino(antes.clientes))}
+          onAbrir={(destino) =>
+            setNotas({
+              titulo: `Destino: ${destino}`,
+              ctes: r.ctes,
+              filtro: (n) => destinoDe(n.parceiro) === destino,
+              aba: "clientes",
+            })
+          }
           {...ranking}
         />
       </div>
+
+      <NotasTransportadasSheet alvo={notas} onOpenChange={(aberto) => !aberto && setNotas(null)} />
     </div>
   );
 }

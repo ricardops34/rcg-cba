@@ -15,10 +15,6 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import {
-  JOIN_CATEGORIA_DO_ITEM_SQL,
-  corteDeVenda,
-} from '../../common/vendas/venda-analitica';
-import {
   lerDocumentoFiscal,
   type CargaLida,
 } from '../central-notas/documento-xml';
@@ -27,8 +23,8 @@ import { chaveTransportadora, diasEntre } from './entregas-calculo';
 import { EntregasService } from './entregas.service';
 import {
   acharRepetidos,
+  baseDoPercentual,
   montarCtes,
-  perc,
   porCliente,
   porMes,
   porTransportadora,
@@ -208,23 +204,18 @@ export class FretesService {
           !query.transportadora ||
           l.transportadoraChave === query.transportadora;
         const ctes = todos.filter(daEscolhida);
-        const vendas = await this.vendas(tx, empresaId, periodo);
-        const vlrFrete = ctes.reduce((s, c) => s + c.vlrFrete, 0);
-        const vlrVendas = [...vendas.porMes.values()].reduce(
-          (s, v) => s + v,
-          0,
-        );
+        const { vlrNotas, percFrete } = baseDoPercentual(ctes, notas);
         return {
           ctes,
           transportadoras: porTransportadora(todos, notas),
-          clientes: porCliente(ctes, notas, vendas.porCliente),
-          meses: porMes(ctes, vendas.porMes),
+          clientes: porCliente(ctes, notas),
+          meses: porMes(ctes, notas),
           semCte: (await this.semCte(tx, empresaId, periodo, hoje)).filter(
             daEscolhida,
           ),
-          vlrFrete,
-          vlrVendas,
-          percVendas: perc(vlrFrete, vlrVendas),
+          vlrFrete: ctes.reduce((s, c) => s + c.vlrFrete, 0),
+          vlrNotas,
+          percFrete,
         };
       },
       { timeout: 30_000 },
@@ -327,38 +318,6 @@ export class FretesService {
         AND "documentoId" IN (${Prisma.join(suspeitos)})
         AND "conteudo" ~ '<tpCTe>[[:space:]]*[1-9]'`;
     return acharRepetidos(todos, new Set(fora.map((f) => f.documentoId)));
-  }
-
-  /** O mesmo corte de venda dos painéis (common/vendas). */
-  private async vendas(
-    tx: TenantTx,
-    empresaId: string,
-    periodo: { gte: Date; lte: Date },
-  ) {
-    const corte = await corteDeVenda(tx, empresaId);
-    const linhas = await tx.$queryRaw<
-      { clienteId: string | null; mes: string; valor: number }[]
-    >`
-      SELECT n."clienteId", to_char(n."dtEmissao", 'YYYY-MM') AS mes,
-             SUM(i."vlrTotal")::float8 AS valor
-      FROM "notas_saida" n
-      JOIN "notas_saida_itens" i ON i."notaSaidaId" = n."id"
-      ${JOIN_CATEGORIA_DO_ITEM_SQL}
-      WHERE n."empresaId" = ${empresaId}
-        AND n."dtEmissao" BETWEEN ${periodo.gte}::date AND ${periodo.lte}::date
-        AND ${Prisma.join([...corte.notaSql, ...corte.itemSql], ' AND ')}
-      GROUP BY 1, 2`;
-    const porMesVendas = new Map<string, number>();
-    const porClienteVendas = new Map<string, number>();
-    for (const l of linhas) {
-      porMesVendas.set(l.mes, (porMesVendas.get(l.mes) ?? 0) + l.valor);
-      if (l.clienteId)
-        porClienteVendas.set(
-          l.clienteId,
-          (porClienteVendas.get(l.clienteId) ?? 0) + l.valor,
-        );
-    }
-    return { porMes: porMesVendas, porCliente: porClienteVendas };
   }
 
   /**

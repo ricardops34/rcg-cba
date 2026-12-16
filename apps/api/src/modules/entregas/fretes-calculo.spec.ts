@@ -67,10 +67,10 @@ describe('Fretes — cálculo', () => {
       cte({ id: 'a', documentosReferenciados: ['k1', 'k2'] }),
     ]);
     expect(ctes[0]).toMatchObject({ vlrNotas: 4000, percFrete: 2.5 });
-    const r = porCliente(ctes, notas, new Map([['c1', 7500]]));
-    expect(r.map((l) => [l.parceiro?.id, l.vlrFrete, l.percVendas])).toEqual([
-      ['c1', 75, 1],
-      ['c2', 25, null],
+    const r = porCliente(ctes, notas);
+    expect(r.map((l) => [l.parceiro?.id, l.vlrFrete, l.percFrete])).toEqual([
+      ['c1', 75, 2.5],
+      ['c2', 25, 2.5],
     ]);
   });
 
@@ -90,7 +90,7 @@ describe('Fretes — cálculo', () => {
       vlrNotas: 1000,
       percFrete: 5,
     });
-    const clientes = porCliente(lista, notas, new Map());
+    const clientes = porCliente(lista, notas);
     expect(clientes.find((c) => !c.parceiro)?.vlrFrete).toBe(90);
     expect(clientes.reduce((s, c) => s + c.vlrFrete, 0)).toBe(140);
   });
@@ -113,22 +113,27 @@ describe('Fretes — cálculo', () => {
       volumes: 8,
       freteKg: 0.5,
     });
-    const r = porCliente(lista, notas, new Map());
+    const r = porCliente(lista, notas);
     expect(r[0]).toMatchObject({ vlrFrete: 115, pesoKg: 150, freteKg: 0.5 });
-    expect(porMes(lista, new Map())[0].pesoKg).toBe(200);
+    expect(porMes(lista, notas)[0].pesoKg).toBe(200);
   });
 
-  it('mês com venda e sem CT-e aparece, do mais novo ao mais antigo', () => {
+  it('o percentual do mês é sobre as notas transportadas, cada uma uma vez', () => {
     const r = porMes(
-      montar([cte({ id: 'a' })]),
-      new Map([
-        ['2026-10', 500],
-        ['2026-11', 2000],
+      montar([
+        cte({
+          id: 'a',
+          dtEmissao: new Date('2026-10-05T00:00:00Z'),
+          documentosReferenciados: ['k2'],
+        }),
+        cte({ id: 'b', documentosReferenciados: ['k1'] }),
+        cte({ id: 'c', valorTotal: 50, documentosReferenciados: ['k1'] }),
       ]),
+      notas,
     );
-    expect(r.map((m) => [m.mes, m.ctes, m.percVendas])).toEqual([
-      ['2026-11', 1, 5],
-      ['2026-10', 0, 0],
+    expect(r.map((m) => [m.mes, m.ctes, m.vlrNotas, m.percFrete])).toEqual([
+      ['2026-11', 2, 3000, 5],
+      ['2026-10', 1, 1000, 10],
     ]);
   });
 });

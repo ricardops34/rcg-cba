@@ -33,6 +33,11 @@ import { FiltersPopover } from "@/components/crud/filters-popover";
 import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-filter-group";
 import { AtalhosPeriodo, ehAtalho } from "@/components/graficos/painel";
 import { DocumentoRecebidoSheet } from "@/components/fiscal/documento-recebido-sheet";
+import {
+  NotasTransportadasSheet,
+  notaDoCliente,
+  type NotasTransportadasAlvo,
+} from "@/components/fiscal/notas-transportadas-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
@@ -165,6 +170,7 @@ export default function FretesPage() {
   const [cteId, setCteId] = useState<string | null>(null);
   const [notaId, setNotaId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
+  const [notas, setNotas] = useState<NotasTransportadasAlvo | null>(null);
   const [exportando, setExportando] = useState(false);
   const usuario = useAuthStore((s) => s.user);
   const temPermissao = useAuthStore((s) => s.hasPermission);
@@ -218,6 +224,24 @@ export default function FretesPage() {
     );
   const codigo = (v: string | null | undefined) => <span className="font-mono text-xs">{v || "—"}</span>;
 
+  /** Total de notas que abre a cortina com as notas que o compõem. */
+  const totalNotas = (valor: number | null, alvo: () => NotasTransportadasAlvo) =>
+    valor ? (
+      <button
+        type="button"
+        title="Ver as notas transportadas"
+        className="text-primary underline-offset-4 hover:underline"
+        onClick={(e) => {
+          e.stopPropagation();
+          setNotas(alvo());
+        }}
+      >
+        {moeda(valor)}
+      </button>
+    ) : (
+      moeda(valor)
+    );
+
   const colunasCte: Coluna<FreteCte>[] = [
     { campo: "numero", titulo: "CT-e", valor: comSerie, celula: (c) => codigo(comSerie(c)) },
     { campo: "dtEmissao", titulo: "Emissão", valor: (c) => c.dtEmissao, formato: "data" },
@@ -252,7 +276,14 @@ export default function FretesPage() {
       valor: (c) => resumir([...new Set(parceiros(c.notas).flatMap((p) => municipioUf(p) ?? []))]),
     },
     ...CARGA,
-    { campo: "vlrNotas", titulo: "Vl. Notas", valor: (c) => c.vlrNotas, formato: "moeda" },
+    {
+      campo: "vlrNotas",
+      titulo: "Vl. Notas",
+      valor: (c) => c.vlrNotas,
+      formato: "moeda",
+      celula: (c) =>
+        totalNotas(c.vlrNotas, () => ({ titulo: `CT-e ${comSerie(c)} · ${c.transportadoraNome}`, ctes: [c] })),
+    },
     { campo: "vlrFrete", titulo: "Vl. Frete", valor: (c) => c.vlrFrete, formato: "moeda" },
     { campo: "percFrete", titulo: "Frete %", valor: (c) => c.percFrete, formato: "percentual" },
     FRETE_KG,
@@ -334,7 +365,17 @@ export default function FretesPage() {
     { campo: "ctes", titulo: "CT-e", valor: (t) => t.ctes, formato: "quantidade" },
     { campo: "notas", titulo: "Notas", valor: (t) => t.notas, formato: "quantidade" },
     ...CARGA,
-    { campo: "vlrNotas", titulo: "Vl. Notas", valor: (t) => t.vlrNotas, formato: "moeda" },
+    {
+      campo: "vlrNotas",
+      titulo: "Vl. Notas",
+      valor: (t) => t.vlrNotas,
+      formato: "moeda",
+      celula: (t) =>
+        totalNotas(t.vlrNotas, () => ({
+          titulo: t.nome,
+          ctes: (r?.ctes ?? []).filter((c) => c.transportadoraChave === t.chave),
+        })),
+    },
     { campo: "vlrFrete", titulo: "Vl. Frete", valor: (t) => t.vlrFrete, formato: "moeda" },
     { campo: "mediaCte", titulo: "Média por CT-e", valor: (t) => t.mediaCte, formato: "moeda" },
     { campo: "percFrete", titulo: "Frete %", valor: (t) => t.percFrete, formato: "percentual" },
@@ -366,22 +407,41 @@ export default function FretesPage() {
     { campo: "municipio", titulo: "Município", valor: (c) => municipioUf(c.parceiro) },
     { campo: "notas", titulo: "Notas", valor: (c) => c.notas, formato: "quantidade" },
     ...CARGA,
-    { campo: "vlrNotas", titulo: "Vl. Notas", valor: (c) => c.vlrNotas, formato: "moeda" },
+    {
+      campo: "vlrNotas",
+      titulo: "Vl. Notas",
+      valor: (c) => c.vlrNotas,
+      formato: "moeda",
+      celula: (c) =>
+        totalNotas(c.vlrNotas, () => ({
+          titulo: c.parceiro?.nome ?? "Sem nota de saída",
+          ctes: r?.ctes ?? [],
+          filtro: notaDoCliente(c),
+        })),
+    },
     { campo: "vlrFrete", titulo: "Vl. Frete", valor: (c) => c.vlrFrete, formato: "moeda" },
     { campo: "percFrete", titulo: "Frete %", valor: (c) => c.percFrete, formato: "percentual" },
     FRETE_KG,
-    { campo: "vlrVendas", titulo: "Vendas", valor: (c) => c.vlrVendas, formato: "moeda" },
-    { campo: "percVendas", titulo: "% das vendas", valor: (c) => c.percVendas, formato: "percentual" },
   ];
 
   const colunasMes: Coluna<FreteMes>[] = [
     { campo: "mes", titulo: "Mês", valor: (m) => m.mes, celula: (m) => mesBr(m.mes) },
     { campo: "ctes", titulo: "CT-e", valor: (m) => m.ctes, formato: "quantidade" },
     ...CARGA,
+    {
+      campo: "vlrNotas",
+      titulo: "Vl. Notas",
+      valor: (m) => m.vlrNotas,
+      formato: "moeda",
+      celula: (m) =>
+        totalNotas(m.vlrNotas, () => ({
+          titulo: `CT-e de ${mesBr(m.mes)}`,
+          ctes: (r?.ctes ?? []).filter((c) => c.dtEmissao.startsWith(m.mes)),
+        })),
+    },
     { campo: "vlrFrete", titulo: "Vl. Frete", valor: (m) => m.vlrFrete, formato: "moeda" },
+    { campo: "percFrete", titulo: "Frete %", valor: (m) => m.percFrete, formato: "percentual" },
     FRETE_KG,
-    { campo: "vlrVendas", titulo: "Vendas", valor: (m) => m.vlrVendas, formato: "moeda" },
-    { campo: "percVendas", titulo: "% das vendas", valor: (m) => m.percVendas, formato: "percentual" },
   ];
 
   const colunasSemCte: Coluna<FreteNotaSemCte>[] = [
@@ -546,7 +606,17 @@ export default function FretesPage() {
           {r && (
             <>
               {" · "}Frete {moeda(r.vlrFrete)}
-              {r.percVendas !== null && ` · ${percentual(r.percVendas)} das vendas (${moeda(r.vlrVendas)})`}
+              {r.percFrete !== null && (
+                <>
+                  {" · "}
+                  {percentual(r.percFrete)} das notas transportadas (
+                  {totalNotas(r.vlrNotas, () => ({
+                    titulo: `Todos os CT-e de ${dataCivilBr(de)} até ${dataCivilBr(ate)}`,
+                    ctes: r.ctes,
+                  }))}
+                  )
+                </>
+              )}
             </>
           )}
         </span>
@@ -620,7 +690,7 @@ export default function FretesPage() {
           colunas={colunasMes}
           linhas={meses}
           rowKey={(m) => m.mes}
-          emptyMessage="Nenhum frete ou venda no período."
+          emptyMessage="Nenhum CT-e pago pela empresa no período."
           {...estado}
         />
       )}
@@ -641,6 +711,7 @@ export default function FretesPage() {
         onOpenChange={(aberto) => !aberto && setCteId(null)}
         onAlterado={() => void consulta.refetch()}
       />
+      <NotasTransportadasSheet alvo={notas} onOpenChange={(aberto) => !aberto && setNotas(null)} />
       <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
       <PosicaoClienteSheet clienteId={clienteId} onOpenChange={(aberto) => !aberto && setClienteId(null)} />
     </div>
