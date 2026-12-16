@@ -121,6 +121,8 @@ export function DocumentoRecebidoSheet({
 }) {
   const queryClient = useQueryClient();
   const podeEditar = useAuthStore((s) => s.hasPermission("central-notas", "editar"));
+  // PDF e arquivo só com Exportar (usuário, 16/12/2026); o XML segue legível na tela.
+  const podeExportar = useAuthStore((s) => s.hasPermission("central-notas", "exportar"));
   // Amarrar pela Central: quem pode enviar XML, ou quem cadastra amarração
   // (decisão do usuário, 12/12/2026 — a mesma regra do fornecedor).
   const podeAmarrar = useAuthStore(
@@ -231,7 +233,7 @@ export function DocumentoRecebidoSheet({
   const ehCte = d?.modelo === "57" || d?.modelo === "67";
   const ehNfse = d?.modelo === "NFSE";
   const servico = d?.detalhe?.servico ?? null;
-  const temImpressao = !!d?.temXml && !semImpressao(d.modelo);
+  const temImpressao = podeExportar && !!d?.temXml && !semImpressao(d.modelo);
   const participante = d?.fornecedor ?? d?.cliente ?? null;
   const itens = d?.detalhe?.itens ?? [];
   const semAmarracao = itens.filter((i) => !i.produto).length;
@@ -266,7 +268,7 @@ export function DocumentoRecebidoSheet({
           {d && (
             <>
               <div className="flex flex-wrap justify-end gap-2">
-                {d.temXml && (
+                {podeExportar && d.temXml && (
                   <Button variant="outline" onClick={baixarXml} disabled={baixando}>
                     {baixando ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                     Baixar XML
@@ -631,7 +633,7 @@ export function DocumentoRecebidoSheet({
                 )}
                 {d.temXml && (
                   <TabsContent value="xml">
-                    <XmlVisualizacao documentoId={d.id} nomePadrao={`${d.chave}.xml`} />
+                    <XmlVisualizacao documentoId={d.id} nomePadrao={`${d.chave}.xml`} podeBaixar={podeExportar} />
                   </TabsContent>
                 )}
               </Tabs>

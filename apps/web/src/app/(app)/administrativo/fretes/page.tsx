@@ -174,6 +174,7 @@ export default function FretesPage() {
   const [exportando, setExportando] = useState(false);
   const usuario = useAuthStore((s) => s.user);
   const temPermissao = useAuthStore((s) => s.hasPermission);
+  const podeExportar = temPermissao("fretes", "exportar");
   const abreCte = temPermissao("central-notas", "visualizar");
   const abreCliente = temPermissao("posicao-cliente", "visualizar");
   const abreNota = temPermissao("notas-saida", "visualizar");
@@ -525,10 +526,12 @@ export default function FretesPage() {
         isRefreshing={consulta.isFetching}
         actions={
           <>
-            <Button variant="outline" disabled={exportando || vazia} onClick={() => void exportar()}>
-              {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
-              Excel
-            </Button>
+            {podeExportar && (
+              <Button variant="outline" disabled={exportando || vazia} onClick={() => void exportar()}>
+                {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+                Excel
+              </Button>
+            )}
             <FiltersPopover
               active={!!transportadora || !ehAtalho(PERIODO_PADRAO, { de, ate })}
               onClear={() => {
@@ -718,7 +721,7 @@ export default function FretesPage() {
         onAlterado={() => void consulta.refetch()}
       />
       <NotasTransportadasSheet alvo={notas} onOpenChange={(aberto) => !aberto && setNotas(null)} />
-      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} rotinaExportar="fretes" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
       <PosicaoClienteSheet clienteId={clienteId} onOpenChange={(aberto) => !aberto && setClienteId(null)} />
     </div>
   );

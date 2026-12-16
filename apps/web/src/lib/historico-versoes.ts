@@ -34,6 +34,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "melhoria",
+        modulo: "Administrativo",
+        texto:
+          "Excel e PDF em Fretes, Entregas e Central de Notas só aparecem para quem tem a permissão Exportar da rotina no perfil. Na Central, vale também para baixar e copiar o XML. Confira os perfis em Administração > Perfis.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Fretes",
         texto: "A relação CT-e × NF-e ganhou a coluna Frete %: o frete da nota sobre o valor dela.",
       },

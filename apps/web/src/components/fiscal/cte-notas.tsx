@@ -83,6 +83,7 @@ export function CteNotas({ notas, valorFrete }: { notas: NotaTransportada[]; val
         )}
       </p>
       <NotaSaidaSheet
+        rotinaExportar="central-notas"
         id={aberta?.origem === "saida" ? aberta.id : null}
         onOpenChange={(o) => !o && setAberta(null)}
       />

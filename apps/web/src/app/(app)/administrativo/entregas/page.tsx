@@ -162,6 +162,7 @@ export default function EntregasPage() {
   const [vendedorIds, setVendedorIds] = useState<string[]>([]);
   const [de, setDe] = useState(() => url.data("de") ?? diaAtras(PERIODO_PADRAO));
   const [ate, setAte] = useState(() => url.data("ate") ?? diaAtras(0));
+  const podeExportar = useAuthStore((s) => s.hasPermission("entregas", "exportar"));
   const [notaId, setNotaId] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
@@ -466,14 +467,16 @@ export default function EntregasPage() {
         isRefreshing={consulta.isFetching}
         actions={
           <>
-            <Button
-              variant="outline"
-              disabled={exportando || !(aba === "notas" ? linhas.length : transportadoras.length)}
-              onClick={() => void exportar()}
-            >
-              {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
-              Excel
-            </Button>
+            {podeExportar && (
+              <Button
+                variant="outline"
+                disabled={exportando || !(aba === "notas" ? linhas.length : transportadoras.length)}
+                onClick={() => void exportar()}
+              >
+                {exportando ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+                Excel
+              </Button>
+            )}
             <FiltersPopover active={filtrosAtivos} onClear={limpar}>
               <div className="space-y-2">
                 <FieldLabel htmlFor="entregas-de">Emissão de</FieldLabel>
@@ -591,7 +594,7 @@ export default function EntregasPage() {
         />
       )}
 
-      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} rotinaExportar="entregas" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
       <PosicaoClienteSheet clienteId={clienteId} onOpenChange={(aberto) => !aberto && setClienteId(null)} />
     </div>
   );

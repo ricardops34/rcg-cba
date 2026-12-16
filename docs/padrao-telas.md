@@ -167,6 +167,10 @@ e **Novo feriado** no mesmo `CrudHeader`.
   leva `Tooltip` e `aria-label`.
 - Os textos são verbos no infinitivo: **Salvar**, **Excluir**, **Gerar**,
   **Exportar**. Nada de "OK" ou "Sim".
+- **PDF e Excel só aparecem para quem tem `exportar` na rotina** (usuário,
+  16/12/2026, módulo Administrativo; Relatórios e Consultas já eram assim):
+  `hasPermission(rotina, "exportar")`. Arquivo gerado na API tem a mesma trava
+  na rota.
 - Durante o envio, o botão fica desabilitado; o ícone pode girar
   (`animate-spin`).
 

@@ -149,7 +149,7 @@ export function EntregasPendentes({ linhas, rastreioAtivo }: { linhas: EntregaLi
         storageKey="dashboard-fretes-pendentes"
         {...lista.tabela}
       />
-      <NotaSaidaSheet id={notaId} onOpenChange={(aberto) => !aberto && setNotaId(null)} />
+      <NotaSaidaSheet id={notaId} rotinaExportar="entregas" onOpenChange={(aberto) => !aberto && setNotaId(null)} />
     </section>
   );
 }

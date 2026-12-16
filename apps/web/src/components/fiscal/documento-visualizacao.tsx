@@ -71,8 +71,16 @@ export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: st
   );
 }
 
-/** O XML do documento, indentado, com copiar e baixar. */
-export function XmlVisualizacao({ documentoId, nomePadrao }: { documentoId: string; nomePadrao: string }) {
+/** O XML do documento, indentado; copiar e baixar só para quem exporta. */
+export function XmlVisualizacao({
+  documentoId,
+  nomePadrao,
+  podeBaixar,
+}: {
+  documentoId: string;
+  nomePadrao: string;
+  podeBaixar: boolean;
+}) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["central-notas", documentoId, "xml-texto"],
     queryFn: async () => {
@@ -88,31 +96,33 @@ export function XmlVisualizacao({ documentoId, nomePadrao }: { documentoId: stri
   if (!data) return null;
   return (
     <div className="space-y-2">
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            navigator.clipboard
-              .writeText(data.original)
-              .then(() => toast.success("XML copiado"))
-              .catch(() => toast.error("Não foi possível copiar"))
-          }
-        >
-          <Copy className="size-4" /> Copiar
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            apiDownload(`/central-notas/${documentoId}/xml`, nomePadrao).catch((e: unknown) =>
-              toast.error(erroDe(e, "Não foi possível baixar o XML")),
-            )
-          }
-        >
-          <Download className="size-4" /> Baixar XML
-        </Button>
-      </div>
+      {podeBaixar && (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(data.original)
+                .then(() => toast.success("XML copiado"))
+                .catch(() => toast.error("Não foi possível copiar"))
+            }
+          >
+            <Copy className="size-4" /> Copiar
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              apiDownload(`/central-notas/${documentoId}/xml`, nomePadrao).catch((e: unknown) =>
+                toast.error(erroDe(e, "Não foi possível baixar o XML")),
+              )
+            }
+          >
+            <Download className="size-4" /> Baixar XML
+          </Button>
+        </div>
+      )}
       <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs leading-relaxed whitespace-pre">
         {data.formatado}
       </pre>
