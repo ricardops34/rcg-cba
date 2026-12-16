@@ -9,6 +9,23 @@ const normal = (coluna: Prisma.Sql) =>
   Prisma.sql`coalesce(nullif(ltrim(btrim(coalesce(${coluna}, '')), '0'), ''), '0')`;
 
 /**
+ * A nota sem chave (`ne`) é o documento (`dr`)? NF-e e CT-e: mesmo número e
+ * série. NFS-e: o ERP guarda número de até 9 dígitos, e a série lá é livre
+ * ("U", vazia) — valem os 9 últimos dígitos, sem a série. Como o número da
+ * prefeitura pode recomeçar, a emissão tem de ser próxima; e a espécie não
+ * pode ser de mercadoria ou frete (a transportadora emite os dois).
+ */
+const MESMO_NUMERO = Prisma.sql`
+  CASE WHEN dr."modelo" = 'NFSE' THEN
+    ${normal(Prisma.sql`right(btrim(ne."numero"), 9)`)} = ${normal(Prisma.sql`right(btrim(dr."numero"), 9)`)}
+    AND abs(ne."dtEmissao"::date - dr."dtEmissao"::date) <= 31
+    AND upper(btrim(coalesce(ne."especieFiscal", ''))) NOT IN ('SPED', 'NFE', 'CTE', 'CTEOS', 'CTR')
+  ELSE
+    ${normal(Prisma.sql`ne."numero"`)} = ${normal(Prisma.sql`dr."numero"`)}
+    AND ${normal(Prisma.sql`ne."serie"`)} = ${normal(Prisma.sql`dr."serie"`)}
+  END`;
+
+/**
  * A nota de entrada de um documento recebido (`dr`):
  *
  * 1. pela **chave de acesso** (`chaveNfe` = chave do XML);
@@ -16,6 +33,9 @@ const normal = (coluna: Prisma.Sql) =>
  *    fornecedor ou, na devolução, do cliente) com o mesmo número e série —
  *    nota digitada no ERP sem o `F1_CHVNFE` (pedido do usuário, 2026-12-12).
  *    Nota com outra chave nunca casa por número: é outro documento.
+ *    O participante vai como lista de ids (`ANY (ARRAY(...))`), e não por
+ *    EXISTS, para o índice ser usado: com 50 mil notas, 7 ms contra 1,3 s
+ *    por documento, medido em 16/12/2026.
  */
 const NOTA_DO_DOCUMENTO = Prisma.sql`
   coalesce(
@@ -31,14 +51,15 @@ const NOTA_DO_DOCUMENTO = Prisma.sql`
         AND coalesce(ne."chaveNfe", '') = ''
         AND dr."emitenteDocumento" IS NOT NULL
         AND dr."numero" IS NOT NULL
-        AND (EXISTS (SELECT 1 FROM "fornecedores" f
-                      WHERE f."id" = ne."fornecedorId"
-                        AND f."cnpjCpf" = dr."emitenteDocumento")
-          OR EXISTS (SELECT 1 FROM "clientes" c
-                      WHERE c."id" = ne."clienteId"
-                        AND c."cnpjCpf" = dr."emitenteDocumento"))
-        AND ${normal(Prisma.sql`ne."numero"`)} = ${normal(Prisma.sql`dr."numero"`)}
-        AND ${normal(Prisma.sql`ne."serie"`)} = ${normal(Prisma.sql`dr."serie"`)}
+        AND (ne."fornecedorId" = ANY (ARRAY(
+               SELECT f."id" FROM "fornecedores" f
+                WHERE f."empresaId" = dr."empresaId"
+                  AND f."cnpjCpf" = dr."emitenteDocumento"))
+          OR ne."clienteId" = ANY (ARRAY(
+               SELECT c."id" FROM "clientes" c
+                WHERE c."empresaId" = dr."empresaId"
+                  AND c."cnpjCpf" = dr."emitenteDocumento")))
+        AND (${MESMO_NUMERO})
       ORDER BY ne."createdAt"
       LIMIT 1)
   )`;
@@ -101,8 +122,7 @@ export async function religarDocumentosDaNota(
        AND coalesce(ne."chaveNfe", '') = ''
        AND dr."deletedAt" IS NULL
        AND dr."emitenteDocumento" = coalesce(f."cnpjCpf", c."cnpjCpf")
-       AND ${normal(Prisma.sql`ne."numero"`)} = ${normal(Prisma.sql`dr."numero"`)}
-       AND ${normal(Prisma.sql`ne."serie"`)} = ${normal(Prisma.sql`dr."serie"`)}
+       AND (${MESMO_NUMERO})
   `);
   await religarNotaEntrada(tx, empresaId, [
     ...chaves,

@@ -30,7 +30,15 @@ export const MODELO_DOCUMENTO_LABEL: Record<DocumentoRecebidoModelo, string> = {
   "55": "NF-e",
   "57": "CT-e",
   "67": "CT-e OS",
+  NFSE: "NFS-e",
 };
+
+/** Por que o documento não tem impressão (DANFE/DACTE); null = tem, havendo o XML. */
+export function semImpressao(modelo: DocumentoRecebidoModelo): string | null {
+  if (modelo === "67") return "CT-e OS ainda não tem impressão";
+  if (modelo === "NFSE") return "NFS-e ainda não tem impressão: os dados estão no detalhe";
+  return null;
+}
 
 export const ORIGEM_DOCUMENTO_LABEL: Record<DocumentoRecebidoOrigem, string> = {
   upload: "Enviado na tela",

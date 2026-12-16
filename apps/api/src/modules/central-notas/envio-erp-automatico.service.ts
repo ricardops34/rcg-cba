@@ -13,7 +13,7 @@ import { lerDataInicial } from './sefaz/sefaz-coleta.service';
 /**
  * Um parâmetro por tipo de documento (decisão do usuário, 2026-12-13). O da
  * NFS-e (ERP_ENVIO_AUTO_NFSE) já existe no cadastro e ainda não é lido: a
- * Central não recebe NFS-e (fase 6).
+ * NFS-e chega à Central (fase 6), mas é lançada direto no ERP.
  */
 export const PARAMETRO_NFE = 'ERP_ENVIO_AUTO_NFE';
 export const PARAMETRO_CTE = 'ERP_ENVIO_AUTO_CTE';

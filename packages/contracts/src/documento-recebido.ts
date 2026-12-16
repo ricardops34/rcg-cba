@@ -3,9 +3,10 @@ import { paginationQuerySchema } from "./common";
 import { situacaoEntregaSchema } from "./nota-saida";
 
 // Central de Notas, fase 2 (docs/planos/2026-12-10-central-de-notas.md):
-// documento fiscal eletrônico emitido contra a empresa — NF-e e CT-e.
+// documento fiscal eletrônico emitido contra a empresa — NF-e, CT-e e NFS-e
+// do padrão nacional (fase 6; não tem código de modelo, vale o nome).
 
-export const documentoRecebidoModeloSchema = z.enum(["55", "57", "67"]);
+export const documentoRecebidoModeloSchema = z.enum(["55", "57", "67", "NFSE"]);
 export type DocumentoRecebidoModelo = z.infer<typeof documentoRecebidoModeloSchema>;
 
 /**
@@ -79,6 +80,36 @@ export const documentoRecebidoParteSchema = z.object({
   uf: z.string().nullable(),
 });
 export type DocumentoRecebidoParte = z.infer<typeof documentoRecebidoParteSchema>;
+
+/** O serviço da NFS-e: o que foi prestado, o ISS e as retenções na fonte. */
+export const nfseServicoSchema = z.object({
+  descricao: z.string().nullable(),
+  /** Código de tributação nacional (LC 116) e a descrição dele. */
+  codigoNacional: z.string().nullable(),
+  descricaoNacional: z.string().nullable(),
+  codigoMunicipal: z.string().nullable(),
+  codigoNbs: z.string().nullable(),
+  competencia: z.string().nullable(),
+  municipioEmissor: z.string().nullable(),
+  municipioPrestacao: z.string().nullable(),
+  /** Onde o ISS é devido. */
+  municipioIncidencia: z.string().nullable(),
+  valorServico: z.number(),
+  descontoIncondicionado: z.number(),
+  descontoCondicionado: z.number(),
+  baseIss: z.number(),
+  aliquotaIss: z.number(),
+  valorIss: z.number(),
+  /** Quem retém o ISS; null = o prestador recolhe. */
+  issRetidoPor: z.enum(["tomador", "intermediario"]).nullable(),
+  retencaoInss: z.number(),
+  retencaoIrrf: z.number(),
+  /** CSLL, PIS e COFINS retidos, que o leiaute soma num campo só. */
+  retencaoContribuicoes: z.number(),
+  totalRetido: z.number(),
+  valorLiquido: z.number(),
+});
+export type NfseServico = z.infer<typeof nfseServicoSchema>;
 
 /** NF-e que o CT-e transporta, com o que a plataforma sabe dela. */
 export const notaTransportadaSchema = z.object({
@@ -225,6 +256,8 @@ export const documentoRecebidoSchema = z.object({
       notasTransportadas: z.array(notaTransportadaSchema),
       duplicatas: z.array(z.object({ numero: z.string().nullable(), vencimento: z.string().nullable(), valor: z.number() })),
       informacoesComplementares: z.string().nullable(),
+      /** NFS-e: serviço, ISS e retenções; null nos outros documentos. */
+      servico: nfseServicoSchema.nullable(),
       /** A nota de entrada como o ERP a devolveu; null = não existe no ERP. */
       notaErp: notaNoErpSchema.nullable(),
     })
@@ -383,7 +416,7 @@ export type DocumentoRecebidoLoteResultado = z.infer<typeof documentoRecebidoLot
  * tela. `ambiente` null = coleta desligada (parâmetro SEFAZ_DFE_AMBIENTE).
  */
 export const sefazColetaServicoSchema = z.object({
-  servico: z.enum(["nfe", "cte"]),
+  servico: z.enum(["nfe", "cte", "nfse"]),
   ultimaConsultaEm: z.string().nullable(),
   proximaConsultaEm: z.string().nullable(),
   ultimoCStat: z.string().nullable(),
@@ -394,6 +427,8 @@ export type SefazColetaServico = z.infer<typeof sefazColetaServicoSchema>;
 
 export const sefazColetaSituacaoSchema = z.object({
   ambiente: z.enum(["producao", "homologacao"]).nullable(),
+  /** Parâmetro SEFAZ_DFE_NFSE: busca também a NFS-e, no portal nacional. */
+  nfse: z.boolean(),
   /** Parâmetro SEFAZ_DFE_DATA_INICIAL (AAAA-MM-DD); null = sem limite. */
   dataInicial: z.string().nullable(),
   certificado: z
@@ -411,6 +446,7 @@ export type SefazColetaSituacao = z.infer<typeof sefazColetaSituacaoSchema>;
 
 export const SEFAZ_COLETA_SITUACAO_EXAMPLE: SefazColetaSituacao = {
   ambiente: "producao",
+  nfse: true,
   dataInicial: "2026-12-01",
   certificado: { titular: "EMPRESA EXEMPLO LTDA:12345678000190", validoAte: "2027-03-01T12:00:00.000Z", daMatriz: false },
   servicos: [

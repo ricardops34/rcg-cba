@@ -88,7 +88,7 @@ const uploadXml = {
 
 /**
  * Central de Notas (docs/planos/2026-12-10-central-de-notas.md): documentos
- * fiscais recebidos — NF-e e CT-e. Fase 2: upload, lista, detalhe e XML.
+ * fiscais recebidos — NF-e, CT-e e NFS-e nacional. Fase 2: upload, lista, detalhe e XML.
  */
 @ApiTags('central-notas')
 @ApiBearerAuth()
@@ -163,7 +163,7 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'Enviar XML (NF-e/CT-e)',
+    summary: 'Enviar XML (NF-e, CT-e ou NFS-e nacional)',
     description:
       'Até 50 arquivos .xml. Cada um volta com a situação (incluído, completado, já existia, recusado) ' +
       'e o motivo. Requer central-notas.cadastrar.',
@@ -263,7 +263,7 @@ export class CentralNotasController {
   @ApiOperation({
     summary: 'DANFE ou DACTE (PDF gerado do XML)',
     description:
-      'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e. 409 no CT-e OS, que tem outro ' +
+      'Para ver na tela (inline): DANFE da NF-e, DACTE do CT-e. 409 na NFS-e e no CT-e OS, que tem outro ' +
       'leiaute. Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')

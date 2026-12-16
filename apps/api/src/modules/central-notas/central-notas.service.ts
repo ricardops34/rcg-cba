@@ -673,6 +673,7 @@ export class CentralNotasService {
             r.documentosReferenciados,
           ),
           duplicatas: lido?.duplicatas ?? [],
+          servico: lido?.servico ?? null,
           informacoesComplementares: lido?.informacoesComplementares ?? null,
           notaErp: await notaNoErp(tx, empresaId, r.notaEntradaId),
         },
@@ -797,7 +798,9 @@ export class CentralNotasService {
           mensagem:
             lido.modelo === '55'
               ? 'A empresa não é a destinatária desta NF-e.'
-              : 'A empresa não é a tomadora deste CT-e.',
+              : lido.modelo === 'NFSE'
+                ? 'A empresa não é a tomadora deste serviço.'
+                : 'A empresa não é a tomadora deste CT-e.',
           documentoId: null,
           chave: lido.chave,
         };

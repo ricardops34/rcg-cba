@@ -132,6 +132,11 @@ function montarCte(conteudo: string, lido: DocumentoLido): DocumentoErp {
 
 export function montarDocumentoErp(conteudo: string): DocumentoErp {
   const lido = lerDocumentoFiscal(conteudo);
+  if (lido.modelo === 'NFSE') {
+    throw new DocumentoNaoVaiAoErpError(
+      'A NFS-e ainda não é enviada pela Central: lance no ERP, e ela passa a lançada aqui.',
+    );
+  }
   return lido.modelo === '55'
     ? montarNfe(conteudo, lido)
     : montarCte(conteudo, lido);

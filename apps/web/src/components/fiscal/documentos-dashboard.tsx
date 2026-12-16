@@ -7,6 +7,7 @@ import {
   DOCUMENTO_PAINEL_TIPO_LABEL,
   type DocumentoPainel,
   type DocumentoPainelTipo,
+  type DocumentoRecebidoModelo,
   type PainelContagem,
   type PainelMedida,
 } from "@plataforma/contracts";
@@ -85,6 +86,7 @@ const MEDIDAS = {
 } as const;
 type Medida = keyof typeof MEDIDAS;
 const ROTULOS = Object.fromEntries(Object.entries(MEDIDAS).map(([k, m]) => [k, m.rotulo])) as Record<Medida, string>;
+const MODELO_DO_TIPO: Record<DocumentoPainelTipo, DocumentoRecebidoModelo> = { nfe: "55", cte: "57", nfse: "NFSE" };
 const mesBr = (mes: string) => `${mes.slice(5)}/${mes.slice(0, 4)}`;
 
 /**
@@ -96,7 +98,7 @@ export function DocumentosDashboard({
   onALancar,
 }: {
   /** Ausente: quem usa não abre a Central de Notas. */
-  onALancar?: (p: Periodo & { modelo?: "55" | "57" }) => void;
+  onALancar?: (p: Periodo & { modelo?: DocumentoRecebidoModelo }) => void;
 }) {
   const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoAtalho("tres"));
   const [comparacao, setComparacao] = useState<Comparacao>("anterior");
@@ -182,7 +184,7 @@ export function DocumentosDashboard({
   const velhos = faixa("acima30");
   const preNota = faixa("preNota");
   const abrir = (t: Tipo = tipo) =>
-    onALancar?.({ ...periodo, modelo: t === "nfe" ? "55" : t === "cte" ? "57" : undefined });
+    onALancar?.({ ...periodo, modelo: t === "todos" ? undefined : MODELO_DO_TIPO[t] });
 
   const mesesAntes = anterior && a ? mesesDoPeriodo(anterior) : null;
   const doMes = (p: DocumentoPainel, mes: string) => m.medir(somar(doTipo(p.meses).filter((l) => l.mes === mes)));
@@ -230,13 +232,11 @@ export function DocumentosDashboard({
           return (
             <Indicador
               key={t}
-              titulo={t === "nfse" ? "NFS-e lançadas" : `${DOCUMENTO_PAINEL_TIPO_LABEL[t]} recebidos`}
+              titulo={`${DOCUMENTO_PAINEL_TIPO_LABEL[t]} ${t === "nfse" ? "recebidas" : "recebidos"}`}
               valor={moeda(q.valor)}
               variacao={<Variacao atual={q.valor} antes={a && recebidos(totalDe(a, t)).valor} />}
               detalhe={
-                t === "nfse"
-                  ? `${numero(q.quantidade)} documentos`
-                  : `${numero(x.lancados.quantidade)} lançados e ${numero(x.aLancar.quantidade)} a lançar`
+                `${numero(x.lancados.quantidade)} lançados e ${numero(x.aLancar.quantidade)} a lançar`
               }
               onClick={() => setTipo(tipo === t ? "todos" : t)}
             />
@@ -272,7 +272,7 @@ export function DocumentosDashboard({
               ? `${moeda(total.aLancar.valor)} · ${numero(preNota.quantidade)} em pré-nota`
               : moeda(total.aLancar.valor)
           }
-          onClick={tipo === "nfse" || !onALancar ? undefined : () => abrir()}
+          onClick={!onALancar ? undefined : () => abrir()}
         />
         <Indicador
           titulo="A lançar há mais de 30 dias"
@@ -346,8 +346,8 @@ export function DocumentosDashboard({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Lançados vêm das notas de entrada do ERP; a lançar, da Central de Notas. A Central ainda não recebe NFS-e, então
-        dela só aparecem as lançadas. Ficam fora das contas as notas emitidas pela própria empresa,{" "}
+        Lançados vêm das notas de entrada do ERP; a lançar, da Central de Notas. A Central só
+        recebe a NFS-e do padrão nacional; das outras, aparecem as lançadas. Ficam fora das contas as notas emitidas pela própria empresa,{" "}
         {numero(Object.values(r.cancelados).reduce((s, n) => s + n, 0))} cancelados e{" "}
         {numero(Object.values(r.ignorados).reduce((s, n) => s + n, 0))} ignorados. Outros documentos
         têm só o total: não entram em Recebidos nem nos gráficos.

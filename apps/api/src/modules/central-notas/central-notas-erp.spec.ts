@@ -70,7 +70,7 @@ describe('CentralNotasService.receberDoErp', () => {
   it('409 com o motivo quando o XML não é documento fiscal', async () => {
     await expect(
       service.receberDoErp('e', 'api', CHAVE, { xml: '<pedido/>' }),
-    ).rejects.toThrow(/não é uma NF-e nem um CT-e/);
+    ).rejects.toThrow(/não é uma NF-e, um CT-e nem uma NFS-e/);
   });
 
   it('409 quando a empresa não é a destinatária', async () => {

@@ -21,7 +21,7 @@ const SITUACAO: Record<
   recusado: { label: "Recusado", variant: "destructive" },
 };
 
-/** Até 50 XML (NF-e/CT-e) por envio; cada arquivo volta com a situação e o motivo. */
+/** Até 50 XML (NF-e, CT-e ou NFS-e nacional) por envio; cada arquivo volta com a situação e o motivo. */
 export function EnviarXmlDialog({
   open,
   onOpenChange,
@@ -68,7 +68,7 @@ export function EnviarXmlDialog({
         <DialogHeader>
           <DialogTitle>Enviar XML</DialogTitle>
           <DialogDescription>
-            NF-e ou CT-e emitidos contra a empresa, até 50 arquivos .xml por vez. Documento que já está na Central não
+            NF-e, CT-e ou NFS-e nacional emitidos contra a empresa, até 50 arquivos .xml por vez. Documento que já está na Central não
             duplica.
           </DialogDescription>
         </DialogHeader>

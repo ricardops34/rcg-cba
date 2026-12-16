@@ -30,6 +30,28 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "NFS-e dos serviços tomados pela empresa: busca no portal nacional com o certificado A1, ou envio do XML pela tela. O detalhe mostra o serviço, o ISS, as retenções e o valor líquido. A busca nasce desligada (parâmetro SEFAZ_DFE_NFSE) e só traz notas do padrão nacional.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "A NFS-e lançada no ERP é reconhecida pelo fornecedor, número e data de emissão próxima, e passa a Lançada sozinha.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Dashboard de Documentos",
+        texto: "NFS-e também aparece no que falta lançar, com a idade, e o clique leva à Central de Notas.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-0041",
     notas: [
       {

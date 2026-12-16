@@ -624,6 +624,30 @@ perfis — permissão que só vive em migration some no próximo seed.
      escopo na chave e gerar com período. CT-e sem linha na SDS fica de fora.
   6. **Depois dos CT-e: NFS-e do ambiente nacional** (ADN), a fase 6.
 
+- **NFS-e do portal nacional — fase 6 (usuário, 2026-12-16).** Feita, sem
+  tabela nova: `documentos_recebidos` com modelo `NFSE` e o NSU em
+  `sefaz_dfe_controles` (serviço `nfse`).
+  - **Coleta:** `sefaz/adn-cliente.ts`, `GET /DFe/{NSU}` da API dos
+    contribuintes do ADN, com o A1 da empresa e `cnpjConsulta` sempre. Vem com o
+    XML completo; não há Ciência. Só fica a nota em que a empresa é a
+    **tomadora**. Cancelamento: eventos 101101, 105102, 105104 e 305101.
+  - **Liga com** o parâmetro `SEFAZ_DFE_NFSE` (migration
+    `20261216100000_central_notas_nfse`, aplicada em dev), desligado; usa o
+    ambiente de `SEFAZ_DFE_AMBIENTE` e a `SEFAZ_DFE_DATA_INICIAL`.
+  - **Leitura:** `nfse-xml.ts`, esquema oficial 1.02. A chave tem 50 posições
+    e pode ter letras. O XML de prefeitura fora do padrão é recusado com o motivo.
+  - **Casamento com a nota do ERP:** lá a NFS-e não tem chave, a série é "U" ou
+    vazia e o número tem 9 dígitos. Vale CNPJ + 9 últimos dígitos + emissão com
+    até 31 dias de diferença, fora as espécies de mercadoria e frete.
+  - **Casamento mais rápido, de todos os tipos:** 1,3 s → 7 ms por documento
+    (o fornecedor é achado antes, e o índice passa a ser usado).
+  - **Conferido em dev** com documento de teste (apagado). O portal responde
+    nos dois ambientes; **falta testar com um A1 real**, que é quem confirma o
+    formato do JSON (o manual não o traz).
+  - **Não entrou:** impressão (DANFSe) e envio ao ERP. A NFS-e é lançada direto
+    no ERP; enviar pela Central pede a regra do usuário (produto de serviço,
+    TES, condição, natureza e retenções).
+
 ## Fases (proposta)
 
 1. **Cadastros:** TES, SA5/SA7, natureza e os acessórios confirmados — espelho
@@ -635,7 +659,7 @@ perfis — permissão que só vive em migration some no próximo seed.
 4. **Classificação do ERP:** campos novos na SF1/SD1 e ligação pela chave.
 5. **Lançamento da pré-nota:** conferência, amarração, TES, pedido; envio e
    retorno do ERP.
-6. **NFS-e** e demais documentos.
+6. **NFS-e** (coleta e acompanhamento feitos em 2026-12-16) e demais documentos.
 
 ## Perguntas abertas
 

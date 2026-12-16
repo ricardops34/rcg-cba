@@ -12,6 +12,12 @@ import { EmpresaCertificadoService } from '../../empresas/empresa-certificado.se
 import { ParametrosService } from '../../parametros/parametros.service';
 import { AUTOR_SEFAZ, CentralNotasService } from '../central-notas.service';
 import { lerDocumentoFiscal } from '../documento-xml';
+import { chaveCanceladaNfse } from '../nfse-xml';
+import {
+  consultarAdn,
+  type DocumentoAdn,
+  type RetornoAdn,
+} from './adn-cliente';
 import {
   CSTAT_CONSUMO_INDEVIDO,
   CSTAT_DOCUMENTOS,
@@ -42,6 +48,8 @@ import {
 /** Parâmetro por empresa: producao, homologacao ou vazio (desligado). */
 export const PARAMETRO_SEFAZ_AMBIENTE = 'SEFAZ_DFE_AMBIENTE';
 export const PARAMETRO_SEFAZ_DATA_INICIAL = 'SEFAZ_DFE_DATA_INICIAL';
+/** Liga a NFS-e do portal nacional, no ambiente do parâmetro acima. */
+export const PARAMETRO_SEFAZ_NFSE = 'SEFAZ_DFE_NFSE';
 
 /**
  * Data inicial da busca (AAAA-MM-DD, como o campo de data grava; aceita
@@ -86,7 +94,9 @@ const PAGINAS_POR_PASSAGEM = 20;
 /** Lotes de Ciência por passagem (20 eventos cada). */
 const LOTES_CIENCIA_POR_PASSAGEM = 5;
 
-const SERVICOS: ServicoDfe[] = ['nfe', 'cte'];
+/** NF-e e CT-e na SEFAZ; NFS-e no portal nacional, com o mesmo controle de NSU. */
+type ServicoColeta = ServicoDfe | 'nfse';
+const SERVICOS: ServicoColeta[] = ['nfe', 'cte', 'nfse'];
 
 type EmpresaColeta = { id: string; cnpj: string; uf: string | null };
 
@@ -97,6 +107,9 @@ type EmpresaColeta = { id: string; cnpj: string; uf: string | null };
  * NSU, com o certificado A1 dela (ou da matriz), e Ciência da Operação nas
  * NF-e que chegaram como resumo. O XML completo vem numa consulta seguinte e
  * completa o documento pelo mesmo `CentralNotasService.gravar` do upload.
+ *
+ * NFS-e (fase 6): outra API (`adn-cliente`), o mesmo certificado, o mesmo
+ * ritmo. Vem sempre com o XML completo e não tem Ciência da Operação.
  *
  * As regras de uso da SEFAZ mandam no ritmo: sem documento novo, só se
  * consulta de novo depois de 1 hora — quem insiste é bloqueado (656).
@@ -134,6 +147,10 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     return valor && AMBIENTES_SEFAZ.includes(valor) ? valor : null;
   }
 
+  nfseLigada(empresaId: string): Promise<boolean> {
+    return this.parametros.obterBoolean(empresaId, PARAMETRO_SEFAZ_NFSE, false);
+  }
+
   async dataInicialDe(empresaId: string): Promise<string | null> {
     return lerDataInicial(
       await this.parametros.obterTexto(empresaId, PARAMETRO_SEFAZ_DATA_INICIAL),
@@ -169,10 +186,13 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
   private async coletarEmpresa(e: EmpresaColeta, ambiente: AmbienteSefaz) {
     const cnpj = e.cnpj.replace(/\D/g, '');
     const cUF = codigoUf(e.uf);
-    for (const servico of SERVICOS)
+    const servicos = (await this.nfseLigada(e.id))
+      ? SERVICOS
+      : SERVICOS.filter((s) => s !== 'nfse');
+    for (const servico of servicos)
       await this.garantirControle(e.id, servico, cnpj);
 
-    const livres = await this.travar(e.id);
+    const livres = await this.travar(e.id, servicos);
     if (!livres.length) return;
 
     const falhaGeral = async (erro: string, esperaMs: number) => {
@@ -214,6 +234,10 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
     const dataInicial = await this.dataInicialDe(e.id);
     for (const servico of livres) {
+      if (servico === 'nfse') {
+        await this.coletarNfse(e.id, cnpj, ambiente, certificado, dataInicial);
+        continue;
+      }
       await this.coletarServico(
         e.id,
         cnpj,
@@ -246,7 +270,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
   private garantirControle(
     empresaId: string,
-    servico: ServicoDfe,
+    servico: ServicoColeta,
     cnpj: string,
   ) {
     return this.prisma.withTenant(empresaId, async (tx) => {
@@ -270,11 +294,14 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
    * consultar — duas passagens (ou duas réplicas da API) não consultam o
    * mesmo CNPJ ao mesmo tempo, o que a SEFAZ trataria como consumo indevido.
    */
-  private travar(empresaId: string): Promise<ServicoDfe[]> {
+  private travar(
+    empresaId: string,
+    servicos: ServicoColeta[],
+  ): Promise<ServicoColeta[]> {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const agora = new Date();
-      const livres: ServicoDfe[] = [];
-      for (const servico of SERVICOS) {
+      const livres: ServicoColeta[] = [];
+      for (const servico of servicos) {
         const { count } = await tx.sefazDfeControle.updateMany({
           where: { empresaId, servico, proximaConsultaEm: { lte: agora } },
           data: { proximaConsultaEm: new Date(agora.getTime() + TRAVA_MS) },
@@ -287,7 +314,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
   private atualizarControle(
     empresaId: string,
-    servico: ServicoDfe,
+    servico: ServicoColeta,
     data: {
       ultNsu?: string;
       maxNsu?: string | null;
@@ -457,6 +484,112 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * NFS-e do portal nacional, por NSU. Avança pelo maior NSU recebido; página
+   * que não avança encerra a passagem (o portal pode repetir o último).
+   */
+  private async coletarNfse(
+    empresaId: string,
+    cnpj: string,
+    ambiente: AmbienteSefaz,
+    certificado: CertificadoLido,
+    dataInicial: string | null,
+  ) {
+    const controle = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.sefazDfeControle.findUnique({
+        where: { empresaId_servico: { empresaId, servico: 'nfse' } },
+      }),
+    );
+    let ultNsu = controle?.ultNsu ?? '0';
+    const contagem = { documentos: 0, gravados: 0, antigos: 0 };
+
+    for (let pagina = 0; pagina < PAGINAS_POR_PASSAGEM; pagina++) {
+      let ret: RetornoAdn;
+      try {
+        ret = await consultarAdn(ambiente, cnpj, ultNsu, certificado);
+      } catch (erro) {
+        await this.atualizarControle(empresaId, 'nfse', {
+          erro:
+            erro instanceof SefazComunicacaoError
+              ? erro.message
+              : `Falha na consulta: ${erro instanceof Error ? erro.message : erro}`,
+          proximaConsultaEm: new Date(Date.now() + ESPERA_FALHA_MS),
+        });
+        return;
+      }
+
+      for (const doc of ret.documentos) {
+        contagem.documentos++;
+        const r = await this.processarNfse(empresaId, doc, dataInicial);
+        if (r === 'gravado') contagem.gravados++;
+        if (r === 'antigo') contagem.antigos++;
+      }
+
+      const temMais = !!ret.ultNsu && Number(ret.ultNsu) > Number(ultNsu);
+      if (temMais) ultNsu = nsu15(ret.ultNsu!);
+      await this.atualizarControle(empresaId, 'nfse', {
+        ultNsu,
+        ultimaConsultaEm: new Date(),
+        ultimoCStat: ret.codigo,
+        ultimoMotivo: ret.mensagem,
+        erro:
+          ret.situacao === 'rejeicao'
+            ? `${ret.codigo} - ${ret.mensagem}`
+            : null,
+        proximaConsultaEm: temMais
+          ? new Date()
+          : new Date(Date.now() + ESPERA_SEFAZ_MS),
+      });
+      if (!temMais) break;
+    }
+
+    if (contagem.documentos) {
+      this.logger.log(
+        `NFS-e empresa ${empresaId}: ${contagem.documentos} documento(s), ${contagem.gravados} gravado(s), ${contagem.antigos} anterior(es) à data inicial.`,
+      );
+    }
+  }
+
+  /**
+   * Um documento do portal nacional. A distribuição traz também as notas em
+   * que a empresa é prestadora ou intermediária: `gravar` as recusa, porque
+   * só interessa a que ela tomou.
+   */
+  private async processarNfse(
+    empresaId: string,
+    doc: DocumentoAdn,
+    dataInicial: string | null,
+  ): Promise<'gravado' | 'antigo' | 'nada'> {
+    try {
+      if (doc.tipo !== 'NFSE' && doc.tipo !== 'EVENTO') return 'nada';
+      if (!doc.xml) throw new Error('arquivo compactado ilegível');
+      if (doc.tipo === 'EVENTO') {
+        const chave = chaveCanceladaNfse(doc.xml);
+        return chave &&
+          (await this.central.marcarCanceladoSefaz(empresaId, chave))
+          ? 'gravado'
+          : 'nada';
+      }
+      const lido = lerDocumentoFiscal(doc.xml);
+      if (antesDaDataInicial(lido.dtEmissao, dataInicial)) return 'antigo';
+      const r = await this.central.gravar(
+        empresaId,
+        lido,
+        doc.xml,
+        'sefaz',
+        AUTOR_SEFAZ,
+      );
+      return r.situacao === 'incluido' || r.situacao === 'completado'
+        ? 'gravado'
+        : 'nada';
+    } catch (erro) {
+      this.logger.warn(
+        `NFS-e: documento NSU ${doc.nsu} da empresa ${empresaId} não foi gravado: ${erro instanceof Error ? erro.message : erro}`,
+      );
+      return 'nada';
+    }
+  }
+
   /** Ciência da Operação das NF-e na fila, em lotes de 20. */
   private async manifestarCiencia(
     empresaId: string,
@@ -500,6 +633,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
 
   /** Painel da tela: ambiente, certificado, controles e a fila da Ciência. */
   async situacao(empresaId: string): Promise<SefazColetaSituacao> {
+    const nfse = await this.nfseLigada(empresaId);
     const [ambiente, dataInicial, achado, controles, ciencia] =
       await Promise.all([
         this.ambienteDe(empresaId),
@@ -507,14 +641,15 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
         this.certificados.localizarParaEmpresa(empresaId),
         this.prisma.withTenant(empresaId, (tx) =>
           tx.sefazDfeControle.findMany({
-            where: { empresaId },
-            orderBy: { servico: 'desc' },
+            // Desligada, a última consulta dela não diz nada.
+            where: { empresaId, ...(nfse ? {} : { servico: { not: 'nfse' } }) },
           }),
         ),
         this.central.contagemCiencia(empresaId),
       ]);
     return {
       ambiente,
+      nfse,
       dataInicial,
       certificado: achado
         ? {
@@ -523,14 +658,20 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
             daMatriz: achado.daMatriz,
           }
         : null,
-      servicos: controles.map((c) => ({
-        servico: c.servico as ServicoDfe,
-        ultimaConsultaEm: c.ultimaConsultaEm?.toISOString() ?? null,
-        proximaConsultaEm: c.proximaConsultaEm.toISOString(),
-        ultimoCStat: c.ultimoCStat,
-        ultimoMotivo: c.ultimoMotivo,
-        erro: c.erro,
-      })),
+      servicos: controles
+        .sort(
+          (a, b) =>
+            SERVICOS.indexOf(a.servico as ServicoColeta) -
+            SERVICOS.indexOf(b.servico as ServicoColeta),
+        )
+        .map((c) => ({
+          servico: c.servico as ServicoColeta,
+          ultimaConsultaEm: c.ultimaConsultaEm?.toISOString() ?? null,
+          proximaConsultaEm: c.proximaConsultaEm.toISOString(),
+          ultimoCStat: c.ultimoCStat,
+          ultimoMotivo: c.ultimoMotivo,
+          erro: c.erro,
+        })),
       ciencia,
     };
   }

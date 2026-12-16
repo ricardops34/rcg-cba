@@ -65,6 +65,8 @@ function situacoes(d: DocumentoRecebido): Record<ChaveEtapa, { estado: Estado; d
                   ? "Não foi preciso: a nota já está no ERP"
                   : d.papelFrete === "compra"
                     ? "Não se aplica: frete de compra é lançado no ERP"
+                    : d.modelo === "NFSE"
+                      ? "Não se aplica: a NFS-e é lançada no ERP"
                     : "Ainda não enviada pela Central",
               },
     // O fluxo no ERP (usuário, 13/12/2026): o XML enviado vira pré-nota, que é

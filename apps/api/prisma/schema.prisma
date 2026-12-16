@@ -4164,9 +4164,9 @@ model PedidoCompraItem {
 model DocumentoRecebido {
   id        String @id @default(uuid())
   empresaId String
-  // Chave de acesso (44 dígitos).
+  // Chave de acesso: 44 dígitos; na NFS-e nacional, 50 posições, com letras.
   chave     String
-  // '55' NF-e, '57' CT-e, '67' CT-e OS.
+  // '55' NF-e, '57' CT-e, '67' CT-e OS, 'NFSE' NFS-e do padrão nacional.
   modelo    String
   numero    String?
   serie     String?

@@ -15,7 +15,7 @@ const hora = (iso: string | null) =>
     ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     : "—";
 
-const NOME_SERVICO: Record<SefazColetaServico["servico"], string> = { nfe: "NF-e", cte: "CT-e" };
+const NOME_SERVICO: Record<SefazColetaServico["servico"], string> = { nfe: "NF-e", cte: "CT-e", nfse: "NFS-e" };
 
 /** Certificado vencendo: avisa com um mês, tempo de renovar o A1. */
 const AVISO_CERTIFICADO_MS = 30 * 86_400_000;
@@ -96,6 +96,11 @@ export function SefazColetaPainel() {
                 {c.erro && <p className="text-xs text-destructive">{c.erro}</p>}
               </div>
             ))}
+            {!s.nfse && (
+              <p className="text-muted-foreground">
+                NFS-e: busca no portal nacional desligada (parâmetro SEFAZ_DFE_NFSE)
+              </p>
+            )}
             {s.dataInicial ? (
               <p>Emitidos a partir de {dataCivilBr(s.dataInicial)}</p>
             ) : (

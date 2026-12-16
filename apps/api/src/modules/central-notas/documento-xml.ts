@@ -1,6 +1,6 @@
 /**
  * Leitura do XML de um documento recebido pela Central de Notas — NF-e (55),
- * CT-e (57) e CT-e OS (67).
+ * CT-e (57), CT-e OS (67) e NFS-e do padrão nacional (`nfse-xml`).
  *
  * Usa o mesmo parser do DANFE (`notas-saida/nfe-xml`), que descarta DOCTYPE,
  * entidades e instruções de processamento — o XML vem de fora (upload,
@@ -9,6 +9,7 @@
  * Aqui só se lê o que a Central guarda e mostra; o DANFE continua com o
  * leitor dele.
  */
+import type { NfseServico } from '@plataforma/contracts';
 import {
   NFE_XML_MAX_BYTES,
   NfeXmlInvalidoError,
@@ -19,11 +20,13 @@ import {
   texto,
   type NoXml,
 } from '../notas-saida/nfe-xml';
+import { lerNfse, lerPrestador } from './nfse-xml';
 
 export { NFE_XML_MAX_BYTES as DOCUMENTO_XML_MAX_BYTES };
 export class DocumentoXmlInvalidoError extends NfeXmlInvalidoError {}
 
-export type ModeloDocumento = '55' | '57' | '67';
+/** A NFS-e não tem código de modelo: vale o nome. */
+export type ModeloDocumento = '55' | '57' | '67' | 'NFSE';
 export type SituacaoSefaz = 'autorizada' | 'cancelada' | 'denegada';
 
 export type ParteLida = {
@@ -98,6 +101,8 @@ export type DocumentoLido = {
     valor: number;
   }[];
   informacoesComplementares: string | null;
+  /** NFS-e: o serviço, o ISS e as retenções. */
+  servico?: NfseServico;
 };
 
 const so = (v: string | null) => (v ? v.replace(/\D/g, '') || null : null);
@@ -357,6 +362,8 @@ export function lerDocumentoFiscal(conteudo: string): DocumentoLido {
     throw new DocumentoXmlInvalidoError('XML acima do tamanho aceito (5 MB).');
   }
   const raiz = lerXml(conteudo);
+  const infNFSe = buscar(raiz, 'infNFSe');
+  if (infNFSe) return lerNfse(infNFSe);
   // CT-e primeiro: ele também tem `infNFe` (infDoc/infNFe, as notas
   // transportadas), e a busca pela NF-e acharia esse elemento.
   const infCte = buscar(raiz, 'infCte');
@@ -368,7 +375,15 @@ export function lerDocumentoFiscal(conteudo: string): DocumentoLido {
       'Evento ou resumo de NF-e: a Central recebe aqui o XML do documento (NF-e ou CT-e).',
     );
   }
-  throw new DocumentoXmlInvalidoError('O arquivo não é uma NF-e nem um CT-e.');
+  // Leiaute antigo das prefeituras (ABRASF): `InfNfse`, sem chave nacional.
+  if (buscar(raiz, 'InfNfse')) {
+    throw new DocumentoXmlInvalidoError(
+      'NFS-e no leiaute da prefeitura: a Central lê só a do padrão nacional.',
+    );
+  }
+  throw new DocumentoXmlInvalidoError(
+    'O arquivo não é uma NF-e, um CT-e nem uma NFS-e.',
+  );
 }
 
 /** Raiz do CNPJ (8 primeiros dígitos); CPF fica inteiro. */
@@ -382,7 +397,7 @@ export function raizDocumento(doc: string | null): string | null {
  * 2026-12-10: o certificado da matriz serve às filiais, e a empresa da
  * plataforma é uma por raiz). NF-e: a empresa é a destinatária, ou a
  * emitente de uma nota de entrada própria (tpNF 0). CT-e: a empresa é a
- * tomadora — quem paga o frete.
+ * tomadora — quem paga o frete. NFS-e: a empresa é a tomadora do serviço.
  */
 export function ehContraEmpresa(
   doc: DocumentoLido,
@@ -439,6 +454,8 @@ export type EmitenteCadastro = {
  */
 export function lerEmitente(conteudo: string): EmitenteCadastro {
   const raiz = lerXml(conteudo);
+  const infNFSe = buscar(raiz, 'infNFSe');
+  if (infNFSe) return lerPrestador(infNFSe);
   const inf = buscar(raiz, 'infCte') ?? buscar(raiz, 'infNFe');
   const emit = buscar(inf, 'emit');
   const end = buscar(emit, 'enderEmit');

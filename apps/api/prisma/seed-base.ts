@@ -94,6 +94,15 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Central de Notas: data de emissão a partir da qual a busca na SEFAZ traz NF-e e CT-e e manifesta Ciência da Operação. O que for emitido antes fica de fora. Vazio = sem limite',
   },
+  // 20261216100000_central_notas_nfse — nasce desligada.
+  {
+    parametro: 'SEFAZ_DFE_NFSE',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Central de Notas: busca no portal nacional as NFS-e de serviços tomados pela empresa (true/false). Usa o ambiente de SEFAZ_DFE_AMBIENTE, que precisa estar ligado, a data inicial e o certificado A1',
+  },
   // 20261213140000_central_notas_envio_automatico — um por tipo, desligados.
   {
     parametro: 'ERP_ENVIO_AUTO_NFE',
@@ -117,7 +126,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: 'false',
     descricao:
-      'Central de Notas: envia a NFS-e ao ERP sozinha (true/false). Ainda sem efeito: passa a valer quando a Central receber NFS-e',
+      'Central de Notas: envia a NFS-e ao ERP sozinha (true/false). Ainda sem efeito: a NFS-e já chega à Central, mas é lançada direto no ERP',
   },
   {
     parametro: 'ERP_ENVIO_AUTO_DESDE',

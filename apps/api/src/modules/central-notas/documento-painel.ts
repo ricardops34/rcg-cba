@@ -24,6 +24,7 @@ const MODELOS: Record<string, DocumentoPainelTipo> = {
   '55': 'nfe',
   '57': 'cte',
   '67': 'cte',
+  NFSE: 'nfse',
 };
 
 /**
@@ -37,7 +38,9 @@ export function tipoDaNota(n: {
 }): DocumentoPainelTipo | null {
   const chave = (n.chaveNfe ?? '').replace(/\D/g, '');
   if (chave.length === 44) return MODELOS[chave.slice(20, 22)] ?? null;
-  const especie = (n.especieFiscal ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const especie = (n.especieFiscal ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
   return ESPECIES[especie] ?? null;
 }
 
@@ -88,8 +91,8 @@ const porTipo = () =>
 
 /**
  * Recebidos e lançados num período de emissão. A nota de entrada é a fonte do
- * que foi lançado, inclusive o que nunca passou pela Central (a NFS-e ainda não
- * passa); a Central só acrescenta o que falta lançar. Assim nada conta duas
+ * que foi lançado, inclusive o que nunca passou pela Central (a NFS-e de
+ * prefeitura fora do padrão nacional); a Central só acrescenta o que falta lançar. Assim nada conta duas
  * vezes. `raizEmpresa`: nota que a própria empresa emitiu (a entrada de uma
  * devolução) não foi recebida de ninguém.
  */

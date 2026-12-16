@@ -88,6 +88,14 @@ export function codigoUf(uf: string | null | undefined): string | null {
   return UF_IBGE[(uf ?? '').trim().toUpperCase()] ?? null;
 }
 
+/** A UF pelo código IBGE do município (os 2 primeiros dígitos). */
+export function ufDoMunicipio(codigo: string | null | undefined) {
+  const prefixo = (codigo ?? '').slice(0, 2);
+  return (
+    Object.entries(UF_IBGE).find(([, ibge]) => ibge === prefixo)?.[0] ?? null
+  );
+}
+
 /** Resposta maior que isto é recusada (50 documentos compactados cabem com folga). */
 const RESPOSTA_MAXIMA = 20 * 1024 * 1024;
 const TEMPO_LIMITE_MS = 60_000;
@@ -103,17 +111,21 @@ export function envelopeSoap(corpo: string): string {
 }
 
 /**
- * Envia o envelope e devolve o corpo da resposta. A chave privada vira PEM
- * só em memória, durante a chamada.
+ * Uma requisição com o certificado A1 da empresa como certificado de cliente
+ * (TLS mútuo). A chave privada vira PEM só em memória, durante a chamada.
+ * Serve aos web services da SEFAZ e à API da NFS-e nacional (`adn-cliente`);
+ * `servidor` é o nome que aparece nas mensagens de erro.
  */
-export function chamarSefaz(
-  ambiente: AmbienteSefaz,
-  servico: Servico,
-  envelope: string,
+export function requisitarComCertificado(
+  servidor: string,
+  url: URL,
   certificado: CertificadoLido,
-): Promise<string> {
-  const url = new URL(ENDERECOS[ambiente][servico]);
-  const corpo = Buffer.from(envelope, 'utf8');
+  opcoes: {
+    method: 'GET' | 'POST';
+    headers?: Record<string, string | number>;
+    corpo?: Buffer;
+  },
+): Promise<{ status: number; texto: string }> {
   const cert = [certificado.certificado, ...certificado.cadeia]
     .map((c) => forge.pki.certificateToPem(c))
     .join('\n');
@@ -121,9 +133,9 @@ export function chamarSefaz(
   return new Promise((resolve, reject) => {
     const req = request(
       {
-        method: 'POST',
+        method: opcoes.method,
         host: url.hostname,
-        path: url.pathname,
+        path: url.pathname + url.search,
         port: 443,
         key: forge.pki.privateKeyToPem(certificado.chavePrivada),
         cert,
@@ -132,10 +144,7 @@ export function chamarSefaz(
         // empresa dela, e um agent compartilhado poderia misturar.
         agent: false,
         timeout: TEMPO_LIMITE_MS,
-        headers: {
-          'Content-Type': `application/soap+xml; charset=utf-8; action="${ACOES[servico]}"`,
-          'Content-Length': corpo.length,
-        },
+        headers: opcoes.headers,
       },
       (res) => {
         const partes: Buffer[] = [];
@@ -144,45 +153,73 @@ export function chamarSefaz(
           total += p.length;
           if (total > RESPOSTA_MAXIMA) {
             req.destroy(
-              new SefazComunicacaoError('Resposta da SEFAZ grande demais.'),
+              new SefazComunicacaoError(`Resposta ${servidor} grande demais.`),
             );
             return;
           }
           partes.push(p);
         });
-        res.on('end', () => {
-          const texto = Buffer.concat(partes).toString('utf8');
-          const status = res.statusCode ?? 0;
-          if (status >= 200 && status < 300) return resolve(texto);
-          // SOAP Fault vem com HTTP 500; o motivo está no Reason/Text.
-          const motivo =
-            /<(?:\w+:)?Text[^>]*>([\s\S]*?)<\/(?:\w+:)?Text>/.exec(
-              texto,
-            )?.[1] ?? /<faultstring>([\s\S]*?)<\/faultstring>/.exec(texto)?.[1];
-          // 403 é a SEFAZ recusando o certificado de cliente (não é da
-          // ICP-Brasil, está revogado, ou não é e-CNPJ).
-          reject(
-            new SefazComunicacaoError(
-              status === 403
-                ? 'A SEFAZ recusou o certificado (HTTP 403): confira se é um e-CNPJ A1 válido da ICP-Brasil.'
-                : `SEFAZ respondeu HTTP ${status}${motivo ? `: ${motivo.trim()}` : ''}.`,
-            ),
-          );
-        });
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            texto: Buffer.concat(partes).toString('utf8'),
+          }),
+        );
       },
     );
     req.on('timeout', () =>
-      req.destroy(new SefazComunicacaoError('A SEFAZ não respondeu a tempo.')),
-    );
-    req.on('error', (e) =>
-      reject(
-        e instanceof SefazComunicacaoError
-          ? e
-          : new SefazComunicacaoError(
-              `Falha de conexão com a SEFAZ: ${(e as NodeJS.ErrnoException).code ?? e.message}.`,
-            ),
+      req.destroy(
+        new SefazComunicacaoError(`Sem resposta ${servidor} a tempo.`),
       ),
     );
-    req.end(corpo);
+    req.on('error', (e) => {
+      if (e instanceof SefazComunicacaoError) return reject(e);
+      const codigo = (e as NodeJS.ErrnoException).code ?? e.message;
+      reject(
+        new SefazComunicacaoError(
+          `Falha de conexão ${servidor}: ${codigo}.` +
+            // Alerta TLS do servidor: quase sempre é o certificado de cliente.
+            (codigo.includes('ALERT')
+              ? ' Confira se o certificado é um e-CNPJ A1 válido da ICP-Brasil.'
+              : ''),
+        ),
+      );
+    });
+    req.end(opcoes.corpo);
   });
+}
+
+/** Envia o envelope e devolve o corpo da resposta. */
+export async function chamarSefaz(
+  ambiente: AmbienteSefaz,
+  servico: Servico,
+  envelope: string,
+  certificado: CertificadoLido,
+): Promise<string> {
+  const corpo = Buffer.from(envelope, 'utf8');
+  const { status, texto } = await requisitarComCertificado(
+    'da SEFAZ',
+    new URL(ENDERECOS[ambiente][servico]),
+    certificado,
+    {
+      method: 'POST',
+      corpo,
+      headers: {
+        'Content-Type': `application/soap+xml; charset=utf-8; action="${ACOES[servico]}"`,
+        'Content-Length': corpo.length,
+      },
+    },
+  );
+  if (status >= 200 && status < 300) return texto;
+  // SOAP Fault vem com HTTP 500; o motivo está no Reason/Text.
+  const motivo =
+    /<(?:\w+:)?Text[^>]*>([\s\S]*?)<\/(?:\w+:)?Text>/.exec(texto)?.[1] ??
+    /<faultstring>([\s\S]*?)<\/faultstring>/.exec(texto)?.[1];
+  // 403 é a SEFAZ recusando o certificado de cliente (não é da ICP-Brasil,
+  // está revogado, ou não é e-CNPJ).
+  throw new SefazComunicacaoError(
+    status === 403
+      ? 'A SEFAZ recusou o certificado (HTTP 403): confira se é um e-CNPJ A1 válido da ICP-Brasil.'
+      : `SEFAZ respondeu HTTP ${status}${motivo ? `: ${motivo.trim()}` : ''}.`,
+  );
 }

@@ -23,6 +23,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { CteNotas } from "./cte-notas";
+import { Info } from "./documento-info";
+import { NfseServicoDetalhe, NfseTotais } from "./nfse-servico";
 import { NotaNoErpDetalhe } from "./nota-no-erp";
 import { DanfeVisualizacao, XmlVisualizacao } from "./documento-visualizacao";
 import { FornecedorCadastroDialog } from "./fornecedor-cadastro-dialog";
@@ -31,16 +33,8 @@ import {
   GRUPO_DOCUMENTO_VARIANT,
   MODELO_DOCUMENTO_LABEL,
   ORIGEM_DOCUMENTO_LABEL,
+  semImpressao,
 } from "./documento-recebido-status";
-
-function Info({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm">{value || "—"}</p>
-    </div>
-  );
-}
 
 const PAPEL: Record<string, string> = {
   remetente: "Remetente",
@@ -234,6 +228,9 @@ export function DocumentoRecebidoSheet({
   };
 
   const ehCte = d?.modelo === "57" || d?.modelo === "67";
+  const ehNfse = d?.modelo === "NFSE";
+  const servico = d?.detalhe?.servico ?? null;
+  const temImpressao = !!d?.temXml && !semImpressao(d.modelo);
   const participante = d?.fornecedor ?? d?.cliente ?? null;
   const itens = d?.detalhe?.itens ?? [];
   const semAmarracao = itens.filter((i) => !i.produto).length;
@@ -363,8 +360,8 @@ export function DocumentoRecebidoSheet({
                   />
                   <Info label="Emissão" value={dataCivilBr(d.dtEmissao)} />
                   <Info label="Vl. Total" value={moeda(d.valorTotal)} />
-                  <Info label={ehCte ? "Tomador" : "Destinatário"} value={d.destinatarioNome} />
-                  <Info label="Natureza da operação" value={d.naturezaOperacao} />
+                  <Info label={ehCte || ehNfse ? "Tomador" : "Destinatário"} value={d.destinatarioNome} />
+                  <Info label={ehNfse ? "Serviço" : "Natureza da operação"} value={d.naturezaOperacao} />
                   <Info
                     label="Nota de entrada no ERP"
                     value={
@@ -392,7 +389,9 @@ export function DocumentoRecebidoSheet({
                       }
                     />
                   )}
-                  <Info label="Protocolo" value={d.protocolo && <span className="font-mono text-xs">{d.protocolo}</span>} />
+                  {!ehNfse && (
+                    <Info label="Protocolo" value={d.protocolo && <span className="font-mono text-xs">{d.protocolo}</span>} />
+                  )}
                   <div className="sm:col-span-2">
                     <Info label="Chave de acesso" value={<span className="font-mono text-xs break-all">{d.chave}</span>} />
                   </div>
@@ -442,19 +441,30 @@ export function DocumentoRecebidoSheet({
                 </CardContent>
               </Card>
 
-              <Tabs defaultValue={ehCte ? "partes" : "itens"}>
+              <Tabs defaultValue={ehNfse ? "servico" : ehCte ? "partes" : "itens"}>
                 <TabsList>
-                  {!ehCte && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
+                  {ehNfse && <TabsTrigger value="servico">Serviço</TabsTrigger>}
+                  {!ehCte && !ehNfse && <TabsTrigger value="itens">Itens ({itens.length})</TabsTrigger>}
                   {ehCte && <TabsTrigger value="partes">Notas e partes</TabsTrigger>}
                   <TabsTrigger value="totais">Totais e cobrança</TabsTrigger>
                   {d.detalhe?.notaErp && <TabsTrigger value="erp">No ERP</TabsTrigger>}
-                  {d.temXml && d.modelo !== "67" && (
+                  {temImpressao && (
                     <TabsTrigger value="danfe">{ehCte ? "DACTE" : "DANFE"}</TabsTrigger>
                   )}
                   {d.temXml && <TabsTrigger value="xml">XML</TabsTrigger>}
                 </TabsList>
 
-                {!ehCte && (
+                {ehNfse && (
+                  <TabsContent value="servico">
+                    {servico ? (
+                      <NfseServicoDetalhe servico={servico} pedido={itens[0]?.pedidoNumero ?? null} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Os dados do serviço vêm do XML, que ainda não chegou.</p>
+                    )}
+                  </TabsContent>
+                )}
+
+                {!ehCte && !ehNfse && (
                   <TabsContent value="itens" className="space-y-2">
                     {semAmarracao > 0 && (
                       <p className="text-xs text-muted-foreground">
@@ -562,6 +572,9 @@ export function DocumentoRecebidoSheet({
                 )}
 
                 <TabsContent value="totais" className="space-y-4">
+                  {servico ? (
+                    <NfseTotais servico={servico} d={d} />
+                  ) : (
                   <Card>
                     <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                       {!ehCte && <Info label="Produtos" value={moeda(d.detalhe?.valorProdutos ?? 0)} />}
@@ -573,6 +586,7 @@ export function DocumentoRecebidoSheet({
                       <Info label="Vl. Total" value={moeda(d.valorTotal)} />
                     </CardContent>
                   </Card>
+                  )}
                   {(d.detalhe?.duplicatas ?? []).length > 0 && (
                     <div className="space-y-2">
                       <p className="text-sm font-semibold">Duplicatas</p>
@@ -609,7 +623,7 @@ export function DocumentoRecebidoSheet({
 
                 {/* O documento e o XML para ver na tela, em qualquer situação —
                     não lançado, lançado ou classificado (pedido do usuário, 12/12/2026). */}
-                {d.temXml && d.modelo !== "67" && (
+                {temImpressao && (
                   <TabsContent value="danfe">
                     <DanfeVisualizacao documentoId={d.id} nomePadrao={`${ehCte ? "dacte" : "danfe"}-${d.numero ?? d.chave}.pdf`} />
                   </TabsContent>

@@ -45,6 +45,7 @@ import {
   GRUPO_DOCUMENTO_VARIANT,
   MODELO_DOCUMENTO_LABEL,
   ORIGEM_DOCUMENTO_LABEL,
+  semImpressao,
 } from "@/components/fiscal/documento-recebido-status";
 
 type Atencao = Exclude<DocumentoRecebidoAtencao, "ate_7" | "de_8_a_30" | "acima_30">;
@@ -329,11 +330,7 @@ export default function CentralNotasPage() {
           <BotaoLinha
             rotulo={`Ver ${nomeImpresso(d)}`}
             impedimento={
-              d.modelo === "67"
-                ? "CT-e OS ainda não tem impressão"
-                : d.temXml
-                  ? null
-                  : `Sem o XML completo não há ${nomeImpresso(d)}`
+              semImpressao(d.modelo) ?? (d.temXml ? null : `Sem o XML completo não há ${nomeImpresso(d)}`)
             }
             onClick={() => setImpresso(d)}
           >
@@ -500,7 +497,7 @@ export default function CentralNotasPage() {
                 imprimirPdf(blob);
                 const fora = selecionados.length - Number(/(\d+)/.exec(nome)?.[1] ?? selecionados.length);
                 if (fora > 0) {
-                  toast.info(`${fora} fora da impressão: documento ainda sem XML ou CT-e OS.`);
+                  toast.info(`${fora} fora da impressão: documento ainda sem XML, CT-e OS ou NFS-e.`);
                 }
               })
             }

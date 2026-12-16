@@ -14,11 +14,8 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import { EnriquecimentoService } from '../clientes/enriquecimento.service';
-import {
-  DocumentoXmlInvalidoError,
-  lerEmitente,
-  type EmitenteCadastro,
-} from './documento-xml';
+import { NfeXmlInvalidoError } from '../notas-saida/nfe-xml';
+import { lerEmitente, type EmitenteCadastro } from './documento-xml';
 
 /**
  * Fornecedor sem cadastro, cadastrado pela Central de Notas a partir do XML
@@ -66,7 +63,7 @@ export class FornecedorCentralService {
     try {
       return lerEmitente(conteudo);
     } catch (erro) {
-      if (erro instanceof DocumentoXmlInvalidoError) {
+      if (erro instanceof NfeXmlInvalidoError) {
         throw new BadRequestException(erro.message);
       }
       throw erro;
@@ -105,6 +102,7 @@ export class FornecedorCentralService {
         telefone: ou(e.telefone, r.telefone, 'telefone'),
         email: ou(e.email, r.email, 'e-mail'),
         cep: ou(e.cep, r.cep, 'CEP'),
+        municipio: ou(e.municipio, r.municipio, 'município'),
         receita: { situacaoCadastral: r.situacaoCadastral, completados },
       };
     } catch (erro) {

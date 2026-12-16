@@ -60,7 +60,7 @@ export function periodoDaCentral(agora: Date, agenda: AgendaEnvio) {
   };
 }
 
-const MODELO = { 55: 'NF-e', 57: 'CT-e', 67: 'CT-e OS' };
+const MODELO = { 55: 'NF-e', 57: 'CT-e', 67: 'CT-e OS', NFSE: 'NFS-e' };
 
 /** Linhas do e-mail mensal: o resto fica na tela, e o corpo avisa. */
 const LIMITE_LINHAS = 200;
