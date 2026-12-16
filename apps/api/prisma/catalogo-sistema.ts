@@ -1377,7 +1377,7 @@ export async function corrigirPermissoesDoDiretor(prisma: PrismaClient) {
   // Todos: o da plataforma e as cópias que cada grupo econômico recebeu dele
   // (migration 20260930200000_perfil_por_grupo).
   const diretores = await prisma.perfil.findMany({
-    where: { nome: 'Diretor', deletedAt: null },
+    where: { tipo: 'diretor', deletedAt: null },
     select: { id: true },
   });
   if (diretores.length === 0) return 0;

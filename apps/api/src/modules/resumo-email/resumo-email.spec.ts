@@ -249,7 +249,7 @@ describe('Resumo por e-mail — quem recebe', () => {
               id: v.usuarioId,
               nome: v.nome,
               email: `${v.id}@login.com`,
-              perfil: { nome: perfis[v.id] ?? 'Vendedor' },
+              perfil: { tipo: perfis[v.id] ?? 'vendedor' },
             })),
           ),
         ),
@@ -287,7 +287,7 @@ describe('Resumo por e-mail — quem recebe', () => {
   });
 
   it('o perfil vence a estrutura', async () => {
-    const d = await montar({ ger: 'Supervisor', sup: 'Gerente' });
+    const d = await montar({ ger: 'supervisor', sup: 'gerente' });
     const por = Object.fromEntries(d.map((x) => [x.usuarioId, x.publico]));
     expect(por['u-ger']).toBe('supervisor');
     expect(por['u-sup']).toBe('gerente');

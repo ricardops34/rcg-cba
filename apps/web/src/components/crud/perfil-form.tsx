@@ -8,9 +8,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   perfilCreateSchema,
+  PERFIL_TIPO_LABEL,
+  PERFIL_TIPOS_ESCOLHA,
   TAMANHOS_PAGINA,
   type Perfil,
   type PerfilCreate,
+  type PerfilTipo,
   type TamanhoPagina,
 } from "@plataforma/contracts";
 import { useResourceMutations } from "@/hooks/use-resource";
@@ -36,6 +39,8 @@ import { ArrowLeft, Lock } from "lucide-react";
 const LIST_ROUTE = "/admin/perfis";
 
 type PerfilTab = "dados" | "permissoes";
+
+const tipoEscolhivel = (t: PerfilTipo): PerfilCreate["tipo"] => PERFIL_TIPOS_ESCOLHA.find((x) => x === t) ?? "outro";
 
 export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; initialTab?: PerfilTab }) {
   const router = useRouter();
@@ -88,11 +93,14 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
     return list;
   }, [modulos]);
 
+  // O tipo do perfil de sistema é fixo: aparece, mas não vai no salvar.
+  const tipoFixo = !!perfil && (perfil.sistemaBase || perfil.administraPlataforma);
   const form = useForm<PerfilCreate>({
     resolver: resolverZod(perfilCreateSchema),
     defaultValues: perfil
       ? {
           nome: perfil.nome,
+          tipo: tipoEscolhivel(perfil.tipo),
           descricao: perfil.descricao ?? "",
           ativo: perfil.ativo,
           rotinaInicialId: perfil.rotinaInicialId ?? null,
@@ -101,6 +109,7 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
         }
       : {
           nome: "",
+          tipo: "outro",
           descricao: "",
           ativo: true,
           rotinaInicialId: null,
@@ -112,7 +121,8 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
   const onSubmit = async (values: PerfilCreate) => {
     try {
       if (perfil) {
-        await update.mutateAsync({ id: perfil.id, input: values });
+        const { tipo, ...dados } = values;
+        await update.mutateAsync({ id: perfil.id, input: tipoFixo ? dados : { ...dados, tipo } });
         toast.success("Perfil atualizado");
         router.push(LIST_ROUTE);
       } else {
@@ -179,6 +189,33 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
                         <FieldError errors={[form.formState.errors.nome]} />
                       </Field>
   
+                      <Field data-invalid={!!form.formState.errors.tipo}>
+                        <FieldLabel htmlFor="tipo">Tipo</FieldLabel>
+                        <Select
+                          value={tipoFixo ? perfil.tipo : form.watch("tipo")}
+                          disabled={tipoFixo || somenteLeitura}
+                          onValueChange={(v) =>
+                            form.setValue("tipo", v as PerfilCreate["tipo"], { shouldDirty: true })
+                          }
+                        >
+                          <SelectTrigger id="tipo">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(tipoFixo ? [perfil.tipo] : PERFIL_TIPOS_ESCOLHA).map((t) => (
+                              <SelectItem key={t} value={t}>
+                                {PERFIL_TIPO_LABEL[t]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FieldDescription className="text-xs">
+                          Diz ao sistema o que este perfil é, por exemplo em quem recebe o resumo por e-mail.
+                          Não muda as permissões.
+                        </FieldDescription>
+                        <FieldError errors={[form.formState.errors.tipo]} />
+                      </Field>
+
                       <Field data-invalid={!!form.formState.errors.descricao}>
                         <FieldLabel htmlFor="descricao">Descrição</FieldLabel>
                         <Input id="descricao" {...form.register("descricao")} />

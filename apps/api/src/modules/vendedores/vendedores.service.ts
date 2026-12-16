@@ -37,7 +37,7 @@ import type {
   VendedorUpdate,
 } from '@plataforma/contracts';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { grupoDaEmpresa } from '../../common/perfil/perfil-do-grupo';
+import { escolherPerfilVendedor, grupoDaEmpresa } from '../../common/perfil/perfil-do-grupo';
 
 // Campos que a listagem aceita ordenar por — whitelist pra não repassar
 // direto pro Prisma um sortBy arbitrário vindo da query string.
@@ -379,16 +379,17 @@ export class VendedoresService {
           );
         }
 
-        // O "Vendedor" do grupo da empresa, se ele tiver o seu; senão o da
-        // plataforma. A RLS de perfis (withTenant acima) já esconde os de
-        // outros grupos; a ordem põe o do grupo (não nulo) na frente.
-        const perfilVendedor = await tx.perfil.findFirst({
-          where: { nome: 'Vendedor', deletedAt: null },
-          orderBy: { grupoEconomicoId: { sort: 'asc', nulls: 'last' } },
-        });
+        const perfilVendedor = escolherPerfilVendedor(
+          // A RLS de perfis (withTenant acima) já esconde os de outros grupos.
+          await tx.perfil.findMany({
+            where: { tipo: 'vendedor', ativo: true, deletedAt: null },
+            select: { id: true, nome: true, grupoEconomicoId: true },
+            orderBy: { createdAt: 'asc' },
+          }),
+        );
         if (!perfilVendedor) {
           throw new NotFoundException(
-            'Perfil "Vendedor" não encontrado — verifique o cadastro de perfis',
+            'Nenhum perfil ativo do tipo Vendedor — verifique o cadastro de perfis',
           );
         }
 

@@ -179,6 +179,14 @@ Modelo: `20260922130000_perm_produtos_cadastro_admin`. As que usam o nome
 (`20260905181000_perm_produtos_campos` e as anteriores do mesmo molde) seguem
 aplicadas e inofensivas — não vale reescrevê-las, o checksum já foi registrado.
 
+## Que perfil é este: use `tipo`, não o nome
+
+Desde a `20261216210000_perfil_tipo` (usuário, 16/12/2026), código e migration
+que precisam saber se um perfil é Gerente, Vendedor, Administrativo... filtram
+`perfis."tipo"`. O nome é livre e muda por empresa. `tipo` não concede acesso:
+administrador continua sendo `sistemaBase`, e o alcance da carteira,
+`carteiraCompleta`.
+
 ## Pré-requisitos operacionais
 
 - RLS é **ignorada** por superusuário, por role com atributo `BYPASSRLS` e

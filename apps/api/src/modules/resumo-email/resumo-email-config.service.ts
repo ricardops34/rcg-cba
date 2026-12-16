@@ -269,15 +269,6 @@ export type Aniversariante = Omit<Destinatario, 'publico'> & {
   publico: ResumoDestino;
 };
 
-/**
- * O perfil Administrativo não recebe o resumo nem as metas (usuário,
- * 16/12/2026): é retaguarda, não acompanha venda. Sem isto ele entraria na
- * diretoria, pela carteira completa. Nome exato, para não pegar um "Diretor
- * Administrativo" criado pela empresa.
- */
-export const perfilSemResumo = (nome: string | null | undefined) =>
-  nome?.trim().toLowerCase() === 'administrativo';
-
 /** É destinatário do resumo (e das metas), não só do aniversário? */
 export const ehDestinatario = (d: Aniversariante): d is Destinatario =>
   d.publico !== 'usuario';
@@ -587,12 +578,13 @@ export class ResumoEmailConfigService {
   /**
    * Quem recebe, por público (decisão do usuário, 03/12/2026):
    *
-   * - supervisor/gerente pelo **perfil** do usuário; sem esses perfis, quem tem
+   * - supervisor/gerente pelo **tipo do perfil** do usuário; sem esses tipos, quem tem
    *   equipe abaixo é supervisor, e quem tem supervisores abaixo, gerente;
    * - vendedor: cadastro de vendedor sem ninguém abaixo;
    * - diretoria: carteira completa (ou administrador da empresa) sem cadastro
    *   de vendedor;
-   * - o perfil Administrativo fica de fora (`perfilSemResumo`).
+   * - perfil do tipo Administrativo fica de fora (usuário, 16/12/2026): é
+   *   retaguarda, e entraria na diretoria pela carteira completa.
    *
    * E-mail: o do cadastro de vendedor; vazio, o do usuário (03/12/2026).
    */
@@ -634,7 +626,7 @@ export class ResumoEmailConfigService {
         nome: true,
         email: true,
         aniversariante: SELECT_ANIVERSARIO,
-        perfil: { select: { nome: true } },
+        perfil: { select: { tipo: true } },
       },
     });
     const porUsuario = new Map(usuarios.map((u) => [u.id, u]));
@@ -642,12 +634,12 @@ export class ResumoEmailConfigService {
     const lista: Destinatario[] = [];
     for (const v of vendedores) {
       const u = porUsuario.get(v.usuarioId!);
-      if (!u || perfilSemResumo(u.perfil?.nome)) continue;
+      const tipo = u?.perfil.tipo;
+      if (!u || tipo === 'administrativo') continue;
       const abaixo = filhos.get(v.id) ?? [];
-      const perfil = u.perfil?.nome?.toLowerCase() ?? '';
-      const publico: ResumoPublico = perfil.includes('gerente')
+      const publico: ResumoPublico = tipo === 'gerente'
         ? 'gerente'
-        : perfil.includes('supervisor')
+        : tipo === 'supervisor'
           ? 'supervisor'
           : abaixo.length
             ? abaixo.some((f) => filhos.has(f))
@@ -673,6 +665,7 @@ export class ResumoEmailConfigService {
           ativo: true,
           perfil: {
             administraPlataforma: false,
+            tipo: { not: 'administrativo' },
             OR: [{ carteiraCompleta: true }, { sistemaBase: true }],
           },
         },
@@ -684,16 +677,12 @@ export class ResumoEmailConfigService {
             nome: true,
             email: true,
             aniversariante: SELECT_ANIVERSARIO,
-            perfil: { select: { nome: true } },
           },
         },
       },
     });
     for (const d of diretoria)
-      if (
-        !comVendedor.has(d.usuario.id) &&
-        !perfilSemResumo(d.usuario.perfil?.nome)
-      )
+      if (!comVendedor.has(d.usuario.id))
         lista.push({
           publico: 'diretoria',
           usuarioId: d.usuario.id,

@@ -20,7 +20,7 @@ import type {
   PerfilUpdate,
 } from '@plataforma/contracts';
 
-const SORT_FIELDS = new Set(['nome', 'ativo', 'sistemaBase', 'createdAt']);
+const SORT_FIELDS = new Set(['nome', 'tipo', 'ativo', 'sistemaBase', 'createdAt']);
 const MODULO_ADMINISTRACAO_ID = 'seed-modulo-administracao';
 
 function formatPerfil<
@@ -101,6 +101,7 @@ export class PerfisService {
           ...(query.sistemaBase !== undefined
             ? { sistemaBase: query.sistemaBase }
             : {}),
+          ...(query.tipo ? { tipo: query.tipo } : {}),
           ...(query.search
             ? { nome: { contains: query.search, mode: 'insensitive' as const } }
             : {}),
@@ -212,6 +213,7 @@ export class PerfisService {
       const copia = await this.prisma.perfil.create({
         data: {
           nome: origem.nome,
+          tipo: origem.tipo,
           descricao: origem.descricao,
           ativo: origem.ativo,
           rotinaInicialId: origem.rotinaInicialId,
@@ -265,6 +267,7 @@ export class PerfisService {
       const copia = await this.prisma.perfil.create({
         data: {
           nome: input.nome,
+          tipo: origem.tipo,
           descricao: origem.descricao,
           ativo: origem.ativo,
           rotinaInicialId: origem.rotinaInicialId,
@@ -293,11 +296,18 @@ export class PerfisService {
   }
 
   async update(id: string, input: PerfilUpdate, user: AuthenticatedUser) {
-    await this.garantirPodeAlterar(id, user);
+    const atual = await this.garantirPodeAlterar(id, user);
+    // O tipo do perfil de sistema é fixo: é por ele que o código o encontra.
+    const { tipo, ...dados } = input;
+    const deSistema = atual.sistemaBase || atual.administraPlataforma;
     try {
       const perfil = await this.prisma.perfil.update({
         where: { id },
-        data: { ...input, updatedBy: user.id },
+        data: {
+          ...dados,
+          ...(tipo && !deSistema ? { tipo } : {}),
+          updatedBy: user.id,
+        },
         include: {
           rotinaInicial: { include: { menu: true } },
         },

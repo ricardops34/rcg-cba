@@ -108,6 +108,7 @@ export async function aplicarPerfisNoGrupo(
       destinoId = existente.id;
     } else {
       const dados = {
+        tipo: origem.tipo,
         descricao: origem.descricao,
         ativo: origem.ativo,
         rotinaInicialId: origem.rotinaInicialId,
@@ -151,4 +152,22 @@ export async function aplicarPerfisNoGrupo(
     await tx.agenteFerramentaPerfil.updateMany({ where: de, data: para });
     await tx.comunicadoPerfil.updateMany({ where: de, data: para });
   }
+}
+
+/**
+ * O perfil do usuário criado para um vendedor, entre os do tipo `vendedor`
+ * (mais antigo primeiro): o do grupo que **substitui** o da plataforma — a
+ * cópia do "Personalizar" mantém o nome, e é assim que ela ocupa o lugar dele
+ * na listagem —, senão o da plataforma. Outro do mesmo tipo ("Vendedor Sênior")
+ * só entra se não houver o da plataforma: dar por engano o que pode mais é pior.
+ */
+export function escolherPerfilVendedor<
+  T extends { nome: string; grupoEconomicoId: string | null },
+>(perfis: T[]): T | undefined {
+  const modelo = perfis.find((p) => p.grupoEconomicoId === null);
+  return (
+    perfis.find(
+      (p) => p.grupoEconomicoId !== null && (!modelo || p.nome === modelo.nome),
+    ) ?? modelo
+  );
 }

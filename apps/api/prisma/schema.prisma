@@ -522,12 +522,28 @@ model UsuarioEmpresa {
   @@map("usuario_empresas")
 }
 
+/// O que o perfil é, para o código decidir sem olhar o nome, que cada empresa
+/// muda como quiser (usuário, 16/12/2026). Não concede acesso nenhum: quem
+/// concede são `sistemaBase`, `administraPlataforma` e as permissões.
+/// `plataforma` e `administrador` são dos perfis de sistema; a API não os aceita.
+enum TipoPerfil {
+  plataforma
+  administrador
+  diretor
+  gerente
+  supervisor
+  administrativo
+  vendedor
+  outro
+}
+
 // Perfil (papel RBAC) é global — compartilhado por todas as empresas, sem
 // empresaId/RLS (mesmo precedente de Modulo/Menu/Rotina). Cada vínculo
 // usuário×empresa (UsuarioEmpresa) escolhe um perfil dessa lista global.
 model Perfil {
   id                   String  @id @default(uuid())
   nome                 String
+  tipo                 TipoPerfil @default(outro)
   descricao            String?
   sistemaBase          Boolean @default(false)
   // Autoriza mutações no catálogo global e a área /plataforma (PlatformAdminGuard).

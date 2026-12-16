@@ -8,8 +8,50 @@ import {
   parcial,
 } from "./common";
 
+/**
+ * O que o perfil é, para as regras do sistema (quem recebe o resumo por e-mail,
+ * qual perfil o vendedor novo ganha) não dependerem do nome, que é livre. Não
+ * concede acesso: isso continua nas permissões.
+ */
+export const PERFIL_TIPOS = [
+  "plataforma",
+  "administrador",
+  "diretor",
+  "gerente",
+  "supervisor",
+  "administrativo",
+  "vendedor",
+  "outro",
+] as const;
+export type PerfilTipo = (typeof PERFIL_TIPOS)[number];
+
+/** Os dois primeiros são dos perfis de sistema: só o seed e a migration os dão. */
+export const PERFIL_TIPOS_ESCOLHA = [
+  "diretor",
+  "gerente",
+  "supervisor",
+  "administrativo",
+  "vendedor",
+  "outro",
+] as const satisfies readonly PerfilTipo[];
+
+export const PERFIL_TIPO_LABEL: Record<PerfilTipo, string> = {
+  plataforma: "Administrador da plataforma",
+  administrador: "Administrador da empresa",
+  diretor: "Diretor",
+  gerente: "Gerente",
+  supervisor: "Supervisor",
+  administrativo: "Administrativo",
+  vendedor: "Vendedor",
+  outro: "Outro",
+};
+
 export const perfilCreateSchema = z.object({
   nome: z.string().trim().min(2).max(80).describe("Nome do perfil (ex.: Administrador Empresa, Gerente)"),
+  tipo: z
+    .enum(PERFIL_TIPOS_ESCOLHA)
+    .default("outro")
+    .describe("O que o perfil é, para as regras do sistema; não concede acesso"),
   descricao: z
     .string()
     .trim()
@@ -54,6 +96,7 @@ export type PerfilUpdate = z.infer<typeof perfilUpdateSchema>;
 // que de fato importa: atribuir esse perfil a um vínculo).
 export const perfilSchema = perfilCreateSchema.extend({
   id: z.string().uuid().describe("Identificador único do perfil (UUID v4)"),
+  tipo: z.enum(PERFIL_TIPOS).describe("O que o perfil é; o dos perfis de sistema não muda"),
   sistemaBase: z
     .boolean()
     .describe("Perfis base do sistema têm acesso total e não podem ser excluídos"),
@@ -91,11 +134,13 @@ export type PerfilPermissoesUpdate = z.infer<
 export const perfilQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   sistemaBase: booleanQueryParam,
+  tipo: z.enum(PERFIL_TIPOS).optional().describe("Filtra pelo tipo do perfil"),
 });
 export type PerfilQuery = z.infer<typeof perfilQuerySchema>;
 
 export const PERFIL_CREATE_EXAMPLE: PerfilCreate = {
   nome: "Gerente",
+  tipo: "gerente",
   descricao: "Acesso aos cadastros comerciais",
   ativo: true,
   carteiraCompleta: false,

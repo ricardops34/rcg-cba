@@ -937,6 +937,7 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
   const perfilAdminPlataforma = await prisma.perfil.create({
     data: {
       nome: 'Administrador da Plataforma',
+      tipo: 'plataforma',
       descricao:
         'Acesso total ao sistema e à administração da plataforma (todas as empresas)',
       sistemaBase: true,
@@ -962,6 +963,7 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
   const perfilAdmin = await prisma.perfil.create({
     data: {
       nome: 'Administrador Empresa',
+      tipo: 'administrador',
       descricao:
         'Perfil com acesso total ao sistema, dentro da própria empresa',
       sistemaBase: true,
@@ -986,6 +988,7 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
   const perfilAdministrativo = await prisma.perfil.create({
     data: {
       nome: 'Administrativo',
+      tipo: 'administrativo',
       descricao:
         'Cadastros, financeiro e consultas gerenciais, sem administração do sistema',
       sistemaBase: false,
@@ -1012,6 +1015,7 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
   const perfilVendedor = await prisma.perfil.create({
     data: {
       nome: 'Vendedor',
+      tipo: 'vendedor',
       descricao: 'Acesso à carteira de clientes e consultas comerciais',
       sistemaBase: false,
     },
@@ -1040,23 +1044,25 @@ async function bootstrapPerfis(rotinas: { id: string; codigo: string }[]) {
   // `whatsapp-equipe`, que a hierarquia sozinha não concede: ler conversa
   // alheia exige a permissão **e** o vendedor estar no time
   // (ver escopoLeituraWhatsapp).
-  for (const [nome, descricao] of [
+  for (const [nome, tipo, descricao] of [
     [
       'Supervisor',
+      'supervisor',
       'Mesmas telas do Vendedor; a carteira alcançada vem da hierarquia do cadastro de Vendedores',
     ],
     [
       'Gerente',
+      'gerente',
       'Mesmas telas do Vendedor; a carteira alcançada vem da hierarquia do cadastro de Vendedores',
     ],
-  ]) {
+  ] as const) {
     const perfil = await prisma.perfil.create({
-      data: { nome, descricao, sistemaBase: false },
+      data: { nome, tipo, descricao, sistemaBase: false },
     });
     // O Gerente também tem os Relatórios, o módulo Administrativo e a
     // aprovação de cadastro; o Supervisor não.
     const permissoes: Record<string, Acao[]> =
-      nome === 'Gerente' ? GERENTE_PERMISSOES : SUPERVISAO_PERMISSOES;
+      tipo === 'gerente' ? GERENTE_PERMISSOES : SUPERVISAO_PERMISSOES;
     await prisma.perfilPermissao.createMany({
       data: rotinas
         .filter((rotina) => rotina.codigo in permissoes)
@@ -1093,6 +1099,7 @@ async function bootstrapPerfilDiretor(
   const perfilDiretor = await prisma.perfil.create({
     data: {
       nome: 'Diretor',
+      tipo: 'diretor',
       descricao:
         'Acesso irrestrito aos dados comerciais, sem administração do sistema',
       sistemaBase: false,

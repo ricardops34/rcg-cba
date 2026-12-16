@@ -28,6 +28,14 @@ const SALT_ROUNDS = 12;
 /** Quem está operando a administração da plataforma. */
 type Ator = { id: string; email: string };
 
+/** O perfil de administrador da empresa: da plataforma, o mesmo em todo cliente. */
+const PERFIL_ADMIN_EMPRESA = {
+  tipo: 'administrador',
+  sistemaBase: true,
+  grupoEconomicoId: null,
+  deletedAt: null,
+} as const;
+
 @Injectable()
 export class PlataformaService {
   constructor(private readonly prisma: PrismaService) {}
@@ -290,7 +298,7 @@ export class PlataformaService {
       // "Administrador Empresa" é perfil da plataforma (grupo nulo), o mesmo
       // para todos os clientes.
       const perfilAdmin = await tx.perfil.findFirst({
-        where: { nome: 'Administrador Empresa', grupoEconomicoId: null, deletedAt: null },
+        where: PERFIL_ADMIN_EMPRESA,
         select: { id: true },
       });
       if (!perfilAdmin) {
@@ -398,7 +406,7 @@ export class PlataformaService {
     if (!empresa) throw new NotFoundException('Empresa não encontrada');
 
     const perfilAdmin = await this.prisma.perfil.findFirst({
-      where: { nome: 'Administrador Empresa', grupoEconomicoId: null, deletedAt: null },
+      where: PERFIL_ADMIN_EMPRESA,
       select: { id: true },
     });
     if (!perfilAdmin) return [];
@@ -484,7 +492,7 @@ export class PlataformaService {
         },
       }),
       this.prisma.perfil.findFirst({
-        where: { nome: 'Administrador Empresa', grupoEconomicoId: null, deletedAt: null },
+        where: PERFIL_ADMIN_EMPRESA,
         select: { id: true },
       }),
     ]);
@@ -586,7 +594,7 @@ export class PlataformaService {
     if (!empresa) throw new NotFoundException('Empresa não encontrada');
 
     const perfilAdmin = await this.prisma.perfil.findFirst({
-      where: { nome: 'Administrador Empresa', grupoEconomicoId: null, deletedAt: null },
+      where: PERFIL_ADMIN_EMPRESA,
       select: { id: true },
     });
     if (!perfilAdmin) throw new NotFoundException('Perfil Administrador Empresa não encontrado');
@@ -714,9 +722,7 @@ export class PlataformaService {
 
   /**
    * O perfil "Administrador da Plataforma" — não hardcoded por id porque o
-   * seed/migration o cria com um uuid gerado; hardcoded por nome, que é
-   * `@@unique` em Perfil (mesmo padrão do resto deste service para
-   * "Administrador Empresa").
+   * seed/migration o cria com um uuid gerado; achado pela marca que o define.
    */
   private async perfilPlataforma() {
     const perfil = await this.prisma.perfil.findFirst({
@@ -824,7 +830,7 @@ export class PlataformaService {
     const perfilAlvo = administradorPlataforma
       ? perfilPlataforma
       : await this.prisma.perfil.findFirst({
-          where: { nome: 'Administrador Empresa', grupoEconomicoId: null, deletedAt: null },
+          where: PERFIL_ADMIN_EMPRESA,
           select: { id: true },
         });
     if (!perfilAlvo) {

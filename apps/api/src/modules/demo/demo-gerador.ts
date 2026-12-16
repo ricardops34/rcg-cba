@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, TipoPerfil } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { montarXmlNfe, type ItemNfe } from './demo-nfe-xml';
 
@@ -405,14 +405,15 @@ export async function gerarDemo(
 
   await apagarDemo(db, empresaId);
 
-  // Os da plataforma: por nome, um grupo pode ter o seu "Vendedor" também.
+  // Os da plataforma: um grupo pode ter o seu Vendedor também.
   const perfis = await db.perfil.findMany({
     where: { deletedAt: null, grupoEconomicoId: null },
-    select: { id: true, nome: true },
+    select: { id: true, nome: true, tipo: true },
+    orderBy: { createdAt: 'asc' },
   });
-  const perfilPor = (nome: string) => {
-    const p = perfis.find((x) => x.nome === nome);
-    if (!p) throw new Error(`Perfil "${nome}" não existe — rode o seed antes.`);
+  const perfilPor = (tipo: TipoPerfil) => {
+    const p = perfis.find((x) => x.tipo === tipo);
+    if (!p) throw new Error(`Perfil do tipo "${tipo}" não existe — rode o seed antes.`);
     return p.id;
   };
 
@@ -577,55 +578,55 @@ export async function gerarDemo(
       nome: 'Marina Prado',
       chave: 'gerente.demo',
       tipo: 'superior' as const,
-      perfil: 'Gerente',
+      perfil: 'gerente' as const,
     },
     {
       nome: 'Sérgio Almeida',
       chave: 'supervisor1.demo',
       tipo: 'superior' as const,
-      perfil: 'Supervisor',
+      perfil: 'supervisor' as const,
     },
     {
       nome: 'Regina Matos',
       chave: 'supervisor2.demo',
       tipo: 'superior' as const,
-      perfil: 'Supervisor',
+      perfil: 'supervisor' as const,
     },
     {
       nome: 'Paulo Vieira',
       chave: 'vendedor1.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
     {
       nome: 'Carla Nunes',
       chave: 'vendedor2.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
     {
       nome: 'Diego Ramos',
       chave: 'vendedor3.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
     {
       nome: 'Bianca Lopes',
       chave: 'vendedor4.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
     {
       nome: 'Rafael Torres',
       chave: 'vendedor5.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
     {
       nome: 'Juliana Peixoto',
       chave: 'vendedor6.demo',
       tipo: 'vendedor' as const,
-      perfil: 'Vendedor',
+      perfil: 'vendedor' as const,
     },
   ];
 

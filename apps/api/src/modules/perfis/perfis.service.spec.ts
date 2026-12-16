@@ -125,7 +125,7 @@ describe('PerfisService — dono do perfil', () => {
   it('perfil criado pelo administrador da empresa nasce no grupo da empresa ativa', async () => {
     const { service, prisma } = montar(null);
 
-    await service.create({ nome: 'Supervisor', ativo: true, carteiraCompleta: false }, adminEmpresa);
+    await service.create({ nome: 'Supervisor', tipo: 'supervisor', ativo: true, carteiraCompleta: false }, adminEmpresa);
 
     expect(prisma.perfil.create.mock.calls[0][0].data.grupoEconomicoId).toBe(GRUPO);
   });
@@ -133,9 +133,23 @@ describe('PerfisService — dono do perfil', () => {
   it('perfil criado pelo administrador da plataforma é da plataforma', async () => {
     const { service, prisma } = montar(null);
 
-    await service.create({ nome: 'Supervisor', ativo: true, carteiraCompleta: false }, adminPlataforma);
+    await service.create({ nome: 'Supervisor', tipo: 'supervisor', ativo: true, carteiraCompleta: false }, adminPlataforma);
 
     expect(prisma.perfil.create.mock.calls[0][0].data.grupoEconomicoId).toBeNull();
+  });
+});
+
+describe('PerfisService — tipo', () => {
+  it.each([
+    [false, { tipo: 'diretor' }],
+    [true, {}],
+  ])('sistemaBase %s: o tipo do perfil de sistema não muda', async (sistemaBase, esperado) => {
+    const { service, prisma } = montar({ grupoEconomicoId: null, sistemaBase });
+
+    await service.update('perfil-1', { tipo: 'diretor' }, adminPlataforma);
+
+    const { data } = prisma.perfil.update.mock.calls[0][0] as { data: Record<string, unknown> };
+    expect({ ...(data.tipo ? { tipo: data.tipo } : {}) }).toEqual(esperado);
   });
 });
 
@@ -145,6 +159,7 @@ describe('PerfisService — copiar', () => {
     prisma.perfil.findFirst.mockResolvedValue({
       id: 'perfil-1',
       nome: 'Vendedor',
+      tipo: 'vendedor',
       sistemaBase: false,
       administraPlataforma: false,
       grupoEconomicoId: null,
@@ -157,6 +172,7 @@ describe('PerfisService — copiar', () => {
     const dados = (prisma.perfil.create.mock.calls[0][0] as { data: Record<string, unknown> }).data;
     expect(dados).toMatchObject({
       nome: 'Vendedor Sênior',
+      tipo: 'vendedor',
       grupoEconomicoId: GRUPO,
       carteiraCompleta: true,
     });

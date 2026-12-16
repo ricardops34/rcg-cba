@@ -25,7 +25,7 @@ Conferido em dev (03/12): 2 vendedores, 1 supervisor, 1 gerente e 1 diretoria, t
 
 ### Quem é quem
 - **Vendedor**: cadastro de vendedor com usuário e e-mail, sem ninguém abaixo.
-- **Supervisor / Gerente**: pelo **perfil** do usuário (Supervisor, Gerente). Sem
+- **Supervisor / Gerente**: pelo **tipo do perfil** do usuário (Supervisor, Gerente). Sem
   um desses perfis, quem tem equipe abaixo conta como supervisor, e quem tem
   supervisores abaixo, como gerente (o cadastro só distingue "vendedor" e
   "superior").

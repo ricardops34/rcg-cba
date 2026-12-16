@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Perfis",
+        texto:
+          "Cada perfil ganhou um Tipo (Diretor, Gerente, Supervisor, Administrativo, Vendedor ou Outro). O sistema passa a usar o tipo, e não o nome, nas regras automáticas, como quem recebe o resumo por e-mail. Os perfis existentes já vêm classificados; confira em Administração > Perfis.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Resumo por e-mail",
         texto:

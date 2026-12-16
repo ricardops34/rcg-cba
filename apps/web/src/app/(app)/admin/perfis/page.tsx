@@ -4,7 +4,7 @@ import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { Perfil } from "@plataforma/contracts";
+import { PERFIL_TIPO_LABEL, PERFIL_TIPOS, type Perfil, type PerfilTipo } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -70,6 +70,7 @@ export default function PerfisPage() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [status, setStatus] = useState<StatusFilterValue>("todos");
   const [sistemaBase, setSistemaBase] = useState<SimNaoTodos>("todos");
+  const [tipo, setTipo] = useState<PerfilTipo | undefined>(undefined);
 
   const { data, isLoading, isFetching, refetch, error } =
     useResourceList<Perfil>("perfis", {
@@ -79,6 +80,7 @@ export default function PerfisPage() {
       sortBy,
       sortOrder,
       ...(status !== "todos" ? { ativo: status === "ativos" } : {}),
+      ...(tipo ? { tipo } : {}),
       ...(sistemaBase !== "todos"
         ? { sistemaBase: sistemaBase === "sim" }
         : {}),
@@ -102,8 +104,9 @@ export default function PerfisPage() {
       toast.error(err instanceof ApiError ? err.message : "Erro ao copiar o perfil"),
   });
 
-  const filtrosAtivos = sistemaBase !== "todos";
+  const filtrosAtivos = sistemaBase !== "todos" || !!tipo;
   const limparFiltros = () => {
+    setTipo(undefined);
     setSistemaBase("todos");
     setPage(1);
   };
@@ -168,6 +171,11 @@ export default function PerfisPage() {
           )}
         </div>
       ),
+    },
+    {
+      header: "Tipo",
+      sortKey: "tipo",
+      cell: (p) => PERFIL_TIPO_LABEL[p.tipo],
     },
     {
       header: "Descrição",
@@ -323,6 +331,28 @@ export default function PerfisPage() {
         placeholder="Buscar por nome do perfil..."
         actions={
           <FiltersPopover active={filtrosAtivos} onClear={limparFiltros}>
+            <div className="space-y-2">
+              <FieldLabel>Tipo</FieldLabel>
+              <Select
+                value={tipo ?? "none"}
+                onValueChange={(v) => {
+                  setTipo(v === "none" ? undefined : (v as PerfilTipo));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Todos os tipos</SelectItem>
+                  {PERFIL_TIPOS.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {PERFIL_TIPO_LABEL[t]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               <FieldLabel>Base do sistema</FieldLabel>
               <Select
