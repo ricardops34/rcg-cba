@@ -489,7 +489,8 @@ export default function ResumoEmailPage() {
               <p className="text-xs text-muted-foreground">
                 Só sai em dia útil e no horário de atendimento da empresa (Administração &gt;
                 Empresas); hora marcada fora dele é ajustada. O semanal e o mensal que caem em fim
-                de semana ou feriado vão no dia útil seguinte.
+                de semana ou feriado vão no dia útil seguinte. Nada é enviado retroativo: ligado ou
+                alterado depois da hora do dia, vale a partir do próximo envio.
               </p>
             </CardContent>
           </Card>

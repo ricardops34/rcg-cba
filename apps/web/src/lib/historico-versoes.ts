@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Nenhum e-mail automático (resumo, metas, aniversário, Central de Notas e fretes) sai retroativo: só no horário previsto. Ligado ou alterado depois da hora do dia, ou com o sistema fora do ar nela, vale a partir do próximo envio.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.16-1735",
     notas: [
       {

@@ -31,6 +31,7 @@ import {
   ehDestinatario,
   referenciaDoPeriodo,
   type Aniversariante,
+  dentroDaJanela,
 } from './resumo-email-config.service';
 import { momentoLocal } from '../../common/horario/horario-trabalho';
 import { ResumoEmailCentralService } from './resumo-email-central.service';
@@ -39,7 +40,8 @@ import { ResumoEmailMontagemService } from './resumo-email-montagem.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 /** Quinze minutos: a hora configurada é respeitada com folga pequena. */
-const INTERVALO_MS = 15 * 60_000;
+/** Curto para sair perto da hora marcada; a folga é `JANELA_MIN`. */
+const INTERVALO_MS = 5 * 60_000;
 
 /** Envio do público: vendedor usa a configuração de vendedor; o resto, a de equipe. */
 const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
@@ -92,9 +94,9 @@ export function proximosAniversarios(
  * Envio automático do resumo por e-mail
  * (docs/planos/2026-12-03-resumo-por-email.md).
  *
- * A cada 15 min, por empresa com o resumo ligado e SMTP: se hoje é dia de
- * envio (dia útil, empresa aberta) e já passou da hora, manda a quem ainda não
- * recebeu aquele período.
+ * A cada 5 min, por empresa com o resumo ligado e SMTP: se hoje é dia de
+ * envio (dia útil, empresa aberta) e está na hora, manda a quem ainda não
+ * recebeu aquele período. Hora perdida não é recuperada (`JANELA_MIN`).
  * A linha do histórico é gravada **antes** de enviar (índice único por pessoa
  * + público + período): duas instâncias da API ou um reinício no meio não
  * mandam de novo.
@@ -181,7 +183,15 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     const podeSair = () =>
       agenda.aberta(new Date(agora.getTime() + Date.now() - inicio));
 
-    if (cfg.ativo)
+    // Ligado ou reagendado depois da hora de hoje: só no próximo envio.
+    const hoje = diaLocal(agora);
+    const ligadoATempo = await this.config.ligadoATempo(empresaId, agora);
+    const aTempo = (
+      email: 'resumo' | 'metas' | 'central' | 'fretes',
+      hora: string,
+    ) => ligadoATempo(email, agenda.horaDoDia(hoje, hora));
+
+    if (cfg.ativo && aTempo('resumo', cfg.hora))
       for (const dest of destinatarios) {
         if (!podeSair()) break;
         if (!cfg.publicos[dest.publico]) continue;
@@ -208,10 +218,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
     // Aniversário: na manhã do dia, uma vez por ano (`A2026`), a todo usuário
     // ativo com a data — uma vez por pessoa (06/12/2026).
-    const hoje = diaLocal(agora);
     if (
       cfg.aniversario.ativo &&
-      momentoLocal(agora).hora >= cfg.aniversario.hora
+      ligadoATempo('aniversario', cfg.aniversario.hora) &&
+      dentroDaJanela(momentoLocal(agora).hora, cfg.aniversario.hora)
     )
       for (const dest of aniversariantes) {
         if (!ehAniversario(dest.aniversario, hoje)) continue;
@@ -226,9 +236,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       }
 
     // Metas: dia do meio e últimos dias úteis (`MT2026-12-15`).
-    const periodoMetas = cfg.metas.ativo
-      ? this.config.metasDevido(cfg.metas, agora, agenda)
-      : null;
+    const periodoMetas =
+      cfg.metas.ativo && aTempo('metas', cfg.metas.hora)
+        ? this.config.metasDevido(cfg.metas, agora, agenda)
+        : null;
     if (periodoMetas)
       for (const dest of destinatarios) {
         if (!podeSair()) break;
@@ -240,9 +251,11 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
     // Central de Notas: todo dia de envio em que houve documento gravado no
     // ERP (`CX2026-12-15`), aos usuários escolhidos na tela.
-    const periodoCentral = cfg.central.ativo
-      ? this.config.centralDevido(cfg.central, agora, agenda)
-      : null;
+    const centralATempo = aTempo('central', cfg.central.hora);
+    const periodoCentral =
+      cfg.central.ativo && centralATempo
+        ? this.config.centralDevido(cfg.central, agora, agenda)
+        : null;
     if (
       periodoCentral &&
       cfg.central.usuarioIds.length &&
@@ -270,9 +283,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
     // Central de Notas, no primeiro dia útil: o mês anterior sem lançamento no
     // ERP (`CM2026-12`). Mês todo lançado não gera e-mail.
-    const periodoMensal = cfg.central.mensal
-      ? this.config.centralMensalDevido(cfg.central, agora, agenda)
-      : null;
+    const periodoMensal =
+      cfg.central.mensal && centralATempo
+        ? this.config.centralMensalDevido(cfg.central, agora, agenda)
+        : null;
     if (
       periodoMensal &&
       cfg.central.usuarioIds.length &&
@@ -292,9 +306,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
     // Fretes em atraso e com ocorrência: todo dia de envio em que houver algum
     // (`FR2026-12-15`), aos usuários escolhidos na tela.
-    const periodoFretes = cfg.fretes.ativo
-      ? this.config.fretesDevido(cfg.fretes, agora, agenda)
-      : null;
+    const periodoFretes =
+      cfg.fretes.ativo && aTempo('fretes', cfg.fretes.hora)
+        ? this.config.fretesDevido(cfg.fretes, agora, agenda)
+        : null;
     if (periodoFretes && cfg.fretes.usuarioIds.length) {
       const faltam = await this.prisma.withTenant(empresaId, async (tx) => {
         const usuarios = await this.config.usuariosDaEmpresa(tx, empresaId);

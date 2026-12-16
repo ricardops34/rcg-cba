@@ -5,6 +5,7 @@ import {
   diasUteisRestantes,
   ehAniversario,
   referenciaDoPeriodo,
+  mudouDepoisDaHora,
 } from './resumo-email-config.service';
 import {
   proximosAniversarios,
@@ -40,21 +41,36 @@ describe('Resumo por e-mail — quando envia', () => {
     ag = agenda,
   ) => svc.periodoDevido({ periodicidade, dia }, hora, agora, ag);
 
-  it('só a partir da hora configurada e antes das 18h', () => {
+  it('só na hora configurada: depois dela, nada retroativo', () => {
     expect(
       devido('diaria', 1, local('2026-12-03', '08:30'), '09:00'),
     ).toBeNull();
     expect(devido('diaria', 1, local('2026-12-03', '09:00'), '09:00')).toBe(
       '2026-12-03',
     );
-    expect(devido('diaria', 1, local('2026-12-03', '17:59'))).toBe(
+    expect(devido('diaria', 1, local('2026-12-03', '08:29'))).toBe(
       '2026-12-03',
     );
-    expect(devido('diaria', 1, local('2026-12-03', '18:00'))).toBeNull();
+    // Ligado ou religado mais tarde: espera o próximo dia.
+    for (const hora of ['08:30', '16:00', '17:59', '18:00'])
+      expect(devido('diaria', 1, local('2026-12-03', hora))).toBeNull();
     // Nem com uma hora antiga gravada antes das 8h.
     expect(
       devido('diaria', 1, local('2026-12-03', '07:30'), '07:00'),
     ).toBeNull();
+  });
+
+  it('ligado depois da hora de hoje, mesmo poucos minutos: só no próximo', () => {
+    const agora = local('2026-12-03', '08:10');
+    const depois = (mudou: Date) => mudouDepoisDaHora(agora, '08:00', [mudou]);
+    expect(depois(local('2026-12-03', '08:05'))).toBe(true);
+    expect(depois(local('2026-12-03', '07:50'))).toBe(false);
+    // No dia seguinte a mudança de ontem já vale.
+    expect(
+      mudouDepoisDaHora(local('2026-12-04', '08:01'), '08:00', [
+        local('2026-12-03', '08:05'),
+      ]),
+    ).toBe(false);
   });
 
   it('nunca em fim de semana ou feriado, em nenhuma periodicidade', () => {
@@ -67,7 +83,7 @@ describe('Resumo por e-mail — quando envia', () => {
   });
 
   it('semanal no dia da semana escolhido (4 = quinta); mensal no dia do mês', () => {
-    const quinta = local('2026-12-03', '08:30');
+    const quinta = local('2026-12-03', '08:10');
     expect(devido('semanal', 4, quinta)).toBe('S2026-12-03');
     expect(devido('semanal', 1, quinta)).toBeNull();
     expect(devido('mensal', 3, quinta)).toBe('M2026-12');
@@ -76,16 +92,16 @@ describe('Resumo por e-mail — quando envia', () => {
 
   it('semanal e mensal em dia não útil vão no útil seguinte, uma vez só', () => {
     // Natal na sexta: vai na segunda, 28/12, com a chave do dia original.
-    const segunda = local('2026-12-28', '08:30');
+    const segunda = local('2026-12-28', '08:10');
     expect(devido('semanal', 5, segunda)).toBe('S2026-12-25');
     expect(devido('mensal', 26, segunda)).toBe('M2026-12');
-    expect(devido('semanal', 5, local('2026-12-29', '08:30'))).toBeNull();
-    expect(devido('mensal', 26, local('2026-12-29', '08:30'))).toBeNull();
+    expect(devido('semanal', 5, local('2026-12-29', '08:10'))).toBeNull();
+    expect(devido('mensal', 26, local('2026-12-29', '08:10'))).toBeNull();
   });
 
   it('mensal adiado para o mês seguinte continua cobrindo o período dele', () => {
     // 28/02/2027 é domingo.
-    const agora = local('2027-03-01', '08:30');
+    const agora = local('2027-03-01', '08:10');
     const chave = devido('mensal', 28, agora)!;
     expect(chave).toBe('M2027-02');
     expect(

@@ -325,6 +325,53 @@ export function diasDasMetas(
 /** Folga antes do fechamento, para dar tempo de enviar a todos. */
 const FOLGA_MIN = 60;
 
+/**
+ * Nada sai retroativo (usuário, 16/12/2026): quem perdeu a hora — e-mail ligado
+ * depois dela, sistema fora do ar — espera o próximo envio previsto. A folga é
+ * só para a varredura, que passa de tempos em tempos, e para uma reinicialização.
+ */
+export const JANELA_MIN = 30;
+
+/** `hora` está entre `marcada` e a folga dela? */
+export const dentroDaJanela = (hora: string, marcada: string) =>
+  hora >= marcada && hora < menosMinutos(marcada, -JANELA_MIN);
+
+/**
+ * O que liga, agenda ou escolhe quem recebe cada e-mail. Mudou depois da hora
+ * de hoje, o primeiro envio é o próximo (usuário, 16/12/2026). Itens e texto
+ * ficam de fora: mudá-los não é ligar o envio.
+ */
+const AGENDAMENTO = {
+  resumo: [
+    P.ativo,
+    P.vendedor,
+    P.supervisor,
+    P.gerente,
+    P.diretoria,
+    P.vendPeriodicidade,
+    P.vendDia,
+    P.eqPeriodicidade,
+    P.eqDia,
+    P.hora,
+  ],
+  aniversario: [P.anivAtivo, P.anivHora],
+  metas: [P.metasAtivo, P.metasHora, P.metasDiaMeio, P.metasDiasFinais],
+  central: [P.centralAtivo, P.centralMensal, P.centralHora, P.centralUsuarios],
+  fretes: [P.fretesAtivo, P.fretesHora, P.fretesUsuarios],
+} satisfies Record<string, string[]>;
+
+/** Alguma mudança é posterior à hora marcada (HH:MM) do dia de `agora`? */
+export const mudouDepoisDaHora = (
+  agora: Date,
+  marcada: string,
+  mudancas: Date[],
+) => {
+  const prevista = new Date(
+    `${diaLocal(agora)}T${marcada}:00${offsetLocal(agora)}`,
+  );
+  return mudancas.some((m) => m > prevista);
+};
+
 const menosMinutos = (hora: string, min: number) => {
   const [h, m] = hora.split(':').map(Number);
   const t = Math.max(0, h * 60 + m - min);
@@ -390,11 +437,14 @@ export class AgendaEnvio {
     return limite > f.horaInicio ? limite : f.horaInicio;
   }
 
-  /** Está na hora de um envio marcado para `hora`? */
+  /** Está na hora de um envio marcado para `hora`? Depois dela, não mais. */
   naHora(agora: Date, hora: string) {
     return (
       this.aberta(agora) &&
-      momentoLocal(agora).hora >= this.horaDoDia(diaLocal(agora), hora)
+      dentroDaJanela(
+        momentoLocal(agora).hora,
+        this.horaDoDia(diaLocal(agora), hora),
+      )
     );
   }
 }
@@ -522,7 +572,40 @@ export class ResumoEmailConfigService {
     };
   }
 
-  /** Grava os parâmetros (cria a linha que faltar, como a migration). */
+  /**
+   * Diz se o e-mail já estava ligado, com a agenda e as pessoas de agora, na
+   * hora marcada de hoje. O envio de e-mails da empresa (EMAIL_ATIVO) conta.
+   */
+  async ligadoATempo(empresaId: string, agora: Date) {
+    const linhas = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.parametroEmpresa.findMany({
+        where: {
+          empresaId,
+          parametro: {
+            in: ['EMAIL_ATIVO', ...Object.values(AGENDAMENTO).flat()],
+          },
+        },
+        select: { parametro: true, updatedAt: true },
+      }),
+    );
+    return (email: keyof typeof AGENDAMENTO, marcada: string) =>
+      !mudouDepoisDaHora(
+        agora,
+        marcada,
+        linhas
+          .filter(
+            (l) =>
+              l.parametro === 'EMAIL_ATIVO' ||
+              (AGENDAMENTO[email] as string[]).includes(l.parametro),
+          )
+          .map((l) => l.updatedAt),
+      );
+  }
+
+  /**
+   * Grava os parâmetros (cria a linha que faltar, como a migration). Só o que
+   * mudou: a data da alteração decide se o envio de hoje sai (`ligadoATempo`).
+   */
   async salvar(empresaId: string, c: ResumoEmailConfig, usuarioId: string) {
     const valores: Record<string, string> = {
       [P.ativo]: String(c.ativo),
@@ -554,7 +637,16 @@ export class ResumoEmailConfigService {
       [P.fretesUsuarios]: [...new Set(c.fretes.usuarioIds)].join(','),
     };
     await this.prisma.withTenant(empresaId, async (tx) => {
+      const gravados = new Map(
+        (
+          await tx.parametroEmpresa.findMany({
+            where: { empresaId, parametro: { in: Object.keys(valores) } },
+            select: { parametro: true, conteudo: true },
+          })
+        ).map((g) => [g.parametro, g.conteudo]),
+      );
       for (const [parametro, conteudo] of Object.entries(valores)) {
+        if (gravados.get(parametro) === conteudo) continue;
         const d = DESCRICAO[parametro];
         await tx.parametroEmpresa.upsert({
           where: { empresaId_parametro: { empresaId, parametro } },
@@ -637,15 +729,16 @@ export class ResumoEmailConfigService {
       const tipo = u?.perfil.tipo;
       if (!u || tipo === 'administrativo') continue;
       const abaixo = filhos.get(v.id) ?? [];
-      const publico: ResumoPublico = tipo === 'gerente'
-        ? 'gerente'
-        : tipo === 'supervisor'
-          ? 'supervisor'
-          : abaixo.length
-            ? abaixo.some((f) => filhos.has(f))
-              ? 'gerente'
-              : 'supervisor'
-            : 'vendedor';
+      const publico: ResumoPublico =
+        tipo === 'gerente'
+          ? 'gerente'
+          : tipo === 'supervisor'
+            ? 'supervisor'
+            : abaixo.length
+              ? abaixo.some((f) => filhos.has(f))
+                ? 'gerente'
+                : 'supervisor'
+              : 'vendedor';
       lista.push({
         publico,
         usuarioId: u.id,
@@ -813,7 +906,7 @@ export class ResumoEmailConfigService {
 
   /**
    * O período que vence agora para uma periodicidade, ou `null` se hoje não é
-   * dia de envio, ainda não deu a hora ou a empresa está fechada. O
+   * dia de envio, não é a hora (ela já passou, inclusive) ou a empresa está fechada. O
    * semanal e o mensal que caem em dia não útil vão no dia útil seguinte, com
    * a chave do dia original. A chave é o que impede mandar duas vezes.
    */

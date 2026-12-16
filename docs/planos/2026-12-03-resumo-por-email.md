@@ -139,6 +139,10 @@ Decisões do usuário: resumo e acompanhamento das metas só saem em dia útil
   Empresas (primeira aba), com intervalo. Sem cadastro: seg. a sex., 08:00–18:00.
 - Hora marcada antes de abrir ou no intervalo vai na abertura seguinte; perto
   ou depois de fechar, uma hora antes do fechamento. Conferido a cada pessoa.
+- **Nada retroativo** (usuário, 16/12/2026): a varredura, de 5 em 5 min, envia só até 30
+  min depois da hora (`JANELA_MIN`). Perdeu a hora, espera o próximo envio; vale para
+  todos os e-mails, inclusive o aniversário. Ligado, reagendado ou com pessoa nova depois
+  da hora do dia, mesmo dentro da folga: só no próximo (`ligadoATempo`).
 - Sábado não é dia útil, mesmo com a empresa aberta.
 - Semanal (segunda a sexta) e mensal que caem em dia sem envio vão no próximo
   dia com envio, com a chave e o período do dia original.

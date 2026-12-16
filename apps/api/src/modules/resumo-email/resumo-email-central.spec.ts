@@ -106,7 +106,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
       usuarioIds: [],
     };
     const em = (dia: string) =>
-      config.centralMensalDevido(central, new Date(`${dia}T13:00:00Z`), agenda);
+      config.centralMensalDevido(central, new Date(`${dia}T12:00:00Z`), agenda);
     // 01/08/2026 é sábado: vai na segunda, dia 3, e só nela.
     expect(em('2026-08-01')).toBeNull();
     expect(em('2026-08-03')).toBe('CM2026-08');
