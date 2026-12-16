@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "Central de Notas: um e-mail para cada tipo de documento recebido (NF-e, CT-e e NFS-e), cada um com os seus destinatários. Sai só em dia útil; o primeiro dia útil depois do fim de semana ou de um feriado traz tudo o que foi recebido desde o último dia útil. Quem já recebia segue com NF-e e CT-e; escolha quem recebe NFS-e.",
+      },
+      {
         tipo: "novidade",
         modulo: "Geral",
         texto:

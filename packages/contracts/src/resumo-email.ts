@@ -74,12 +74,26 @@ export const RESUMO_DESTINO_LABEL: Record<ResumoDestino, string> = {
  * acompanhamento das metas (meio do mês e últimos dias úteis). Desde 15/12/2026,
  * também os da Central de Notas e o de fretes, aos usuários escolhidos na tela.
  */
-export const RESUMO_EMAIL_TIPOS = ["resumo", "aniversario", "metas", "central", "central_mensal", "fretes"] as const;
+export const RESUMO_EMAIL_TIPOS = [
+  "resumo",
+  "aniversario",
+  "metas",
+  "central_nfe",
+  "central_cte",
+  "central_nfse",
+  "central_mensal",
+  "fretes",
+  // Só no histórico: até 16/12/2026 NF-e e CT-e iam num e-mail só.
+  "central",
+] as const;
 export type ResumoEmailTipo = (typeof RESUMO_EMAIL_TIPOS)[number];
 export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   resumo: "Resumo comercial",
   aniversario: "Aniversário",
   metas: "Acompanhamento de metas",
+  central_nfe: "Central de Notas: NF-e recebidas",
+  central_cte: "Central de Notas: CT-e recebidos",
+  central_nfse: "Central de Notas: NFS-e recebidas",
   central: "Central de Notas (enviados ao ERP)",
   central_mensal: "Central de Notas (mês sem lançamento)",
   fretes: "Fretes em atraso e com ocorrência",
@@ -114,18 +128,32 @@ export const metasEmailSchema = z.object({
 export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
 
 /**
- * Central de Notas (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e
- * os CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML anexados, aos
- * usuários escolhidos. Dia sem documento enviado não gera e-mail.
+ * Central de Notas (docs/planos/2026-12-15-resumo-email-central.md): em cada dia
+ * útil, o que foi recebido desde o dia útil anterior — fim de semana e feriado
+ * entram no primeiro dia útil seguinte. Um e-mail por tipo de documento, com o
+ * impresso e o XML anexados, a quem foi escolhido para o tipo (usuário,
+ * 16/12/2026). Tipo sem documento não gera e-mail.
  *
  * `mensal`: no primeiro dia útil, os documentos emitidos no mês anterior que
- * seguem sem lançamento no ERP. Mesma hora e mesmas pessoas; liga à parte.
+ * seguem sem lançamento no ERP. Mesma hora; liga à parte e tem as suas pessoas
+ * (`usuarioIds`).
  */
+export const CENTRAL_EMAIL_TIPOS = ["nfe", "cte", "nfse"] as const;
+export type CentralEmailTipo = (typeof CENTRAL_EMAIL_TIPOS)[number];
+export const CENTRAL_EMAIL_TIPO_LABEL: Record<CentralEmailTipo, string> = {
+  nfe: "NF-e",
+  cte: "CT-e",
+  nfse: "NFS-e",
+};
+const usuariosSchema = z.array(z.string().uuid()).max(100);
 export const centralEmailSchema = z.object({
   ativo: z.boolean(),
   mensal: z.boolean(),
   hora: horaSchema,
-  usuarioIds: z.array(z.string().uuid()).max(100),
+  /** Quem recebe o de cada tipo. */
+  porTipo: z.object({ nfe: usuariosSchema, cte: usuariosSchema, nfse: usuariosSchema }),
+  /** Quem recebe o mensal. */
+  usuarioIds: usuariosSchema,
 });
 export type CentralEmailConfig = z.infer<typeof centralEmailSchema>;
 

@@ -7,8 +7,13 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { RESUMO_EMAIL_TIPO_LABEL } from '@plataforma/contracts';
+import {
+  CENTRAL_EMAIL_TIPOS,
+  RESUMO_EMAIL_TIPO_LABEL,
+} from '@plataforma/contracts';
 import type {
+  CentralEmailTipo,
+  EmailEnviadoTipo,
   ResumoEmailConfig,
   ResumoEmailEnvio,
   ResumoEmailEstado,
@@ -50,7 +55,7 @@ const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
-/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CX…` Central, `CM…` Central mensal, `FR…` fretes, o resto resumo. */
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CXnfe…` Central por tipo de documento, `CM…` Central mensal, `FR…` fretes, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
     return 'aniversario';
@@ -58,12 +63,18 @@ export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
     return 'metas';
   if (periodo.startsWith('CM') || periodo.startsWith('teste:central_mensal:'))
     return 'central_mensal';
-  if (periodo.startsWith('CX') || periodo.startsWith('teste:central:'))
-    return 'central';
+  // `CX2026-…`, sem o tipo, é o e-mail único de antes de 16/12/2026.
+  const central = /^(?:CX|teste:central_?)(nfe|cte|nfse)?/.exec(periodo);
+  if (central)
+    return central[1] ? `central_${central[1] as CentralEmailTipo}` : 'central';
   if (periodo.startsWith('FR') || periodo.startsWith('teste:fretes:'))
     return 'fretes';
   return 'resumo';
 }
+
+/** O documento do e-mail da Central (`central_nfe` → `nfe`); null nos demais. */
+const documentoDo = (tipo: ResumoEmailTipo) =>
+  CENTRAL_EMAIL_TIPOS.find((t) => tipo === `central_${t}`) ?? null;
 
 /** Os próximos aniversários, uma linha por pessoa (até 10, a partir de hoje). */
 export function proximosAniversarios(
@@ -186,10 +197,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     // Ligado ou reagendado depois da hora de hoje: só no próximo envio.
     const hoje = diaLocal(agora);
     const ligadoATempo = await this.config.ligadoATempo(empresaId, agora);
-    const aTempo = (
-      email: 'resumo' | 'metas' | 'central' | 'fretes',
-      hora: string,
-    ) => ligadoATempo(email, agenda.horaDoDia(hoje, hora));
+    const aTempo = (email: Parameters<typeof ligadoATempo>[0], hora: string) =>
+      ligadoATempo(email, agenda.horaDoDia(hoje, hora));
 
     if (cfg.ativo && aTempo('resumo', cfg.hora))
       for (const dest of destinatarios) {
@@ -249,18 +258,22 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
-    // Central de Notas: todo dia de envio em que houve documento gravado no
-    // ERP (`CX2026-12-15`), aos usuários escolhidos na tela.
-    const centralATempo = aTempo('central', cfg.central.hora);
-    const periodoCentral =
-      cfg.central.ativo && centralATempo
-        ? this.config.centralDevido(cfg.central, agora, agenda)
-        : null;
-    if (
-      periodoCentral &&
-      cfg.central.usuarioIds.length &&
-      (await this.central.temDocumentos(empresaId, agora))
-    ) {
+    // Central de Notas: todo dia de envio, o que foi recebido desde o anterior.
+    // Um e-mail por tipo de documento (`CXnfe2026-12-15`), a quem foi escolhido
+    // para o tipo.
+    for (const doc of CENTRAL_EMAIL_TIPOS) {
+      const ids = cfg.central.porTipo[doc];
+      const periodoCentral =
+        cfg.central.ativo &&
+        ids.length &&
+        aTempo(`central_${doc}`, cfg.central.hora)
+          ? this.config.centralDevido(cfg.central, doc, agora, agenda)
+          : null;
+      if (
+        !periodoCentral ||
+        !(await this.central.temDocumentos(empresaId, doc, agora))
+      )
+        continue;
       const usuarios = await this.prisma.withTenant(empresaId, (tx) =>
         this.config.usuariosDaEmpresa(tx, empresaId),
       );
@@ -269,14 +282,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       let pronto: ReturnType<ResumoEmailCentralService['montar']> | undefined;
       for (const dest of usuarios) {
         if (!podeSair()) break;
-        if (!cfg.central.usuarioIds.includes(dest.usuarioId)) continue;
+        if (!ids.includes(dest.usuarioId)) continue;
         await this.enviar(
           empresaId,
           dest,
           periodoCentral,
           false,
           smtp,
-          () => (pronto ??= this.central.montar(empresaId, agora)),
+          () => (pronto ??= this.central.montar(empresaId, doc, agora)),
         );
       }
     }
@@ -284,7 +297,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     // Central de Notas, no primeiro dia útil: o mês anterior sem lançamento no
     // ERP (`CM2026-12`). Mês todo lançado não gera e-mail.
     const periodoMensal =
-      cfg.central.mensal && centralATempo
+      cfg.central.mensal && aTempo('central_mensal', cfg.central.hora)
         ? this.config.centralMensalDevido(cfg.central, agora, agenda)
         : null;
     if (
@@ -353,7 +366,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
         dest,
         cfg.aniversario.mensagem,
       );
-    if (tipo === 'central') return this.central.montar(empresaId, agora);
+    const doc = documentoDo(tipo);
+    if (doc) return this.central.montar(empresaId, doc, agora);
     if (tipo === 'central_mensal')
       return this.central.montarMensal(empresaId, agora);
     if (tipo === 'fretes') return this.fretes.montar(empresaId, agora);
@@ -420,7 +434,11 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     const registro =
       teste || tipo === 'aniversario'
         ? null
-        : { tipo, usuarioId: dest.usuarioId, vendedorId: dest.vendedorId };
+        : {
+            tipo: (documentoDo(tipo) ? 'central' : tipo) as EmailEnviadoTipo,
+            usuarioId: dest.usuarioId,
+            vendedorId: dest.vendedorId,
+          };
     if (!destino) {
       if (registro)
         await this.emailsEnviados.registrarSemEmail(
@@ -570,7 +588,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       (tx) =>
         tipo === 'aniversario'
           ? this.config.aniversariantes(tx, empresaId)
-          : ['central', 'central_mensal', 'fretes'].includes(tipo)
+          : documentoDo(tipo) || ['central_mensal', 'fretes'].includes(tipo)
             ? this.config.usuariosDaEmpresa(tx, empresaId)
             : this.config.destinatarios(tx, empresaId),
     );

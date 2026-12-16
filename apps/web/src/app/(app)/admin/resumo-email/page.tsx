@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, Loader2, Send } from "lucide-react";
 import {
+  CENTRAL_EMAIL_TIPOS,
+  CENTRAL_EMAIL_TIPO_LABEL,
   RESUMO_EMAIL_TIPOS,
   RESUMO_EMAIL_TIPO_LABEL,
   RESUMO_ITENS,
@@ -185,12 +187,14 @@ function EnvioEditor({
 
 /** A escolha dos usuários que recebem um e-mail, com o endereço de cada um. */
 function QuemRecebe({
+  rotulo = "Quem recebe",
   usuarios,
   ids,
   onChange,
   podeEditar,
   ligado,
 }: {
+  rotulo?: string;
   usuarios: ResumoEmailEstado["usuarios"];
   ids: string[];
   onChange: (ids: string[]) => void;
@@ -201,7 +205,7 @@ function QuemRecebe({
   const escolhidos = usuarios.filter((u) => ids.includes(u.usuarioId));
   return (
     <div className="space-y-1">
-      <FieldLabel>Quem recebe</FieldLabel>
+      <FieldLabel>{rotulo}</FieldLabel>
       {podeEditar && (
         <FilterMultiSelect
           value={escolhidos.map((u) => u.usuarioId)}
@@ -283,7 +287,9 @@ export default function ResumoEmailPage() {
     (estado.data?.usuarios ?? []).filter((u) => ids?.includes(u.usuarioId));
   // Aniversário: todo usuário ativo com a data; resumo e metas: quem recebe o resumo.
   const pessoasDoTipo = (t: ResumoEmailTipo): ResumoEmailEstado["usuarios"] => {
-    if (t === "central" || t === "central_mensal") return escolhidosDe(cfg?.central.usuarioIds);
+    const doc = CENTRAL_EMAIL_TIPOS.find((d) => t === `central_${d}`);
+    if (doc) return escolhidosDe(cfg?.central.porTipo[doc]);
+    if (t === "central_mensal") return escolhidosDe(cfg?.central.usuarioIds);
     if (t === "fretes") return escolhidosDe(cfg?.fretes.usuarioIds);
     if (t === "aniversario") return estado.data?.aniversario ?? [];
     return (estado.data?.destinatarios ?? []).filter(
@@ -665,10 +671,11 @@ export default function ResumoEmailPage() {
             <CardHeader className="pb-2">
               <label className="flex items-center justify-between gap-4">
                 <span>
-                  <CardTitle className="text-base">Central de Notas</CardTitle>
+                  <CardTitle className="text-base">Documentos recebidos</CardTitle>
                   <span className="text-sm text-muted-foreground">
-                    NF-e e CT-e enviados ao ERP no dia anterior: número, série, valor e chave, com
-                    os DANFEs, DACTEs e XML anexados. Próximo envio:{" "}
+                    Um e-mail para cada tipo (NF-e, CT-e e NFS-e) com o que foi recebido desde o
+                    último dia útil: número, série, valor e chave, com o impresso e o XML anexados.
+                    Próximo envio:{" "}
                     {cfg.central.ativo ? quando(e.proximos.central) : "desligado"}.
                   </span>
                 </span>
@@ -680,7 +687,43 @@ export default function ResumoEmailPage() {
               </label>
             </CardHeader>
             <CardContent className="space-y-4">
-              <label className="flex items-center justify-between gap-4">
+              <div className="space-y-1">
+                <FieldLabel>Hora do envio</FieldLabel>
+                <Input
+                  type="time"
+                  value={cfg.central.hora}
+                  disabled={!podeEditar}
+                  onChange={(ev) => muda({ central: { ...cfg.central, hora: ev.target.value } })}
+                  className="w-32"
+                />
+              </div>
+              <div className="grid gap-4 lg:grid-cols-3">
+                {CENTRAL_EMAIL_TIPOS.map((t) => (
+                  <QuemRecebe
+                    key={t}
+                    rotulo={`Quem recebe ${CENTRAL_EMAIL_TIPO_LABEL[t]}`}
+                    usuarios={e.usuarios}
+                    ids={cfg.central.porTipo[t]}
+                    onChange={(ids) =>
+                      muda({
+                        central: {
+                          ...cfg.central,
+                          porTipo: { ...cfg.central.porTipo, [t]: ids },
+                        },
+                      })
+                    }
+                    podeEditar={podeEditar}
+                    ligado={cfg.central.ativo}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Vai só em dia útil, no horário de atendimento da empresa. O primeiro dia útil depois
+                do fim de semana ou de um feriado traz o recebido desde o último dia útil. Tipo sem
+                documento não gera e-mail. Os anexos trazem os dados completos das notas: escolha só
+                quem pode vê-los.
+              </p>
+              <label className="flex items-center justify-between gap-4 border-t pt-4">
                 <span>
                   <span className="text-sm font-medium">Mês anterior sem lançamento</span>
                   <span className="block text-sm text-muted-foreground">
@@ -695,28 +738,14 @@ export default function ResumoEmailPage() {
                   onCheckedChange={(v) => muda({ central: { ...cfg.central, mensal: v } })}
                 />
               </label>
-              <div className="space-y-1">
-                <FieldLabel>Hora do envio</FieldLabel>
-                <Input
-                  type="time"
-                  value={cfg.central.hora}
-                  disabled={!podeEditar}
-                  onChange={(ev) => muda({ central: { ...cfg.central, hora: ev.target.value } })}
-                  className="w-32"
-                />
-              </div>
               <QuemRecebe
+                rotulo="Quem recebe o mensal"
                 usuarios={e.usuarios}
                 ids={cfg.central.usuarioIds}
                 onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
                 podeEditar={podeEditar}
-                ligado={cfg.central.ativo || cfg.central.mensal}
+                ligado={cfg.central.mensal}
               />
-              <p className="text-xs text-muted-foreground">
-                Vai em dia útil, no horário de atendimento da empresa; na segunda, cobre de sexta a
-                domingo. Dia sem documento enviado ao ERP não gera e-mail. Os anexos trazem os
-                dados completos das notas: escolha só quem pode vê-los.
-              </p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -793,7 +822,7 @@ export default function ResumoEmailPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {RESUMO_EMAIL_TIPOS.map((t) => (
+                      {RESUMO_EMAIL_TIPOS.filter((t) => t !== "central").map((t) => (
                         <SelectItem key={t} value={t}>
                           {RESUMO_EMAIL_TIPO_LABEL[t]}
                         </SelectItem>

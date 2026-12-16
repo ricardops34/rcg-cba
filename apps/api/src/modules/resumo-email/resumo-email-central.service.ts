@@ -1,15 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import {
+  CENTRAL_EMAIL_TIPO_LABEL,
+  type CentralEmailTipo,
+} from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AnexoEmail } from '../../common/mail/mail.service';
 import { filtroDoGrupo } from '../central-notas/central-notas.service';
 import {
-  PARAMETRO_CTE,
-  PARAMETRO_NFE,
-} from '../central-notas/envio-erp-automatico.service';
-import { desenhoDoDocumento } from '../central-notas/impresso';
+  desenhoDoDocumento,
+  municipiosDosImpressos,
+} from '../central-notas/impresso';
 import { zipar, zipDosXml } from '../central-notas/zip-xml';
-import { ParametrosService } from '../parametros/parametros.service';
 import { juntarNumPdf } from '../notas-saida/danfe-pdf';
 import {
   carregarAgendaEnvio,
@@ -37,9 +39,38 @@ const dataBr = (ymd: string) => ymd.split('-').reverse().join('/');
 const plural = (n: number, um: string, varios: string) =>
   `${n} ${n === 1 ? um : varios}`;
 
+/** Por tipo: os modelos que entram, o impresso e a concordância. */
+const DOCUMENTO: Record<
+  CentralEmailTipo,
+  { modelos: string[]; impresso: string; recebido: [string, string] }
+> = {
+  nfe: {
+    modelos: ['55'],
+    impresso: 'DANFE',
+    recebido: ['recebida', 'recebidas'],
+  },
+  cte: {
+    modelos: ['57', '67'],
+    impresso: 'DACTE',
+    recebido: ['recebido', 'recebidos'],
+  },
+  nfse: {
+    modelos: ['NFSE'],
+    impresso: 'DANFSe',
+    recebido: ['recebida', 'recebidas'],
+  },
+};
+
+/**
+ * Emitido antes disto não é novidade: é carga de histórico (do ERP ou por
+ * upload), que chega de uma vez e não pode virar e-mail.
+ */
+const DIAS_DE_EMISSAO = 90;
+
 /**
  * O que o resumo de hoje cobre: do último dia de envio até ontem — na terça, a
- * segunda; na segunda, de sexta a domingo. `ate` é exclusivo.
+ * segunda; na segunda, de sexta a domingo; depois do feriado, do último dia útil
+ * em diante. `ate` é exclusivo.
  */
 export function periodoDaCentral(agora: Date, agenda: AgendaEnvio) {
   const hoje = diaLocal(agora);
@@ -100,14 +131,16 @@ interface Documento {
   fornecedorId: string | null;
   clienteId: string | null;
   situacaoSefaz: string | null;
+  envioErp?: string | null;
+  notaEntradaId?: string | null;
   xml: { conteudo: string } | null;
 }
 
 /**
  * Resumo da Central de Notas
- * (docs/planos/2026-12-15-resumo-email-central.md): as NF-e e os CT-e que o
- * ERP confirmou ter recebido no dia anterior, com os DANFEs/DACTEs e os XML
- * anexados. O corpo leva número, série, valor, chave e o fornecedor (pedido do
+ * (docs/planos/2026-12-15-resumo-email-central.md): o que a Central recebeu
+ * desde o último dia útil, um e-mail por tipo de documento, com os impressos e
+ * os XML anexados. O corpo leva número, série, valor, chave e o fornecedor (pedido do
  * usuário, 15/12/2026; ver `nomeDoEmitente`).
  */
 @Injectable()
@@ -115,7 +148,6 @@ export class ResumoEmailCentralService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly montagem: ResumoEmailMontagemService,
-    private readonly parametros: ParametrosService,
   ) {}
 
   private periodo(empresaId: string, agora: Date) {
@@ -124,33 +156,50 @@ export class ResumoEmailCentralService {
     );
   }
 
-  private filtro(empresaId: string, p: { desde: Date; ate: Date }) {
+  /**
+   * Recebido = o XML completo chegou. A NF-e da SEFAZ chega primeiro como
+   * resumo; contar por ele mandaria a nota sem o DANFE, e só uma vez.
+   */
+  private filtro(
+    empresaId: string,
+    tipo: CentralEmailTipo,
+    p: { desde: Date; ate: Date },
+  ): Prisma.DocumentoRecebidoWhereInput {
     return {
       empresaId,
       deletedAt: null,
-      modelo: { in: ['55', '57'] },
-      envioErp: 'gravado',
-      envioErpEm: { gte: p.desde, lt: p.ate },
+      situacao: { not: 'ignorado' },
+      modelo: { in: DOCUMENTO[tipo].modelos },
+      xml: { is: { recebidoEm: { gte: p.desde, lt: p.ate } } },
+      OR: [
+        { dtEmissao: null },
+        {
+          dtEmissao: {
+            gte: new Date(p.desde.getTime() - DIAS_DE_EMISSAO * 86_400_000),
+          },
+        },
+      ],
     };
   }
 
   /** Sem documento no período não há e-mail a mandar. */
-  async temDocumentos(empresaId: string, agora: Date) {
+  async temDocumentos(empresaId: string, tipo: CentralEmailTipo, agora: Date) {
     const p = await this.periodo(empresaId, agora);
     const n = await this.prisma.withTenant(empresaId, (tx) =>
-      tx.documentoRecebido.count({ where: this.filtro(empresaId, p) }),
+      tx.documentoRecebido.count({ where: this.filtro(empresaId, tipo, p) }),
     );
     return n > 0;
   }
 
   async montar(
     empresaId: string,
+    tipo: CentralEmailTipo,
     agora = new Date(),
   ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
     const p = await this.periodo(empresaId, agora);
     const docs: Documento[] = await this.prisma.withTenant(empresaId, (tx) =>
       tx.documentoRecebido.findMany({
-        where: this.filtro(empresaId, p),
+        where: this.filtro(empresaId, tipo, p),
         select: {
           chave: true,
           modelo: true,
@@ -163,14 +212,16 @@ export class ResumoEmailCentralService {
           serie: true,
           valorTotal: true,
           situacaoSefaz: true,
+          envioErp: true,
+          notaEntradaId: true,
           xml: { select: { conteudo: true } },
         },
-        orderBy: [{ modelo: 'asc' }, { numero: 'asc' }, { id: 'asc' }],
+        orderBy: [{ numero: 'asc' }, { id: 'asc' }],
       }),
     );
-    const nfe = docs.filter((d) => d.modelo === '55');
-    const cte = docs.filter((d) => d.modelo === '57');
-    const { anexos, avisos } = await this.anexos(docs, p.sufixo);
+    const nome = CENTRAL_EMAIL_TIPO_LABEL[tipo];
+    const { impresso, recebido } = DOCUMENTO[tipo];
+    const { anexos, avisos } = await this.anexos(docs, impresso, p.sufixo);
 
     const cartao = (rotulo: string, l: Documento[]): Cartao => ({
       rotulo,
@@ -178,26 +229,29 @@ export class ResumoEmailCentralService {
       tom: 'neutro',
       selo: moeda(l.reduce((s, d) => s + d.valorTotal, 0)),
     });
-    // Cartão só do tipo com o envio ao ERP ligado (pedido do usuário,
-    // 15/12/2026) — ou que teve documento, enviado à mão pela tela. A NFS-e
-    // entra quando a Central passar a recebê-la (fase 6).
-    const ligado = (parametro: string) =>
-      this.parametros.obterBoolean(empresaId, parametro, false);
-    const tipos: Cartao[] = [];
-    if (nfe.length || (await ligado(PARAMETRO_NFE)))
-      tipos.push(cartao('NF-e', nfe));
-    if (cte.length || (await ligado(PARAMETRO_CTE)))
-      tipos.push(cartao('CT-e', cte));
+    const mostradas = docs.slice(0, LIMITE_LINHAS);
     const corpo = `
-      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Documentos enviados ao ERP</div>
+      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">${nome} ${recebido[1]}</div>
       <div style="font-size:14px;color:${COR.suave};margin-top:4px">
         Central de Notas · <strong style="color:${COR.texto}">${esc(p.texto)}</strong>
       </div>
       ${
         docs.length
-          ? `${cartoes(tipos)}
-             ${ladoALado([tabela('NF-e', nfe), tabela('CT-e', cte)])}`
-          : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Nenhum documento enviado ao ERP no período.</p>`
+          ? `${cartoes([
+              cartao(recebido[1][0].toUpperCase() + recebido[1].slice(1), docs),
+              // Com a nota no ERP, ou com o XML já enviado a ele.
+              cartao(
+                'Já no ERP',
+                docs.filter((d) => d.envioErp === 'gravado' || d.notaEntradaId),
+              ),
+            ])}
+             ${tabela(nome, mostradas)}
+             ${
+               docs.length > mostradas.length
+                 ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${docs.length - mostradas.length} na Central de Notas.</div>`
+                 : ''
+             }`
+          : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Não há ${nome} no período.</p>`
       }
       ${avisos
         .map(
@@ -206,7 +260,7 @@ export class ResumoEmailCentralService {
         )
         .join('')}
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
-        Resumo automático dos documentos que o ERP confirmou ter recebido. O detalhe está no sistema, em
+        Resumo automático do que foi recebido desde o último dia útil. O detalhe está no sistema, em
         <strong style="color:${COR.texto}">Administrativo &gt; Central de Notas</strong>.
       </div>`;
     const envelope = await this.montagem.envelope(
@@ -215,7 +269,7 @@ export class ResumoEmailCentralService {
       'Central de Notas',
     );
     return {
-      assunto: `[CENTRAL DE NOTAS] ${plural(docs.length, 'documento enviado', 'documentos enviados')} ao ERP — ${p.texto}`,
+      assunto: `[CENTRAL DE NOTAS] ${docs.length} ${nome} ${recebido[docs.length === 1 ? 0 : 1]} — ${p.texto}`,
       html: envelope.html,
       anexos: [...envelope.anexos, ...anexos],
     };
@@ -381,6 +435,7 @@ export class ResumoEmailCentralService {
    */
   private async anexos(
     docs: Documento[],
+    impresso: string,
     sufixo: string,
   ): Promise<{ anexos: AnexoEmail[]; avisos: string[] }> {
     const anexos: AnexoEmail[] = [];
@@ -390,10 +445,6 @@ export class ResumoEmailCentralService {
     const xmls = docs.flatMap((d) =>
       d.xml ? [{ nome: `${d.chave}.xml`, conteudo: d.xml.conteudo }] : [],
     );
-    if (xmls.length < docs.length)
-      avisos.push(
-        `${plural(docs.length - xmls.length, 'documento está', 'documentos estão')} sem XML na Central.`,
-      );
     if (!xmls.length) return { anexos, avisos };
     const zip = await zipDosXml(xmls);
     let livre = LIMITE_ANEXOS;
@@ -408,16 +459,16 @@ export class ResumoEmailCentralService {
 
     if (xmls.length > LIMITE_IMPRESSOS) {
       avisos.push(
-        `São mais de ${LIMITE_IMPRESSOS} documentos: os DANFEs e DACTEs não foram anexados. ${naTela}`,
+        `São mais de ${LIMITE_IMPRESSOS} documentos: os ${impresso}s não foram anexados. ${naTela}`,
       );
       return { anexos, avisos };
     }
-    // Só NF-e e CT-e entram aqui: os nomes de município são da NFS-e.
+    const municipios = await municipiosDosImpressos(this.prisma, docs);
     const pdfs: { nome: string; conteudo: Buffer }[] = [];
     const usados = new Map<string, number>();
     for (const d of docs) {
       try {
-        const desenho = desenhoDoDocumento(d, new Map());
+        const desenho = desenhoDoDocumento(d, municipios);
         if (!desenho) continue;
         const conteudo = await juntarNumPdf([desenho]);
         // Outro fornecedor pode ter o mesmo número e o mesmo primeiro nome.
@@ -436,19 +487,19 @@ export class ResumoEmailCentralService {
     }
     if (pdfs.length < xmls.length)
       avisos.push(
-        `${plural(xmls.length - pdfs.length, 'documento ficou', 'documentos ficaram')} sem o DANFE ou DACTE, porque o XML não pôde ser lido.`,
+        `${plural(xmls.length - pdfs.length, 'documento ficou', 'documentos ficaram')} sem o ${impresso}, porque o XML não pôde ser lido.`,
       );
     if (!pdfs.length) return { anexos, avisos };
     const zipPdfs = await zipar(pdfs);
     if (zipPdfs.length <= livre)
       anexos.unshift({
-        nome: `danfe_dacte_${sufixo}.zip`,
+        nome: `${impresso.toLowerCase()}_${sufixo}.zip`,
         conteudo: zipPdfs,
         mime: 'application/zip',
       });
     else
       avisos.push(
-        `Os DANFEs e DACTEs passaram do tamanho de um e-mail. ${naTela}`,
+        `Os ${impresso}s passaram do tamanho de um e-mail. ${naTela}`,
       );
     return { anexos, avisos };
   }
@@ -488,7 +539,8 @@ export function nomeDoPdf(
     | 'clienteId'
   >,
 ) {
-  const tipo = d.modelo === '55' ? 'NF' : 'CT-e';
+  const tipo =
+    d.modelo === '55' ? 'NF' : d.modelo === 'NFSE' ? 'NFS-e' : 'CT-e';
   const numero = (d.numero ?? d.chave.slice(25, 34)).padStart(9, '0');
   const exibido = nomeDoEmitente(d);
   let nome = exibido;

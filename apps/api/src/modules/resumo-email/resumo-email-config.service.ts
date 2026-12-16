@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   RESUMO_ITENS,
   type CentralEmailConfig,
+  type CentralEmailTipo,
   type FretesEmailConfig,
   type MetasEmailConfig,
   type ResumoEmailConfig,
@@ -56,6 +57,10 @@ export const P = {
   centralMensal: 'RESUMO_CENTRAL_MENSAL_ATIVO',
   centralHora: 'RESUMO_CENTRAL_HORA',
   centralUsuarios: 'RESUMO_CENTRAL_USUARIOS',
+  // Migration 20261217120000_central_email_por_tipo (16/12/2026).
+  centralNfe: 'RESUMO_CENTRAL_USUARIOS_NFE',
+  centralCte: 'RESUMO_CENTRAL_USUARIOS_CTE',
+  centralNfse: 'RESUMO_CENTRAL_USUARIOS_NFSE',
   // Migration 20261215240000_resumo_email_fretes (15/12/2026).
   fretesAtivo: 'RESUMO_FRETES_ATIVO',
   fretesHora: 'RESUMO_FRETES_HORA',
@@ -185,7 +190,7 @@ const DESCRICAO: Record<
     tipo: 'booleano',
     tamanho: null,
     descricao:
-      'E-mail da Central de Notas: NF-e e CT-e enviados ao ERP no dia anterior, com DANFE/DACTE e XML',
+      'E-mail da Central de Notas: NF-e, CT-e e NFS-e recebidos desde o último dia útil, um e-mail por tipo, com o impresso e o XML',
   },
   [P.centralMensal]: {
     tipo: 'booleano',
@@ -202,7 +207,25 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail da Central de Notas: quem recebe (escolha em Administração > Resumo por e-mail)',
+      'E-mail mensal da Central de Notas (sem lançamento no ERP): quem recebe (escolha em Administração > Resumo por e-mail)',
+  },
+  [P.centralNfe]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: quem recebe o das NF-e (escolha em Administração > Resumo por e-mail)',
+  },
+  [P.centralCte]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: quem recebe o dos CT-e (escolha em Administração > Resumo por e-mail)',
+  },
+  [P.centralNfse]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'E-mail da Central de Notas: quem recebe o das NFS-e (escolha em Administração > Resumo por e-mail)',
   },
   [P.fretesAtivo]: {
     tipo: 'booleano',
@@ -356,7 +379,10 @@ const AGENDAMENTO = {
   ],
   aniversario: [P.anivAtivo, P.anivHora],
   metas: [P.metasAtivo, P.metasHora, P.metasDiaMeio, P.metasDiasFinais],
-  central: [P.centralAtivo, P.centralMensal, P.centralHora, P.centralUsuarios],
+  central_nfe: [P.centralAtivo, P.centralHora, P.centralNfe],
+  central_cte: [P.centralAtivo, P.centralHora, P.centralCte],
+  central_nfse: [P.centralAtivo, P.centralHora, P.centralNfse],
+  central_mensal: [P.centralMensal, P.centralHora, P.centralUsuarios],
   fretes: [P.fretesAtivo, P.fretesHora, P.fretesUsuarios],
 } satisfies Record<string, string[]>;
 
@@ -562,6 +588,11 @@ export class ResumoEmailConfigService {
         ativo: await b(P.centralAtivo, false),
         mensal: await b(P.centralMensal, false),
         hora: horaOu(await t(P.centralHora), '08:00'),
+        porTipo: {
+          nfe: lerIds(await t(P.centralNfe)),
+          cte: lerIds(await t(P.centralCte)),
+          nfse: lerIds(await t(P.centralNfse)),
+        },
         usuarioIds: lerIds(await t(P.centralUsuarios)),
       },
       fretes: {
@@ -632,6 +663,9 @@ export class ResumoEmailConfigService {
       [P.centralMensal]: String(c.central.mensal),
       [P.centralHora]: c.central.hora,
       [P.centralUsuarios]: [...new Set(c.central.usuarioIds)].join(','),
+      [P.centralNfe]: [...new Set(c.central.porTipo.nfe)].join(','),
+      [P.centralCte]: [...new Set(c.central.porTipo.cte)].join(','),
+      [P.centralNfse]: [...new Set(c.central.porTipo.nfse)].join(','),
       [P.fretesAtivo]: String(c.fretes.ativo),
       [P.fretesHora]: c.fretes.hora,
       [P.fretesUsuarios]: [...new Set(c.fretes.usuarioIds)].join(','),
@@ -876,9 +910,16 @@ export class ResumoEmailConfigService {
       .sort((a, b) => a.nome.localeCompare(b.nome));
   }
 
-  /** Chave do e-mail da Central que vence agora (`CX2026-12-15`), ou null. */
-  centralDevido(central: CentralEmailConfig, agora: Date, agenda: AgendaEnvio) {
-    return agenda.naHora(agora, central.hora) ? `CX${diaLocal(agora)}` : null;
+  /** Chave do e-mail da Central que vence agora (`CXnfe2026-12-15`), ou null. */
+  centralDevido(
+    central: CentralEmailConfig,
+    tipo: CentralEmailTipo,
+    agora: Date,
+    agenda: AgendaEnvio,
+  ) {
+    return agenda.naHora(agora, central.hora)
+      ? `CX${tipo}${diaLocal(agora)}`
+      : null;
   }
 
   /** Chave do e-mail de fretes que vence agora (`FR2026-12-15`), ou null. */

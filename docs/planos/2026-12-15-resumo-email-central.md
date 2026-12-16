@@ -4,7 +4,23 @@ Pedido do usuário: um resumo das NF-e e dos CT-e (com a integração habilitada
 **enviados ao ERP no dia anterior**, com número, série, valor e chave, os DANFEs
 e XML anexados, e um lugar para informar quem recebe.
 
-## Como funciona
+## Mudança de 16/12/2026: um e-mail por tipo, do que foi recebido
+
+Pedido do usuário; **substitui** o critério e o desenho descritos abaixo:
+
+- Um e-mail por tipo de documento (NF-e, CT-e, NFS-e), cada um com os **seus
+  destinatários**. Chave do período `CXnfe<dia>`, `CXcte<dia>`, `CXnfse<dia>`.
+- Entra o que foi **recebido** (o XML completo chegou à Central) desde o último
+  dia útil, e não mais só o enviado ao ERP. O cartão "Já no ERP" mostra quantos
+  estão lá. Com isso o CT-e de frete de compra também aparece.
+- Só em dia útil; o primeiro depois do fim de semana ou de feriado cobre do
+  último dia útil em diante.
+- Emitido há mais de 90 dias fica de fora: é carga de histórico, não novidade.
+- Parâmetros `RESUMO_CENTRAL_USUARIOS_NFE`, `_CTE` e `_NFSE` (migration
+  `20261217120000_central_email_por_tipo`): NF-e e CT-e herdam quem já recebia;
+  NFS-e começa sem ninguém. `RESUMO_CENTRAL_USUARIOS` ficou só para o mensal.
+
+## Como funcionava até 16/12/2026
 
 - Fica em Administração > Resumo por e-mail, cartão **Central de Notas**: liga e
   desliga à parte, hora do envio e os usuários que recebem (usuários ativos da

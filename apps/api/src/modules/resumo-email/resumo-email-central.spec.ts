@@ -46,11 +46,7 @@ const doc = (o: object = {}) => ({
   ...o,
 });
 
-const servico = (
-  docs: object[],
-  ligados: string[] = [],
-  antigos: object[] = [],
-) => {
+const servico = (docs: object[], antigos: object[] = []) => {
   const tx = {
     documentoRecebido: {
       findMany: jest.fn(() => Promise.resolve(docs)),
@@ -61,14 +57,11 @@ const servico = (
   const s = new ResumoEmailCentralService(
     {
       withTenant: (_: string, f: (t: unknown) => unknown) => f(tx),
+      municipio: { findMany: () => Promise.resolve([]) },
     } as never,
     {
       envelope: (_: string, corpo: string) =>
         Promise.resolve({ html: corpo, anexos: [] }),
-    } as never,
-    {
-      obterBoolean: (_: string, p: string) =>
-        Promise.resolve(ligados.includes(p)),
     } as never,
   );
   return { s, tx };
@@ -91,7 +84,26 @@ describe('Resumo por e-mail — Central de Notas', () => {
     });
   });
 
+  it('depois do feriado, desde o último dia útil', () => {
+    // 25/12/2026 é feriado numa sexta: segunda, 28, cobre de quinta a domingo.
+    expect(
+      periodoDaCentral(new Date('2026-12-28T13:00:00Z'), agenda),
+    ).toMatchObject({
+      desde: new Date('2026-12-24T04:00:00Z'),
+      ate: new Date('2026-12-28T04:00:00Z'),
+      texto: '24/12/2026 a 27/12/2026',
+    });
+    expect(agenda.diaDeEnvio('2026-12-25')).toBe(false);
+  });
+
   it('a chave do período diz o tipo', () => {
+    expect(tipoDoPeriodo('CXnfe2026-12-15')).toBe('central_nfe');
+    expect(tipoDoPeriodo('CXcte2026-12-15')).toBe('central_cte');
+    expect(tipoDoPeriodo('CXnfse2026-12-15')).toBe('central_nfse');
+    expect(tipoDoPeriodo('teste:central_nfse:2026-12-15T13:00:00Z')).toBe(
+      'central_nfse',
+    );
+    // O e-mail único de antes, no histórico.
     expect(tipoDoPeriodo('CX2026-12-15')).toBe('central');
     expect(tipoDoPeriodo('teste:central:2026-12-15T13:00:00Z')).toBe('central');
     expect(tipoDoPeriodo('2026-12-15')).toBe('resumo');
@@ -103,6 +115,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
       ativo: false,
       mensal: true,
       hora: '08:00',
+      porTipo: { nfe: [], cte: [], nfse: [] },
       usuarioIds: [],
     };
     const em = (dia: string) =>
@@ -167,7 +180,6 @@ describe('Resumo por e-mail — Central de Notas', () => {
     });
     const { s, tx } = servico(
       [],
-      [],
       [
         dia('2026-09-30', 1, 10),
         dia('2026-10-01', 2, 20),
@@ -197,13 +209,13 @@ describe('Resumo por e-mail — Central de Notas', () => {
 
   it('número, série, valor e chave no corpo; DANFE e XML anexados', async () => {
     const { s, tx } = servico([doc()]);
-    const r = await s.montar('emp', terca);
+    const r = await s.montar('emp', 'nfe', terca);
     for (const t of ['4567', CHAVE, '130,50', '14/12/2026'])
       expect(r.html).toContain(t);
     expect(r.html).toContain('DISTRIBUIDORA TESTE');
-    expect(r.assunto).toContain('1 documento enviado ao ERP');
+    expect(r.assunto).toContain('1 NF-e recebida — 14/12/2026');
     expect(r.anexos.map((a) => a.nome)).toEqual([
-      'danfe_dacte_2026-12-14.zip',
+      'danfe_2026-12-14.zip',
       'xml_2026-12-14.zip',
     ]);
     // O nome dos arquivos fica legível no zip.
@@ -215,8 +227,15 @@ describe('Resumo por e-mail — Central de Notas', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           empresaId: 'emp',
-          envioErp: 'gravado',
-          modelo: { in: ['55', '57'] },
+          modelo: { in: ['55'] },
+          xml: {
+            is: {
+              recebidoEm: {
+                gte: new Date('2026-12-14T04:00:00Z'),
+                lt: new Date('2026-12-15T04:00:00Z'),
+              },
+            },
+          },
         }) as unknown,
       }),
     );
@@ -224,9 +243,9 @@ describe('Resumo por e-mail — Central de Notas', () => {
 
   it('um PDF por nota, sem um apagar o outro no zip', async () => {
     const { s } = servico([doc(), doc({ serie: '2' })]);
-    const zip = (await s.montar('emp', terca)).anexos[0].conteudo.toString(
-      'latin1',
-    );
+    const zip = (
+      await s.montar('emp', 'nfe', terca)
+    ).anexos[0].conteudo.toString('latin1');
     expect(zip).toContain('NF - 000004567 - Distribuidora.pdf');
     expect(zip).toContain('NF - 000004567 - Distribuidora (2).pdf');
   });
@@ -238,6 +257,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
     [{ emitenteNome: 'BRF S.A.' }, 'NF', 'BRF'],
     [{ emitenteNome: 'A/B COMERCIO' }, 'NF', 'A B Comercio'],
     [{ modelo: '57' }, 'CT-e', 'Distribuidora'],
+    [{ modelo: 'NFSE' }, 'NFS-e', 'Distribuidora'],
     [{ clienteId: 'c' }, 'NF', 'Devolução de cliente'],
     [{ emitenteDocumento: '12345678901' }, 'NF', 'Pessoa física'],
   ])('nome do PDF: %j', (o, tipo, nome) => {
@@ -245,13 +265,20 @@ describe('Resumo por e-mail — Central de Notas', () => {
     expect(nomeDoPdf(d)).toBe(`${tipo} - 000004567 - ${nome}`);
   });
 
-  it('cartão só do tipo com envio ligado ou com documento', async () => {
-    const html = async (docs: object[], ligados: string[]) =>
-      (await servico(docs, ligados).s.montar('emp', terca)).html;
-    expect(await html([doc()], [])).not.toContain('CT-e');
-    expect(await html([doc()], ['ERP_ENVIO_AUTO_CTE'])).toContain('CT-e');
-    // Enviado à mão, com o automático desligado: aconteceu, então aparece.
-    expect(await html([doc({ modelo: '57' })], [])).toContain('CT-e');
+  it('um e-mail por tipo, cada um com os seus modelos', async () => {
+    const { s, tx } = servico([doc({ modelo: 'NFSE', xml: null })]);
+    const nfse = await s.montar('emp', 'nfse', terca);
+    expect(nfse.assunto).toContain('1 NFS-e recebida');
+    expect(nfse.html).not.toContain('CT-e');
+    expect((await s.montar('emp', 'cte', terca)).assunto).toContain(
+      '1 CT-e recebido',
+    );
+    const modelos = (
+      tx.documentoRecebido.findMany.mock.calls as unknown as {
+        where: { modelo: { in: string[] } };
+      }[][]
+    ).map(([c]) => c.where.modelo.in);
+    expect(modelos).toEqual([['NFSE'], ['57', '67']]);
   });
 
   it('nome de cliente e de pessoa física não vai por e-mail', async () => {
@@ -260,7 +287,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
       doc({ emitenteNome: 'JOSE Y', emitenteDocumento: '12345678901' }),
     ]);
     for (const { html } of [
-      await s.montar('emp', terca),
+      await s.montar('emp', 'nfe', terca),
       await s.montarMensal('emp', terca),
     ]) {
       expect(html).not.toMatch(/CLIENTE X|JOSE Y/);
@@ -274,8 +301,8 @@ describe('Resumo por e-mail — Central de Notas', () => {
       doc(),
       doc({ numero: '9', xml: { conteudo: '<x/>' } }),
     ]);
-    const r = await s.montar('emp', terca);
-    expect(r.html).toContain('1 documento ficou sem o DANFE ou DACTE');
+    const r = await s.montar('emp', 'nfe', terca);
+    expect(r.html).toContain('1 documento ficou sem o DANFE');
     expect(r.anexos).toHaveLength(2);
   });
 
@@ -288,7 +315,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
         xml: { conteudo: randomBytes(16 * 1024 * 1024).toString('base64') },
       }),
     ]);
-    const r = await s.montar('emp', terca);
+    const r = await s.montar('emp', 'nfe', terca);
     expect(r.html).toContain('Os XML passaram do tamanho de um e-mail');
     expect(r.anexos).toEqual([]);
     // Sorteia e compacta 16 MB: com a máquina ocupada passa dos 5 s.
@@ -296,9 +323,9 @@ describe('Resumo por e-mail — Central de Notas', () => {
 
   it('sem documento: nada a enviar, e a prévia diz isso', async () => {
     const { s } = servico([]);
-    expect(await s.temDocumentos('emp', terca)).toBe(false);
-    const r = await s.montar('emp', terca);
-    expect(r.html).toContain('Nenhum documento enviado ao ERP no período');
+    expect(await s.temDocumentos('emp', 'nfe', terca)).toBe(false);
+    const r = await s.montar('emp', 'nfe', terca);
+    expect(r.html).toContain('Não há NF-e no período');
     expect(r.anexos).toEqual([]);
   });
 });
