@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Resumo por e-mail",
         texto:
-          "O e-mail de acompanhamento de metas divide o mês em semanas: meta, realizado e projeção de cada uma, com gráfico, e a projeção de fechamento do mês. Supervisores e gerentes também veem cada vendedor semana a semana.",
+          "O e-mail de acompanhamento de metas divide o mês em semanas: meta, realizado e projeção de cada uma, com gráfico, e a projeção de fechamento do mês. Supervisores e gerentes também veem cada vendedor semana a semana. Além do meio e do fim do mês, agora sai toda semana, no primeiro dia útil, a partir da segunda semana do mês.",
       },
       {
         tipo: "melhoria",

@@ -174,4 +174,6 @@ Pedidos do usuário: os e-mails eram "uma tira", ruins de ler no tema escuro
   dias úteis do mês. Projeção = média por dia útil até ontem × dias úteis que
   faltam, só a partir de 20% do mês. Sem tabela nova: a venda por dia vem de
   `ObjetivosService.vendasPorDia`, que fecha com o Dashboard Gerencial.
-- **Quando envia** não mudou: meio do mês e últimos dias úteis.
+- **Quando envia** (decisão do usuário, 15/12/2026): também toda semana, no
+  primeiro dia útil dela, da segunda semana do mês em diante; além do meio do mês
+  e dos últimos dias úteis. Datas que coincidem geram um envio só.

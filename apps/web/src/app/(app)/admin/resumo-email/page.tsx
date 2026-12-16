@@ -649,7 +649,8 @@ export default function ResumoEmailPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Vai no dia {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
+                Vai toda semana, no primeiro dia útil (a partir da segunda semana do mês), no dia{" "}
+                {cfg.metas.diaMeio} (ou no dia útil seguinte, se cair em fim de semana
                 ou feriado) e todo dia nos {cfg.metas.diasFinais} últimos dias úteis do mês:
                 realizado × meta, quanto falta e quanto vender por dia útil para fechar.
                 Só sai no horário de atendimento da empresa.

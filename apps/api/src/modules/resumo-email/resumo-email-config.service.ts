@@ -26,6 +26,7 @@ import {
   HORARIO_TIMEZONE,
   momentoLocal,
 } from '../../common/horario/horario-trabalho';
+import { semanasDoMes } from './resumo-email-semanas';
 
 /** Nomes dos parâmetros (espelham a migration 20261204100000_resumo_email). */
 export const P = {
@@ -301,7 +302,8 @@ export function diasDoMes(dia: string): string[] {
 
 /**
  * Dias do mês em que vai o acompanhamento das metas (decisão de 04/12/2026):
- * o `diaMeio` (ou o dia útil seguinte, se cair em fim de semana ou feriado) e
+ * toda semana, no primeiro dia útil dela (pedido do usuário, 15/12/2026) — menos
+ * a primeira do mês, que ainda não tem venda para mostrar —, o `diaMeio` (ou o dia útil seguinte, se cair em fim de semana ou feriado) e
  * os `diasFinais` últimos dias úteis.
  */
 export function diasDasMetas(
@@ -312,7 +314,12 @@ export function diasDasMetas(
 ): Set<string> {
   const uteis = diasDoMes(dia).filter(diaUtil);
   const meio = uteis.find((d) => Number(d.slice(8, 10)) >= diaMeio);
-  return new Set([...(meio ? [meio] : []), ...uteis.slice(-diasFinais)]);
+  const semanas = semanasDoMes(diasDoMes(dia), diaUtil).slice(1);
+  return new Set([
+    ...semanas.map((s) => s.uteis[0]),
+    ...(meio ? [meio] : []),
+    ...uteis.slice(-diasFinais),
+  ]);
 }
 
 /** Folga antes do fechamento, para dar tempo de enviar a todos. */

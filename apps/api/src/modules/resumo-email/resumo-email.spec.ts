@@ -616,15 +616,25 @@ describe('Aniversário e metas — quando envia', () => {
   const svc = new ResumoEmailConfigService({} as never, {} as never);
   const metas = { ativo: true, hora: '08:00', diaMeio: 15, diasFinais: 5 };
 
-  it('metas em dezembro/2026: dia 15 e os 5 últimos dias úteis (Natal fora)', () => {
+  it('metas em dezembro/2026: toda semana menos a primeira, dia 15 e os 5 últimos dias úteis', () => {
     expect([...diasDasMetas('2026-12-01', 15, 5, util)].sort()).toEqual([
+      '2026-12-07',
+      '2026-12-14',
       '2026-12-15',
+      '2026-12-21',
       '2026-12-24',
       '2026-12-28',
       '2026-12-29',
       '2026-12-30',
       '2026-12-31',
     ]);
+  });
+
+  it('segunda-feira de feriado: a semana sai no dia útil seguinte', () => {
+    const feriado = (d: string) => d !== '2026-12-07' && util(d);
+    const dias = diasDasMetas('2026-12-01', 15, 5, feriado);
+    expect(dias.has('2026-12-07')).toBe(false);
+    expect(dias.has('2026-12-08')).toBe(true);
   });
 
   it('dia do meio em fim de semana vai para o dia útil seguinte', () => {
@@ -654,7 +664,7 @@ describe('Aniversário e metas — quando envia', () => {
     ).toBeNull();
     expect(
       svc.proximoMetas(metas, new Date('2026-12-16T12:10:00Z'), agenda),
-    ).toBe('2026-12-24T12:00:00.000Z');
+    ).toBe('2026-12-21T12:00:00.000Z');
   });
 
   it('dias úteis que restam contam o dia de hoje', () => {

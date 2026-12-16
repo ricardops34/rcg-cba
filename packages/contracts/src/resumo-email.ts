@@ -101,7 +101,8 @@ export const aniversarioEmailSchema = z.object({
 export type AniversarioEmailConfig = z.infer<typeof aniversarioEmailSchema>;
 
 /**
- * Acompanhamento das metas: no dia `diaMeio` (ou no dia útil seguinte) e em
+ * Acompanhamento das metas: toda semana (no primeiro dia útil dela, menos na
+ * primeira do mês), no dia `diaMeio` (ou no dia útil seguinte) e em
  * cada um dos `diasFinais` últimos dias úteis do mês, na `hora`.
  */
 export const metasEmailSchema = z.object({
