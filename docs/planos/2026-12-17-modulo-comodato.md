@@ -102,6 +102,48 @@ stateDiagram-v2
 - **Link do cliente:** o mesmo do orçamento. Responde uma vez, recusa exige motivo e
   alteração na solicitação derruba o link.
 
+#### 3.1.1 Armazém e saldo do equipamento
+
+Decisão do usuário (17/12/2026): os equipamentos de comodato ficam em **armazéns
+específicos, com saldo**, e a inclusão da solicitação apresenta a escolha do armazém com o
+saldo do equipamento em cada um.
+
+Ao incluir o equipamento, a tela mostra uma linha por armazém de comodato:
+
+| Coluna | De onde vem |
+|---|---|
+| Armazém | código e nome |
+| Saldo | saldo físico do ERP |
+| Comprometido | quantidades de outros contratos e aditivos aprovados, ainda sem pedido no ERP |
+| Disponível | disponível do ERP (já desconta reserva e pedido) − comprometido |
+
+- A escolha é **por item**: equipamentos da mesma solicitação podem sair de armazéns
+  diferentes, e a mesma quantidade pode ser dividida entre dois.
+- Vem selecionado o armazém com saldo suficiente; havendo mais de um, a pessoa escolhe.
+- Aparece a hora da última atualização do saldo. Na aprovação do contrato o saldo é
+  conferido de novo, e o armazém pode ser trocado até ali.
+- **Sem saldo** (proposta, decisão 11): permite solicitar com aviso, e o pedido só vai ao
+  ERP quando houver saldo.
+- O armazém escolhido vai no item do pedido (`C6_LOCAL`). Hoje a integração manda sempre o
+  armazém padrão do produto, que em 65 dos 267 equipamentos é o de **revenda**.
+- A mesma escolha vale no aditivo e na substituição. Na **retirada**, escolhe-se o armazém
+  de **entrada**, conforme o estado: comodato, ou comodato com defeito.
+
+**O que falta para isso funcionar** (conferido na base de dev):
+
+- O ERP tem os armazéns `12 COMODATO` e `14 COMODATO DEFEITO` (e os antigos `02` e `04`),
+  mas **a plataforma não recebe o saldo deles**: só chega o do `11 REVENDA`, por decisão de
+  26/09/2026 (`MV_BJAPI16`).
+- Precisa de um parâmetro novo no ERP com os armazéns de comodato (o próximo livre,
+  `MV_BJAPI18`, a confirmar) e da marca `armazens.comodato`, ao lado da `revenda` que já
+  existe. Nenhuma tabela nova: o saldo continua em `estoques`.
+- **Cuidado com a ordem.** Na base de dev todos os armazéns estão marcados como revenda,
+  inclusive os de comodato. Se o saldo de comodato chegar antes de corrigir essa marca, ele
+  soma no estoque de venda do orçamento. Sequência: compilar, reenviar **armazéns**,
+  conferir as marcas e só então enviar o **estoque**.
+- Armazém de comodato continua fora da tela de Estoque, do orçamento e dos relatórios de
+  venda, que filtram só revenda.
+
 ### 3.2 Contrato de Comodato
 
 ```mermaid
@@ -348,13 +390,13 @@ assinatura, ERP), então dividem uma tabela em vez de ter uma cada.
 |---|---|
 | `comodato_contratos` | o acordo: número, cliente, vigência, compra mínima, situação, texto usado |
 | `comodato_documentos` | solicitação, aditivo, retirada e ordem de serviço (`tipo`): situação, aprovações, assinatura, dados da ordem, situação no ERP, documento de origem |
-| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, equipamento a que o consumível se aplica, quantidade prevista por mês, custo, percentual, valor, número de série, estado na volta, nota de origem |
+| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, equipamento a que o consumível se aplica, quantidade prevista por mês, custo, percentual, valor, número de série, estado na volta, armazém, nota de origem |
 | `comodato_anexos` | contrato assinado, termo, fotos e laudo |
 
 Por que não usar `orcamentos`: todo relatório de vendas, objetivo e tela de orçamento
 teria de passar a excluir comodato, e um esquecimento viraria venda que não existiu.
 
-Em tabela existente: `equipamentos_comodato.controlaSerie` (dosadora controla,
+Em tabela existente: `armazens.comodato`, `equipamentos_comodato.controlaSerie` (dosadora controla,
 saboneteira não) e `orcamento_links.comodatoDocumentoId`. Todas as tabelas novas
 nascem com a policy de RLS na mesma migration.
 
@@ -362,7 +404,8 @@ nascem com a policy de RLS na mesma migration.
 
 | Sentido | O que muda |
 |---|---|
-| Plataforma → ERP, **remessa** | Fila própria `GET /integracao/comodatos/pendentes`; o ERP gera o pedido pela mesma rotina do orçamento, com tipo `04`, TES de remessa e sem tabela de preço |
+| Plataforma → ERP, **remessa** | Fila própria `GET /integracao/comodatos/pendentes`; o ERP gera o pedido pela mesma rotina do orçamento, com tipo `04`, TES de remessa, armazém escolhido no item e sem tabela de preço |
+| ERP → plataforma, **saldo dos armazéns de comodato** | Hoje não chega; parâmetro novo e marca no armazém (3.1.1) |
 | ERP → plataforma, situação | O pedido traz o id da plataforma (`C5_XIDPLA`); passa a ser procurado também nos documentos de comodato |
 | ERP → plataforma, nota de remessa | Já chega; falta ligar ao documento pelo pedido |
 | Plataforma → ERP, **retorno próprio** | Nota de entrada com formulário próprio, citando a nota de origem de cada item. Transmissão à SEFAZ continua no ERP |
@@ -420,6 +463,7 @@ valor que dispensa aprovação interna e prazo da ordem por prioridade.
 | 8 | Peça por conta da empresa: a plataforma baixa no ERP ou só registra? | Só registrar no começo |
 | 9 | Contratos dos 1.408 clientes atuais: gerar? | Gerar pelo saldo, marcados "a regularizar", sem enviar nada ao cliente nem ao ERP |
 | 10 | Autoriza as quatro tabelas novas da seção 5? | Sim |
+| 11 | Pode solicitar equipamento sem saldo no armazém? | Sim, com aviso; o pedido só vai ao ERP com saldo |
 
 Também dependem de terceiros: **modelo do contrato e do termo** (jurídico) e
 **tributação da remessa, do retorno próprio e da troca** (contador), inclusive quando o
@@ -442,6 +486,8 @@ Cada fase pode ser publicada sozinha e já tem uso.
 ### Fase 1 — Base e solicitação
 - [ ] Migration das tabelas com RLS, módulo, menus, rotinas, permissões e planos
 - [ ] Contratos (`packages/contracts`) e regras de situação, com testes
+- [ ] Saldo dos armazéns de comodato: AdvPL, marca no armazém, carga na ordem certa (3.1.1)
+- [ ] Escolha do armazém com saldo, comprometido e disponível
 - [ ] Solicitação: lista, formulário, consumíveis sugeridos, retorno do investimento
 - [ ] Aprovação interna, com aviso no sino
 - [ ] PDF e link do cliente
@@ -461,13 +507,14 @@ Cada fase pode ser publicada sozinha e já tem uso.
 
 ### Fase 3 — Pedido e nota de remessa
 - [ ] Fila de pendentes, retorno do pedido, recusa do ERP e nova tentativa
-- [ ] AdvPL: pedido tipo 04 com TES de remessa; recusar se faltar TES
+- [ ] AdvPL: pedido tipo 04 com TES de remessa e armazém do item; recusar se faltar TES
 - [ ] Controle atual: "A enviar" e remessa ligada ao contrato (3.6)
 - [ ] Ligar pedido e nota ao documento; tirar comodato do histórico de vendas
 - **Pronto quando:** um contrato aprovado vira nota 5908 sem digitação, e o saldo sobe.
 
 ### Fase 4 — Retirada
 - [ ] Solicitação, agenda, coleta no celular, fotos, termo e assinatura
+- [ ] Armazém de entrada conforme o estado do equipamento
 - [ ] Divergência de quantidade, perda e dano
 - [ ] Ligar a nota de retorno que volta do ERP ou da Central de Notas
 - [ ] Lista "Coletado sem nota"
