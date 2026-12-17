@@ -1,8 +1,9 @@
 # Módulo Comodato: solicitação, contrato, aditivo, retirada e manutenção
 
-Status: **proposta (17/12/2026), aguardando as decisões da seção 8
-(a 6 já foi respondida).** Nada foi
-programado.
+Status: **proposta (17/12/2026), em aprovação.** Nada foi programado.
+
+**Onde paramos:** o PDF vai para aprovação. Quando voltar, gravar as respostas na seção 8 e
+começar pela Fase 0 e pela Fase 1. As decisões 5 e 6 já têm parte respondida.
 
 Pedido do usuário: novo módulo para controlar o comodato do começo ao fim —
 solicitação aprovada pelo cliente, contrato, aditivos, retirada com termo e nota
@@ -524,6 +525,10 @@ lugar só de gravação, sem tabela nova. Vale por empresa.
 | 9 | Contratos dos 1.408 clientes atuais: gerar? | Gerar pelo saldo, marcados "a regularizar", sem enviar nada ao cliente nem ao ERP |
 | 10 | Autoriza as quatro tabelas novas da seção 5? | Sim |
 | 11 | Pode solicitar equipamento sem saldo no armazém? | Sim, com aviso; o pedido só vai ao ERP com saldo |
+| 12 | Os armazéns de comodato são só o 12 e o 14? O 02 e o 04 têm o mesmo nome e estão ativos | Confirmar com o estoque |
+| 13 | O saldo do cliente baixa com a nota de entrada ou já na coleta? | Com a nota; até lá aparece "Coletado, aguardando nota" |
+| 14 | O que o cliente compra acima do contratado vale para o período seguinte? | Sim |
+| 15 | Um produto da lista do equipamento só substitui o item do contrato se for da mesma subcategoria? | Sim |
 
 Também dependem de terceiros: **modelo do contrato e do termo** (jurídico) e
 **tributação da remessa, do retorno próprio e da troca** (contador), inclusive quando o
