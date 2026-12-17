@@ -1,7 +1,6 @@
 import type { EventoEntrega } from '@plataforma/contracts';
+import { postarNoServico } from './servico-externo';
 
-const URL_SSW = 'https://ssw.inf.br/api/trackingdanfe';
-const TEMPO_LIMITE_MS = 20_000;
 const MAX_EVENTOS = 100;
 
 export type ResultadoRastreio =
@@ -44,34 +43,84 @@ export function lerRespostaSsw(corpo: unknown): EventoEntrega[] {
     .slice(-MAX_EVENTOS);
 }
 
-/** Rastreio pela chave da NF-e. Não lança: falha vira motivo. */
-export async function rastrearNoSsw(chave: string): Promise<ResultadoRastreio> {
-  try {
-    const resposta = await fetch(URL_SSW, {
-      method: 'POST',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: JSON.stringify({ chave_nfe: chave }),
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
-    });
-    const corpo = (await resposta.json().catch(() => null)) as {
-      success?: unknown;
-    } | null;
-    // Nota que ele não conhece volta com success=false: não é falha do serviço.
-    if (resposta.status < 500 && typeof corpo?.success === 'boolean') {
-      return { ok: true, eventos: corpo.success ? lerRespostaSsw(corpo) : [] };
+/** Acesso ao rastreio com senha, que cada transportadora libera. */
+export type AcessoSsw = { url: string; cnpj: string; senha: string | null };
+
+/** O que procurar: a nota pela chave ou, antes do CT-e, a coleta pelo número. */
+export type BuscaSsw = { chave: string } | { coleta: number };
+
+/**
+ * Comprovante da resposta com senha. A documentação diz que ele vem, mas não em
+ * que campo: vale o que tiver "comprovante" no nome e for endereço https.
+ */
+function acharComprovante(no: unknown, nivel = 0): string | null {
+  if (!no || typeof no !== 'object' || nivel > 6) return null;
+  for (const [nome, valor] of Object.entries(no)) {
+    if (typeof valor === 'string') {
+      if (/comprovante/i.test(nome) && /^https:\/\//.test(valor.trim())) {
+        return valor.trim().slice(0, 500);
+      }
+    } else {
+      const achado = acharComprovante(valor, nivel + 1);
+      if (achado) return achado;
     }
-    return {
-      ok: false,
-      motivo: `O serviço de rastreio respondeu HTTP ${resposta.status}`,
-    };
-  } catch (e) {
-    return {
-      ok: false,
-      motivo:
-        e instanceof Error && e.name === 'TimeoutError'
-          ? 'O serviço de rastreio demorou para responder'
-          : 'Não foi possível falar com o serviço de rastreio',
-    };
   }
+  return null;
+}
+
+/** Rastreio sem senha, pela chave da NF-e. Não lança: falha vira motivo. */
+export const rastrearNoSsw = (url: string, chave: string) =>
+  consultar(url, { chave_nfe: chave });
+
+/** Rastreio do remetente ou do destinatário, com a senha da transportadora. */
+export function rastrearNoSswComSenha(
+  acesso: AcessoSsw,
+  busca: BuscaSsw,
+  dominio: string,
+): Promise<ResultadoRastreio> {
+  return consultar(acesso.url, {
+    cnpj: acesso.cnpj,
+    ...(acesso.senha ? { senha: acesso.senha } : {}),
+    ...(dominio ? { sigla_emp: dominio } : {}),
+    ...('chave' in busca
+      ? { chave_nfe: busca.chave }
+      : { nro_coleta: busca.coleta }),
+  });
+}
+
+function lerJson(texto: string) {
+  try {
+    return JSON.parse(texto) as { success?: unknown; message?: unknown } | null;
+  } catch {
+    return null;
+  }
+}
+
+async function consultar(
+  url: string,
+  pedido: Record<string, unknown>,
+): Promise<ResultadoRastreio> {
+  const r = await postarNoServico(url, JSON.stringify(pedido), {
+    'Content-Type': 'application/json; charset=UTF-8',
+  });
+  if (!r.ok) return r;
+  const corpo = lerJson(r.texto);
+  // Nota que ele não conhece volta com success=false: não é falha do serviço.
+  if (r.status < 500 && typeof corpo?.success === 'boolean') {
+    if (!corpo.success) {
+      const recusou = /SENHA|LOGIN/i.test(txt(corpo.message) ?? '');
+      return recusou
+        ? { ok: false, motivo: 'A transportadora recusou o CNPJ ou a senha' }
+        : { ok: true, eventos: [] };
+    }
+    const eventos = lerRespostaSsw(corpo);
+    const comprovante = acharComprovante(corpo);
+    const entrega = eventos.findLast((e) => e.tipo === 'Entrega');
+    if (entrega && comprovante) entrega.comprovante = comprovante;
+    return { ok: true, eventos };
+  }
+  return {
+    ok: false,
+    motivo: `O serviço de rastreio respondeu HTTP ${r.status}`,
+  };
 }

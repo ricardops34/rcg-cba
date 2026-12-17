@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { faturaFreteSchema } from "./transportadora-integracao";
 import { paginationQuerySchema } from "./common";
 import { situacaoEntregaSchema } from "./nota-saida";
 
@@ -23,7 +24,7 @@ export type DocumentoRecebidoGrupo = z.infer<typeof documentoRecebidoGrupoSchema
 export const documentoRecebidoClassificacaoSchema = z.enum(["classificada", "pre_nota"]);
 export type DocumentoRecebidoClassificacao = z.infer<typeof documentoRecebidoClassificacaoSchema>;
 
-export const documentoRecebidoOrigemSchema = z.enum(["upload", "erp", "sefaz"]);
+export const documentoRecebidoOrigemSchema = z.enum(["upload", "erp", "sefaz", "transportadora"]);
 export type DocumentoRecebidoOrigem = z.infer<typeof documentoRecebidoOrigemSchema>;
 
 const participanteSchema = z
@@ -250,6 +251,8 @@ export const documentoRecebidoSchema = z.object({
       valorIcms: z.number(),
       valorIcmsSt: z.number(),
       valorIpi: z.number(),
+      /** CT-e: a cobrança dele na fatura da transportadora; null = sem fatura. */
+      faturaFrete: faturaFreteSchema.nullable(),
       itens: z.array(documentoRecebidoItemSchema),
       /** CT-e: as partes e as NF-e transportadas. */
       partes: z.array(documentoRecebidoParteSchema),

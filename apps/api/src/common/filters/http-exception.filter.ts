@@ -121,7 +121,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     try {
       if (!this.errosLog || !request) return;
 
-      const rota = request.originalUrl ?? request.url ?? '';
+      // O segredo do endereço da transportadora não vai para o log.
+      const rota = (request.originalUrl ?? request.url ?? '').replace(
+        /(\/transportadora-avisos\/)[^/?]+/,
+        '$1***',
+      );
       if (rota.includes(ROTA_REPORT)) return;
 
       // O padrão grava 500 e erros de cliente; 4xx só com o interruptor

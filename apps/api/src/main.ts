@@ -15,7 +15,7 @@ import {
   executarComLocalizacao,
   lerCabecalhoLocalizacao,
 } from './common/localizacao/contexto-localizacao';
-import { linkValido, PREFIXO_ASSINADO, PREFIXO_BACKUPS } from './common/uploads/link-assinado';
+import { exigeAssinatura, linkValido, PREFIXO_BACKUPS } from './common/uploads/link-assinado';
 import { armazenamento, chaveDoEndereco } from './common/armazenamento/armazenamento';
 import { posix } from 'node:path';
 
@@ -102,7 +102,7 @@ async function bootstrap() {
     ) {
       return res.status(404).end();
     }
-    if (caminho.startsWith(PREFIXO_ASSINADO) && !linkValido(caminho, req.query?.exp, req.query?.sig)) {
+    if (exigeAssinatura(caminho) && !linkValido(caminho, req.query?.exp, req.query?.sig)) {
       return res.status(403).end();
     }
     // Backup de empresa: a empresa inteira num arquivo — só com link assinado.
@@ -150,6 +150,8 @@ async function bootstrap() {
       return res.status(415).json({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Tipo de conteúdo não aceito nesta rota' });
     }
     const tamanho = Number(req.headers?.['content-length'] ?? 0);
+    // Sem login, mas com a foto do canhoto em base64: teto próprio, menor.
+    if (caminho.startsWith('/api/v1/transportadora-avisos/') && tamanho <= 8 * 1024 * 1024) return next();
     if (tamanho > 2 * 1024 * 1024 && !MULTIPART.test(tipo) && !CORPO_GRANDE.some((p) => caminho.startsWith(p))) {
       return res.status(413).json({ code: 'PAYLOAD_TOO_LARGE', message: 'Corpo da requisição grande demais' });
     }

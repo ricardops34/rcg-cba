@@ -15,6 +15,7 @@ import type {
   DocumentoRecebidoQuery,
   DocumentoRecebidoResumo,
   DocumentoRecebidoUploadResultado,
+  FaturaFrete,
   IntegracaoDocumentoRecebidoResultado,
   IntegracaoDocumentoRecebidoResumo,
   IntegracaoDocumentoRecebidoXml,
@@ -655,6 +656,7 @@ export class CentralNotasService {
           valorIcms: r.valorIcms,
           valorIcmsSt: r.valorIcmsSt,
           valorIpi: r.valorIpi,
+          faturaFrete: r.faturaFrete as FaturaFrete | null,
           itens: r.itens.map((i) => ({
             id: i.id,
             numeroItem: i.numeroItem,
@@ -794,7 +796,7 @@ export class CentralNotasService {
     empresaId: string,
     lido: DocumentoLido,
     conteudo: string,
-    origem: 'upload' | 'erp' | 'sefaz',
+    origem: 'upload' | 'erp' | 'sefaz' | 'transportadora',
     autor: string,
   ): Promise<Omit<DocumentoRecebidoUploadResultado, 'arquivo'>> {
     return this.prisma.withTenant(empresaId, async (tx) => {

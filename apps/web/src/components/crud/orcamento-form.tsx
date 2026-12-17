@@ -81,6 +81,7 @@ import {
 } from "@/components/crud/sortable-table-head";
 import { useLargurasColunas } from "@/components/crud/larguras-colunas";
 import { OrcamentoTimeline } from "@/components/crud/orcamento-timeline";
+import { OrcamentoCotarFrete } from "@/components/crud/orcamento-cotar-frete";
 import { OrcamentoEntregas } from "@/components/crud/orcamento-entregas";
 import { datasDoPedido, OrcamentoDatasErp } from "@/components/crud/orcamento-datas-erp";
 import { OrcamentoTrilhaEntrega } from "@/components/crud/orcamento-trilha-entrega";
@@ -3443,6 +3444,7 @@ export function OrcamentoFormContent({
               {gerandoPdf ? "Gerando..." : "Gerar PDF"}
             </Button>
           )}
+          {registro && <OrcamentoCotarFrete orcamentoId={registro.id} />}
           {/* Copiar é a saída para orçamento aprovado/vencido, que não aceita
               mais alteração — gera um novo cadastro a partir deste. */}
           {registro && (

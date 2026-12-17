@@ -4,16 +4,30 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
+import { ENTREGA_EM_ABERTO, type EventoEntrega } from '@plataforma/contracts';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  Prisma,
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
+import { ServicosExternosService } from '../../common/servicos-externos/servicos-externos.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { ctesPorChave } from '../notas-saida/ctes-da-nota';
-import { situacaoPelosEventos } from './entrega';
+import { normalizar, raizCnpj, situacaoPelosEventos } from './entrega';
 import { transporteDaCompra, WHERE_NF_DE_COMPRA } from './entrega-compra';
+import { mesclarEventos } from './eventos';
 import { regrasDeEntrega } from './regras-entrega';
 import { ehDaFl, rastrearNaFl } from './fl';
-import { rastrearNoSsw, type ResultadoRastreio } from './ssw';
+import {
+  rastrearNoSsw,
+  rastrearNoSswComSenha,
+  type ResultadoRastreio,
+} from './ssw';
+import {
+  acessosAoRastreio,
+  type AcessoTransportadora,
+} from './transportadora-acesso';
 
 const INTERVALO_MS = 10 * 60_000;
 /** Nota já consultada volta à fila depois disto. */
@@ -37,6 +51,8 @@ type NotaARastrear = {
   id: string;
   chaveNfe: string | null;
   transportadoraNome: string | null;
+  transportadoraDocumento: string | null;
+  coletaNumero?: string | null;
 };
 
 /**
@@ -53,6 +69,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametros: ParametrosService,
+    private readonly enderecos: ServicosExternosService,
   ) {}
 
   onModuleInit() {
@@ -174,7 +191,13 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
             { OR: [{ rastreioEm: null }, { rastreioEm: { lt: antes } }] },
           ],
         },
-        select: { id: true, chaveNfe: true, transportadoraNome: true },
+        select: {
+          id: true,
+          chaveNfe: true,
+          transportadoraNome: true,
+          transportadoraDocumento: true,
+          coletaNumero: true,
+        },
         orderBy: { rastreioEm: { sort: 'asc', nulls: 'first' } },
         take: POR_VARREDURA,
       }),
@@ -183,6 +206,15 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       ...vendas.map((n) => ({ ...n, origem: 'venda' as const })),
       ...(await this.comprasARastrear(empresa, desde, antes)),
     ];
+
+    const acessos = await acessosAoRastreio(this.prisma, empresaId);
+    const url = {
+      ssw: await this.enderecos.url('SSW_RASTREIO'),
+      fl: await this.enderecos.url('FL_RASTREIO'),
+      venda: await this.enderecos.url('SSW_RASTREIO_VENDA'),
+      compra: await this.enderecos.url('SSW_RASTREIO_COMPRA'),
+    };
+    const cnpjEmpresa = (empresa.cnpj ?? '').replace(/\D/g, '');
 
     // Por serviço: a senha recusada por um não pode parar o outro.
     const falhas = { fl: 0, ssw: 0 };
@@ -207,8 +239,14 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       }
       const r =
         servico === 'fl' && acessoFl
-          ? await rastrearNaFl(chave, acessoFl)
-          : await rastrearNoSsw(chave);
+          ? await this.naFl(empresaId, url.fl, chave, acessoFl)
+          : ((await this.comSenha(
+              nota,
+              chave,
+              acessos,
+              url[nota.origem],
+              cnpjEmpresa,
+            )) ?? (await rastrearNoSsw(url.ssw, chave)));
       await this.gravar(empresaId, nota, r);
       falhas[servico] = r.ok ? 0 : falhas[servico] + 1;
       if (!r.ok && falhas[servico] >= FALHAS_PARA_PARAR) {
@@ -218,6 +256,56 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       }
       await new Promise((ok) => setTimeout(ok, PAUSA_MS));
     }
+  }
+
+  /** A FL pela nota e, se ela não a conhece, pelo CT-e que a transporta. */
+  private async naFl(
+    empresaId: string,
+    url: string,
+    chave: string,
+    acesso: { cnpj: string; senha: string },
+  ) {
+    const r = await rastrearNaFl(url, chave, acesso);
+    if (!r.ok || r.eventos.length) return r;
+    const ctes = await this.prisma.withTenant(empresaId, (tx) =>
+      ctesPorChave(tx, empresaId, [chave]),
+    );
+    const cte = ctes.get(chave)?.[0];
+    return cte && ehDaFl(cte.emitenteNome)
+      ? rastrearNaFl(url, cte.chave, acesso)
+      : r;
+  }
+
+  /**
+   * Rastreio com a senha da transportadora, que traz o comprovante. `null` =
+   * não está ligado nela, a senha falhou ou nada voltou: vale a consulta
+   * aberta, e uma senha errada não deixa a nota sem andamento.
+   */
+  private async comSenha(
+    nota: NotaARastrear,
+    chave: string,
+    acessos: AcessoTransportadora[],
+    url: string,
+    cnpj: string,
+  ): Promise<ResultadoRastreio | null> {
+    const raiz = raizCnpj(nota.transportadoraDocumento);
+    const acesso = acessos.find((a) =>
+      raiz ? a.raiz === raiz : a.nome === normalizar(nota.transportadoraNome),
+    );
+    if (!acesso) return null;
+    const dados = { url, cnpj, senha: acesso.senha };
+    const r = await rastrearNoSswComSenha(dados, { chave }, acesso.dominio);
+    if (r.ok && r.eventos.length) return r;
+    if (!r.ok) {
+      this.logger.warn(`Rastreio com senha (${acesso.dominio}): ${r.motivo}`);
+      return null;
+    }
+    // Antes do CT-e a nota não aparece, mas a coleta pedida aqui, sim:
+    // "CWB012687-0" é a coleta 12687.
+    const coleta = Number(/(\d+)(?:-\d)?$/.exec(nota.coletaNumero ?? '')?.[1]);
+    if (!coleta) return null;
+    const c = await rastrearNoSswComSenha(dados, { coleta }, acesso.dominio);
+    return c.ok && c.eventos.length ? c : null;
   }
 
   /**
@@ -270,6 +358,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         .map((d) => ({
           id: d.id,
           chaveNfe: d.chave,
+          documento: d.transportadoraDocumento,
           ...transporteDaCompra(
             d,
             ctes.get(d.chave)?.[0]?.emitenteNome ?? null,
@@ -278,11 +367,12 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         }))
         .filter((d) => d.quem === 'transportadora')
         .slice(0, POR_VARREDURA)
-        .map(({ id, chaveNfe, nome }) => ({
+        .map(({ id, chaveNfe, nome, documento }) => ({
           origem: 'compra' as const,
           id,
           chaveNfe,
           transportadoraNome: nome,
+          transportadoraDocumento: documento,
         }));
     });
   }
@@ -292,26 +382,55 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
     nota: Pick<NotaARastrear, 'id' | 'origem'>,
     r: ResultadoRastreio,
   ) {
-    const eventos = r.ok ? r.eventos : [];
-    const { situacao, entregueEm } = situacaoPelosEventos(eventos);
     const where = { id: nota.id, empresaId };
-    const data = {
+    const consulta = {
       rastreioEm: new Date(),
       rastreioErro: r.ok ? null : r.motivo,
-      // Resposta vazia depois de já haver eventos não apaga o que se sabe.
-      ...(eventos.length
-        ? {
-            entregaSituacao: situacao,
-            entregaEventos: eventos,
-            entregueEm: entregueEm ? new Date(`${entregueEm}Z`) : null,
-          }
-        : {}),
     };
-    await this.prisma.withTenant(empresaId, (tx) =>
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      // Resposta vazia depois de já haver eventos não apaga o que se sabe.
+      const gravados =
+        r.ok && r.eventos.length
+          ? await travarEventos(tx, empresaId, nota)
+          : null;
+      const data = {
+        ...consulta,
+        ...(r.ok && gravados
+          ? dadosDosEventos(mesclarEventos(gravados, r.eventos, 'consulta'))
+          : {}),
+      };
       // updateMany: a nota pode ter sido excluída enquanto se consultava.
-      nota.origem === 'venda'
+      await (nota.origem === 'venda'
         ? tx.notaSaida.updateMany({ where, data })
-        : tx.documentoRecebido.updateMany({ where, data }),
-    );
+        : tx.documentoRecebido.updateMany({ where, data }));
+    });
   }
+}
+
+/**
+ * Eventos gravados, com a linha travada até o fim da transação: o aviso da
+ * transportadora pode chegar durante a consulta, e um apagaria o outro.
+ */
+export async function travarEventos(
+  tx: TenantTx,
+  empresaId: string,
+  nota: { id: string; origem: 'venda' | 'compra' },
+): Promise<EventoEntrega[]> {
+  const tabela = Prisma.raw(
+    nota.origem === 'venda' ? '"notas_saida"' : '"documentos_recebidos"',
+  );
+  const [linha] = await tx.$queryRaw<{ eventos: EventoEntrega[] | null }[]>`
+    SELECT "entregaEventos" AS "eventos" FROM ${tabela}
+     WHERE "id" = ${nota.id} AND "empresaId" = ${empresaId} FOR UPDATE`;
+  return linha?.eventos ?? [];
+}
+
+/** O que gravar a partir da linha do tempo. */
+export function dadosDosEventos(eventos: EventoEntrega[]) {
+  const { situacao, entregueEm } = situacaoPelosEventos(eventos);
+  return {
+    entregaSituacao: situacao,
+    entregaEventos: eventos,
+    entregueEm: entregueEm ? new Date(`${entregueEm}Z`) : null,
+  };
 }

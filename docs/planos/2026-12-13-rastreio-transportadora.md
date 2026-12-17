@@ -1,5 +1,10 @@
 # Acompanhar a entrega pela transportadora
 
+> Desde 17/12/2026: avisos, comprovante, cotação, coleta e envio de notas em
+> [2026-12-17-transportadora-integracao.md](2026-12-17-transportadora-integracao.md);
+> os endereços saíram do código:
+> [2026-12-17-enderecos-dos-servicos.md](2026-12-17-enderecos-dos-servicos.md).
+
 Pedido do usuário em 2026-12-13: usar os fontes `RastrTransp.tlpp` e
 `WSTranspFL.prw` (em `docs/integracao/modelo`) para acompanhar a entrega dos
 orçamentos que saem por transportadora, trazendo a transportadora do SC5 para os

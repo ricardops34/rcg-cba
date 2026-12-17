@@ -46,4 +46,5 @@ export const ORIGEM_DOCUMENTO_LABEL: Record<DocumentoRecebidoOrigem, string> = {
   upload: "Enviado na tela",
   erp: "ERP",
   sefaz: "SEFAZ",
+  transportadora: "Transportadora",
 };

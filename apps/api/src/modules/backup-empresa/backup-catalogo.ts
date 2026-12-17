@@ -71,6 +71,13 @@ export const CAMPOS_MASCARADOS: Record<string, string[]> = {
   PortalClienteCredencial: ['senhaHash'],
   // Quem tem o link aprova ou recusa o orçamento: é credencial, vai mascarado.
   OrcamentoLink: ['token', 'tokenCifrado'],
+  // O token abre o recebimento de ocorrências: gera-se outro depois de restaurar.
+  Transportadora: [
+    'acessoSenhaCifrada',
+    'rastreioSenhaCifrada',
+    'avisoTokenHash',
+    'avisoTokenCifrado',
+  ],
   AgenteConfig: ['apiKeyCifrada', 'embeddingApiKeyCifrada'],
   AgenteCredencial: [
     'apiKeyCifrada',

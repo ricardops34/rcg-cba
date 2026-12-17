@@ -172,6 +172,15 @@ const MODULO_PLATAFORMA: ModuloComMenus = {
       disponivelTelaPequena: false,
       rotinas: [],
     },
+    {
+      id: "plataforma-servicos-externos",
+      nome: "Endereços dos serviços",
+      icone: "network",
+      rota: "/plataforma/servicos-externos",
+      ordem: 9,
+      disponivelTelaPequena: false,
+      rotinas: [],
+    },
   ],
 };
 

@@ -3683,6 +3683,15 @@ model NotaSaida {
   entregaEventos          Json?
   rastreioEm              DateTime?
   rastreioErro            String?
+  // Foto do canhoto (/uploads/canhotos/...), servida só com link assinado.
+  entregaCanhoto          String?
+  // Entrega agendada pela transportadora (hora local, gravada como UTC).
+  entregaAgendadaEm       DateTime?
+  // Pedido de coleta e envio da nota à transportadora, feitos na tela.
+  coletaPedidaEm               DateTime?
+  coletaNumero                 String?
+  envioTransportadoraEm        DateTime?
+  envioTransportadoraProtocolo String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -3961,6 +3970,19 @@ model Transportadora {
   /// Dias corridos da emissão à entrega. Só da plataforma: a integração nunca
   /// grava aqui. Nulo = vale o histórico de entregas.
   prazoEntregaDias Int?
+
+  /// Integração com a transportadora, também só da plataforma
+  /// (docs/planos/2026-12-17-transportadora-integracao.md). O que está ligado
+  /// e os acessos sem segredo; as senhas e o token ficam cifrados, à parte.
+  integracao           Json?
+  acessoSenhaCifrada   String?
+  rastreioSenhaCifrada String?
+  /// Endereço que a transportadora chama: SHA-256 do token (a procura) e o
+  /// token cifrado (para a tela mostrar o endereço de novo).
+  avisoTokenHash       String? @unique
+  avisoTokenCifrado    String?
+  /// Último recebimento de cada tipo: quando e se deu certo.
+  avisosRecebidos      Json?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -4285,6 +4307,10 @@ model DocumentoRecebido {
   entregaEventos          Json?
   rastreioEm              DateTime?
   rastreioErro            String?
+  entregaCanhoto          String?
+  entregaAgendadaEm       DateTime?
+  // CT-e: a fatura em que a transportadora o cobrou (FaturaFrete, contratos).
+  faturaFrete             Json?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

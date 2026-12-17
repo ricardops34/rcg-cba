@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
+import { NotaTransportadoraAcoes } from "@/components/comercial/nota-transportadora";
 import { SegundaViaNota } from "@/components/comercial/segunda-via";
 import {
   Table,
@@ -99,6 +100,7 @@ export function NotaSaidaDetalheContent({
           <CardContent>
             <p className="mb-3 text-sm font-medium">Entrega</p>
             <EntregaDetalhe entrega={nota} />
+            {nota.transportadoraNome && <NotaTransportadoraAcoes notaId={nota.id} />}
           </CardContent>
         </Card>
       )}

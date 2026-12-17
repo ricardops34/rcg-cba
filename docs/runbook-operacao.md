@@ -1231,6 +1231,9 @@ seção "Migrations em produção"). Depois: Plataforma → Backups de empresas.
 - Com MinIO: incluir `backups-empresas` em `ARMAZENAMENTO_S3_PASTAS`
   (ex.: `whatsapp,backups-empresas`) para os pacotes irem ao bucket; o usuário
   de serviço da API já tem acesso ao bucket inteiro.
+- **Fotos de canhoto** (pasta `canhotos`, desde 17/12/2026): ficam no disco até
+  `canhotos` entrar em `ARMAZENAMENTO_S3_PASTAS`. Incluir quando a primeira
+  transportadora começar a enviar ocorrências.
 - O agendamento roda dentro da API (de hora em hora, a primeira 5 min depois
   de subir), uma empresa por vez.
 

@@ -3,7 +3,6 @@ import type { CertificadoLido } from '../../empresas/certificado-a1';
 import {
   SefazComunicacaoError,
   requisitarComCertificado,
-  type AmbienteSefaz,
 } from './sefaz-cliente';
 
 /**
@@ -15,11 +14,6 @@ import {
  * formato daqui vem de bibliotecas públicas que o conferiram em produção em
  * novembro de 2026.
  */
-const ENDERECOS: Record<AmbienteSefaz, string> = {
-  producao: 'https://adn.nfse.gov.br/contribuintes/DFe/',
-  homologacao: 'https://adn.producaorestrita.nfse.gov.br/contribuintes/DFe/',
-};
-
 const ESPERA_REPETIR_MS = 3_000;
 
 /** Um documento ou evento descompactado maior que isto é recusado. */
@@ -137,12 +131,12 @@ export function lerRetornoAdn(status: number, corpo: string): RetornoAdn {
  * próprio certificado.
  */
 export async function consultarAdn(
-  ambiente: AmbienteSefaz,
+  base: string,
   cnpj: string,
   ultNsu: string,
   certificado: CertificadoLido,
 ): Promise<RetornoAdn> {
-  const url = new URL(String(Number(ultNsu)), ENDERECOS[ambiente]);
+  const url = new URL(String(Number(ultNsu)), base.replace(/\/*$/, '/'));
   url.searchParams.set('cnpjConsulta', cnpj);
   url.searchParams.set('lote', 'true');
   const consultar = () =>

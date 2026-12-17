@@ -19,6 +19,12 @@ import { segredosIguais } from '../cripto/segredos-iguais';
  * invalida os links já emitidos, que a tela renova na próxima busca.
  */
 export const PREFIXO_ASSINADO = '/uploads/whatsapp/';
+/** Foto do canhoto: tem nome e documento de quem recebeu a mercadoria. */
+export const PREFIXO_CANHOTOS = '/uploads/canhotos/';
+
+/** Pastas que só entregam com link assinado, e que a resposta da API assina. */
+export const exigeAssinatura = (caminho: string) =>
+  caminho.startsWith(PREFIXO_ASSINADO) || caminho.startsWith(PREFIXO_CANHOTOS);
 
 /** Validade de um link. Tela aberta mais que isso renova ao buscar de novo. */
 const VALIDADE_SEGUNDOS = 24 * 60 * 60;
@@ -33,9 +39,9 @@ function assinatura(caminho: string, exp: number): string {
   return createHmac('sha256', chave()).update(`${caminho}:${exp}`).digest('base64url');
 }
 
-/** Assina um caminho de `/uploads/whatsapp/`; os demais voltam como estão. */
+/** Assina um caminho que exige assinatura; os demais voltam como estão. */
 export function assinarUrl(caminho: string, agora = Date.now()): string {
-  if (!caminho.startsWith(PREFIXO_ASSINADO) || caminho.includes('?')) return caminho;
+  if (!exigeAssinatura(caminho) || caminho.includes('?')) return caminho;
   const exp = Math.floor(agora / 1000) + VALIDADE_SEGUNDOS;
   return `${caminho}?exp=${exp}&sig=${assinatura(caminho, exp)}`;
 }

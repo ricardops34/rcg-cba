@@ -34,6 +34,30 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "novidade",
+        modulo: "Transportadoras",
+        texto:
+          "Cada transportadora ganhou o cartão Integração, com tudo desligado até ela liberar: receber ocorrências com a foto do canhoto, o XML do CT-e e as faturas de frete, rastrear com senha, cotar frete, pedir coleta e enviar as notas. A tela diz o que pedir a ela em cada caso.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Botão Cotar frete, com valor e prazo de cada transportadora. Aparece quando alguma estiver com a cotação ligada.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Notas de Saída",
+        texto:
+          "Pedido de coleta e envio da nota à transportadora, de dentro da nota, quando a transportadora dela tiver o serviço ligado.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Plataforma",
+        texto:
+          "Tela Endereços dos serviços: os endereços da SEFAZ, da NFS-e e das transportadoras podem ser trocados ali e são conferidos todo dia com as páginas oficiais.",
+      },
+      {
+        tipo: "novidade",
         modulo: "Central de Notas",
         texto:
           "Documento cancelado na SEFAZ que já foi enviado ao ERP gera aviso no sino e por e-mail. Enquanto estiver classificado no ERP, o e-mail se repete a cada dia útil, até o estorno ou a exclusão. Quem recebe é escolhido em Administração > Resumo por e-mail, aba Central de Notas.",

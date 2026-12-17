@@ -591,6 +591,31 @@ export function DocumentoRecebidoSheet({
                     </CardContent>
                   </Card>
                   )}
+                  {d.detalhe?.faturaFrete && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold">Fatura da transportadora</p>
+                      <Card>
+                        <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                          <Info label="Número" value={d.detalhe.faturaFrete.numero} />
+                          <Info label="Emissão" value={dataCivilBr(d.detalhe.faturaFrete.emissao)} />
+                          <Info label="Vencimento" value={dataCivilBr(d.detalhe.faturaFrete.vencimento)} />
+                          <Info label="Vl. da fatura" value={moeda(d.detalhe.faturaFrete.valorFatura)} />
+                          <Info label="Cobrado por este CT-e" value={moeda(d.detalhe.faturaFrete.valorCobrado)} />
+                          <Info
+                            label="Diferença para o CT-e"
+                            value={moeda(d.detalhe.faturaFrete.valorCobrado - d.valorTotal)}
+                          />
+                        </CardContent>
+                      </Card>
+                      {d.detalhe.faturaFrete.link && (
+                        <Button asChild variant="link" className="h-auto p-0">
+                          <a href={d.detalhe.faturaFrete.link} target="_blank" rel="noopener noreferrer">
+                            Abrir a fatura
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   {(d.detalhe?.duplicatas ?? []).length > 0 && (
                     <div className="space-y-2">
                       <p className="text-sm font-semibold">Duplicatas</p>

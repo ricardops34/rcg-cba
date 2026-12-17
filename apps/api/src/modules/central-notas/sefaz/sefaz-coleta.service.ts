@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { SefazColetaSituacao } from '@plataforma/contracts';
 import { whereEmpresaAcessivel } from '../../../common/empresa/situacao-empresa';
+import { ServicosExternosService } from '../../../common/servicos-externos/servicos-externos.service';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import type { CertificadoLido } from '../../empresas/certificado-a1';
 import { EmpresaCertificadoService } from '../../empresas/empresa-certificado.service';
@@ -40,6 +41,7 @@ import {
   AMBIENTES_SEFAZ,
   SefazComunicacaoError,
   chamarSefaz,
+  chaveDoEndereco,
   codigoUf,
   tpAmb,
   type AmbienteSefaz,
@@ -125,6 +127,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     private readonly parametros: ParametrosService,
     private readonly certificados: EmpresaCertificadoService,
     private readonly central: CentralNotasService,
+    private readonly enderecos: ServicosExternosService,
   ) {}
 
   onModuleInit() {
@@ -354,7 +357,12 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       let ret: RetornoDistribuicao;
       try {
         const resposta = await chamarSefaz(
-          ambiente,
+          await this.enderecos.url(
+            chaveDoEndereco(
+              ambiente,
+              servico === 'nfe' ? 'nfeDistribuicao' : 'cteDistribuicao',
+            ),
+          ),
           servico === 'nfe' ? 'nfeDistribuicao' : 'cteDistribuicao',
           montarDistribuicao({
             servico,
@@ -506,7 +514,14 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
     for (let pagina = 0; pagina < PAGINAS_POR_PASSAGEM; pagina++) {
       let ret: RetornoAdn;
       try {
-        ret = await consultarAdn(ambiente, cnpj, ultNsu, certificado);
+        ret = await consultarAdn(
+          await this.enderecos.url(
+            chaveDoEndereco(ambiente, 'nfseDistribuicao'),
+          ),
+          cnpj,
+          ultNsu,
+          certificado,
+        );
       } catch (erro) {
         await this.atualizarControle(empresaId, 'nfse', {
           erro:
@@ -611,7 +626,7 @@ export class SefazColetaService implements OnModuleInit, OnModuleDestroy {
       const lote = chaves.slice(i, i + EVENTOS_POR_LOTE);
       try {
         const resposta = await chamarSefaz(
-          ambiente,
+          await this.enderecos.url(chaveDoEndereco(ambiente, 'nfeEvento')),
           'nfeEvento',
           montarCiencia({
             chaves: lote,

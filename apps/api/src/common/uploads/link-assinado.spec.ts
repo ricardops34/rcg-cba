@@ -1,4 +1,9 @@
-import { assinarNaResposta, assinarUrl, linkValido } from './link-assinado';
+import {
+  assinarNaResposta,
+  assinarUrl,
+  exigeAssinatura,
+  linkValido,
+} from './link-assinado';
 
 describe('link assinado da mídia do WhatsApp', () => {
   const caminho = '/uploads/whatsapp/abc.jpg';
@@ -22,6 +27,13 @@ describe('link assinado da mídia do WhatsApp', () => {
     expect(linkValido(caminho, exp, sig, agora + 25 * 3600 * 1000)).toBe(false);
     expect(linkValido(caminho, undefined, undefined, agora)).toBe(false);
     expect(linkValido('/uploads/whatsapp/outro.jpg', exp, sig, agora)).toBe(false);
+  });
+
+  it('a foto do canhoto também só abre assinada', () => {
+    const canhoto = '/uploads/canhotos/e/a.jpg';
+    expect(exigeAssinatura(canhoto)).toBe(true);
+    expect(assinarUrl(canhoto, agora)).toMatch(/\?exp=\d+&sig=/);
+    expect(exigeAssinatura('/uploads/logos/x.png')).toBe(false);
   });
 
   it('não mexe em quem não é mídia do WhatsApp', () => {

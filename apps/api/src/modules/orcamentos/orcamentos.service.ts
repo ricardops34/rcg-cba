@@ -865,6 +865,8 @@ export class OrcamentosService {
           rastreioEm: true,
           rastreioErro: true,
           entregaEventos: true,
+          entregaCanhoto: true,
+          entregaAgendadaEm: true,
         },
         orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
       });

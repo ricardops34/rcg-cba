@@ -56,6 +56,8 @@ export const eventoEntregaSchema = z.object({
   recebedor: z.string().nullable(),
   /** Link https do comprovante de entrega, quando a transportadora manda. */
   comprovante: z.string().nullish(),
+  /** `aviso`: a transportadora mandou; sem isto, veio da consulta. */
+  origem: z.literal("aviso").nullish(),
 });
 export type EventoEntrega = z.infer<typeof eventoEntregaSchema>;
 
@@ -78,6 +80,10 @@ const entregaFields = {
   rastreioErro: z.string().nullable(),
   /** Só no detalhe; a listagem não traz. */
   entregaEventos: z.array(eventoEntregaSchema).nullish(),
+  /** Foto do canhoto: caminho em /uploads, já com o link assinado. */
+  entregaCanhoto: z.string().nullish(),
+  /** Hora local da transportadora, gravada como UTC: mostrar em UTC. */
+  entregaAgendadaEm: z.string().datetime().nullish(),
   /** Só no detalhe (não é coluna). */
   ctes: z.array(cteEntregaSchema).nullish(),
 };

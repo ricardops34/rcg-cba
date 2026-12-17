@@ -32,6 +32,7 @@ const FORA_DO_BOTAO: [RegExp, string][] = [
   [/^GEO_/, 'serviço e chave: Administração > Geolocalização'],
   [/^LEAD_CONTEUDO_INICIAL$/, 'controle interno, não se configura'],
   [/^ULTIMA_COMUNICACAO_ERP$/, 'gravado pela integração'],
+  [/^SERVICOS_ENDERECOS$/, 'Plataforma > Endereços dos serviços'],
   [/^TABELA_PRECO_/, 'declarado e não lido por nenhuma tela'],
 ];
 

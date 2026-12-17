@@ -20,25 +20,19 @@ export class SefazComunicacaoError extends Error {}
 
 type Servico = 'nfeDistribuicao' | 'nfeEvento' | 'cteDistribuicao';
 
-/** Endereços do Ambiente Nacional (Portal da NF-e / Portal do CT-e). */
-const ENDERECOS: Record<AmbienteSefaz, Record<Servico, string>> = {
-  producao: {
-    nfeDistribuicao:
-      'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx',
-    nfeEvento:
-      'https://www.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx',
-    cteDistribuicao:
-      'https://www1.cte.fazenda.gov.br/CTeDistribuicaoDFe/CTeDistribuicaoDFe.asmx',
-  },
-  homologacao: {
-    nfeDistribuicao:
-      'https://hom1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx',
-    nfeEvento:
-      'https://hom1.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx',
-    cteDistribuicao:
-      'https://hom1.cte.fazenda.gov.br/CTeDistribuicaoDFe/CTeDistribuicaoDFe.asmx',
-  },
-};
+/** O serviço no cadastro de endereços (Plataforma > Endereços dos serviços). */
+const NO_CADASTRO = {
+  nfeDistribuicao: 'NFE_DISTRIBUICAO',
+  nfeEvento: 'NFE_EVENTO',
+  cteDistribuicao: 'CTE_DISTRIBUICAO',
+  nfseDistribuicao: 'NFSE_DISTRIBUICAO',
+} as const;
+
+export const chaveDoEndereco = (
+  ambiente: AmbienteSefaz,
+  servico: keyof typeof NO_CADASTRO,
+) =>
+  `${NO_CADASTRO[servico]}_${ambiente === 'producao' ? 'PRODUCAO' : 'HOMOLOGACAO'}` as const;
 
 /** SOAPAction de cada serviço (vai no Content-Type do SOAP 1.2). */
 const ACOES: Record<Servico, string> = {
@@ -200,7 +194,7 @@ export function requisitarComCertificado(
 
 /** Envia o envelope e devolve o corpo da resposta. */
 export async function chamarSefaz(
-  ambiente: AmbienteSefaz,
+  url: string,
   servico: Servico,
   envelope: string,
   certificado: CertificadoLido,
@@ -208,7 +202,7 @@ export async function chamarSefaz(
   const corpo = Buffer.from(envelope, 'utf8');
   const { status, texto } = await requisitarComCertificado(
     'da SEFAZ',
-    new URL(ENDERECOS[ambiente][servico]),
+    new URL(url),
     certificado,
     {
       method: 'POST',

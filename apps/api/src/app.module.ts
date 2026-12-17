@@ -9,6 +9,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { MailModule } from './common/mail/mail.module';
+import { ServicosExternosModule } from './common/servicos-externos/servicos-externos.module';
 import { ExternalHttpModule } from './common/external-http/external-http.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { EmpresasModule } from './modules/empresas/empresas.module';
@@ -27,6 +28,7 @@ import { NotasSaidaModule } from './modules/notas-saida/notas-saida.module';
 import { RastreioModule } from './modules/rastreio/rastreio.module';
 import { FornecedoresModule } from './modules/fornecedores/fornecedores.module';
 import { EntregasModule } from './modules/entregas/entregas.module';
+import { TransportadoraIntegracaoModule } from './modules/transportadora-integracao/transportadora-integracao.module';
 import { CadastrosFiscaisModule } from './modules/cadastros-fiscais/cadastros-fiscais.module';
 import { AmarracoesProdutoModule } from './modules/amarracoes-produto/amarracoes-produto.module';
 import { PedidosCompraModule } from './modules/pedidos-compra/pedidos-compra.module';
@@ -127,6 +129,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     MailModule,
     // Global: consumido por Clientes (MinhaReceita) e CEPs (ViaCEP).
     ExternalHttpModule,
+    ServicosExternosModule,
     // Antes do AuthModule: é global e fornece o registro de acessos e a
     // verificação de expediente que o login e o JwtAuthGuard consomem.
     AcessosModule,
@@ -153,6 +156,7 @@ import { GruposEconomicosModule } from './modules/grupos-economicos/grupos-econo
     FornecedoresModule,
     CadastrosFiscaisModule,
     EntregasModule,
+    TransportadoraIntegracaoModule,
     AmarracoesProdutoModule,
     PedidosCompraModule,
     CentralNotasModule,

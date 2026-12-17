@@ -1,4 +1,5 @@
 import { SITUACAO_ENTREGA_LABEL, type EntregaNota, type SituacaoEntrega } from "@plataforma/contracts";
+import { assetUrl } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 
@@ -10,6 +11,8 @@ type Entrega = Pick<
   | "rastreioEm"
   | "rastreioErro"
   | "entregaEventos"
+  | "entregaCanhoto"
+  | "entregaAgendadaEm"
   | "ctes"
 >;
 
@@ -58,7 +61,10 @@ export function EntregaDetalhe({
   avisoAntiga?: string | null;
 }) {
   const eventos = [...(entrega.entregaEventos ?? [])].reverse();
-  const comprovante = eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
+  // A foto do canhoto que a transportadora mandou vale mais que o link dela.
+  const comprovante =
+    assetUrl(entrega.entregaCanhoto) ??
+    eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
   const recebedor = eventos.find((e) => e.recebedor)?.recebedor;
   const porTransportadora =
     !!entrega.entregaSituacao && !["propria", "retira"].includes(entrega.entregaSituacao);
@@ -75,6 +81,9 @@ export function EntregaDetalhe({
           {cte.emitenteNome ? ` por ${cte.emitenteNome}` : ""}
         </p>
       ))}
+      {!entrega.entregueEm && entrega.entregaAgendadaEm && (
+        <p className="text-sm">Entrega agendada para {horaDaTransportadora(entrega.entregaAgendadaEm)}</p>
+      )}
       {entrega.entregueEm && (
         <p className="text-sm">
           Entregue em {horaDaTransportadora(entrega.entregueEm)}

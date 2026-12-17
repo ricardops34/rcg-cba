@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { documentoFiscal } from "@/lib/formato";
 import { FornecedorSheet } from "@/components/compras/fornecedor-sheet";
+import { TransportadoraIntegracaoCard } from "@/components/compras/transportadora-integracao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -162,6 +163,9 @@ export function TransportadoraSheet({
                     <Info label="UF" value={t.uf} />
                   </CardContent>
                 </Card>
+                {temPermissao("transportadoras", "editar") && (
+                  <TransportadoraIntegracaoCard key={t.id} id={t.id} />
+                )}
               </>
             )}
           </div>

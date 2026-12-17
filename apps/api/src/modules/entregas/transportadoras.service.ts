@@ -19,6 +19,16 @@ const SORT_FIELDS = new Set([
   'ativo',
 ]);
 
+/** Senhas, token e o que está ligado: só pela rota da integração. */
+const SEM_INTEGRACAO = {
+  integracao: true,
+  acessoSenhaCifrada: true,
+  rastreioSenhaCifrada: true,
+  avisoTokenHash: true,
+  avisoTokenCifrado: true,
+  avisosRecebidos: true,
+} as const;
+
 export type FornecedorLigado = {
   id: string;
   codigoErp: string | null;
@@ -82,6 +92,7 @@ export class TransportadorasService {
       const [linhas, total] = await Promise.all([
         tx.transportadora.findMany({
           where,
+          omit: SEM_INTEGRACAO,
           ...paginationToSkipTake(query),
           orderBy: [{ [campo]: query.sortOrder }, { id: 'asc' }],
         }),
@@ -107,6 +118,7 @@ export class TransportadorasService {
     return this.prisma.withTenant(empresaId, async (tx) => {
       const t = await tx.transportadora.findFirst({
         where: { id, empresaId, deletedAt: null },
+        omit: SEM_INTEGRACAO,
       });
       if (!t) throw new NotFoundException('Transportadora não encontrada');
       const forn = await fornecedoresPorDocumento(tx, empresaId, [t.cnpjCpf]);

@@ -40,6 +40,9 @@ const EXCECOES: Record<string, string> = {
   // Decisão do cliente pelo link público do orçamento: o token do link é a credencial.
   'OrcamentoLinkPublicoController.aprovar': 'público; token do link; limite por IP',
   'OrcamentoLinkPublicoController.recusar': 'público; token do link; limite por IP',
+  // Sistema da transportadora: o token do endereço é a credencial.
+  'AvisosController.receber':
+    'público; token de 256 bits por transportadora, só com o recurso ligado; limite por IP',
   // Webhook: autenticado por segredo próprio da instância.
   'WhatsappEvolutionController.webhook': 'segredo por instância, comparado em tempo constante',
   // Do próprio usuário logado.

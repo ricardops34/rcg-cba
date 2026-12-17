@@ -1,6 +1,7 @@
 import type { EventoEntrega } from '@plataforma/contracts';
 import { lerXml, type NoXml } from '../notas-saida/nfe-xml';
 import { normalizar } from './entrega';
+import { postarNoServico } from './servico-externo';
 import type { ResultadoRastreio } from './ssw';
 
 /**
@@ -8,11 +9,7 @@ import type { ResultadoRastreio } from './ssw';
  * próprio, com CNPJ e senha. Escrito a partir dos fontes de referência
  * (docs/integracao/modelo/WSTranspFL.prw e RastrTransp.tlpp).
  */
-const URL_FL =
-  'https://newsitex.expressojundiai.com.br/NewSitexWebService/Tracking.asmx';
 const ESPACO = 'http://expressojundiai.com.br/NewSitexWebService/Tracking';
-const TEMPO_LIMITE_MS = 20_000;
-const MAX_RESPOSTA = 1024 * 1024;
 
 export type AcessoFl = { cnpj: string; senha: string };
 
@@ -22,7 +19,7 @@ export const ehDaFl = (transportadora: string | null) =>
     normalizar(transportadora),
   );
 
-const escapar = (s: string) =>
+export const escapar = (s: string) =>
   s.replace(
     /[<>&"']/g,
     (c) =>
@@ -65,7 +62,9 @@ export function lerRespostaFl(xml: string): ResultadoRastreio {
   } catch {
     return { ok: false, motivo: 'Resposta da transportadora ilegível' };
   }
-  const resultado = todos(raiz, 'trackingbynferesult')[0];
+  const resultado =
+    todos(raiz, 'trackingbynferesult')[0] ??
+    todos(raiz, 'trackingbycteresult')[0];
   if (!resultado) {
     return { ok: false, motivo: 'A transportadora recusou a consulta' };
   }
@@ -100,39 +99,29 @@ export function lerRespostaFl(xml: string): ResultadoRastreio {
   return { ok: true, eventos };
 }
 
+/** Pela chave da NF-e ou, sendo CT-e (modelo 57), pela dele. */
 export async function rastrearNaFl(
+  url: string,
   chave: string,
   acesso: AcessoFl,
 ): Promise<ResultadoRastreio> {
+  const [metodo, campo] =
+    chave.slice(20, 22) === '57'
+      ? ['trackingByCTe', 'chaveCTe']
+      : ['trackingByNFe', 'chaveNFe'];
   const corpo =
     '<?xml version="1.0" encoding="utf-8"?>' +
     '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>' +
-    `<trackingByNFe xmlns="${ESPACO}"><cnpj>${escapar(acesso.cnpj)}</cnpj>` +
-    `<password>${escapar(acesso.senha)}</password><chaveNFe>${chave}</chaveNFe></trackingByNFe>` +
+    `<${metodo} xmlns="${ESPACO}"><cnpj>${escapar(acesso.cnpj)}</cnpj>` +
+    `<password>${escapar(acesso.senha)}</password><${campo}>${chave}</${campo}></${metodo}>` +
     '</soap:Body></soap:Envelope>';
-  try {
-    const resposta = await fetch(URL_FL, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'text/xml; charset=utf-8',
-        SOAPAction: `"${ESPACO}/trackingByNFe"`,
-      },
-      body: corpo,
-      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
-    });
-    const texto = await resposta.text();
-    if (!resposta.ok || texto.length > MAX_RESPOSTA) {
-      return {
-        ok: false,
-        motivo: `A transportadora respondeu HTTP ${resposta.status}`,
-      };
-    }
-    return lerRespostaFl(texto);
-  } catch {
-    return {
-      ok: false,
-      motivo: 'Não foi possível falar com o serviço da transportadora',
-    };
+  const r = await postarNoServico(url, corpo, {
+    'Content-Type': 'text/xml; charset=utf-8',
+    SOAPAction: `"${ESPACO}/${metodo}"`,
+  });
+  if (!r.ok) return r;
+  if (r.status < 200 || r.status > 299) {
+    return { ok: false, motivo: `A transportadora respondeu HTTP ${r.status}` };
   }
+  return lerRespostaFl(r.texto);
 }
