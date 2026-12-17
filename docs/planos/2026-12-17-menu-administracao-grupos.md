@@ -1,13 +1,13 @@
 # Menu de Administração em grupos
 
-> **Status (17/12/2026):** etapa 1 implementada, falta conferência visual e
-> publicar. Etapa 2 não iniciada.
+> **Status (17/12/2026):** etapas 1 e 2 implementadas; falta conferência
+> visual e publicar.
 
 Eram 21 itens soltos, na ordem em que foram criados. Aprovado pelo usuário:
 
 | Grupo | Itens |
 |---|---|
-| Empresa e acessos | Grupo Econômico, Empresas, Usuários, Perfis, Acessos, Liberação de Suporte |
+| Empresa e acessos | Empresas, Usuários, Perfis, Acessos, Liberação de Suporte |
 | Comunicação | E-mail, SMS, WhatsApp, Comunicados |
 | Integrações e IA | Integração, Agente IA, Geolocalização, Base da Receita |
 | Sistema | Parâmetros, Estrutura de Menu, Feriados, Contas Bancárias, Backups |
@@ -27,8 +27,10 @@ Eram 21 itens soltos, na ordem em que foram criados. Aprovado pelo usuário:
 
 ## Etapa 2: telas
 
-- Grupo Econômico como aba de Empresas, mantendo o endereço antigo.
-- Link entre Agente IA e a aba Atendimento IA do WhatsApp.
+- Grupo Econômico virou aba de Empresas (`?aba=grupo`). A rotina segue a mesma; a
+  migration `20261218110000_grupo_economico_aba_empresas` a muda de menu.
+  `/admin/grupo-economico` redireciona.
+- Link nos dois sentidos entre Agente IA e a aba Atendimento IA do WhatsApp.
 
 ## Não juntar
 

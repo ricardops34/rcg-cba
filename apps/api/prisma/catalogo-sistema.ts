@@ -141,19 +141,6 @@ export const MENU_GRUPOS: {
 
 export const MENUS: DefinicaoMenu[] = [
   {
-    // Hierarquia Grupo econômico → Empresa: por isso vem antes de Empresas. O
-    // grupo é criado em Plataforma > Grupos econômicos; aqui o administrador
-    // de uma empresa do grupo edita a descrição, as empresas e os usuários
-    // (ver docs/planos/2026-09-30-grupo-economico.md).
-    id: 'seed-menu-grupo-economico',
-    nome: 'Grupo Econômico',
-    rota: '/admin/grupo-economico',
-    icone: 'network',
-    codigo: 'grupo-economico',
-    moduloId: MODULO.administracao,
-    grupoId: GRUPO.empresaAcessos,
-  },
-  {
     id: 'seed-menu-empresas',
     nome: 'Empresas',
     rota: '/admin/empresas',
@@ -1068,6 +1055,14 @@ export const ROTINAS_SEM_TELA: {
     codigo: 'agente',
     nome: 'Agente IA (usar)',
     menuId: 'seed-menu-dashboard-comercial',
+  },
+  // Aba "Grupo Econômico" da tela de Empresas. O grupo é criado em Plataforma >
+  // Grupos econômicos; ali o administrador de uma empresa do grupo edita a
+  // descrição e as empresas (docs/planos/2026-09-30-grupo-economico.md).
+  {
+    codigo: 'grupo-economico',
+    nome: 'Grupo Econômico',
+    menuId: 'seed-menu-empresas',
   },
   // Base de demonstração: popular uma empresa com dado fictício de oito meses,
   // e limpar o dado de negócio dela. Aparece como ação no **detalhe da

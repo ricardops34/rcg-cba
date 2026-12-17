@@ -46,6 +46,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       },
       {
         tipo: "melhoria",
+        modulo: "Empresas",
+        texto:
+          "O Grupo Econômico virou uma aba da tela de Empresas. O endereço antigo abre direto na aba.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Agente IA",
+        texto:
+          "As telas de Agente IA e de Atendimento IA do WhatsApp agora têm um link entre elas e dizem o que cada uma configura.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Campos do Cliente",
         texto:
           "A tela saiu de Administração e foi para Cadastros, junto de Campos do Produto. O administrador pode liberá-la para outros perfis, em Perfis.",

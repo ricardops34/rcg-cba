@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -223,6 +224,15 @@ function AgenteConfigForm({ config }: { config: AgenteConfig }) {
           </p>
         </div>
       ) : null}
+
+      <p className="text-sm text-muted-foreground">
+        Este é o assistente de quem usa o sistema. A IA que atende quem escreve para o número da
+        empresa fica em{" "}
+        <Link className="font-medium underline" href="/admin/whatsapp?aba=atendimento">
+          WhatsApp, aba Atendimento IA
+        </Link>
+        .
+      </p>
 
       {/* 3 Abas Lógicas */}
       <Tabs defaultValue="identidade" className="space-y-6">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -525,7 +526,11 @@ function AtendimentoIaConfig({ config }: { config: WhatsappConfig }) {
             <p className="mt-1 text-sm text-muted-foreground">
               A triagem que atende quem escreve para o número da empresa:
               identifica, responde o que consegue e entrega a conversa a uma
-              pessoa.
+              pessoa. O assistente de quem usa o sistema fica em{" "}
+              <Link className="font-medium underline" href="/admin/agente">
+                Agente IA
+              </Link>
+              .
             </p>
           </div>
           <label className="flex shrink-0 items-center gap-2 text-sm font-medium">

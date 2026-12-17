@@ -35,6 +35,12 @@ const nextConfig: NextConfig = {
         destination: "/admin/email?aba=automaticos",
         permanent: true,
       },
+      // Grupo Econômico virou aba da tela de Empresas.
+      {
+        source: "/admin/grupo-economico",
+        destination: "/admin/empresas?aba=grupo",
+        permanent: true,
+      },
       // Entregas saiu do Comercial para o módulo Administrativo.
       {
         source: "/comercial/entregas/:path*",

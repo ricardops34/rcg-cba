@@ -19,7 +19,8 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { confirmar } from "@/components/ui/confirmar";
 
-export default function GruposPage() {
+/** Aba "Grupo Econômico" de Administração > Empresas. */
+export function GrupoEconomicoAba() {
   const user = useAuthStore((s) => s.user);
   const [selecao, setGrupoId] = useState<string | null | undefined>();
   const { data, error, isLoading } = useQuery({
@@ -33,9 +34,7 @@ export default function GruposPage() {
   // descrição, inclui (só empresas que ele administra) e exclui empresas, e
   // cuida dos usuários.
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-semibold">Grupo econômico</h1><p className="text-sm text-muted-foreground">As empresas que compõem o grupo. O acesso de cada usuário às empresas é marcado no cadastro do usuário.</p></div>
-    </div>
+    <p className="text-sm text-muted-foreground">As empresas que compõem o grupo. O acesso de cada usuário às empresas é marcado no cadastro do usuário.</p>
     {error && <p role="alert" className="text-destructive">{error.message}</p>}
     {isLoading && <p>Carregando grupo…</p>}
     {data && !grupo && <Card><CardContent className="py-6 text-sm text-muted-foreground">
@@ -45,7 +44,7 @@ export default function GruposPage() {
       {data.grupos.length > 1 && <div className="flex flex-wrap gap-2" aria-label="Escolher grupo">
         {data.grupos.map((g) => <Button key={g.id} variant={grupoId === g.id ? "default" : "outline"} onClick={() => setGrupoId(g.id)}>{g.descricao} ({g.empresas.length})</Button>)}
       </div>}
-      <GrupoForm key={grupo.id} grupo={grupo} disponiveis={data.empresasDisponiveis} onSaved={setGrupoId} rotaEmpresa={(id) => `/admin/empresas/${id}`} rotaVolta="/admin/grupo-economico" />
+      <GrupoForm key={grupo.id} grupo={grupo} disponiveis={data.empresasDisponiveis} onSaved={setGrupoId} rotaEmpresa={(id) => `/admin/empresas/${id}`} rotaVolta="/admin/empresas?aba=grupo" />
       <p className="text-sm text-muted-foreground">{grupo.assinatura
         ? `Plano ${grupo.assinatura.plano.nome}: ${grupo.empresas.length} de ${grupo.assinatura.plano.limiteEmpresas} empresas utilizadas.`
         : "O grupo ainda não tem um plano contratado. Solicite a configuração à administração da plataforma."}</p>

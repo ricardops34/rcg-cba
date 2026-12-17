@@ -1,8 +1,8 @@
 "use client";
 
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { SITUACAO_EMPRESA_LABEL, type Empresa } from "@plataforma/contracts";
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
@@ -24,8 +24,51 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MessageCircle, MoreHorizontal, Pencil, Trash2, Building2, CheckCircle2, Plus, FileText } from "lucide-react";
 import { confirmar } from "@/components/ui/confirmar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GrupoEconomicoAba } from "@/components/crud/grupos-economicos";
 
 export default function EmpresasPage() {
+  return (
+    <Suspense>
+      <EmpresasAbas />
+    </Suspense>
+  );
+}
+
+function EmpresasAbas() {
+  const router = useRouter();
+  // A aba fica no endereço: o antigo /admin/grupo-economico abre direto na dela.
+  const grupo = useSearchParams().get("aba") === "grupo";
+  const podeVerGrupo = useAuthStore((s) => s.hasPermission("grupo-economico", "visualizar"));
+  if (!podeVerGrupo) return <ListaEmpresas />;
+
+  return (
+    <Tabs
+      value={grupo ? "grupo" : "empresas"}
+      onValueChange={(aba) =>
+        router.replace(aba === "grupo" ? "/admin/empresas?aba=grupo" : "/admin/empresas", { scroll: false })
+      }
+      className="gap-4"
+    >
+      <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsTrigger value="empresas" className="flex-none px-3">
+          Empresas
+        </TabsTrigger>
+        <TabsTrigger value="grupo" className="flex-none px-3">
+          Grupo Econômico
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="empresas">
+        <ListaEmpresas />
+      </TabsContent>
+      <TabsContent value="grupo">
+        <GrupoEconomicoAba />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function ListaEmpresas() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const administradorPlataforma = user?.administradorPlataforma;
