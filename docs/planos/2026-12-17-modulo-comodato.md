@@ -317,9 +317,9 @@ escolha vale na solicitação e no aditivo.
 **Ao aprovar o contrato, ele alimenta o controle de hoje:**
 
 - O par equipamento + consumível entra nos **produtos aplicáveis** (relação `aplicacao`,
-  a mesma de Equipamentos de Comodato), se ainda não estiver lá. Hoje nenhum equipamento
-  tem aplicável na base de dev, e por isso o aviso "sem consumo" nunca aparece: os
-  contratos passam a preencher esse cadastro.
+  a mesma de Equipamentos de Comodato), se ainda não estiver lá. A base de dev, cópia de
+  setembro, não tem nenhum aplicável; conferir na produção o que já foi cadastrado. O que
+  existir já aparece na lista do contrato, e os contratos completam o resto.
 - Esse cadastro vale para todos os clientes. A **quantidade e o prazo** ficam só
   no contrato, porque mudam de cliente para cliente.
 - Continua valendo a trava atual: produto de categoria de equipamento não entra como
@@ -341,8 +341,12 @@ contrato que o cliente assina.
 - O prazo começa na nota de remessa e se renova a cada período.
 - Conta o que foi **faturado** ao cliente no período, menos as devoluções. Orçamento aberto
   ou pedido ainda não faturado não cumpre, mas aparece como "em andamento".
-- Contam o item do contrato e os produtos cadastrados como **similares** dele (proposta),
-  para a troca de marca não virar aviso falso.
+- **Quais produtos contam:** os do cadastro **equipamento × consumível** (usuário,
+  17/12/2026). Se o cliente compra outro produto da lista daquele equipamento, vale como
+  consumo, e a troca de marca não vira aviso falso. Não se usa a relação de similares.
+- Quando a lista do equipamento tem consumíveis de tipos diferentes (a dosadora usa
+  detergente e secante), um não cumpre o outro: o produto substitui o item do contrato se
+  for da mesma subcategoria (proposta).
 - Compra acima do previsto não passa para o período seguinte (proposta).
 
 | Situação no período | O que aparece |
