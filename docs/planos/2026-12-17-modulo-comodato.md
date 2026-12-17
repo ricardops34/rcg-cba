@@ -347,7 +347,8 @@ contrato que o cliente assina.
 - Quando a lista do equipamento tem consumíveis de tipos diferentes (a dosadora usa
   detergente e secante), um não cumpre o outro: o produto substitui o item do contrato se
   for da mesma subcategoria (proposta).
-- Compra acima do previsto não passa para o período seguinte (proposta).
+- **Compra acima do contratado vale para o período seguinte** (proposta): como o próprio
+  sistema pode sugerir quantidade maior, não faz sentido avisar logo depois que falta.
 
 | Situação no período | O que aparece |
 |---|---|
@@ -368,9 +369,18 @@ contrato que o cliente assina.
 **Sugestão no orçamento:** ao abrir orçamento para um cliente com condição pendente:
 
 - A aba **Sugestão**, que já existe, mostra primeiro o grupo **"Contrato de comodato"**, com
-  item, contratado, comprado e **quantidade que falta**; um botão inclui todos ou um a um.
-- A aba **Advertências**, que já existe, lembra se o orçamento for fechado sem esses itens.
-  Só avisa, não bloqueia.
+  item, contratado, comprado, **consumo médio** e quantidade sugerida; um botão inclui todos
+  ou um a um.
+- **Quantidade sugerida** (usuário, 17/12/2026): a maior entre o que falta do contrato e o
+  consumo médio do cliente no mesmo prazo. Exemplo: contrato de 10 a cada 30 dias e média de
+  14 → sugere 14. A média usa os últimos 6 meses faturados, menos devoluções; cliente com
+  menos de 3 meses de compra usa só o contrato (proposta).
+- **Quantidade menor que a contratada gera advertência, mas não impede a venda** (usuário,
+  17/12/2026). Vale também para o item que ficou de fora. Aparece na aba **Advertências**,
+  que já existe, com contratado, digitado e diferença. Entre o contratado e a média não há
+  advertência: a média é só sugestão.
+- Na geração do contrato, para quem já compra o item, a tela mostra o consumo médio ao lado
+  da quantidade, para ajudar a definir a condição.
 - O preço é o da tabela do cliente, pelas regras normais do orçamento.
 - Do aviso, o vendedor também abre um orçamento novo já com o que falta.
 
@@ -529,7 +539,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Assinatura pelo link e anexo do papel assinado
 - [ ] Consumíveis no contrato: lista do equipamento para escolha e inclusão de novos, alimentando os aplicáveis, com quantidade e prazo (3.7)
 - [ ] Apuração do consumo por período e avisos (3.7.1)
-- [ ] Orçamento: grupo "Contrato de comodato" na aba Sugestão, lembrete em Advertências e
+- [ ] Orçamento: grupo "Contrato de comodato" na aba Sugestão, com consumo médio, lembrete em Advertências e
   orçamento aberto a partir do aviso
 - [ ] Conferência interna, vigência, aviso de vencimento, encerramento
 - [ ] Tela do contrato com contratado × enviado × devolvido × em poder
