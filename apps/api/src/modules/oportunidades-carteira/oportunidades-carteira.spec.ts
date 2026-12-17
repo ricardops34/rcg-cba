@@ -3,7 +3,7 @@ import { OportunidadesCarteiraService } from './oportunidades-carteira.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 jest.mock('../../common/escopo/escopo-vendedores', () => ({
-  resolverEscopoVendedores: jest.fn(),
+  resolverEscopoAcompanhamento: jest.fn(),
 }));
 jest.mock('../resumo-email/resumo-email-carteira', () => ({
   ...jest.requireActual<Record<string, unknown>>(
@@ -11,7 +11,7 @@ jest.mock('../resumo-email/resumo-email-carteira', () => ({
   ),
   historicoDaCarteira: jest.fn(),
 }));
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import { resolverEscopoAcompanhamento } from '../../common/escopo/escopo-vendedores';
 import { historicoDaCarteira } from '../resumo-email/resumo-email-carteira';
 
 const user = { id: 'u1' } as unknown as AuthenticatedUser;
@@ -21,9 +21,6 @@ function montar(acompanhamento: object = {}) {
   const ok = <T>(v: T) => Promise.resolve(v);
   const tx = {
     $queryRaw: () => ok([{ carteira: 10, fornecedores: 2 }]),
-    usuario: {
-      findFirst: () => Promise.resolve({ perfil: { tipo: 'vendedor' } }),
-    },
     vendedor: {
       findMany: () => ok([{ id: 'v1', nome: 'RUBENS', nomeReduzido: null }]),
     },
@@ -62,14 +59,14 @@ function montar(acompanhamento: object = {}) {
 
 describe('OportunidadesCarteiraService', () => {
   it('vendedor não vê a carteira de outro', async () => {
-    (resolverEscopoVendedores as jest.Mock).mockResolvedValue(['v1']);
+    (resolverEscopoAcompanhamento as jest.Mock).mockResolvedValue(['v1']);
     await expect(
       montar().listar('emp', user, { tipo: 'chance', vendedorIds: ['v9'] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('lista quem tem chance de compra, do maior potencial para o menor', async () => {
-    (resolverEscopoVendedores as jest.Mock).mockResolvedValue(['v1']);
+    (resolverEscopoAcompanhamento as jest.Mock).mockResolvedValue(['v1']);
     (historicoDaCarteira as jest.Mock).mockResolvedValue([
       {
         clienteId: 'c1',
