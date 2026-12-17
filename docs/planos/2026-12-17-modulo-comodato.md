@@ -1,0 +1,370 @@
+# Módulo Comodato: solicitação, contrato, aditivo, retirada e manutenção
+
+Status: **proposta (17/12/2026), aguardando as decisões da seção 8.** Nada foi
+programado.
+
+Pedido do usuário: novo módulo para controlar o comodato do começo ao fim —
+solicitação aprovada pelo cliente, contrato, aditivos, retirada com termo e nota
+de retorno, e manutenção com ordem de serviço, peças e substituição.
+
+Complementa [equipamentos-comodato.md](equipamentos-comodato.md) (cadastro dos
+equipamentos, saldo, baixa e aviso "sem consumo"), que continua valendo.
+
+## 1. Situação de hoje (medida na base de dev, cópia da produção)
+
+| O que | Número |
+|---|---|
+| Notas de remessa (CFOP 5908/6908), desde 2009 | 5.294; 382 em 2025 e 278 em 2026 até setembro |
+| Clientes com equipamento em poder, pelo saldo das notas | 1.408 |
+| Pares cliente × equipamento com saldo | 5.243 (33.034 unidades) |
+| Pares com saldo **negativo** (voltou mais do que saiu) | 99 |
+| Notas de retorno de 2023 a 2026 | 303: **293 de emissão própria**, 10 emitidas pelo cliente |
+| Itens de retorno com a nota de origem preenchida | 0 (falta reenviar as notas de entrada) |
+| Contratos registrados | nenhum: só existe a nota |
+
+Três conclusões que moldam o plano:
+
+1. **Emissão própria é o caminho principal do retorno.** A nota do cliente é a
+   exceção, e não o contrário.
+2. **Há 1.408 clientes sem contrato no sistema.** Sem uma carga inicial, o módulo
+   nasceria só com o que for novo, e a retirada de equipamento antigo não teria
+   contrato para baixar.
+3. **O ERP já distingue o pedido de comodato** (`C5_YTPVEN = 04`), mas a integração
+   manda sempre `01` (venda) e usa o TES de venda do produto. Isso precisa mudar
+   antes do primeiro pedido.
+
+## 2. Fluxo geral
+
+```mermaid
+flowchart TD
+    S["SOLICITAÇÃO<br/>cliente, equipamentos, consumíveis"] --> AI{"Aprovação<br/>interna"}
+    AI -- devolve --> S
+    AI -- aprova --> AC{"Cliente aprova<br/>pelo link"}
+    AC -- recusa, com motivo --> SF["Recusada"]
+    AC -- aprova --> T{"Cliente já tem<br/>contrato vigente?"}
+    T -- não --> C["CONTRATO gerado<br/>a partir da solicitação"]
+    T -- sim --> AD["ADITIVO<br/>anexado ao contrato"]
+    C --> AS{"Assinatura do cliente<br/>e conferência interna"}
+    AD --> AS
+    AS -- aprovado --> PV["Pedido de venda<br/>tipo Comodato no ERP"]
+    PV --> NF["Nota de remessa<br/>CFOP 5908 / 6908"]
+    NF --> EP(["EQUIPAMENTO EM PODER DO CLIENTE"])
+
+    EP --> R["RETIRADA<br/>itens que voltam"]
+    EP --> M["MANUTENÇÃO<br/>ordem de serviço"]
+
+    R --> TR["Termo de retirada<br/>assinado pelo cliente"]
+    TR --> AR{"Conferência<br/>e aprovação"}
+    AR --> NR["Nota de retorno<br/>CFOP 1909 / 2909"]
+    NR --> FIM(["Saldo do contrato baixado"])
+    FIM -. saldo zero .-> ENC["Contrato encerrado"]
+
+    M --> RES{"Resultado"}
+    RES -- consertado --> EP
+    RES -- trocado --> SUB["Retirada + aditivo<br/>gerados juntos"]
+    SUB --> R
+    SUB --> AD
+    RES -- sem conserto --> R
+```
+
+## 3. Cada documento, passo a passo
+
+### 3.1 Solicitação de Comodato
+
+```mermaid
+stateDiagram-v2
+    [*] --> Rascunho
+    Rascunho --> EmAprovacao: enviar para aprovação
+    EmAprovacao --> Rascunho: devolvida com motivo
+    EmAprovacao --> EnviadaAoCliente: aprovada, gera o link
+    EnviadaAoCliente --> Aprovada: cliente aprova
+    EnviadaAoCliente --> Recusada: cliente recusa
+    EnviadaAoCliente --> Vencida: passou da validade
+    Aprovada --> [*]: vira contrato ou aditivo
+```
+
+- **Conteúdo:** cliente, contato que assina, local de instalação, equipamentos
+  (quantidade e valor do bem), consumíveis (quantidade e valor mensal previstos) e
+  justificativa.
+- **Consumíveis:** a tela sugere os produtos aplicáveis do equipamento, que já são
+  cadastrados em Equipamentos de Comodato. Eles são **compromisso de compra**: não
+  entram na remessa, são vendidos por orçamento normal. Comodato é empréstimo de bem
+  que volta, e consumível não volta.
+- **Retorno do investimento:** valor dos equipamentos ÷ compra mensal prevista, com
+  o histórico de compras do cliente ao lado, para quem aprova decidir.
+- **Aprovação interna** (acrescentada por mim, ver decisão 1): evita oferecer ao
+  cliente um equipamento que a empresa não quer ceder.
+- **Link do cliente:** o mesmo do orçamento. Responde uma vez, recusa exige motivo e
+  alteração na solicitação derruba o link.
+
+### 3.2 Contrato de Comodato
+
+```mermaid
+stateDiagram-v2
+    [*] --> AguardandoAssinatura: solicitação aprovada
+    AguardandoAssinatura --> EmConferencia: cliente assinou
+    EmConferencia --> AguardandoAssinatura: devolvido
+    EmConferencia --> Vigente: aprovado, gera o pedido
+    AguardandoAssinatura --> Cancelado
+    Vigente --> Encerrado: saldo zerado e encerramento confirmado
+```
+
+- **Um contrato vigente por cliente** (por CNPJ/loja). Equipamento novo entra por
+  aditivo.
+- O texto sai de um **modelo da empresa**, com os campos preenchidos e a relação de
+  equipamentos em anexo (PDF).
+- A aprovação grava o pedido na fila do ERP. Ela **não** muda o saldo: quem muda é a
+  nota de remessa autorizada.
+- A tela do contrato tem quatro quantidades por equipamento: **contratada, enviada,
+  devolvida e em poder**. Contratada diferente de enviada é pendência visível.
+
+### 3.3 Aditivo
+
+- Mesmo caminho da solicitação, já ligado ao contrato: aprovação interna → cliente →
+  assinatura → pedido → nota.
+- Numeração por contrato: `Contrato 125 — Aditivo 03`.
+- Pode também mudar vigência ou compra mínima sem mexer em equipamento; nesse caso
+  não gera pedido.
+
+### 3.4 Retirada
+
+```mermaid
+flowchart LR
+    A["Solicitada<br/>itens e motivo"] --> B["Autorizada<br/>e agendada"]
+    B --> C["Coletada<br/>estado de cada item, fotos"]
+    C --> D["Termo assinado<br/>pelo cliente"]
+    D --> E{"Quem emite<br/>a nota?"}
+    E -- "emissão própria" --> F["ERP gera a nota<br/>de entrada 1909 / 2909"]
+    E -- "cliente emite" --> G["Nota do cliente 5909 / 6909<br/>chega pela Central de Notas"]
+    F --> H["Concluída<br/>saldo baixado"]
+    G --> H
+```
+
+- A tela só oferece itens **com saldo no cliente** e mostra de qual remessa saíram,
+  da mais antiga para a mais nova.
+- **Quantidade coletada pode ser menor que a pedida.** Para o que faltar: continua em
+  poder, ou é perda/dano, que vira baixa com motivo e, se for o caso, cobrança.
+- O **termo de retirada** é gerado na coleta e assinado na tela do celular ou no papel
+  fotografado.
+- A retirada só conclui com a nota de retorno. Equipamento recolhido sem nota fica na
+  lista **"Coletado sem nota"**.
+- **Nota do cliente:** a Central de Notas já busca os documentos na SEFAZ; o módulo
+  casa pelo cliente, produto e nota de origem e pede confirmação.
+
+### 3.5 Manutenção (ordem de serviço)
+
+```mermaid
+flowchart TD
+    O["Aberta<br/>equipamento, defeito, prioridade"] --> P["Agendada<br/>técnico e data"]
+    P --> X["Em atendimento<br/>laudo, peças, fotos"]
+    X --> Q{"Solução"}
+    Q -- "consertado no local" --> Z["Concluída<br/>assinatura do cliente"]
+    Q -- "troca por igual" --> I["Retirada + remessa<br/>mesmo produto, outra série"]
+    Q -- "troca por diferente" --> J["Retirada + aditivo<br/>aprovados juntos"]
+    Q -- "sem conserto" --> K["Retirada<br/>ou baixa por perda"]
+    I --> Z
+    J --> Z
+    K --> Z
+```
+
+- **Quem abre:** vendedor, administrativo ou supervisor. Cliente por WhatsApp ou
+  portal fica para depois.
+- **Peças:** produto e quantidade, marcadas como **por conta da empresa** ou
+  **cobradas** (mau uso). As cobradas geram um orçamento comum, pelo fluxo que já
+  existe.
+- **Troca por diferente:** a ordem gera os dois documentos de uma vez, ligados a ela;
+  o cliente assina **um termo de substituição**, e a ordem só conclui com as duas
+  notas.
+- **Troca por igual:** o contrato não muda, então não há aditivo; as notas de retorno
+  e de remessa continuam necessárias.
+- O histórico por equipamento mostra quantas ordens e quanto em peças ele consumiu.
+
+## 4. Regras que ficam em código
+
+1. **Pedido de comodato sem TES de remessa configurado não sai.** Nunca cai no TES de
+   venda do produto: ele geraria cobrança ao cliente por um equipamento emprestado.
+2. **O saldo tem uma fonte só:** notas de remessa − notas de retorno − baixas, a regra
+   que já está em `clientes/comodato-sql.ts`. O contrato lê esse saldo e não guarda
+   outro.
+3. Não se retira mais do que o saldo em poder, somadas as retiradas em andamento.
+4. Documento aprovado não se edita: corrige-se por aditivo, retirada ou cancelamento.
+   Com pedido já no ERP, o cancelamento começa no ERP.
+5. Quem solicita não aprova a própria solicitação (exceto administrador).
+6. Vendedor vê e cria só para a própria carteira.
+7. Contrato não encerra com saldo em poder nem com ordem de serviço aberta.
+8. Pedido de comodato **não** entra em vendas, objetivos, comissão nem no histórico de
+   orçamentos. Hoje, o pedido que o ERP devolve sem orçamento correspondente é
+   recusado ou vira histórico de venda
+   (`integracao/pedidos/integracao-pedidos.service.ts`); o comodato precisa ser
+   reconhecido antes disso.
+
+## 5. Dados
+
+### Reaproveitado
+
+| Necessidade | O que já existe |
+|---|---|
+| Equipamento e consumíveis aplicáveis | `equipamentos_comodato` + relação `aplicacao` |
+| Saldo, perda e aviso sem consumo | notas + `comodato_baixas` + `comodato-sql.ts` |
+| Remessa × retorno | `notaOrigem/serieOrigem/itemOrigem` da nota de entrada |
+| Link público do cliente | `orcamento_links`, ampliada para apontar também para comodato |
+| Nota de retorno do cliente | Central de Notas |
+| Peça cobrada | orçamento comum |
+| Agenda da coleta e do técnico, histórico do cliente | `atividades` |
+| Avisos, e-mail, PDF, arquivos | sino, `emails_enviados`, gerador de PDF, MinIO |
+
+### Tabelas novas (precisam do seu ok)
+
+São quatro. Os cinco documentos têm o mesmo esqueleto (cliente, itens, aprovação,
+assinatura, ERP), então dividem uma tabela em vez de ter uma cada.
+
+| Tabela | O que guarda que nenhuma outra guarda |
+|---|---|
+| `comodato_contratos` | o acordo: número, cliente, vigência, compra mínima, situação, texto usado |
+| `comodato_documentos` | solicitação, aditivo, retirada e ordem de serviço (`tipo`): situação, aprovações, assinatura, dados da ordem, situação no ERP, documento de origem |
+| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, valor, número de série, estado na volta, nota de origem |
+| `comodato_anexos` | contrato assinado, termo, fotos e laudo |
+
+Por que não usar `orcamentos`: todo relatório de vendas, objetivo e tela de orçamento
+teria de passar a excluir comodato, e um esquecimento viraria venda que não existiu.
+
+Em tabela existente: `equipamentos_comodato.controlaSerie` (dosadora controla,
+saboneteira não) e `orcamento_links.comodatoDocumentoId`. Todas as tabelas novas
+nascem com a policy de RLS na mesma migration.
+
+## 6. Integração com o ERP
+
+| Sentido | O que muda |
+|---|---|
+| Plataforma → ERP, **remessa** | Fila própria `GET /integracao/comodatos/pendentes`; o ERP gera o pedido pela mesma rotina do orçamento, com tipo `04`, TES de remessa e sem tabela de preço |
+| ERP → plataforma, situação | O pedido traz o id da plataforma (`C5_XIDPLA`); passa a ser procurado também nos documentos de comodato |
+| ERP → plataforma, nota de remessa | Já chega; falta ligar ao documento pelo pedido |
+| Plataforma → ERP, **retorno próprio** | Nota de entrada com formulário próprio, citando a nota de origem de cada item. Transmissão à SEFAZ continua no ERP |
+| ERP → plataforma, nota de retorno | Já chega, com a nota de origem; falta ligar à retirada |
+| Peças por conta da empresa | Baixa de estoque no ERP — decisão 8 |
+
+Fila separada de propósito: a versão do ERP ainda não atualizada não enxerga os
+comodatos e não os transforma em pedido de venda por engano.
+
+**A conferir no ERP antes de programar o retorno:** abrir uma nota 1909 própria
+recente e copiar tipo, TES, formulário e vínculo com a origem; ver se o TES de remessa
+controla poder de terceiros. A tabela de TES está vazia na base de dev, e por isso não
+consegui verificar daqui.
+
+## 7. Telas, permissões e parâmetros
+
+Módulo **Comodato** no menu:
+
+| Menu | Para quê |
+|---|---|
+| Painel | pendências por etapa, contratos a vencer, coletado sem nota, sem consumo, valor em poder |
+| Solicitações | solicitações e aditivos |
+| Contratos | lista e detalhe (itens, documentos, notas, ordens, anexos) |
+| Retiradas | da solicitação à nota |
+| Manutenção | ordens de serviço |
+| Equipamentos | a tela atual, que sai do Gerencial |
+
+A Posição de Cliente ganha, na aba Equipamentos, o contrato e os botões Solicitar,
+Retirar e Abrir manutenção. Celular tem prioridade em retirada e manutenção.
+
+| Perfil (pelo tipo) | Pode (proposta) |
+|---|---|
+| Vendedor | criar solicitação, retirada e ordem para a própria carteira; acompanhar |
+| Supervisor | o mesmo, na equipe |
+| Gerente, Diretor | aprovar solicitação, aditivo e retirada |
+| Administrativo | conferir contrato e assinatura, liberar ao ERP, conduzir retirada e manutenção |
+| Administrador | tudo, mais modelos e parâmetros |
+
+Parâmetros (Administração > Parâmetros e botão da tela): TES de remessa, TES de
+retorno, vigência padrão, validade da solicitação, dias de aviso antes do vencimento,
+valor que dispensa aprovação interna e prazo da ordem por prioridade.
+
+## 8. Decisões que preciso de você
+
+| # | Pergunta | Recomendo |
+|---|---|---|
+| 1 | A solicitação passa por aprovação interna **antes** de ir ao cliente? Quem aprova? | Sim, Gerente ou Diretor |
+| 2 | Um contrato por cliente com aditivos, ou um por solicitação? | Um por cliente |
+| 3 | Como o cliente assina? | Aceite pelo link (nome, CPF, data, IP e cópia do texto), aceitando também o papel assinado anexado. Serviço de assinatura digital fica para depois, se o jurídico pedir |
+| 4 | O cliente aprova a solicitação **e depois** assina o contrato. Manter as duas etapas? | Manter, como você descreveu, com opção de fazer as duas no mesmo link quando o valor for baixo |
+| 5 | Compra mínima de consumíveis: só acompanhar, ou cobrar/retirar se não cumprir? | Só acompanhar e avisar |
+| 6 | Valor do equipamento no contrato e na nota: custo, tabela ou digitado? | O que o faturamento usa hoje; preciso saber qual é |
+| 7 | Quais equipamentos controlam número de série? | Só os de valor alto, como dosadoras |
+| 8 | Peça por conta da empresa: a plataforma baixa no ERP ou só registra? | Só registrar no começo |
+| 9 | Contratos dos 1.408 clientes atuais: gerar? | Gerar pelo saldo, marcados "a regularizar", sem enviar nada ao cliente nem ao ERP |
+| 10 | Autoriza as quatro tabelas novas da seção 5? | Sim |
+
+Também dependem de terceiros: **modelo do contrato e do termo** (jurídico) e
+**tributação da remessa, do retorno próprio e da troca** (contador), inclusive quando o
+cliente contribuinte é obrigado a emitir a nota de devolução. O hábito atual é emissão
+própria em 97% dos casos.
+
+## 9. Plano de desenvolvimento
+
+Cada fase pode ser publicada sozinha e já tem uso.
+
+### Fase 0 — Preparação
+- [ ] Respostas da seção 8
+- [ ] Modelo do contrato e do termo
+- [ ] Carga de TES; definir os de remessa e de retorno
+- [ ] Reenviar as notas de entrada com a nota de origem
+- [ ] Conferir no ERP uma remessa 5908 e um retorno 1909 recentes
+- [ ] Revisar os 99 saldos negativos
+
+### Fase 1 — Base e solicitação
+- [ ] Migration das tabelas com RLS, módulo, menus, rotinas, permissões e planos
+- [ ] Contratos (`packages/contracts`) e regras de situação, com testes
+- [ ] Solicitação: lista, formulário, consumíveis sugeridos, retorno do investimento
+- [ ] Aprovação interna, com aviso no sino
+- [ ] PDF e link do cliente
+- **Pronto quando:** um vendedor cria, o gerente aprova e o cliente responde pelo celular.
+
+### Fase 2 — Contrato e aditivo
+- [ ] Modelo de texto por empresa, geração do contrato e do aditivo em PDF
+- [ ] Assinatura pelo link e anexo do papel assinado
+- [ ] Conferência interna, vigência, aviso de vencimento, encerramento
+- [ ] Tela do contrato com contratado × enviado × devolvido × em poder
+- [ ] Contratos iniciais dos clientes atuais
+- **Pronto quando:** todo cliente com saldo tem contrato, e o aditivo aparece nele. O pedido
+  ainda é digitado no ERP.
+
+### Fase 3 — Pedido e nota de remessa
+- [ ] Fila de pendentes, retorno do pedido, recusa do ERP e nova tentativa
+- [ ] AdvPL: pedido tipo 04 com TES de remessa; recusar se faltar TES
+- [ ] Ligar pedido e nota ao documento; tirar comodato do histórico de vendas
+- **Pronto quando:** um contrato aprovado vira nota 5908 sem digitação, e o saldo sobe.
+
+### Fase 4 — Retirada
+- [ ] Solicitação, agenda, coleta no celular, fotos, termo e assinatura
+- [ ] Divergência de quantidade, perda e dano
+- [ ] Ligar a nota de retorno que volta do ERP ou da Central de Notas
+- [ ] Lista "Coletado sem nota"
+- [ ] AdvPL: gerar a nota de entrada de emissão própria
+- **Pronto quando:** a retirada termina com a nota 1909 e o saldo desce. A geração automática
+  é o último item: até lá a nota é digitada no ERP e a plataforma a reconhece.
+
+### Fase 5 — Manutenção
+- [ ] Ordem de serviço, agenda do técnico, laudo, fotos, assinatura
+- [ ] Peças por conta da empresa e peças cobradas, com orçamento
+- [ ] Substituição por igual e por diferente
+- [ ] Histórico e custo por equipamento
+- **Pronto quando:** uma troca por modelo diferente gera retirada e aditivo ligados e a ordem
+  conclui com as duas notas.
+
+### Fase 6 — Gestão
+- [ ] Painel do módulo
+- [ ] Compra prevista × realizada por contrato
+- [ ] Relatórios: em poder por cliente e vendedor, valor investido, a vencer
+- [ ] Consultas do assistente de IA (somente leitura)
+
+A cada fase: ajuda da tela, parâmetros no botão Parâmetros, nota no histórico de
+versões e conferência visual no computador e no celular.
+
+## 10. Riscos
+
+| Risco | Como o plano trata |
+|---|---|
+| Equipamento faturado como venda | TES obrigatório e fila separada (regra 1, seção 6) |
+| Retorno próprio no ERP é o ponto mais incerto | Último item da Fase 4; o processo funciona antes dele |
+| Saldo antigo errado contamina os contratos iniciais | Contrato "a regularizar" e revisão dos negativos |
+| Equipe contornar o módulo e digitar no ERP | Remessa 5908 sem documento aparece no painel como pendência |
