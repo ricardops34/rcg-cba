@@ -373,8 +373,10 @@ contrato que o cliente assina.
   ou um a um.
 - **Quantidade sugerida** (usuário, 17/12/2026): a maior entre o que falta do contrato e o
   consumo médio do cliente no mesmo prazo. Exemplo: contrato de 10 a cada 30 dias e média de
-  14 → sugere 14. A média usa os últimos 6 meses faturados, menos devoluções; cliente com
-  menos de 3 meses de compra usa só o contrato (proposta).
+  14 → sugere 14. A média usa o faturado, menos devoluções, no **período configurável**
+  (usuário, 17/12/2026): parâmetro `COMODATO_MESES_MEDIA_CONSUMO`, valor inicial proposto de
+  6 meses. Cliente com menos meses de compra que o mínimo (`COMODATO_MESES_MINIMO_MEDIA`,
+  proposto 3) usa só o contrato.
 - **Quantidade menor que a contratada gera advertência, mas não impede a venda** (usuário,
   17/12/2026). Vale também para o item que ficou de fora. Aparece na aba **Advertências**,
   que já existe, com contratado, digitado e diferença. Entre o contratado e a média não há
@@ -472,6 +474,7 @@ Módulo **Comodato** no menu:
 | Retiradas | da solicitação à nota |
 | Manutenção | ordens de serviço |
 | Equipamentos | a tela atual, que sai do Gerencial |
+| Configurações | parâmetros do módulo e modelos de texto |
 
 A Posição de Cliente ganha, na aba Equipamentos, o contrato e os botões Solicitar,
 Retirar e Abrir manutenção. Celular tem prioridade em retirada e manutenção.
@@ -484,10 +487,27 @@ Retirar e Abrir manutenção. Celular tem prioridade em retirada e manutenção.
 | Administrativo | conferir contrato e assinatura, liberar ao ERP, conduzir retirada e manutenção |
 | Administrador | tudo, mais modelos e parâmetros |
 
-Parâmetros (Administração > Parâmetros e botão da tela): percentual de referência
-sobre o custo (`COMODATO_PERC_SOBRE_CUSTO`), TES de remessa, TES de
-retorno, vigência padrão, validade da solicitação, dias de aviso antes do vencimento do contrato e do prazo de consumo,
-valor que dispensa aprovação interna e prazo da ordem por prioridade.
+### Configurações do módulo
+
+Decisão do usuário (17/12/2026): os períodos da média são configuráveis por parâmetro, em
+uma **tela de configuração do módulo, criada quando o projeto for aprovado**.
+
+Menu **Comodato > Configurações**, só para administrador. Ela edita os mesmos parâmetros da
+empresa que aparecem em Administração > Parâmetros e no botão Parâmetros das telas: é um
+lugar só de gravação, sem tabela nova. Vale por empresa.
+
+| Grupo | Configuração | Valor inicial proposto |
+|---|---|---|
+| Consumo | Meses usados na média (`COMODATO_MESES_MEDIA_CONSUMO`) | 6 |
+| Consumo | Mínimo de meses com compra para usar a média (`COMODATO_MESES_MINIMO_MEDIA`) | 3 |
+| Consumo | Dias de aviso antes do fim do prazo de consumo | 7 |
+| Consumo | Períodos seguidos sem cumprir para avisar o supervisor | 2 |
+| Valor | Percentual de referência sobre o custo (`COMODATO_PERC_SOBRE_CUSTO`) | a definir |
+| Contrato | Vigência padrão e dias de aviso antes do vencimento | a definir |
+| Contrato | Modelo do texto do contrato, do aditivo e do termo | do jurídico |
+| Solicitação | Validade e valor que dispensa aprovação interna | a definir |
+| Fiscal | TES de remessa e TES de retorno | a definir |
+| Manutenção | Prazo da ordem de serviço por prioridade | a definir |
 
 ## 8. Decisões que preciso de você
 
@@ -526,6 +546,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 ### Fase 1 — Base e solicitação
 - [ ] Migration das tabelas com RLS, módulo, menus, rotinas, permissões e planos
 - [ ] Contratos (`packages/contracts`) e regras de situação, com testes
+- [ ] Tela Configurações, com os parâmetros de cada fase entrando junto com ela
 - [ ] Saldo dos armazéns de comodato: AdvPL, marca no armazém, carga na ordem certa (3.1.1)
 - [ ] Escolha do armazém com saldo, comprometido e disponível
 - [ ] Solicitação: lista, formulário, consumíveis sugeridos, retorno do investimento
