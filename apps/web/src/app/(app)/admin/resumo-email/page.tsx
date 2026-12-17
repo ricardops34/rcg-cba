@@ -47,7 +47,7 @@ import { ResumoEmailHistorico } from "@/components/admin/resumo-email-historico"
 import { useListaLocal } from "@/hooks/use-lista-local";
 
 /**
- * Administração > Resumo por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
+ * Administração > E-mails automáticos (docs/planos/2026-12-03-resumo-por-email.md).
  *
  * Envio automático do resumo comercial: o vendedor recebe a carteira dele; o
  * supervisor, o gerente e a diretoria, a equipe. Aqui ficam os parâmetros

@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -89,6 +90,11 @@ function noCelular(menu: MenuItem): MenuItem | null {
   return { ...menu, submenus };
 }
 
+/** Menu que só reúne outros: não tem tela própria, então não é link. */
+function ehGrupo(menu: MenuItem) {
+  return !menu.rota && (menu.submenus?.length ?? 0) > 0;
+}
+
 function SidebarContent({
   collapsed,
   onNavigate,
@@ -105,6 +111,8 @@ function SidebarContent({
   const logo = assetUrl(empresaAtiva?.logoUrl);
   const paginaInicial = user?.rotinaInicialRota || "/";
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
+  // Só o que o usuário abriu ou fechou; sem escolha, abre o grupo da tela atual.
+  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   const modulosVisiveis = modulos
     ?.map((modulo) => ({
       ...modulo,
@@ -128,6 +136,22 @@ function SidebarContent({
       }
       return next;
     });
+
+  const itemRecolhido = (item: MenuItem, nivel: number) => (
+    <DropdownMenuItem key={item.id} asChild>
+      <Link
+        href={item.rota ?? "#"}
+        className={cn(
+          "flex items-center gap-2",
+          nivel > 0 && "pl-7",
+          pathname === item.rota && "bg-accent text-accent-foreground",
+        )}
+      >
+        <DynamicIcon name={item.icone} className="size-4" />
+        <span>{item.nome}</span>
+      </Link>
+    </DropdownMenuItem>
+  );
 
   return (
     <>
@@ -207,7 +231,7 @@ function SidebarContent({
                       type="button"
                       className={cn(
                         "flex w-full items-center justify-center rounded-md py-2 text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground",
-                        modulo.menus.some((menu) => menu.rota === pathname) &&
+                        achatarMenus(modulo.menus).some((menu) => menu.rota === pathname) &&
                           "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
                       )}
                     >
@@ -226,25 +250,21 @@ function SidebarContent({
                 <DropdownMenuSeparator />
                 {modulo.menus.flatMap((menu) =>
                   // Submenu entra na mesma lista, recuado: um menu dentro de
-                  // outro não caberia na barra recolhida.
-                  [{ menu, nivel: 0 }, ...(menu.submenus ?? []).map((sub) => ({ menu: sub, nivel: 1 }))].map(
-                    ({ menu: item, nivel }) => (
-                      <DropdownMenuItem key={item.id} asChild>
-                        <Link
-                          href={item.rota ?? "#"}
-                          className={cn(
-                            "flex items-center gap-2",
-                            nivel > 0 && "pl-7",
-                            pathname === item.rota &&
-                              "bg-accent text-accent-foreground",
-                          )}
+                  // outro não caberia na barra recolhida. Grupo (sem rota) vira
+                  // título, e os itens dele ficam alinhados aos demais.
+                  ehGrupo(menu)
+                    ? [
+                        <DropdownMenuLabel
+                          key={menu.id}
+                          className="pt-2 pb-0.5 text-xs font-medium text-muted-foreground"
                         >
-                          <DynamicIcon name={item.icone} className="size-4" />
-                          <span>{item.nome}</span>
-                        </Link>
-                      </DropdownMenuItem>
-                    ),
-                  ),
+                          {menu.nome}
+                        </DropdownMenuLabel>,
+                        ...(menu.submenus ?? []).map((sub) => itemRecolhido(sub, 0)),
+                      ]
+                    : [{ menu, nivel: 0 }, ...(menu.submenus ?? []).map((sub) => ({ menu: sub, nivel: 1 }))].map(
+                        ({ menu: item, nivel }) => itemRecolhido(item, nivel),
+                      ),
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -261,7 +281,38 @@ function SidebarContent({
                 <ChevronDown className="size-3.5 text-sidebar-foreground/40 transition-transform group-data-[state=closed]:-rotate-90" />
               </CollapsibleTrigger>
               <CollapsibleContent className="space-y-0.5 pt-1">
-                {modulo.menus.map((menu) => (
+                {modulo.menus.map((menu) => ehGrupo(menu) ? (
+                  <Collapsible
+                    key={menu.id}
+                    open={
+                      gruposAbertos[menu.id] ??
+                      (menu.submenus ?? []).some((sub) => sub.rota === pathname)
+                    }
+                    onOpenChange={(aberto) =>
+                      setGruposAbertos((atual) => ({ ...atual, [menu.id]: aberto }))
+                    }
+                  >
+                    <CollapsibleTrigger className="group flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                      <DynamicIcon name={menu.icone} className="size-4" />
+                      <span className="flex-1 truncate">{menu.nome}</span>
+                      <ChevronDown className="size-3.5 text-sidebar-foreground/40 transition-transform group-data-[state=closed]:-rotate-90" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="space-y-0.5 pt-0.5">
+                      {(menu.submenus ?? []).map((submenu) => (
+                        <NavLink
+                          key={submenu.id}
+                          href={submenu.rota ?? "#"}
+                          icon={<DynamicIcon name={submenu.icone} className="size-4" />}
+                          label={submenu.nome}
+                          active={pathname === submenu.rota}
+                          collapsed={collapsed}
+                          onNavigate={onNavigate}
+                          nivel={1}
+                        />
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+                ) : (
                   <div key={menu.id} className="space-y-0.5">
                     <NavLink
                       href={menu.rota ?? "#"}

@@ -710,6 +710,12 @@ correção de segurança — ver o cabeçalho do catálogo.
 A ordem dos itens no menu é a **posição no array** `MENUS`: mover uma entrada ali
 move o item na tela.
 
+**Grupo de menu** (17/12/2026): `MENU_GRUPOS` define menus sem rota e sem rotina
+que só reúnem outros; o item entra no grupo pelo `grupoId`. O script regrava o
+grupo dos itens que têm `grupoId`; o submenu montado pela tela com um item sem
+`grupoId` é preservado. Para conferir:
+`SELECT nome, "menuPaiId" FROM menus WHERE "menuPaiId" IS NOT NULL ORDER BY ordem`.
+
 **O catálogo vence a tela de Estrutura de Menu** (Administração → Estrutura de
 Menu). Desde 2026-09-22 essa tela move menu entre módulos, reordena, renomeia e
 liga/desliga. Para um menu que **está no catálogo**, tudo isso vale até o

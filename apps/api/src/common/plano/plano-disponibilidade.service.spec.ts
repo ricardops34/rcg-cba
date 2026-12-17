@@ -5,7 +5,7 @@ describe('PlanoDisponibilidadeService', () => {
   const catalogo = [
     { id: 'r-cli', codigo: 'clientes', menu: { id: 'm-cli', moduloId: 'mod-com', menuPaiId: null } },
     { id: 'r-rel', codigo: 'relatorio-vendas', menu: { id: 'm-rel', moduloId: 'mod-rel', menuPaiId: null } },
-    { id: 'r-bk', codigo: 'backups', menu: { id: 'm-bk', moduloId: 'mod-adm', menuPaiId: null } },
+    { id: 'r-bk', codigo: 'backups', menu: { id: 'm-bk', moduloId: 'mod-adm', menuPaiId: 'g-sis', menuPai: { rota: null } } },
   ];
 
   const montar = (plano: unknown) => {
@@ -43,6 +43,11 @@ describe('PlanoDisponibilidadeService', () => {
       rotinas: [{ rotinaId: 'r-cli' }],
     });
     expect([...(await servico.rotinasForaDoPlano('e1'))].sort()).toEqual(['backups', 'relatorio-vendas']);
+  });
+
+  it('plano que lista menus não exige o grupo, que não é funcionalidade', async () => {
+    const { servico } = montar({ modulos: [], menus: [{ menuId: 'm-bk' }], rotinas: [] });
+    expect([...(await servico.rotinasForaDoPlano('e1'))].sort()).toEqual(['clientes', 'relatorio-vendas']);
   });
 
   it('lê dentro de withTenant (a tabela tem RLS) e guarda o resultado por um tempo', async () => {

@@ -71,7 +71,14 @@ export class PlanoDisponibilidadeService {
         select: {
           id: true,
           codigo: true,
-          menu: { select: { id: true, moduloId: true, menuPaiId: true } },
+          menu: {
+            select: {
+              id: true,
+              moduloId: true,
+              menuPaiId: true,
+              menuPai: { select: { rota: true } },
+            },
+          },
         },
       });
 
@@ -79,9 +86,11 @@ export class PlanoDisponibilidadeService {
       for (const rotina of catalogo) {
         const { menu } = rotina;
         const semModulo = modulos.size > 0 && !modulos.has(menu.moduloId);
-        const semMenu =
-          menus.size > 0 &&
-          (!menus.has(menu.id) || (menu.menuPaiId ? !menus.has(menu.menuPaiId) : false));
+        // Grupo (menu sem rota) não é funcionalidade e não entra no plano:
+        // exigi-lo tiraria do ar as telas que o plano inclui.
+        const paiFora =
+          !!menu.menuPaiId && !!menu.menuPai?.rota && !menus.has(menu.menuPaiId);
+        const semMenu = menus.size > 0 && (!menus.has(menu.id) || paiFora);
         const semRotina = rotinas.size > 0 && !rotinas.has(rotina.id);
         if (semModulo || semMenu || semRotina) fora.add(rotina.codigo);
       }

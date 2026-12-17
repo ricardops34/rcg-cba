@@ -79,7 +79,7 @@ export const CLIENTE_CAMPOS_CONFIG_UPDATE_EXAMPLE: ClienteCamposConfigUpdate = {
  * cadastro (decisão do usuário, 2026-12-09 — docs/planos/
  * 2026-12-09-concorrentes-contatos-vendedor.md): telefone e e-mail principais
  * e os campos dos 4 contatos do ERP. Vale mesmo com o campo bloqueado em
- * Admin > Campos do Cliente. A API usa a mesma função para decidir.
+ * Cadastros > Campos do Cliente. A API usa a mesma função para decidir.
  */
 export const CAMPOS_CONTATO_LIVRES: readonly string[] = [
   "telefone",

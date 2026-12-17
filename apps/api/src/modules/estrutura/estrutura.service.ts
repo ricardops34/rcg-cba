@@ -169,7 +169,13 @@ export class EstruturaService {
         }
 
         if (planoMenus.size > 0) {
-          const allMenus = await tx.menu.findMany({ select: { id: true } });
+          // Grupo (sem rota) não é funcionalidade e não entra no plano: sem
+          // isto ele sairia do ar levando as telas que o plano inclui.
+          const allMenus = await tx.menu.findMany({
+            // A tela de Estrutura grava rota vazia, não nula.
+            where: { AND: [{ rota: { not: null } }, { rota: { not: '' } }] },
+            select: { id: true },
+          });
           allMenus.forEach((m) => {
             if (!planoMenus.has(m.id)) disabledMenus.add(m.id);
           });

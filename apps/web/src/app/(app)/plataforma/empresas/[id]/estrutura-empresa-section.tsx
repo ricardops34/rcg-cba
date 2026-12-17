@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiFetch, ApiError } from "@/lib/api-client";
@@ -92,7 +93,7 @@ export function EstruturaEmpresaSection({ empresaId }: { empresaId: string }) {
             </div>
 
             <div className="pl-4 space-y-4">
-              {modulo.menus?.map((menu: any) => (
+              {achatarMenus<any>(modulo.menus ?? []).map((menu: any) => (
                 <div key={menu.id} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-sm font-medium">

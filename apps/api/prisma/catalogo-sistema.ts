@@ -89,8 +89,55 @@ export interface DefinicaoMenu {
   icone?: string;
   codigo: string;
   moduloId: string;
+  /** Grupo do menu (um de `MENU_GRUPOS`, do mesmo módulo). */
+  grupoId?: string;
   disponivelTelaPequena?: boolean;
 }
+
+const GRUPO = {
+  empresaAcessos: 'seed-grupo-empresa-acessos',
+  comunicacao: 'seed-grupo-comunicacao',
+  integracoes: 'seed-grupo-integracoes',
+  sistema: 'seed-grupo-sistema',
+} as const;
+
+/**
+ * Grupos dentro de um módulo: menu sem rota e **sem rotina**, que só reúne
+ * outros (docs/planos/2026-12-17-menu-administracao-grupos.md). Não é permissão:
+ * aparece para quem enxerga ao menos um item dele. A posição no módulo é a do
+ * primeiro item do grupo em `MENUS`.
+ */
+export const MENU_GRUPOS: {
+  id: string;
+  nome: string;
+  icone: string;
+  moduloId: string;
+}[] = [
+  {
+    id: GRUPO.empresaAcessos,
+    nome: 'Empresa e acessos',
+    icone: 'building-2',
+    moduloId: MODULO.administracao,
+  },
+  {
+    id: GRUPO.comunicacao,
+    nome: 'Comunicação',
+    icone: 'messages-square',
+    moduloId: MODULO.administracao,
+  },
+  {
+    id: GRUPO.integracoes,
+    nome: 'Integrações e IA',
+    icone: 'blocks',
+    moduloId: MODULO.administracao,
+  },
+  {
+    id: GRUPO.sistema,
+    nome: 'Sistema',
+    icone: 'settings-2',
+    moduloId: MODULO.administracao,
+  },
+];
 
 export const MENUS: DefinicaoMenu[] = [
   {
@@ -104,6 +151,7 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'network',
     codigo: 'grupo-economico',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
   },
   {
     id: 'seed-menu-empresas',
@@ -112,6 +160,7 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'building',
     codigo: 'empresas',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
   },
   {
     id: 'seed-menu-usuarios',
@@ -120,6 +169,7 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'users',
     codigo: 'usuarios',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
   },
   {
     id: 'seed-menu-perfis',
@@ -128,6 +178,141 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'shield',
     codigo: 'perfis',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
+  },
+  {
+    id: 'seed-menu-acessos',
+    nome: 'Acessos',
+    rota: '/admin/acessos',
+    icone: 'history',
+    codigo: 'acessos',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
+  },
+  {
+    // O cliente libera, por prazo, o suporte da plataforma no ambiente dele e
+    // lê o log do que o suporte fez. Só o administrador da empresa. A tela
+    // existia sem menu — ninguém chegava nela. docs/planos/2026-10-16-entrar-como-suporte.md
+    id: 'seed-menu-suporte-acesso',
+    nome: 'Liberação de Suporte',
+    rota: '/admin/suporte-acesso',
+    icone: 'life-buoy',
+    codigo: 'suporte-acesso',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.empresaAcessos,
+  },
+  {
+    // E-mail: os parâmetros SMTP_* e EMAIL_* numa tela, com o teste de envio
+    // (mesmo desenho do SMS).
+    id: 'seed-menu-email',
+    nome: 'E-mail',
+    rota: '/admin/email',
+    icone: 'mail',
+    codigo: 'email',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.comunicacao,
+  },
+  {
+    // Chamava-se "Resumo por e-mail"; hoje a tela cuida também de aniversário,
+    // metas, documentos recebidos e fretes.
+    // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md):
+    // periodicidade, públicos e itens do envio automático, com prévia, teste e
+    // histórico. Só administradores, como o E-mail. Espelha a migration
+    // 20261204100000_resumo_email.
+    id: 'seed-menu-resumo-email',
+    nome: 'E-mails automáticos',
+    rota: '/admin/resumo-email',
+    icone: 'mail-check',
+    codigo: 'resumo-email',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.comunicacao,
+  },
+  {
+    // SMS pela iAgente: saldo, URL do webhook e estatística/histórico dos
+    // envios (docs/planos/2026-10-01-sms-iagente.md). O token fica em
+    // Parâmetros, ao lado do SMTP.
+    id: 'seed-menu-sms',
+    nome: 'SMS',
+    rota: '/admin/sms',
+    icone: 'message-square-text',
+    codigo: 'sms',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.comunicacao,
+  },
+  {
+    id: 'seed-menu-configuracoes-whatsapp',
+    nome: 'WhatsApp',
+    rota: '/admin/whatsapp',
+    icone: 'message-circle',
+    codigo: 'whatsapp-config',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.comunicacao,
+  },
+  // Mural da tela inicial. A rotina controla **administrar** o cadastro; ler
+  // o mural não exige permissão nenhuma (ver InicioController) — um aviso
+  // que só quem publica pudesse ler não avisaria ninguém.
+  {
+    id: 'seed-menu-comunicados',
+    nome: 'Comunicados',
+    rota: '/admin/comunicados',
+    icone: 'megaphone',
+    codigo: 'comunicados',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.comunicacao,
+  },
+  {
+    id: 'seed-menu-integracao',
+    nome: 'Integração',
+    rota: '/admin/integracao',
+    icone: 'plug',
+    codigo: 'integracao',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
+  // A tela que guarda a chave da API de IA e a conta conectada — exclusiva do
+  // Administrador. Veio da migration 20260814194200_agente_ia. A rotina de
+  // **usar** o assistente é outra (`agente`, em ROTINAS_SEM_TELA), pendurada
+  // neste mesmo menu: usar não é configurar.
+  {
+    id: 'seed-menu-agente-config',
+    nome: 'Agente IA',
+    rota: '/admin/agente',
+    icone: 'bot',
+    codigo: 'agente-config',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
+  {
+    // Coordenadas do cliente pela Geocoding API do Google: chave, URL e o lote
+    // dos clientes sem coordenadas (docs/planos/geocodificacao-clientes.md).
+    id: 'seed-menu-geolocalizacao',
+    nome: 'Geolocalização',
+    rota: '/admin/geolocalizacao',
+    icone: 'map-pin',
+    codigo: 'geolocalizacao',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
+  {
+    // Base própria da Receita e parâmetros da coleta de leads (20/11/2026,
+    // docs/planos/2026-11-20-prospeccao-leads-receita.md). Só administradores;
+    // espelha a migration 20261120240000_base_receita.
+    id: 'seed-menu-base-receita',
+    nome: 'Base da Receita',
+    rota: '/admin/base-receita',
+    icone: 'database',
+    codigo: 'base-receita',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
+  {
+    id: 'seed-menu-parametros',
+    nome: 'Parâmetros',
+    rota: '/admin/parametros',
+    icone: 'sliders-horizontal',
+    codigo: 'parametros',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.sistema,
   },
   {
     id: 'seed-menu-estrutura',
@@ -139,41 +324,33 @@ export const MENUS: DefinicaoMenu[] = [
     // tela de Perfis, multiplicadas por nove ações, para uma decisão só.
     codigo: 'estrutura',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.sistema,
     // Liberada no celular: ligar/desligar um módulo e conferir a árvore cabem
     // numa tela pequena. Só o arrastar (reordenar, mover de módulo) é de tela
     // grande — lá se usa o diálogo, que faz o mesmo pelos seletores.
   },
   {
-    id: 'seed-menu-integracao',
-    nome: 'Integração',
-    rota: '/admin/integracao',
-    icone: 'plug',
-    codigo: 'integracao',
+    // Quem usa os feriados é a trava de horário de
+    // trabalho — no feriado, quem tem "restringir horário" não entra.
+    id: 'seed-menu-feriados',
+    nome: 'Feriados',
+    rota: '/admin/feriados',
+    icone: 'calendar-off',
+    codigo: 'feriados',
     moduloId: MODULO.administracao,
+    grupoId: GRUPO.sistema,
   },
+  // Convênio de cobrança usado na 2ª via de boleto. Fica em Administração e
+  // não em Cadastros de propósito: agência, conta e carteira erradas geram
+  // boleto que o cliente não paga — não é dado que vendedor mantém.
   {
-    id: 'seed-menu-clientes-config',
-    nome: 'Campos do Cliente',
-    rota: '/admin/clientes-config',
-    icone: 'list-checks',
-    codigo: 'clientes-config',
+    id: 'seed-menu-contas-bancarias',
+    nome: 'Contas Bancárias',
+    rota: '/admin/contas-bancarias',
+    icone: 'landmark',
+    codigo: 'contas-bancarias',
     moduloId: MODULO.administracao,
-  },
-  {
-    id: 'seed-menu-parametros',
-    nome: 'Parâmetros',
-    rota: '/admin/parametros',
-    icone: 'sliders-horizontal',
-    codigo: 'parametros',
-    moduloId: MODULO.administracao,
-  },
-  {
-    id: 'seed-menu-acessos',
-    nome: 'Acessos',
-    rota: '/admin/acessos',
-    icone: 'history',
-    codigo: 'acessos',
-    moduloId: MODULO.administracao,
+    grupoId: GRUPO.sistema,
   },
   {
     // Backup da própria empresa: gerar, baixar e excluir o pacote (dados e
@@ -186,81 +363,7 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'archive',
     codigo: 'backups',
     moduloId: MODULO.administracao,
-  },
-  {
-    // O cliente libera, por prazo, o suporte da plataforma no ambiente dele e
-    // lê o log do que o suporte fez. Só o administrador da empresa. A tela
-    // existia sem menu — ninguém chegava nela. docs/planos/2026-10-16-entrar-como-suporte.md
-    id: 'seed-menu-suporte-acesso',
-    nome: 'Liberação de Suporte',
-    rota: '/admin/suporte-acesso',
-    icone: 'life-buoy',
-    codigo: 'suporte-acesso',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // Ao lado de Acessos: quem usa os feriados é a trava de horário de
-    // trabalho — no feriado, quem tem "restringir horário" não entra.
-    id: 'seed-menu-feriados',
-    nome: 'Feriados',
-    rota: '/admin/feriados',
-    icone: 'calendar-off',
-    codigo: 'feriados',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // SMS pela iAgente: saldo, URL do webhook e estatística/histórico dos
-    // envios (docs/planos/2026-10-01-sms-iagente.md). O token fica em
-    // Parâmetros, ao lado do SMTP.
-    id: 'seed-menu-sms',
-    nome: 'SMS',
-    rota: '/admin/sms',
-    icone: 'message-square-text',
-    codigo: 'sms',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // E-mail: os parâmetros SMTP_* e EMAIL_* numa tela, com o teste de envio
-    // (mesmo desenho do SMS).
-    id: 'seed-menu-email',
-    nome: 'E-mail',
-    rota: '/admin/email',
-    icone: 'mail',
-    codigo: 'email',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md):
-    // periodicidade, públicos e itens do envio automático, com prévia, teste e
-    // histórico. Só administradores, como o E-mail. Espelha a migration
-    // 20261204100000_resumo_email.
-    id: 'seed-menu-resumo-email',
-    nome: 'Resumo por e-mail',
-    rota: '/admin/resumo-email',
-    icone: 'mail-check',
-    codigo: 'resumo-email',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // Coordenadas do cliente pela Geocoding API do Google: chave, URL e o lote
-    // dos clientes sem coordenadas (docs/planos/geocodificacao-clientes.md).
-    id: 'seed-menu-geolocalizacao',
-    nome: 'Geolocalização',
-    rota: '/admin/geolocalizacao',
-    icone: 'map-pin',
-    codigo: 'geolocalizacao',
-    moduloId: MODULO.administracao,
-  },
-  {
-    // Base própria da Receita e parâmetros da coleta de leads (20/11/2026,
-    // docs/planos/2026-11-20-prospeccao-leads-receita.md). Só administradores;
-    // espelha a migration 20261120240000_base_receita.
-    id: 'seed-menu-base-receita',
-    nome: 'Base da Receita',
-    rota: '/admin/base-receita',
-    icone: 'database',
-    codigo: 'base-receita',
-    moduloId: MODULO.administracao,
+    grupoId: GRUPO.sistema,
   },
   {
     id: 'seed-menu-dashboard-comercial',
@@ -293,8 +396,7 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'produtos-cadastro',
     moduloId: MODULO.cadastros,
   },
-  // Campos complementares do produto. Estava em Administração, ao lado de
-  // "Campos do Cliente"; veio para cá, logo depois do cadastro de Produtos,
+  // Campos complementares do produto. Estava em Administração; veio para cá, logo depois do cadastro de Produtos,
   // porque é onde se usa — e aqui vale para quem tem acesso ao módulo, sem a
   // reserva que `corrigirPermissoesDoDiretor` impõe às rotinas de Administração.
   //
@@ -322,6 +424,17 @@ export const MENUS: DefinicaoMenu[] = [
     // Cadastro de Clientes mora em Cadastros (junto de Tabelas de Preço,
     // Condições de Pagamento etc.), não em Comercial, que é operação.
     moduloId: MODULO.cadastros,
+  },
+  {
+    id: 'seed-menu-clientes-config',
+    nome: 'Campos do Cliente',
+    rota: '/admin/clientes-config',
+    icone: 'list-checks',
+    codigo: 'clientes-config',
+    // Veio da Administração em 17/12/2026, para junto de "Campos do Produto".
+    // Base existente: nenhum perfil a recebe sozinho, o administrador libera.
+    moduloId: MODULO.cadastros,
+    disponivelTelaPequena: false,
   },
   {
     id: 'seed-menu-posicao-cliente',
@@ -452,36 +565,6 @@ export const MENUS: DefinicaoMenu[] = [
     icone: 'radar',
     codigo: 'prospeccao-leads',
     moduloId: MODULO.crm,
-  },
-  {
-    id: 'seed-menu-configuracoes-whatsapp',
-    nome: 'WhatsApp',
-    rota: '/admin/whatsapp',
-    icone: 'message-circle',
-    codigo: 'whatsapp-config',
-    moduloId: MODULO.administracao,
-  },
-  // Mural da tela inicial. A rotina controla **administrar** o cadastro; ler
-  // o mural não exige permissão nenhuma (ver InicioController) — um aviso
-  // que só quem publica pudesse ler não avisaria ninguém.
-  {
-    id: 'seed-menu-comunicados',
-    nome: 'Comunicados',
-    rota: '/admin/comunicados',
-    icone: 'megaphone',
-    codigo: 'comunicados',
-    moduloId: MODULO.administracao,
-  },
-  // Convênio de cobrança usado na 2ª via de boleto. Fica em Administração e
-  // não em Cadastros de propósito: agência, conta e carteira erradas geram
-  // boleto que o cliente não paga — não é dado que vendedor mantém.
-  {
-    id: 'seed-menu-contas-bancarias',
-    nome: 'Contas Bancárias',
-    rota: '/admin/contas-bancarias',
-    icone: 'landmark',
-    codigo: 'contas-bancarias',
-    moduloId: MODULO.administracao,
   },
   {
     id: 'seed-menu-oportunidades',
@@ -936,18 +1019,6 @@ export const MENUS: DefinicaoMenu[] = [
     codigo: 'consulta-evolucao',
     moduloId: MODULO.consultas,
   },
-  // A tela que guarda a chave da API de IA e a conta conectada — exclusiva do
-  // Administrador. Veio da migration 20260814194200_agente_ia. A rotina de
-  // **usar** o assistente é outra (`agente`, em ROTINAS_SEM_TELA), pendurada
-  // neste mesmo menu: usar não é configurar.
-  {
-    id: 'seed-menu-agente-config',
-    nome: 'Agente IA',
-    rota: '/admin/agente',
-    icone: 'bot',
-    codigo: 'agente-config',
-    moduloId: MODULO.administracao,
-  },
   {
     id: 'seed-menu-relatorio-compras',
     nome: 'Compras',
@@ -1305,11 +1376,40 @@ export async function sincronizarEstrutura(prisma: PrismaClient) {
     if (!antes) criados.modulos += 1;
   }
 
+  // Antes dos menus: `menuPaiId` é chave estrangeira.
+  const grupos = new Set(MENU_GRUPOS.map((g) => g.id));
+  for (const g of MENU_GRUPOS) {
+    const antes = await prisma.menu.findUnique({ where: { id: g.id } });
+    const dados = {
+      moduloId: g.moduloId,
+      menuPaiId: null,
+      nome: g.nome,
+      rota: null,
+      icone: g.icone,
+      ordem: MENUS.findIndex((m) => m.grupoId === g.id) + 1,
+    };
+    await prisma.menu.upsert({
+      where: { id: g.id },
+      create: { id: g.id, ...dados },
+      update: dados,
+    });
+    if (!antes) criados.menus += 1;
+  }
+
   // A ordem do menu é a posição na lista: mover um item aqui move na tela.
   for (const [i, m] of MENUS.entries()) {
     const antes = await prisma.menu.findUnique({ where: { id: m.id } });
+    // Sem grupo no catálogo, fica onde a tela de Estrutura o colocou — menos se
+    // mudou de módulo ou saiu de um grupo do catálogo: aí volta à raiz.
+    const paiDaTela =
+      antes?.menuPaiId &&
+      antes.moduloId === m.moduloId &&
+      !grupos.has(antes.menuPaiId)
+        ? antes.menuPaiId
+        : null;
     const dados = {
       moduloId: m.moduloId,
+      menuPaiId: m.grupoId ?? paiDaTela,
       nome: m.nome,
       rota: m.rota,
       icone: m.icone,

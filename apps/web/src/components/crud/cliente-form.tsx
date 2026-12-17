@@ -318,7 +318,7 @@ export function ClienteFormContent({
    * Preenche o formulário com o que a Receita Federal tem sobre o CNPJ. Só
    * escreve em campo vazio ou que o usuário ainda não editou? Não: sobrescreve
    * mesmo — a fonte oficial é mais confiável que o cadastro herdado, e o
-   * usuário revisa antes de salvar. Campo travado em Admin > Campos do Cliente
+   * usuário revisa antes de salvar. Campo travado em Cadastros > Campos do Cliente
    * é respeitado.
    */
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
@@ -908,7 +908,7 @@ export function ClienteFormContent({
   const camposContatos = (
     <FieldGroup>
       <p className="text-sm text-muted-foreground">
-        Até quatro pessoas de contato deste cliente. Campo vazio pode ser preenchido por quem edita o cliente e é gravado sem aprovação. Para alterar o que já está preenchido vale o que estiver definido em Administração, Campos do Cliente, e a mudança pode precisar de aprovação.
+        Até quatro pessoas de contato deste cliente. Campo vazio pode ser preenchido por quem edita o cliente e é gravado sem aprovação. Para alterar o que já está preenchido vale o que estiver definido em Cadastros, Campos do Cliente, e a mudança pode precisar de aprovação.
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {POSICOES_CONTATO.map((p) => {

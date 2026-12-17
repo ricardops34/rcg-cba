@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -338,7 +339,7 @@ function PlanoFormDialog({
                       <span className="size-2 rounded-full bg-primary" /> {modulo.nome}
                     </div>
                     <div className="pl-4 space-y-2 border-l-2 border-primary/20">
-                      {modulo.menus?.map((menu: any) => (
+                      {achatarMenus<any>(modulo.menus ?? []).filter((menu: any) => menu.rotinas?.length).map((menu: any) => (
                         <div key={menu.id} className="space-y-1">
                           <p className="text-xs font-medium text-muted-foreground">{menu.nome}</p>
                           <div className="flex flex-wrap gap-3 pl-2">

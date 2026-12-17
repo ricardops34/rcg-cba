@@ -30,6 +30,29 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Administração",
+        texto:
+          "O menu ficou organizado em quatro grupos: Empresa e acessos, Comunicação, Integrações e IA, e Sistema. Com o menu aberto, cada grupo abre e fecha.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "E-mails automáticos",
+        texto:
+          "É o novo nome do Resumo por e-mail, que também cuida de aniversários, metas, documentos recebidos e fretes. Está em Administração, no grupo Comunicação.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Campos do Cliente",
+        texto:
+          "A tela saiu de Administração e foi para Cadastros, junto de Campos do Produto. O administrador pode liberá-la para outros perfis, em Perfis.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-1702",
     notas: [
       {

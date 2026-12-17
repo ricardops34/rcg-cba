@@ -1,4 +1,5 @@
 import {
+  MENU_GRUPOS,
   MENUS,
   MODULO,
   MODULO_ADMINISTRATIVO_PERMISSOES,
@@ -28,6 +29,24 @@ describe('catálogo do sistema', () => {
     const modulos = new Set<string>(MODULOS.map((m) => m.id));
     const orfaos = MENUS.filter((m) => !modulos.has(m.moduloId));
     expect(orfaos.map((m) => m.id)).toEqual([]);
+  });
+
+  it('grupo de menu: existe, é do mesmo módulo e cobre a Administração inteira', () => {
+    const modulosDoGrupo = new Map(MENU_GRUPOS.map((g) => [g.id, g.moduloId]));
+    const errados = MENUS.filter(
+      (m) => m.grupoId && modulosDoGrupo.get(m.grupoId) !== m.moduloId,
+    );
+    expect(errados.map((m) => m.id)).toEqual([]);
+
+    const vazios = MENU_GRUPOS.filter(
+      (g) => !MENUS.some((m) => m.grupoId === g.id),
+    );
+    expect(vazios.map((g) => g.id)).toEqual([]);
+
+    const soltos = MENUS.filter(
+      (m) => m.moduloId === MODULO.administracao && !m.grupoId,
+    );
+    expect(soltos.map((m) => m.id)).toEqual([]);
   });
 
   it('toda rotina sem tela aponta para um menu que existe', () => {

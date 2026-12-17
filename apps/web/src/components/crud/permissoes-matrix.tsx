@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -91,7 +92,7 @@ export function PermissoesMatrix({
         )
         .map((modulo) => ({
           modulo,
-          rotinas: modulo.menus.flatMap((menu) =>
+          rotinas: achatarMenus(modulo.menus).flatMap((menu) =>
             menu.rotinas.map((r) => ({ ...r, menuNome: menu.nome })),
           ),
         })),

@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -77,14 +78,7 @@ export function PerfilForm({ perfil, initialTab = "dados" }: { perfil?: Perfil; 
     if (!modulos) return [];
     const list: { id: string; nome: string; menuNome: string; moduloNome: string }[] = [];
     for (const modulo of modulos) {
-      for (const menu of modulo.menus) {
-        if (menu.submenus && menu.submenus.length > 0) {
-          for (const sub of menu.submenus) {
-            for (const r of sub.rotinas) {
-              list.push({ id: r.id, nome: r.nome, menuNome: sub.nome, moduloNome: modulo.nome });
-            }
-          }
-        }
+      for (const menu of achatarMenus(modulo.menus)) {
         for (const r of menu.rotinas) {
           list.push({ id: r.id, nome: r.nome, menuNome: menu.nome, moduloNome: modulo.nome });
         }

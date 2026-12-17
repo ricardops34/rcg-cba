@@ -26,7 +26,7 @@ import {
 } from './resumo-email.dto';
 
 /**
- * Administração > Resumo por e-mail
+ * Administração > E-mails automáticos
  * (docs/planos/2026-12-03-resumo-por-email.md). Só administradores (rotina
  * `resumo-email`, como a de E-mail).
  */

@@ -1,5 +1,6 @@
 "use client";
 
+import { achatarMenus } from "@/lib/achatar-menus";
 import { createContext, useContext, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -155,11 +156,6 @@ function CelularSwitch({
       onCheckedChange={(value) => alternar(tipo, id, nome, value)}
     />
   );
-}
-
-/** Menu e submenus achatados numa lista só — para contas e para os seletores. */
-function achatarMenus(menus: MenuArvore[]): MenuArvore[] {
-  return menus.flatMap((menu) => [menu, ...achatarMenus(menu.submenus ?? [])]);
 }
 
 export default function EstruturaPage() {
