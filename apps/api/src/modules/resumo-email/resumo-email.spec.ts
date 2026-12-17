@@ -265,7 +265,7 @@ describe('Resumo por e-mail — quem recebe', () => {
               id: v.usuarioId,
               nome: v.nome,
               email: `${v.id}@login.com`,
-              perfil: { tipo: perfis[v.id] ?? 'vendedor' },
+              perfil: { tipo: perfis[v.id] ?? 'outro' },
             })),
           ),
         ),
@@ -307,6 +307,13 @@ describe('Resumo por e-mail — quem recebe', () => {
     const por = Object.fromEntries(d.map((x) => [x.usuarioId, x.publico]));
     expect(por['u-ger']).toBe('supervisor');
     expect(por['u-sup']).toBe('gerente');
+  });
+
+  it('perfil do tipo Vendedor recebe como vendedor, mesmo com gente abaixo', async () => {
+    const d = await montar({ ger: 'vendedor', sup: 'vendedor' });
+    const por = Object.fromEntries(d.map((x) => [x.usuarioId, x.publico]));
+    expect(por['u-ger']).toBe('vendedor');
+    expect(por['u-sup']).toBe('vendedor');
   });
 });
 

@@ -91,6 +91,31 @@ export async function resolverEscopoDoUsuario(
 }
 
 /**
+ * Escopo do Acompanhamento da Equipe e das Oportunidades da Carteira, como nos
+ * resumos por e-mail: perfil do tipo Vendedor vê **só a própria carteira**,
+ * mesmo com gente abaixo ou com "vê a carteira inteira" no perfil (decisão do
+ * usuário, 17/12/2026). Os demais seguem `resolverEscopoVendedores`.
+ */
+export async function resolverEscopoAcompanhamento(
+  tx: TenantTx,
+  empresaId: string,
+  user: AuthenticatedUser,
+): Promise<EscopoVendedores> {
+  if (user.isAdmin) return null;
+  const usuario = await tx.usuario.findFirst({
+    where: { id: user.id },
+    select: { perfil: { select: { tipo: true } } },
+  });
+  if (usuario?.perfil.tipo !== 'vendedor')
+    return resolverEscopoVendedores(tx, empresaId, user);
+  const vendedor = await tx.vendedor.findFirst({
+    where: { usuarioId: user.id, empresaId, deletedAt: null },
+    select: { id: true },
+  });
+  return vendedor ? [vendedor.id] : [];
+}
+
+/**
  * O perfil do usuário tem "vê a carteira inteira"? Só vale para quem **não**
  * está ligado a um Vendedor — quem decide isso é o chamador (ver
  * resolverEscopoDoUsuario e o escopo do WhatsApp).

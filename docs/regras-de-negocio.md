@@ -39,6 +39,10 @@ do cadastro de **Vendedores** (`superiorId`): ele e todos abaixo. Perfil do tipo
 (17/12/2026); os demais perfis alcançam, pelo histórico da equipe. A regra está em
 `common/escopo/escopo-vendedores.ts` (`alcancaInativosSql`).
 
+No Acompanhamento da Equipe, em Oportunidades da Carteira e nos e-mails de resumo e de
+metas, o perfil do tipo Vendedor vê **só a própria carteira**, mesmo com vendedores
+ativos abaixo (`resolverEscopoAcompanhamento`, 17/12/2026).
+
 ## Vínculo (perfil) é obrigatório pra logar
 
 Usuário só consegue autenticar numa empresa se tiver um vínculo

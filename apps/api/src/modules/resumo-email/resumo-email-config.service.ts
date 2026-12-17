@@ -715,7 +715,8 @@ export class ResumoEmailConfigService {
    *
    * - supervisor/gerente pelo **tipo do perfil** do usuário; sem esses tipos, quem tem
    *   equipe abaixo é supervisor, e quem tem supervisores abaixo, gerente;
-   * - vendedor: cadastro de vendedor sem ninguém abaixo;
+   * - vendedor: cadastro de vendedor sem ninguém abaixo, ou perfil do tipo
+   *   Vendedor, mesmo com gente abaixo (usuário, 17/12/2026);
    * - diretoria: carteira completa (ou administrador da empresa) sem cadastro
    *   de vendedor;
    * - perfil do tipo Administrativo fica de fora (usuário, 16/12/2026): é
@@ -781,7 +782,7 @@ export class ResumoEmailConfigService {
           ? 'gerente'
           : tipo === 'supervisor'
             ? 'supervisor'
-            : abaixo.length
+            : abaixo.length && tipo !== 'vendedor'
               ? abaixo.some((f) => filhos.has(f))
                 ? 'gerente'
                 : 'supervisor'

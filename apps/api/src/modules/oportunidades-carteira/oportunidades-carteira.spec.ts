@@ -21,6 +21,9 @@ function montar(acompanhamento: object = {}) {
   const ok = <T>(v: T) => Promise.resolve(v);
   const tx = {
     $queryRaw: () => ok([{ carteira: 10, fornecedores: 2 }]),
+    usuario: {
+      findFirst: () => Promise.resolve({ perfil: { tipo: 'vendedor' } }),
+    },
     vendedor: {
       findMany: () => ok([{ id: 'v1', nome: 'RUBENS', nomeReduzido: null }]),
     },

@@ -9,7 +9,7 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import type { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import { resolverEscopoAcompanhamento } from '../../common/escopo/escopo-vendedores';
 import { corteDeVenda } from '../../common/vendas/venda-analitica';
 import {
   COMODATO_DIAS_SEM_CONSUMO,
@@ -63,7 +63,7 @@ export class AcompanhamentoService {
     empresaId: string,
     user: AuthenticatedUser,
   ) {
-    const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+    const escopo = await resolverEscopoAcompanhamento(tx, empresaId, user);
     const vendedores: VendedorBase[] = await tx.vendedor.findMany({
       where: {
         empresaId,

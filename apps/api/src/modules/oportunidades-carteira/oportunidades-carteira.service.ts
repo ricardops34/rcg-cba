@@ -7,7 +7,7 @@ import type {
 } from '@plataforma/contracts';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { TenantTx } from '../../common/prisma/prisma.service';
-import { resolverEscopoVendedores } from '../../common/escopo/escopo-vendedores';
+import { resolverEscopoAcompanhamento } from '../../common/escopo/escopo-vendedores';
 import { AcompanhamentoService } from '../acompanhamento/acompanhamento.service';
 import { ParametrosService } from '../parametros/parametros.service';
 import { clienteTambemFornecedorSql } from '../clientes/cliente-fornecedor-sql';
@@ -126,7 +126,7 @@ export class OportunidadesCarteiraService {
     return this.prisma.withTenant(
       empresaId,
       async (tx) => {
-        const escopo = await resolverEscopoVendedores(tx, empresaId, user);
+        const escopo = await resolverEscopoAcompanhamento(tx, empresaId, user);
         const pedidos = q.vendedorIds ?? [];
         if (escopo !== null && pedidos.some((id) => !escopo.includes(id)))
           throw new ForbiddenException('Vendedor fora da sua carteira.');

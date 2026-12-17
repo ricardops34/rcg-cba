@@ -46,6 +46,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       },
       {
         tipo: "correcao",
+        modulo: "Acompanhamento",
+        texto:
+          "No Acompanhamento da Equipe, em Oportunidades da Carteira e nos e-mails de resumo e metas, quem tem perfil do tipo Vendedor vê só a própria carteira, mesmo com vendedores abaixo dele.",
+      },
+      {
+        tipo: "correcao",
         modulo: "Resumo por e-mail",
         texto:
           "Quem tem perfil do tipo Vendedor recebe só os próprios números no resumo e nas metas, nunca o faturamento total da empresa.",
