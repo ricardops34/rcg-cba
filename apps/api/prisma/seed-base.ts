@@ -185,7 +185,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: 'false',
     descricao:
-      'Envia o resumo comercial por e-mail (Administração > E-mails automáticos)',
+      'Envia o resumo comercial por e-mail (Administração > E-mail, Envios automáticos)',
   },
   {
     parametro: 'RESUMO_VENDEDOR_ATIVO',
@@ -356,7 +356,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '',
     descricao:
-      'E-mail da Central de Notas: quem recebe (escolha em Administração > E-mails automáticos)',
+      'E-mail da Central de Notas: quem recebe (escolha em Administração > E-mail, Envios automáticos)',
   },
   // Espelha a migration 20261215200000_transportadoras_entregas.
   {
@@ -382,7 +382,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '',
     descricao:
-      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > E-mails automáticos)',
+      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > E-mail, Envios automáticos)',
   },
   // Espelha a migration 20261215240000_resumo_email_fretes.
   {
@@ -422,7 +422,7 @@ const PARAMETROS_PADRAO = [
     tamanho: null,
     conteudo: '',
     descricao:
-      'E-mail de fretes: quem recebe (escolha em Administração > E-mails automáticos)',
+      'E-mail de fretes: quem recebe (escolha em Administração > E-mail, Envios automáticos)',
   },
   // Avisos de leads no sino (docs/planos/2026-12-03-trabalhar-o-lead.md, Fase 3).
   // Espelha a migration 20261203220000_lead_cadencias_avisos.

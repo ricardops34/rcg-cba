@@ -27,7 +27,7 @@ const CATALOGO = Object.entries(
 const FORA_DO_BOTAO: [RegExp, string][] = [
   [/^(SMTP_|EMAIL_)/, 'configuração de envio: Administração > E-mail'],
   [/^SMS_TOKEN$/, 'credencial: Administração > SMS'],
-  [/^RESUMO_/, 'Administração > E-mails automáticos'],
+  [/^RESUMO_/, 'Administração > E-mail, Envios automáticos'],
   [/^RECEITA_/, 'Administração > Base da Receita'],
   [/^GEO_/, 'serviço e chave: Administração > Geolocalização'],
   [/^LEAD_CONTEUDO_INICIAL$/, 'controle interno, não se configura'],

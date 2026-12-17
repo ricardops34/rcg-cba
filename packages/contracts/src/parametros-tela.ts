@@ -17,7 +17,7 @@ import { PARAMETRO_RELATORIO_VENDAS_QUEBRA_VENDEDOR } from "./relatorios";
  * quando o parâmetro não existe, está vazio ou desativado — o teste
  * `parametros-tela.spec.ts` da API confere com as definições. As telas que já
  * são a própria configuração (E-mail, SMS, Geolocalização, Base da Receita)
- * ficam de fora; no Resumo por e-mail entra só o que não se altera nela.
+ * ficam de fora; em E-mail entra só o que a aba Envios automáticos não altera.
  */
 type Definicao = { nome: string; tipo: TipoParametro; padrao: string | null };
 
@@ -128,7 +128,8 @@ const LISTA_VAZIA: ChaveParametroTela[] = [];
 
 export const PARAMETROS_POR_ROTA: Record<string, ChaveParametroTela[]> = {
   "/admin/integracao": ["ARMAZEM_PADRAO"],
-  "/admin/resumo-email": [
+  // Da aba Envios automáticos, só o que não se altera nela.
+  "/admin/email": [
     "EMAIL_ATIVO",
     "EMAIL_ABERTURA_EQUIPE",
     "EMAIL_COR_CABECALHO",

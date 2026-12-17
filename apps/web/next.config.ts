@@ -29,6 +29,12 @@ const nextConfig: NextConfig = {
         destination: "/gerencial/equipamentos-comodato/:path*",
         permanent: true,
       },
+      // Os envios automáticos viraram aba da tela de E-mail.
+      {
+        source: "/admin/resumo-email",
+        destination: "/admin/email?aba=automaticos",
+        permanent: true,
+      },
       // Entregas saiu do Comercial para o módulo Administrativo.
       {
         source: "/comercial/entregas/:path*",

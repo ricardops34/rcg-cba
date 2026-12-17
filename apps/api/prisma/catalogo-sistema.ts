@@ -202,28 +202,13 @@ export const MENUS: DefinicaoMenu[] = [
     grupoId: GRUPO.empresaAcessos,
   },
   {
-    // E-mail: os parâmetros SMTP_* e EMAIL_* numa tela, com o teste de envio
-    // (mesmo desenho do SMS).
+    // E-mail: servidor, modelos e identidade visual (SMTP_* e EMAIL_*) e, em outra
+    // aba, os envios automáticos (rotina `resumo-email`, em ROTINAS_SEM_TELA).
     id: 'seed-menu-email',
     nome: 'E-mail',
     rota: '/admin/email',
     icone: 'mail',
     codigo: 'email',
-    moduloId: MODULO.administracao,
-    grupoId: GRUPO.comunicacao,
-  },
-  {
-    // Chamava-se "Resumo por e-mail"; hoje a tela cuida também de aniversário,
-    // metas, documentos recebidos e fretes.
-    // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md):
-    // periodicidade, públicos e itens do envio automático, com prévia, teste e
-    // histórico. Só administradores, como o E-mail. Espelha a migration
-    // 20261204100000_resumo_email.
-    id: 'seed-menu-resumo-email',
-    nome: 'E-mails automáticos',
-    rota: '/admin/resumo-email',
-    icone: 'mail-check',
-    codigo: 'resumo-email',
     moduloId: MODULO.administracao,
     grupoId: GRUPO.comunicacao,
   },
@@ -1068,6 +1053,13 @@ export const ROTINAS_SEM_TELA: {
     codigo: 'whatsapp-equipe',
     nome: 'WhatsApp da equipe',
     menuId: 'seed-menu-whatsapp',
+  },
+  // Aba "Envios automáticos" da tela de E-mail: resumo comercial, aniversário,
+  // metas, documentos recebidos e fretes. Teve tela própria até 17/12/2026.
+  {
+    codigo: 'resumo-email',
+    nome: 'E-mails automáticos',
+    menuId: 'seed-menu-email',
   },
   // Usar o assistente — o ícone da topbar, em qualquer tela. A rotina fica
   // vinculada ao Dashboard Comercial porque não é administração; somente

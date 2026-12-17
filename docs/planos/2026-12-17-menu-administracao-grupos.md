@@ -8,14 +8,17 @@ Eram 21 itens soltos, na ordem em que foram criados. Aprovado pelo usuário:
 | Grupo | Itens |
 |---|---|
 | Empresa e acessos | Grupo Econômico, Empresas, Usuários, Perfis, Acessos, Liberação de Suporte |
-| Comunicação | E-mail, E-mails automáticos, SMS, WhatsApp, Comunicados |
+| Comunicação | E-mail, SMS, WhatsApp, Comunicados |
 | Integrações e IA | Integração, Agente IA, Geolocalização, Base da Receita |
 | Sistema | Parâmetros, Estrutura de Menu, Feriados, Contas Bancárias, Backups |
 
 ## Etapa 1: menu
 
 - Grupos em `MENU_GRUPOS` (`catalogo-sistema.ts`). Rotas e permissões iguais.
-- "Resumo por e-mail" virou **E-mails automáticos**.
+- "Resumo por e-mail" virou a aba **Envios automáticos** da tela de **E-mail**
+  (`?aba=automaticos`), ao lado de **Configuração**. A rotina `resumo-email` segue
+  a mesma, com as permissões; a migration `20261218100000_email_tela_unica` a
+  muda de menu e de nome. `/admin/resumo-email` redireciona.
 - **Campos do Cliente** foi para Cadastros. Passa a poder ser liberada a outros
   perfis; em base existente nenhum a recebe sozinho.
 - Grupo não entra em plano: exigi-lo derrubaria as telas que o plano inclui.
@@ -30,5 +33,4 @@ Eram 21 itens soltos, na ordem em que foram criados. Aprovado pelo usuário:
 ## Não juntar
 
 - Comunicados (mural, por perfil) e Recado para a equipe (mensagem à hierarquia).
-- E-mail e E-mails automáticos: seriam 10 abas numa tela.
 - Contas Bancárias fica em Administração: dado errado gera boleto impagável.

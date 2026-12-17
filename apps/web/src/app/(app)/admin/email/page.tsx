@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { EmailsAutomaticos } from "@/components/admin/emails-automaticos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -136,7 +138,48 @@ const NOMES_MODELOS: Record<EmailModeloTipo, { titulo: string; icone: React.Elem
   boleto: { titulo: "2ª Via de Boleto Bancário", icone: Receipt, badge: "Cobrança Bancária" },
 };
 
+/** Duas abas: como o e-mail sai (Configuração) e o que sai sozinho (Envios automáticos). */
 export default function EmailPage() {
+  return (
+    <Suspense>
+      <EmailAbas />
+    </Suspense>
+  );
+}
+
+function EmailAbas() {
+  const router = useRouter();
+  // A aba fica no endereço: o antigo /admin/resumo-email abre direto na dela.
+  const automaticos = useSearchParams().get("aba") === "automaticos";
+  const podeVerAutomaticos = useAuthStore((s) => s.hasPermission("resumo-email", "visualizar"));
+  if (!podeVerAutomaticos) return <ConfiguracaoEmail />;
+
+  return (
+    <Tabs
+      value={automaticos ? "automaticos" : "configuracao"}
+      onValueChange={(aba) => router.replace(`/admin/email?aba=${aba}`, { scroll: false })}
+      className="gap-4"
+    >
+      <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsTrigger value="configuracao" className="flex-none px-3">
+          Configuração
+        </TabsTrigger>
+        <TabsTrigger value="automaticos" className="flex-none px-3">
+          Envios automáticos
+        </TabsTrigger>
+      </TabsList>
+      {/* Sempre montadas: trocar de aba não descarta o que ainda não foi salvo. */}
+      <TabsContent value="configuracao" forceMount className="data-[state=inactive]:hidden">
+        <ConfiguracaoEmail />
+      </TabsContent>
+      <TabsContent value="automaticos" forceMount className="data-[state=inactive]:hidden">
+        <EmailsAutomaticos />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function ConfiguracaoEmail() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
 

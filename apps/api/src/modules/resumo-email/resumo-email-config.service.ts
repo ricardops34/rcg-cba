@@ -85,7 +85,7 @@ const DESCRICAO: Record<
     tipo: 'booleano',
     tamanho: null,
     descricao:
-      'Envia o resumo comercial por e-mail (Administração > E-mails automáticos)',
+      'Envia o resumo comercial por e-mail (Administração > E-mail, Envios automáticos)',
   },
   [P.vendedor]: {
     tipo: 'booleano',
@@ -213,25 +213,25 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail mensal da Central de Notas (sem lançamento no ERP): quem recebe (escolha em Administração > E-mails automáticos)',
+      'E-mail mensal da Central de Notas (sem lançamento no ERP): quem recebe (escolha em Administração > E-mail, Envios automáticos)',
   },
   [P.centralNfe]: {
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail da Central de Notas: quem recebe o das NF-e (escolha em Administração > E-mails automáticos)',
+      'E-mail da Central de Notas: quem recebe o das NF-e (escolha em Administração > E-mail, Envios automáticos)',
   },
   [P.centralCte]: {
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail da Central de Notas: quem recebe o dos CT-e (escolha em Administração > E-mails automáticos)',
+      'E-mail da Central de Notas: quem recebe o dos CT-e (escolha em Administração > E-mail, Envios automáticos)',
   },
   [P.centralNfse]: {
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail da Central de Notas: quem recebe o das NFS-e (escolha em Administração > E-mails automáticos)',
+      'E-mail da Central de Notas: quem recebe o das NFS-e (escolha em Administração > E-mail, Envios automáticos)',
   },
   [P.canceladasAtivo]: {
     tipo: 'booleano',
@@ -243,7 +243,7 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > E-mails automáticos)',
+      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > E-mail, Envios automáticos)',
   },
   [P.fretesAtivo]: {
     tipo: 'booleano',
@@ -260,7 +260,7 @@ const DESCRICAO: Record<
     tipo: 'texto',
     tamanho: null,
     descricao:
-      'E-mail de fretes: quem recebe (escolha em Administração > E-mails automáticos)',
+      'E-mail de fretes: quem recebe (escolha em Administração > E-mail, Envios automáticos)',
   },
 };
 

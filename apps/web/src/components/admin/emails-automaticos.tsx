@@ -47,7 +47,7 @@ import { ResumoEmailHistorico } from "@/components/admin/resumo-email-historico"
 import { useListaLocal } from "@/hooks/use-lista-local";
 
 /**
- * Administração > E-mails automáticos (docs/planos/2026-12-03-resumo-por-email.md).
+ * Administração > E-mail, Envios automáticos (docs/planos/2026-12-03-resumo-por-email.md).
  *
  * Envio automático do resumo comercial: o vendedor recebe a carteira dele; o
  * supervisor, o gerente e a diretoria, a equipe. Aqui ficam os parâmetros
@@ -246,7 +246,7 @@ const ABAS_CONFIG: { valor: string; rotulo: string; ligado: (c: ResumoEmailConfi
   { valor: "fretes", rotulo: "Fretes", ligado: (c) => c.fretes.ativo },
 ];
 
-export default function ResumoEmailPage() {
+export function EmailsAutomaticos() {
   const queryClient = useQueryClient();
   const podeEditar = useAuthStore((s) => s.hasPermission("resumo-email", "editar"));
   const estado = useQuery({
@@ -384,9 +384,9 @@ export default function ResumoEmailPage() {
         <Card className="border-amber-500/40 bg-amber-500/5">
           <CardContent className="p-4 text-sm">
             O envio de e-mails da empresa está desligado ou sem SMTP: nada será enviado. Ligue e
-            configure em{" "}
-            <Link className="font-medium underline" href="/admin/email">
-              Administração &gt; E-mail
+            configure na aba{" "}
+            <Link className="font-medium underline" href="/admin/email?aba=configuracao">
+              Configuração
             </Link>
             .
           </CardContent>

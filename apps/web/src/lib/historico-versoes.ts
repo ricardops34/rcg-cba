@@ -40,9 +40,9 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       },
       {
         tipo: "melhoria",
-        modulo: "E-mails automáticos",
+        modulo: "E-mail",
         texto:
-          "É o novo nome do Resumo por e-mail, que também cuida de aniversários, metas, documentos recebidos e fretes. Está em Administração, no grupo Comunicação.",
+          "O Resumo por e-mail entrou na tela de E-mail, que agora tem duas abas: Configuração e Envios automáticos (resumo, aniversário, metas, documentos recebidos e fretes). O endereço antigo abre direto na aba certa.",
       },
       {
         tipo: "melhoria",
