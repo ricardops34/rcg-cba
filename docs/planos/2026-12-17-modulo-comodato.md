@@ -1,11 +1,15 @@
 # Módulo Comodato: solicitação, contrato, aditivo, retirada e manutenção
 
-Status: **proposta (17/12/2026), aguardando as decisões da seção 8.** Nada foi
+Status: **proposta (17/12/2026), aguardando as decisões da seção 8
+(a 6 já foi respondida).** Nada foi
 programado.
 
 Pedido do usuário: novo módulo para controlar o comodato do começo ao fim —
 solicitação aprovada pelo cliente, contrato, aditivos, retirada com termo e nota
 de retorno, e manutenção com ordem de serviço, peças e substituição.
+
+Resumo para aprovação, em PDF:
+[2026-12-17-modulo-comodato-aprovacao.pdf](2026-12-17-modulo-comodato-aprovacao.pdf).
 
 Complementa [equipamentos-comodato.md](equipamentos-comodato.md) (cadastro dos
 equipamentos, saldo, baixa e aviso "sem consumo"), que continua valendo.
@@ -84,14 +88,15 @@ stateDiagram-v2
 ```
 
 - **Conteúdo:** cliente, contato que assina, local de instalação, equipamentos
-  (quantidade e valor do bem), consumíveis (quantidade e valor mensal previstos) e
+  (quantidade), consumíveis (quantidade e valor mensal previstos) e
   justificativa.
 - **Consumíveis:** a tela sugere os produtos aplicáveis do equipamento, que já são
   cadastrados em Equipamentos de Comodato. Eles são **compromisso de compra**: não
   entram na remessa, são vendidos por orçamento normal. Comodato é empréstimo de bem
   que volta, e consumível não volta.
-- **Retorno do investimento:** valor dos equipamentos ÷ compra mensal prevista, com
-  o histórico de compras do cliente ao lado, para quem aprova decidir.
+- **Retorno do investimento:** custo dos equipamentos ÷ compra mensal prevista, com
+  o histórico de compras do cliente ao lado, para quem aprova decidir. Só quem aprova
+  vê: mostra custo.
 - **Aprovação interna** (acrescentada por mim, ver decisão 1): evita oferecer ao
   cliente um equipamento que a empresa não quer ceder.
 - **Link do cliente:** o mesmo do orçamento. Responde uma vez, recusa exige motivo e
@@ -113,10 +118,38 @@ stateDiagram-v2
   aditivo.
 - O texto sai de um **modelo da empresa**, com os campos preenchidos e a relação de
   equipamentos em anexo (PDF).
+- **Valor do equipamento (decisão do usuário, 17/12/2026): custo da última compra + um
+  percentual informado na geração do contrato.** Ver 3.2.1.
 - A aprovação grava o pedido na fila do ERP. Ela **não** muda o saldo: quem muda é a
   nota de remessa autorizada.
 - A tela do contrato tem quatro quantidades por equipamento: **contratada, enviada,
   devolvida e em poder**. Contratada diferente de enviada é pendência visível.
+
+#### 3.2.1 Valor do equipamento
+
+`valor unitário = custo da última compra × (1 + percentual ÷ 100)`
+
+- **Custo da última compra** (decisão do usuário, 17/12/2026): valor unitário do
+  equipamento na nota de entrada de compra mais recente. Sai das notas que a
+  plataforma já recebe; devolução e retorno de comodato não contam. A nota e a data
+  usadas ficam registradas no item.
+
+- O percentual vem preenchido com o parâmetro **`COMODATO_PERC_SOBRE_CUSTO`**
+  ("Percentual de referência sobre o custo do equipamento") e pode ser alterado por
+  quem gera o contrato. O mesmo vale para o aditivo.
+- Custo, percentual e valor ficam **gravados no item** quando o contrato é gerado.
+  Mudança posterior de custo ou do parâmetro não altera contrato existente.
+- O mesmo valor vai para o contrato, o pedido e a nota de remessa. A nota de retorno
+  usa o valor da remessa de origem.
+- **O cliente só vê o valor final**, e o vendedor também: custo e percentual aparecem
+  apenas para quem gera ou aprova o contrato, e a API não os devolve aos demais.
+- **Equipamento sem compra registrada não gera contrato sozinho:** a tela aponta o
+  item e pede o custo a quem gera, registrando quem informou. Na base de dev, 204 dos
+  267 equipamentos têm compra; dos 73 que saíram em comodato em 2026, 66 têm.
+- **Referência para o parâmetro:** nas 578 linhas de remessa de 2026 com compra
+  conhecida, o valor da nota foi em geral 2,8 vezes o custo da última compra (cerca de
+  +180%); metade ficou entre 2,4 e 3,2 vezes.
+- A definir: se o IPI e o frete da compra entram no custo (107 dos 204 tiveram IPI).
 
 ### 3.3 Aditivo
 
@@ -222,7 +255,7 @@ assinatura, ERP), então dividem uma tabela em vez de ter uma cada.
 |---|---|
 | `comodato_contratos` | o acordo: número, cliente, vigência, compra mínima, situação, texto usado |
 | `comodato_documentos` | solicitação, aditivo, retirada e ordem de serviço (`tipo`): situação, aprovações, assinatura, dados da ordem, situação no ERP, documento de origem |
-| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, valor, número de série, estado na volta, nota de origem |
+| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, custo, percentual, valor, número de série, estado na volta, nota de origem |
 | `comodato_anexos` | contrato assinado, termo, fotos e laudo |
 
 Por que não usar `orcamentos`: todo relatório de vendas, objetivo e tela de orçamento
@@ -275,7 +308,8 @@ Retirar e Abrir manutenção. Celular tem prioridade em retirada e manutenção.
 | Administrativo | conferir contrato e assinatura, liberar ao ERP, conduzir retirada e manutenção |
 | Administrador | tudo, mais modelos e parâmetros |
 
-Parâmetros (Administração > Parâmetros e botão da tela): TES de remessa, TES de
+Parâmetros (Administração > Parâmetros e botão da tela): percentual de referência
+sobre o custo (`COMODATO_PERC_SOBRE_CUSTO`), TES de remessa, TES de
 retorno, vigência padrão, validade da solicitação, dias de aviso antes do vencimento,
 valor que dispensa aprovação interna e prazo da ordem por prioridade.
 
@@ -288,7 +322,7 @@ valor que dispensa aprovação interna e prazo da ordem por prioridade.
 | 3 | Como o cliente assina? | Aceite pelo link (nome, CPF, data, IP e cópia do texto), aceitando também o papel assinado anexado. Serviço de assinatura digital fica para depois, se o jurídico pedir |
 | 4 | O cliente aprova a solicitação **e depois** assina o contrato. Manter as duas etapas? | Manter, como você descreveu, com opção de fazer as duas no mesmo link quando o valor for baixo |
 | 5 | Compra mínima de consumíveis: só acompanhar, ou cobrar/retirar se não cumprir? | Só acompanhar e avisar |
-| 6 | Valor do equipamento no contrato e na nota: custo, tabela ou digitado? | O que o faturamento usa hoje; preciso saber qual é |
+| 6 | Valor do equipamento no contrato e na nota | **Decidido (17/12/2026):** custo da última compra + percentual informado na geração do contrato, com parâmetro de referência. Falta dizer o percentual inicial e se IPI e frete entram no custo |
 | 7 | Quais equipamentos controlam número de série? | Só os de valor alto, como dosadoras |
 | 8 | Peça por conta da empresa: a plataforma baixa no ERP ou só registra? | Só registrar no começo |
 | 9 | Contratos dos 1.408 clientes atuais: gerar? | Gerar pelo saldo, marcados "a regularizar", sem enviar nada ao cliente nem ao ERP |
@@ -310,6 +344,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Reenviar as notas de entrada com a nota de origem
 - [ ] Conferir no ERP uma remessa 5908 e um retorno 1909 recentes
 - [ ] Revisar os 99 saldos negativos
+- [ ] Definir o percentual de referência e o que compõe o custo (IPI, frete)
 
 ### Fase 1 — Base e solicitação
 - [ ] Migration das tabelas com RLS, módulo, menus, rotinas, permissões e planos
@@ -320,6 +355,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - **Pronto quando:** um vendedor cria, o gerente aprova e o cliente responde pelo celular.
 
 ### Fase 2 — Contrato e aditivo
+- [ ] Valor do equipamento: custo da última compra + percentual, com o parâmetro de referência
 - [ ] Modelo de texto por empresa, geração do contrato e do aditivo em PDF
 - [ ] Assinatura pelo link e anexo do papel assinado
 - [ ] Conferência interna, vigência, aviso de vencimento, encerramento
