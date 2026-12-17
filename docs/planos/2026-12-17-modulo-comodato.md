@@ -246,6 +246,47 @@ chega do ERP. O que precisa mudar no controle atual:
 - Remessa ou retorno digitado direto no ERP continua alterando o saldo e aparece no
   painel como "sem documento", para ser ligado ao contrato.
 
+### 3.7 Consumíveis do contrato e aviso de compra
+
+Decisão do usuário (17/12/2026): **os consumíveis podem ser digitados no contrato e
+atualizam o controle atual, para apontar a necessidade de compra.**
+
+**No contrato:** cada consumível é ligado ao equipamento que o usa, com a **quantidade
+prevista por mês**. A lista vem da solicitação e dos aplicáveis já cadastrados, e aceita
+outros produtos digitados.
+
+**Ao aprovar o contrato, ele alimenta o controle de hoje:**
+
+- O par equipamento + consumível entra nos **produtos aplicáveis** (relação `aplicacao`,
+  a mesma de Equipamentos de Comodato), se ainda não estiver lá. Hoje nenhum equipamento
+  tem aplicável na base de dev, e por isso o aviso "sem consumo" nunca aparece: os
+  contratos passam a preencher esse cadastro.
+- Esse cadastro vale para todos os clientes. A **quantidade** prevista fica só no
+  contrato, porque muda de cliente para cliente.
+- Continua valendo a trava atual: produto de categoria de equipamento não entra como
+  consumível.
+- Tirar o consumível de um contrato não o apaga do cadastro geral.
+
+**O aviso fica mais preciso:**
+
+| Situação do cliente | O que o controle aponta |
+|---|---|
+| Contrato com quantidade prevista, nada comprado em 30 dias | **Sem compra**, com os produtos e as quantidades |
+| Comprou menos do que o previsto em 30 dias | **Abaixo do previsto**, com a diferença a comprar |
+| Comprou o previsto ou mais | sem aviso |
+| Contrato sem quantidade, ou cliente ainda sem contrato | a regra atual: nenhum aplicável comprado em 30 dias |
+
+- Com contrato, contam só os consumíveis **dele**; sem contrato, os aplicáveis gerais.
+- Contrato novo só avisa 30 dias depois da nota de remessa.
+- Aparece onde o aviso já existe: lista e aba Equipamentos da Posição de Cliente,
+  Oportunidades da Carteira e assistente de IA. Regra num lugar só,
+  `clientes/comodato-sql.ts`.
+- Do aviso, o vendedor abre um **orçamento com os consumíveis e a quantidade que falta**.
+
+**Depois de vigente** (proposta): consumível pode ser incluído ou ajustado sem aditivo,
+com registro de quem mudou, porque não gera nota. Se o contrato assinado citar compra
+mínima, mudar esse compromisso exige aditivo.
+
 ## 4. Regras que ficam em código
 
 1. **Pedido de comodato sem TES de remessa configurado não sai.** Nunca cai no TES de
@@ -254,7 +295,8 @@ chega do ERP. O que precisa mudar no controle atual:
    que já está em `clientes/comodato-sql.ts`. O contrato lê esse saldo e não guarda
    outro.
 3. Não se retira mais do que o saldo em poder, somadas as retiradas em andamento.
-4. Documento aprovado não se edita: corrige-se por aditivo, retirada ou cancelamento.
+4. Documento aprovado não se edita: corrige-se por aditivo, retirada ou cancelamento
+   (exceção: consumíveis acompanhados, ver 3.7).
    Com pedido já no ERP, o cancelamento começa no ERP.
 5. Quem solicita não aprova a própria solicitação (exceto administrador).
 6. Vendedor vê e cria só para a própria carteira.
@@ -289,7 +331,7 @@ assinatura, ERP), então dividem uma tabela em vez de ter uma cada.
 |---|---|
 | `comodato_contratos` | o acordo: número, cliente, vigência, compra mínima, situação, texto usado |
 | `comodato_documentos` | solicitação, aditivo, retirada e ordem de serviço (`tipo`): situação, aprovações, assinatura, dados da ordem, situação no ERP, documento de origem |
-| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, custo, percentual, valor, número de série, estado na volta, nota de origem |
+| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, equipamento a que o consumível se aplica, quantidade prevista por mês, custo, percentual, valor, número de série, estado na volta, nota de origem |
 | `comodato_anexos` | contrato assinado, termo, fotos e laudo |
 
 Por que não usar `orcamentos`: todo relatório de vendas, objetivo e tela de orçamento
@@ -392,6 +434,8 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Valor do equipamento: custo da última compra + percentual, com o parâmetro de referência
 - [ ] Modelo de texto por empresa, geração do contrato e do aditivo em PDF
 - [ ] Assinatura pelo link e anexo do papel assinado
+- [ ] Consumíveis no contrato, alimentando os aplicáveis, e aviso por quantidade (3.7)
+- [ ] Orçamento a partir do aviso, com o que falta comprar
 - [ ] Conferência interna, vigência, aviso de vencimento, encerramento
 - [ ] Tela do contrato com contratado × enviado × devolvido × em poder
 - [ ] Contratos iniciais dos clientes atuais
