@@ -143,7 +143,7 @@ export function LegendaEtapas() {
           Etapas
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 space-y-3 text-sm">
+      <PopoverContent align="end" className="w-64 space-y-3 p-4 text-sm">
         {[false, true].map((noErp) => (
           <div key={String(noErp)} className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">

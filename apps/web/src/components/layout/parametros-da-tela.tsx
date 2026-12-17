@@ -58,7 +58,7 @@ export function ParametrosDaTela() {
           <span className="max-lg:hidden">Parâmetros</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-[75dvh] w-96 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto text-sm">
+      <PopoverContent align="start" className="max-h-[75dvh] w-96 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto p-4 text-sm">
         <p className="font-medium">Parâmetros que afetam esta tela</p>
         {isLoading && <p className="text-muted-foreground">Carregando...</p>}
         {error && <p className="text-destructive">Não foi possível ler os parâmetros. Feche e abra de novo.</p>}

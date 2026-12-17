@@ -69,7 +69,7 @@ export function SefazColetaPainel() {
           <span className={tom === "erro" ? "text-destructive" : "text-muted-foreground"}>{texto}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 space-y-2 text-sm">
+      <PopoverContent align="end" className="w-80 space-y-2 p-4 text-sm">
         {!s.ambiente ? (
           <p>
             Busca na SEFAZ desligada. Para trazer as notas emitidas contra a empresa, ligue o parâmetro

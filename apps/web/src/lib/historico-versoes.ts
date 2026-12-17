@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Geral",
+        texto:
+          "A janela do botão Parâmetros e as da Central de Notas ganharam margem interna. No Resumo por e-mail, ela mostra também a cor do topo dos e-mails e os dias em que a entrega é consultada.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-0000",
     notas: [
       {

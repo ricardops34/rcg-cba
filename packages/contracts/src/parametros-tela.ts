@@ -41,6 +41,7 @@ export const PARAMETROS_CATALOGO = {
   EMAIL_ABERTURA_CLIENTE: nao("Registrar a abertura dos e-mails ao cliente"),
   EMAIL_BOLETO: sim("Enviar boleto por e-mail"),
   EMAIL_COBRANCA: sim("Enviar cobrança por e-mail"),
+  EMAIL_COR_CABECALHO: texto("Cor do topo dos e-mails (vazio usa a cor da empresa)"),
   EMAIL_DOCUMENTOS: sim("Enviar DANFE e XML por e-mail"),
   EMAIL_ABERTURA_EQUIPE: nao("Controle de leitura dos e-mails da equipe"),
   EMAIL_LEITURA_ATIVA: nao("Ler a caixa de envio: lidos, respondidos e devolvidos"),
@@ -127,7 +128,13 @@ const LISTA_VAZIA: ChaveParametroTela[] = [];
 
 export const PARAMETROS_POR_ROTA: Record<string, ChaveParametroTela[]> = {
   "/admin/integracao": ["ARMAZEM_PADRAO"],
-  "/admin/resumo-email": ["EMAIL_ATIVO", "EMAIL_ABERTURA_EQUIPE", "RESUMO_HISTORICO_MESES"],
+  "/admin/resumo-email": [
+    "EMAIL_ATIVO",
+    "EMAIL_ABERTURA_EQUIPE",
+    "EMAIL_COR_CABECALHO",
+    "RASTREIO_ENTREGA_DIAS",
+    "RESUMO_HISTORICO_MESES",
+  ],
   "/admin/usuarios": SENHA,
   "/administrativo/dashboard-fretes": RASTREIO,
   "/administrativo/entregas": RASTREIO,
