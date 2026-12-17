@@ -216,6 +216,36 @@ flowchart TD
   e de remessa continuam necessárias.
 - O histórico por equipamento mostra quantas ordens e quanto em peças ele consumiu.
 
+### 3.6 Efeito no controle de comodato que já existe
+
+Decisão do usuário (17/12/2026): **o envio e a retirada alteram o controle atual** —
+aba Equipamentos da Posição de Cliente, saldo, baixas e aviso "sem consumo". O módulo
+não cria um segundo controle.
+
+| Momento | Saldo em poder | O que o controle atual passa a mostrar |
+|---|---|---|
+| Contrato ou aditivo aprovado | não muda | "A enviar", com o número do contrato |
+| Nota de remessa emitida (5908/6908) | **sobe** | a remessa, ligada ao contrato ou aditivo |
+| Retirada autorizada | não muda | "Em retirada"; a quantidade fica reservada |
+| Equipamento coletado, sem nota | não muda | "Coletado, aguardando nota" |
+| Nota de entrada do retorno (1909/2909) | **desce** | o retorno, ligado à remessa e à retirada |
+| Perda ou dano na retirada | **desce** | uma baixa, com o motivo e a retirada de origem |
+| Troca de equipamento | desce um, sobe o outro | os dois movimentos, ligados à ordem de serviço |
+
+O saldo já é calculado pelas notas e baixas, então sobe e desce sozinho quando a nota
+chega do ERP. O que precisa mudar no controle atual:
+
+- **Baixa manual e retorno não podem descontar duas vezes.** Se o equipamento já foi
+  baixado à mão e depois volta com nota, a baixa correspondente é desfeita, com
+  registro. Hoje isso deixaria o saldo negativo.
+- **O botão Baixar fica só para perda, quebra ou acerto.** Equipamento que volta para a
+  empresa segue pela Retirada.
+- **Aviso "sem consumo"** deixa de contar o que já foi coletado e aguarda a nota.
+- A cortina do equipamento (remessa, retornos e saldo) ganha contrato, retirada e ordem
+  de serviço.
+- Remessa ou retorno digitado direto no ERP continua alterando o saldo e aparece no
+  painel como "sem documento", para ser ligado ao contrato.
+
 ## 4. Regras que ficam em código
 
 1. **Pedido de comodato sem TES de remessa configurado não sai.** Nunca cai no TES de
@@ -371,6 +401,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 ### Fase 3 — Pedido e nota de remessa
 - [ ] Fila de pendentes, retorno do pedido, recusa do ERP e nova tentativa
 - [ ] AdvPL: pedido tipo 04 com TES de remessa; recusar se faltar TES
+- [ ] Controle atual: "A enviar" e remessa ligada ao contrato (3.6)
 - [ ] Ligar pedido e nota ao documento; tirar comodato do histórico de vendas
 - **Pronto quando:** um contrato aprovado vira nota 5908 sem digitação, e o saldo sobe.
 
@@ -379,6 +410,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Divergência de quantidade, perda e dano
 - [ ] Ligar a nota de retorno que volta do ERP ou da Central de Notas
 - [ ] Lista "Coletado sem nota"
+- [ ] Controle atual: em retirada, coletado, baixa sem desconto duplo e aviso (3.6)
 - [ ] AdvPL: gerar a nota de entrada de emissão própria
 - **Pronto quando:** a retirada termina com a nota 1909 e o saldo desce. A geração automática
   é o último item: até lá a nota é digitada no ERP e a plataforma a reconhece.
