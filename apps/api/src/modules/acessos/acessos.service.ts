@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { MOTIVO_DESCONECTADO } from '../../common/sessao/sessao-encerrada.exception';
+import {
+  MOTIVO_DESCONECTADO,
+  MOTIVO_TEMPO_LIMITE,
+} from '../../common/sessao/sessao-encerrada.exception';
+import { ParametrosService } from '../parametros/parametros.service';
 import {
   aparelhoDoNavegador,
   type Aparelho,
@@ -62,7 +66,10 @@ interface RegistroAcesso {
 export class AcessosService {
   private readonly logger = new Logger(AcessosService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parametros: ParametrosService,
+  ) {}
 
   /**
    * Grava um evento de acesso. Auditoria nunca derruba a operação que a
@@ -155,13 +162,63 @@ export class AcessosService {
     if (cache && cache.ate > Date.now()) return cache;
     const sessao = await this.prisma.sessao.findUnique({
       where: { id: sessaoId },
-      select: { encerradaEm: true, motivoFim: true },
+      select: {
+        encerradaEm: true,
+        motivoFim: true,
+        usuarioId: true,
+        empresaId: true,
+        iniciadaEm: true,
+        aparelho: true,
+      },
     });
+    if (sessao && !sessao.encerradaEm && (await this.passouDoLimite(sessao))) {
+      await this.encerrarSessoes(
+        { usuarioId: sessao.usuarioId, sessaoId },
+        MOTIVO_TEMPO_LIMITE,
+      );
+      return { aberta: false, motivo: MOTIVO_TEMPO_LIMITE };
+    }
     // Sessão que não existe mais conta como encerrada: o token não tem onde se apoiar.
     const situacao = { aberta: !!sessao && !sessao.encerradaEm, motivo: sessao?.motivoFim ?? null };
     if (this.situacaoCache.size > 10_000) this.situacaoCache.clear();
     this.situacaoCache.set(sessaoId, { ...situacao, ate: Date.now() + AcessosService.CACHE_SESSAO_MS });
     return situacao;
+  }
+
+  /**
+   * Limite de horas desde o login, por empresa e tipo de aparelho (parâmetros
+   * SESSAO_HORAS_*; 0 = sem limite). Conferido quando a sessão é usada: a
+   * requisição e a renovação do token passam por `situacaoSessao`.
+   */
+  private async passouDoLimite(sessao: {
+    empresaId: string | null;
+    iniciadaEm: Date;
+    aparelho: string;
+  }) {
+    if (!sessao.empresaId) return false;
+    const limites = await this.limitesDaEmpresa(sessao.empresaId);
+    const horas =
+      sessao.aparelho === 'celular' ? limites.celular : limites.computador;
+    return (
+      horas > 0 && Date.now() - sessao.iniciadaEm.getTime() >= horas * 3_600_000
+    );
+  }
+
+  private readonly limitesCache = new Map<
+    string,
+    { computador: number; celular: number; ate: number }
+  >();
+
+  private async limitesDaEmpresa(empresaId: string) {
+    const cache = this.limitesCache.get(empresaId);
+    if (cache && cache.ate > Date.now()) return cache;
+    const [computador, celular] = await Promise.all([
+      this.parametros.obterNumero(empresaId, 'SESSAO_HORAS_COMPUTADOR', 12),
+      this.parametros.obterNumero(empresaId, 'SESSAO_HORAS_CELULAR', 0),
+    ]);
+    const limites = { computador, celular, ate: Date.now() + 60_000 };
+    this.limitesCache.set(empresaId, limites);
+    return limites;
   }
 
   /**

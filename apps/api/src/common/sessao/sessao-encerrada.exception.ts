@@ -11,11 +11,13 @@ export const CODIGO_SESSAO_ENCERRADA = 'SESSAO_ENCERRADA';
 /** Motivos gravados em `sessoes.motivoFim` que tiram a pessoa na hora. */
 export const MOTIVO_NOVO_ACESSO = 'novo_acesso';
 export const MOTIVO_DESCONECTADO = 'desconectado';
+export const MOTIVO_TEMPO_LIMITE = 'tempo_limite';
 
 const MENSAGENS: Record<string, string> = {
   [MOTIVO_NOVO_ACESSO]:
     'Sua sessão foi encerrada porque houve um novo acesso com este usuário em outro aparelho do mesmo tipo (outro computador ou outro celular).',
   [MOTIVO_DESCONECTADO]: 'Sua sessão foi encerrada pela administração.',
+  [MOTIVO_TEMPO_LIMITE]: 'Sua sessão passou do tempo limite. Entre novamente.',
 };
 
 export class SessaoEncerradaException extends ForbiddenException {

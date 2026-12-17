@@ -996,7 +996,7 @@ model Sessao {
   iniciadaEm        DateTime  @default(now())
   ultimaAtividadeEm DateTime  @default(now())
   encerradaEm       DateTime?
-  // "logout", "troca_empresa", "fora_horario" — nulo enquanto aberta.
+  // "logout", "troca_empresa", "fora_horario", "tempo_limite"... — nulo enquanto aberta.
   motivoFim         String?
   ip                String?
   userAgent         String?

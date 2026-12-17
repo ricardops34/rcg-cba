@@ -4,6 +4,7 @@ export const MOTIVO_FIM_LABEL: Record<string, string> = {
   logout: "Saiu do sistema",
   novo_acesso: "Novo acesso em outro lugar",
   desconectado: "Desconectado pela administração",
+  tempo_limite: "Tempo limite",
 };
 
 /** Minutos em texto: "3h 12min", que é como se lê tempo de uso. */

@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Acessos",
+        texto:
+          "O sistema desconecta sozinho depois de um tempo do login: 12 horas no computador. No celular não há limite. Os dois tempos são definidos por empresa no botão Parâmetros da tela de Acessos; 0 não desconecta.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Administração",
         texto:

@@ -610,6 +610,24 @@ const PARAMETROS_PADRAO = [
     conteudo: null,
     descricao: 'Endereço exibido como remetente dos e-mails',
   },
+  // Limite da sessão, em horas desde o login (0 não desconecta). Celular sem
+  // limite: os avisos do aparelho param quando a sessão encerra.
+  {
+    parametro: 'SESSAO_HORAS_COMPUTADOR',
+    tipo: 'numero' as const,
+    tamanho: 4,
+    conteudo: '12',
+    descricao:
+      'Horas, desde o login, até o sistema desconectar no computador (0 não desconecta)',
+  },
+  {
+    parametro: 'SESSAO_HORAS_CELULAR',
+    tipo: 'numero' as const,
+    tamanho: 4,
+    conteudo: '0',
+    descricao:
+      'Horas, desde o login, até o sistema desconectar no celular (0 não desconecta)',
+  },
   // Política de senha, por empresa. Era uma tabela singleton **global** com
   // tela própria; virou parâmetro em 2026-08-26, por decisão do usuário. Quem
   // lê é o PoliticaSenhaService, e para um usuário em mais de uma empresa vale

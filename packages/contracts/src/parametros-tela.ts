@@ -90,6 +90,8 @@ export const PARAMETROS_CATALOGO = {
   SENHA_TAMANHO_MAXIMO: numero("Senha: máximo de caracteres (0 sem limite)", 0),
   SENHA_TAMANHO_MINIMO: numero("Senha: mínimo de caracteres", 8),
   SENHA_TENTATIVAS_ANTES_BLOQUEIO: numero("Tentativas sem sucesso até bloquear a conta", 5),
+  SESSAO_HORAS_CELULAR: numero("Celular: horas desde o login até desconectar (0 não desconecta)", 0),
+  SESSAO_HORAS_COMPUTADOR: numero("Computador: horas desde o login até desconectar (0 não desconecta)", 12),
   SMS_ATIVO: nao("Envio de SMS"),
   SMS_AVISO_DIAS_ANTES: numero("Aviso por SMS: dias antes do vencimento", 2),
   SMS_AVISO_DIAS_DEPOIS: numero("Aviso por SMS: dias depois do vencimento", 3),
@@ -127,6 +129,7 @@ const SENHA = (Object.keys(PARAMETROS_CATALOGO) as ChaveParametroTela[]).filter(
 const LISTA_VAZIA: ChaveParametroTela[] = [];
 
 export const PARAMETROS_POR_ROTA: Record<string, ChaveParametroTela[]> = {
+  "/admin/acessos": ["SESSAO_HORAS_COMPUTADOR", "SESSAO_HORAS_CELULAR"],
   "/admin/integracao": ["ARMAZEM_PADRAO"],
   // Da aba Envios automáticos, só o que não se altera nela.
   "/admin/email": [

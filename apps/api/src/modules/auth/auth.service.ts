@@ -3,6 +3,7 @@ import { gravarWhatsappDoUsuario } from '../../common/usuarios/whatsapp-do-usuar
 import { gravarNascimento, nascimentoDe } from '../../common/usuarios/aniversario';
 import {
   MOTIVO_DESCONECTADO,
+  MOTIVO_TEMPO_LIMITE,
   MOTIVO_NOVO_ACESSO,
   SessaoEncerradaException,
 } from '../../common/sessao/sessao-encerrada.exception';
@@ -840,7 +841,9 @@ export class AuthService {
       const sessao = await this.acessos.situacaoSessao(stored.sessaoId);
       if (
         !sessao.aberta &&
-        (sessao.motivo === MOTIVO_NOVO_ACESSO || sessao.motivo === MOTIVO_DESCONECTADO)
+        (sessao.motivo === MOTIVO_NOVO_ACESSO ||
+          sessao.motivo === MOTIVO_DESCONECTADO ||
+          sessao.motivo === MOTIVO_TEMPO_LIMITE)
       ) {
         throw new SessaoEncerradaException(sessao.motivo);
       }
