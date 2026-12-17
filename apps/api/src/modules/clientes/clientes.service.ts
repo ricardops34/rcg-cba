@@ -12,6 +12,7 @@ import {
   type TenantTx,
 } from '../../common/prisma/prisma.service';
 import {
+  arvoreDoVendedor,
   combinarFiltroVendedor,
   resolverEscopoOrcamentos,
   resolverEscopoVendedores,
@@ -2368,13 +2369,10 @@ export class ClientesService {
         // própria árvore (Administrador/carteira completa, ou a marca
         // "atende outras carteiras").
         temEquipe: vendedorProprio
-          ? (await tx.vendedor.count({
-              where: {
-                empresaId,
-                superiorId: vendedorProprio.id,
-                deletedAt: null,
-              },
-            })) > 0
+          ? (
+              escopo ??
+              (await arvoreDoVendedor(tx, empresaId, vendedorProprio.id))
+            ).some((id) => id !== vendedorProprio.id)
           : false,
         veOutrasCarteiras:
           escopo === null || (vendedorProprio?.atendeOutrasCarteiras ?? false),

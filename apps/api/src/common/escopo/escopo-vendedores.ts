@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import type { TenantTx } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../decorators/current-user.decorator';
 
@@ -21,8 +22,9 @@ export type EscopoVendedores = string[] | null;
  * (`supervisorId`, `gerenteId`) e duas consultas simples resolviam, ao custo
  * de a hierarquia só existir em dois degraus e poder se contradizer.
  *
- * O recorte **não olha o `tipo`**: quem tem gente abaixo enxerga essa gente,
- * qualquer que seja o rótulo do cargo. Vendedor sem ninguém abaixo recebe só a
+ * O recorte **não olha o `tipo`** do cadastro: quem tem gente abaixo enxerga
+ * essa gente, qualquer que seja o rótulo do cargo. A exceção é o perfil do tipo
+ * Vendedor, que não alcança inativos (ver `alcancaInativosSql`). Vendedor sem ninguém abaixo recebe só a
  * própria carteira, como antes.
  *
  * O `deletedAt IS NULL` está nos dois lados da recursão de propósito: um
@@ -106,6 +108,23 @@ export async function perfilComCarteiraCompleta(
 }
 
 /**
+ * Condição sobre o vendedor `abaixo` de uma árvore com raiz em `raizId`: quem
+ * tem **perfil do tipo Vendedor** não alcança os inativos (nem quem está abaixo
+ * deles); os demais perfis, sim, pelo histórico da equipe. Decisão do usuário,
+ * 17/12/2026: com inativos ainda apontando para ele, um vendedor via o
+ * faturamento de quase toda a empresa.
+ */
+export const alcancaInativosSql = (raizId: string) => Prisma.sql`(
+  (abaixo."ativo" = true AND abaixo."deletedAt" IS NULL)
+  OR NOT EXISTS (
+    SELECT 1
+    FROM "vendedores" raiz
+    JOIN "usuarios" u ON u."id" = raiz."usuarioId"
+    JOIN "perfis" p ON p."id" = u."perfilId"
+    WHERE raiz."id" = ${raizId} AND p."tipo" = 'vendedor'
+  ))`;
+
+/**
  * O vendedor e toda a árvore abaixo dele (ver resolverEscopoDoUsuario). Separado
  * para quem precisa da árvore mesmo sem restrição de carteira — o filtro
  * "Minha equipe" do Administrador com vendedor vinculado, por exemplo.
@@ -128,6 +147,7 @@ export async function arvoreDoVendedor(
       JOIN time_do_vendedor t ON abaixo."superiorId" = t."id"
       WHERE abaixo."empresaId" = ${empresaId}
         AND abaixo."deletedAt" IS NULL
+        AND ${alcancaInativosSql(vendedorId)}
     )
     SELECT "id" FROM time_do_vendedor
   `;

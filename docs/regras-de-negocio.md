@@ -31,6 +31,14 @@ nome reduzido, código ERP e contato são todos campos do próprio
 vínculo — e portanto uma posição na hierarquia — por empresa. Essa hierarquia
 é só informativa (organograma); nenhum módulo comercial filtra dados por ela.
 
+### Carteira pela hierarquia de Vendedores
+
+O que cada um vê (clientes, vendas, títulos, orçamentos, conversas) segue a árvore
+do cadastro de **Vendedores** (`superiorId`): ele e todos abaixo. Perfil do tipo
+**Vendedor** não alcança inativos abaixo dele, nem quem está abaixo desses
+(17/12/2026); os demais perfis alcançam, pelo histórico da equipe. A regra está em
+`common/escopo/escopo-vendedores.ts` (`alcancaInativosSql`).
+
 ## Vínculo (perfil) é obrigatório pra logar
 
 Usuário só consegue autenticar numa empresa se tiver um vínculo

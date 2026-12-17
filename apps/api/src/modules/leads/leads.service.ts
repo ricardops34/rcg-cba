@@ -388,10 +388,8 @@ export class LeadsService {
       select: { id: true },
     });
     if (!vendedor) return true;
-    const abaixo = await tx.vendedor.count({
-      where: { empresaId, superiorId: vendedor.id, deletedAt: null },
-    });
-    return abaixo > 0;
+    // O escopo já é a árvore dele, com a regra dos inativos.
+    return escopo.some((id) => id !== vendedor.id);
   }
 
   async atualizar(

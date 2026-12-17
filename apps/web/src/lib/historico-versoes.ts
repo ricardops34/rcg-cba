@@ -40,6 +40,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
       },
       {
         tipo: "correcao",
+        modulo: "Geral",
+        texto:
+          "Quem tem perfil do tipo Vendedor não vê mais vendas, clientes e conversas de vendedores inativos ligados abaixo dele. Supervisor e gerente continuam vendo.",
+      },
+      {
+        tipo: "correcao",
         modulo: "Resumo por e-mail",
         texto:
           "Quem tem perfil do tipo Vendedor recebe só os próprios números no resumo e nas metas, nunca o faturamento total da empresa.",

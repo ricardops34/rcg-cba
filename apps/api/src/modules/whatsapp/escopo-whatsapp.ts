@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { TenantTx } from '../../common/prisma/prisma.service';
 import {
+  alcancaInativosSql,
   perfilComCarteiraCompleta,
   resolverEscopoVendedores,
 } from '../../common/escopo/escopo-vendedores';
@@ -95,7 +96,8 @@ export async function escopoLeituraWhatsapp(
  * veem tudo (`null`).
  * Supervisores veem a si mesmos e toda a árvore abaixo, incluindo
  * vendedores inativos (`deletedAt IS NOT NULL`) cujo último superior cadastrado
- * esteja no time do supervisor.
+ * esteja no time do supervisor. Perfil do tipo Vendedor não alcança inativos
+ * (ver `alcancaInativosSql`).
  */
 export async function escopoHistoricoWhatsapp(
   tx: TenantTx,
@@ -127,6 +129,7 @@ export async function escopoHistoricoWhatsapp(
       FROM "vendedores" abaixo
       JOIN time_do_vendedor t ON abaixo."superiorId" = t."id"
       WHERE abaixo."empresaId" = ${empresaId}
+        AND ${alcancaInativosSql(vendedor.id)}
     )
     SELECT "id" FROM time_do_vendedor;
   `;
