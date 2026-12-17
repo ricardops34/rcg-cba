@@ -88,7 +88,7 @@ stateDiagram-v2
 ```
 
 - **Conteúdo:** cliente, contato que assina, local de instalação, equipamentos
-  (quantidade), consumíveis (quantidade e valor mensal previstos) e
+  (quantidade), consumíveis (quantidade, prazo e valor previsto) e
   justificativa.
 - **Consumíveis:** a tela sugere os produtos aplicáveis do equipamento, que já são
   cadastrados em Equipamentos de Comodato. Eles são **compromisso de compra**: não
@@ -198,7 +198,7 @@ stateDiagram-v2
 - Mesmo caminho da solicitação, já ligado ao contrato: aprovação interna → cliente →
   assinatura → pedido → nota.
 - Numeração por contrato: `Contrato 125 — Aditivo 03`.
-- Pode também mudar vigência ou compra mínima sem mexer em equipamento; nesse caso
+- Pode também mudar vigência ou a condição de consumo sem mexer em equipamento; nesse caso
   não gera pedido.
 
 ### 3.4 Retirada
@@ -298,7 +298,7 @@ atualizam o controle atual, para apontar a necessidade de compra.**
 1. Ao incluir o equipamento, se já existe o relacionamento equipamento × consumíveis, a
    tela **apresenta a lista para escolha**. Os da solicitação já vêm marcados.
 2. Quem gera o contrato marca os que o cliente vai usar e informa a **quantidade
-   prevista por mês** de cada um.
+   e o prazo** de cada um (ver 3.7.1).
 3. Pode **adicionar outros produtos** que não estão na lista. O item adicionado
    **atualiza o relacionamento** e passa a aparecer na lista dos próximos contratos com o
    mesmo equipamento.
@@ -320,31 +320,58 @@ escolha vale na solicitação e no aditivo.
   a mesma de Equipamentos de Comodato), se ainda não estiver lá. Hoje nenhum equipamento
   tem aplicável na base de dev, e por isso o aviso "sem consumo" nunca aparece: os
   contratos passam a preencher esse cadastro.
-- Esse cadastro vale para todos os clientes. A **quantidade** prevista fica só no
-  contrato, porque muda de cliente para cliente.
+- Esse cadastro vale para todos os clientes. A **quantidade e o prazo** ficam só
+  no contrato, porque mudam de cliente para cliente.
 - Continua valendo a trava atual: produto de categoria de equipamento não entra como
   consumível.
 - Tirar o consumível de um contrato não o apaga do cadastro geral.
 
-**O aviso fica mais preciso:**
+#### 3.7.1 O contrato como condição comercial
 
-| Situação do cliente | O que o controle aponta |
+Decisão do usuário (17/12/2026): **o contrato de comodato é uma condição comercial. Ele
+estipula itens que devem ser consumidos em um espaço de tempo; quando isso não ocorre, o
+sistema avisa e sugere os itens no orçamento.**
+
+**A condição:** cada consumível tem **quantidade** e **prazo** (a cada 30, 60, 90 dias ou
+outro número). Exemplo: 10 caixas de papel a cada 30 dias. A condição aparece no texto do
+contrato que o cliente assina.
+
+**Como se mede:**
+
+- O prazo começa na nota de remessa e se renova a cada período.
+- Conta o que foi **faturado** ao cliente no período, menos as devoluções. Orçamento aberto
+  ou pedido ainda não faturado não cumpre, mas aparece como "em andamento".
+- Contam o item do contrato e os produtos cadastrados como **similares** dele (proposta),
+  para a troca de marca não virar aviso falso.
+- Compra acima do previsto não passa para o período seguinte (proposta).
+
+| Situação no período | O que aparece |
 |---|---|
-| Contrato com quantidade prevista, nada comprado em 30 dias | **Sem compra**, com os produtos e as quantidades |
-| Comprou menos do que o previsto em 30 dias | **Abaixo do previsto**, com a diferença a comprar |
-| Comprou o previsto ou mais | sem aviso |
-| Contrato sem quantidade, ou cliente ainda sem contrato | a regra atual: nenhum aplicável comprado em 30 dias |
+| Comprou o previsto | Cumprido |
+| Falta comprar e o prazo está perto do fim | **A vencer**, com a quantidade que falta |
+| Prazo terminou e comprou só uma parte | **Abaixo do contratado**, com a diferença |
+| Prazo terminou sem nenhuma compra | **Sem consumo** |
+| Dois períodos seguidos sem cumprir | o mesmo, com aviso também ao supervisor |
+| Cliente com equipamento e sem contrato | a regra atual: nenhum aplicável comprado em 30 dias |
 
-- Com contrato, contam só os consumíveis **dele**; sem contrato, os aplicáveis gerais.
-- Contrato novo só avisa 30 dias depois da nota de remessa.
-- Aparece onde o aviso já existe: lista e aba Equipamentos da Posição de Cliente,
-  Oportunidades da Carteira e assistente de IA. Regra num lugar só,
-  `clientes/comodato-sql.ts`.
-- Do aviso, o vendedor abre um **orçamento com os consumíveis e a quantidade que falta**.
+**Avisos:**
 
-**Depois de vigente** (proposta): consumível pode ser incluído ou ajustado sem aditivo,
-com registro de quem mudou, porque não gera nota. Se o contrato assinado citar compra
-mínima, mudar esse compromisso exige aditivo.
+- Sino do vendedor da carteira, agrupado por cliente: um aviso por período, e não um por
+  item nem um por dia.
+- Lista e aba Equipamentos da Posição de Cliente, Oportunidades da Carteira, painel do
+  módulo e assistente de IA. Regra num lugar só, `clientes/comodato-sql.ts`.
+
+**Sugestão no orçamento:** ao abrir orçamento para um cliente com condição pendente:
+
+- A aba **Sugestão**, que já existe, mostra primeiro o grupo **"Contrato de comodato"**, com
+  item, contratado, comprado e **quantidade que falta**; um botão inclui todos ou um a um.
+- A aba **Advertências**, que já existe, lembra se o orçamento for fechado sem esses itens.
+  Só avisa, não bloqueia.
+- O preço é o da tabela do cliente, pelas regras normais do orçamento.
+- Do aviso, o vendedor também abre um orçamento novo já com o que falta.
+
+**Mudar a condição** (item, quantidade ou prazo) depois da assinatura é mudar o acordo:
+vai por **aditivo sem equipamento**, que não gera pedido nem nota.
 
 ## 4. Regras que ficam em código
 
@@ -354,8 +381,7 @@ mínima, mudar esse compromisso exige aditivo.
    que já está em `clientes/comodato-sql.ts`. O contrato lê esse saldo e não guarda
    outro.
 3. Não se retira mais do que o saldo em poder, somadas as retiradas em andamento.
-4. Documento aprovado não se edita: corrige-se por aditivo, retirada ou cancelamento
-   (exceção: consumíveis acompanhados, ver 3.7).
+4. Documento aprovado não se edita: corrige-se por aditivo, retirada ou cancelamento.
    Com pedido já no ERP, o cancelamento começa no ERP.
 5. Quem solicita não aprova a própria solicitação (exceto administrador).
 6. Vendedor vê e cria só para a própria carteira.
@@ -388,9 +414,9 @@ assinatura, ERP), então dividem uma tabela em vez de ter uma cada.
 
 | Tabela | O que guarda que nenhuma outra guarda |
 |---|---|
-| `comodato_contratos` | o acordo: número, cliente, vigência, compra mínima, situação, texto usado |
+| `comodato_contratos` | o acordo: número, cliente, vigência, situação, texto usado |
 | `comodato_documentos` | solicitação, aditivo, retirada e ordem de serviço (`tipo`): situação, aprovações, assinatura, dados da ordem, situação no ERP, documento de origem |
-| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, equipamento a que o consumível se aplica, quantidade prevista por mês, custo, percentual, valor, número de série, estado na volta, armazém, nota de origem |
+| `comodato_documento_itens` | item, papel (equipamento, consumível, peça), quantidades pedida e realizada, equipamento a que o consumível se aplica, quantidade e prazo de consumo, custo, percentual, valor, número de série, estado na volta, armazém, nota de origem |
 | `comodato_anexos` | contrato assinado, termo, fotos e laudo |
 
 Por que não usar `orcamentos`: todo relatório de vendas, objetivo e tela de orçamento
@@ -446,7 +472,7 @@ Retirar e Abrir manutenção. Celular tem prioridade em retirada e manutenção.
 
 Parâmetros (Administração > Parâmetros e botão da tela): percentual de referência
 sobre o custo (`COMODATO_PERC_SOBRE_CUSTO`), TES de remessa, TES de
-retorno, vigência padrão, validade da solicitação, dias de aviso antes do vencimento,
+retorno, vigência padrão, validade da solicitação, dias de aviso antes do vencimento do contrato e do prazo de consumo,
 valor que dispensa aprovação interna e prazo da ordem por prioridade.
 
 ## 8. Decisões que preciso de você
@@ -457,7 +483,7 @@ valor que dispensa aprovação interna e prazo da ordem por prioridade.
 | 2 | Um contrato por cliente com aditivos, ou um por solicitação? | Um por cliente |
 | 3 | Como o cliente assina? | Aceite pelo link (nome, CPF, data, IP e cópia do texto), aceitando também o papel assinado anexado. Serviço de assinatura digital fica para depois, se o jurídico pedir |
 | 4 | O cliente aprova a solicitação **e depois** assina o contrato. Manter as duas etapas? | Manter, como você descreveu, com opção de fazer as duas no mesmo link quando o valor for baixo |
-| 5 | Compra mínima de consumíveis: só acompanhar, ou cobrar/retirar se não cumprir? | Só acompanhar e avisar |
+| 5 | Consumo abaixo do contratado | **Decidido (17/12/2026):** avisa e sugere no orçamento. Falta dizer o que fazer se continuar: recomendo a gerência avaliar a retirada, sem cobrança automática |
 | 6 | Valor do equipamento no contrato e na nota | **Decidido (17/12/2026):** custo da última compra + percentual informado na geração do contrato, com parâmetro de referência. Falta dizer o percentual inicial e se IPI e frete entram no custo |
 | 7 | Quais equipamentos controlam número de série? | Só os de valor alto, como dosadoras |
 | 8 | Peça por conta da empresa: a plataforma baixa no ERP ou só registra? | Só registrar no começo |
@@ -497,8 +523,10 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Valor do equipamento: custo da última compra + percentual, com o parâmetro de referência
 - [ ] Modelo de texto por empresa, geração do contrato e do aditivo em PDF
 - [ ] Assinatura pelo link e anexo do papel assinado
-- [ ] Consumíveis no contrato: lista do equipamento para escolha e inclusão de novos, alimentando os aplicáveis, e aviso por quantidade (3.7)
-- [ ] Orçamento a partir do aviso, com o que falta comprar
+- [ ] Consumíveis no contrato: lista do equipamento para escolha e inclusão de novos, alimentando os aplicáveis, com quantidade e prazo (3.7)
+- [ ] Apuração do consumo por período e avisos (3.7.1)
+- [ ] Orçamento: grupo "Contrato de comodato" na aba Sugestão, lembrete em Advertências e
+  orçamento aberto a partir do aviso
 - [ ] Conferência interna, vigência, aviso de vencimento, encerramento
 - [ ] Tela do contrato com contratado × enviado × devolvido × em poder
 - [ ] Contratos iniciais dos clientes atuais
