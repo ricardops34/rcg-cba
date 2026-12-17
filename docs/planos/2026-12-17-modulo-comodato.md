@@ -59,7 +59,7 @@ flowchart TD
 
     R --> TR["Termo de retirada<br/>assinado pelo cliente"]
     TR --> AR{"Conferência<br/>e aprovação"}
-    AR --> NR["Nota de retorno<br/>CFOP 1909 / 2909"]
+    AR --> NR["Nota de ENTRADA do retorno<br/>CFOP 1909 / 2909<br/>emissão própria ou do cliente"]
     NR --> FIM(["Saldo do contrato baixado"])
     FIM -. saldo zero .-> ENC["Contrato encerrado"]
 
@@ -169,8 +169,9 @@ flowchart LR
     D --> E{"Quem emite<br/>a nota?"}
     E -- "emissão própria" --> F["ERP gera a nota<br/>de entrada 1909 / 2909"]
     E -- "cliente emite" --> G["Nota do cliente 5909 / 6909<br/>chega pela Central de Notas"]
+    G --> I["Lançada no ERP como<br/>nota de entrada 1909 / 2909"]
     F --> H["Concluída<br/>saldo baixado"]
-    G --> H
+    I --> H
 ```
 
 - A tela só oferece itens **com saldo no cliente** e mostra de qual remessa saíram,
@@ -179,7 +180,10 @@ flowchart LR
   poder, ou é perda/dano, que vira baixa com motivo e, se for o caso, cobrança.
 - O **termo de retirada** é gerado na coleta e assinado na tela do celular ou no papel
   fotografado.
-- A retirada só conclui com a nota de retorno. Equipamento recolhido sem nota fica na
+- **A nota de retorno é sempre documento de entrada** (usuário, 17/12/2026), de emissão
+  própria ou do cliente: fica em Notas de Entrada, e é a entrada lançada que baixa o
+  saldo. A nota do cliente apenas recebida da SEFAZ ainda não baixa.
+- A retirada só conclui com essa nota de entrada. Equipamento recolhido sem nota fica na
   lista **"Coletado sem nota"**.
 - **Nota do cliente:** a Central de Notas já busca os documentos na SEFAZ; o módulo
   casa pelo cliente, produto e nota de origem e pede confirmação.
