@@ -69,6 +69,7 @@ const ICONE: Record<NotificacaoTipo, typeof Bell> = {
   lead_resumo_semanal: ListChecks,
   email_devolvido: MailX,
   certificado_vencendo: ShieldAlert,
+  orcamento_recusado_erp: TriangleAlert,
 };
 
 /** O que aparece em vermelho: prazo estourado ou algo que falhou. */
@@ -104,6 +105,8 @@ const URGENTE: Record<NotificacaoTipo, boolean> = {
   email_devolvido: true,
   // Certificado vencido para a coleta da SEFAZ sem erro visível.
   certificado_vencendo: true,
+  // Parado até alguém reabrir e corrigir.
+  orcamento_recusado_erp: true,
 };
 
 /**

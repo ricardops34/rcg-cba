@@ -60,6 +60,36 @@ describe('integração — gravação sem erro silencioso', () => {
       expect(tx.orcamento.update).not.toHaveBeenCalled();
     });
 
+    it('recusa do ERP avisa o vendedor e quem efetivou, uma vez cada', async () => {
+      const avisados = async (decididoPor: string | null) => {
+        const executeRaw = jest.fn().mockResolvedValue(1);
+        const tx = {
+          orcamento: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ chave: null, status: 'aprovado', historicoErp: null }),
+            update: jest.fn().mockResolvedValue({
+              id: 'o1', numero: 7, codigoErp: null, vendedorId: 'v1', decididoPorUsuarioId: decididoPor,
+            }),
+          },
+          vendedor: { findFirst: jest.fn().mockResolvedValue({ usuarioId: 'u-vend' }) },
+          $executeRaw: executeRaw,
+        };
+        const prisma = { withTenant: (_e: string, fn: (t: unknown) => unknown) => fn(tx) };
+        const servico = new IntegracaoOrcamentosService(prisma as never, {} as never);
+        jest.spyOn(servico as never, 'ler').mockResolvedValue([{}] as never);
+        await servico.registrarErro('e1', 'k1', 'o1', {
+          mensagem: 'AJUDA:OBRIGAT Um ou mais campos não foram preenchidos. Cond. Pagto',
+        });
+        // Parâmetros do INSERT: [empresa, usuário, tipo, título, descrição, ...].
+        return (executeRaw.mock.calls as unknown[][]).map((c) => [c[2], c[5]]);
+      };
+      const texto = expect.stringContaining('Faltou a condição de pagamento');
+      expect(await avisados('u-sup')).toEqual([['u-vend', texto], ['u-sup', texto]]);
+      expect(await avisados('u-vend')).toEqual([['u-vend', texto]]);
+      expect(await avisados(null)).toEqual([['u-vend', texto]]);
+    });
+
     it('orçamento aprovado que o próprio ERP criou continua livre', async () => {
       const { servico, tx } = montar({
         id: 'o1', status: 'aprovado', origem: 'vendedor', createdBy: 'integracao:k1', deletedAt: null,

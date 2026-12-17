@@ -45,6 +45,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
           "Quando o ERP recusa o pedido por falta de um campo obrigatório, a mensagem diz qual campo faltou e o que fazer.",
       },
       {
+        tipo: "novidade",
+        modulo: "Orçamentos",
+        texto:
+          "Quando o ERP recusa o pedido, o vendedor e quem efetivou o orçamento recebem um aviso no sino, com o motivo. O aviso pode ser desligado em Meu perfil > Notificações.",
+      },
+      {
         tipo: "correcao",
         modulo: "Geral",
         texto:

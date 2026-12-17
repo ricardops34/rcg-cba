@@ -50,6 +50,8 @@ export const NOTIFICACAO_TIPOS = [
   "email_devolvido",
   /** Certificado A1 da empresa perto de vencer ou vencido (12/12/2026). */
   "certificado_vencendo",
+  /** O ERP recusou o pedido do orçamento efetivado (17/12/2026). */
+  "orcamento_recusado_erp",
 ] as const;
 export const notificacaoTipoSchema = z.enum(NOTIFICACAO_TIPOS);
 export type NotificacaoTipo = z.infer<typeof notificacaoTipoSchema>;
@@ -157,6 +159,11 @@ export const NOTIFICACAO_TIPO_INFO: Record<
     grupo: "vendas",
     nome: "Orçamento recusado",
     descricao: "O cliente recusou um orçamento seu.",
+  },
+  orcamento_recusado_erp: {
+    grupo: "vendas",
+    nome: "Pedido recusado pelo ERP",
+    descricao: "O ERP não aceitou o pedido de um orçamento seu ou que você efetivou.",
   },
   desconto_liberado: {
     grupo: "vendas",

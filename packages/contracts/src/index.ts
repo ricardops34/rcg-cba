@@ -53,6 +53,7 @@ export * from "./atividade";
 export * from "./meus-atendimentos";
 export * from "./notificacao";
 export * from "./orcamento";
+export * from "./erro-erp";
 export * from "./orcamento-config";
 export * from "./parametro-empresa";
 export * from "./parametros-tela";

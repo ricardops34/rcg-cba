@@ -21,7 +21,7 @@ import { QuickFilterButton, QuickFilterGroup } from "@/components/crud/quick-fil
 import { useResourceList, useResourceMutations } from "@/hooks/use-resource";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { dataCivilBr } from "@/lib/data";
-import { tratarErroErp } from "@/lib/erro-erp";
+import { tratarErroErp } from "@plataforma/contracts";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import { CrudHeader } from "@/components/crud/crud-header";
 import { EntityTable, type ColumnDef } from "@/components/crud/entity-table";

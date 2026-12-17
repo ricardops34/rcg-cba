@@ -39,7 +39,7 @@ import {
   inputParaDataCivil as inputToDate,
 } from "@/lib/data";
 import { regraDescontoLabel } from "@/lib/regra-desconto";
-import { tratarErroErp } from "@/lib/erro-erp";
+import { tratarErroErp } from "@plataforma/contracts";
 import { useAuthStore } from "@/stores/auth-store";
 import { useVendedoresEscopo } from "@/hooks/use-vendedores-escopo";
 import {

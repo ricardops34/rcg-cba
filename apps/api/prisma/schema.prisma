@@ -6419,6 +6419,8 @@ enum NotificacaoTipo {
   email_devolvido
   /// Certificado A1 da empresa perto de vencer ou vencido (administradores).
   certificado_vencendo
+  /// O ERP recusou o pedido do orçamento (vendedor e quem efetivou).
+  orcamento_recusado_erp
 }
 
 /// Em que ponto o lead está. Deliberadamente curto: um funil de lead com sete

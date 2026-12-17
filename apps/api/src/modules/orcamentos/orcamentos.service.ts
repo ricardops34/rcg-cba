@@ -78,6 +78,7 @@ import {
   itensMudaram,
 } from './orcamento-alterado';
 import { resolverTabelaDoOrcamento } from './resolver-tabela-do-orcamento';
+import { marcarNotificacoesDaOrigem } from '../notificacoes/registrar-notificacao';
 import {
   garantirCondicaoInformada,
   garantirValorMinimoCondicao,
@@ -1874,6 +1875,12 @@ export class OrcamentosService {
           'O orçamento mudou no ERP enquanto era reaberto — atualize a tela',
         );
       }
+      // Já está sendo corrigido: o sino de todos os avisados para de insistir.
+      await marcarNotificacoesDaOrigem(tx, {
+        empresaId,
+        tipos: ['orcamento_recusado_erp'],
+        referenciaId: id,
+      });
       const atualizado = await tx.orcamento.findUniqueOrThrow({
         where: { id },
         include: INCLUDE,

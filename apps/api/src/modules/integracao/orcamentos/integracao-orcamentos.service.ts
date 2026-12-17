@@ -25,10 +25,16 @@ import type {
   IntegracaoOrcamentoLoteItem,
   IntegracaoLoteResultado,
 } from '@plataforma/contracts';
+import { numeroOrcamento, tratarErroErp } from '@plataforma/contracts';
 import { calcularItensOrcamento } from '../../orcamentos/calcular-itens-orcamento';
 import { criarAtividadeRetorno } from '../../orcamentos/criar-atividade-retorno';
 import { proximoNumeroOrcamento } from '../../orcamentos/proximo-numero-orcamento';
 import { anotarErp } from '../../orcamentos/historico-erp';
+import {
+  marcarNotificacoesDaOrigem,
+  registrarNotificacao,
+  usuarioDoVendedor,
+} from '../../notificacoes/registrar-notificacao';
 import { autorIntegracao } from '../common/autor-integracao';
 import {
   camposDaDecisao,
@@ -339,6 +345,12 @@ export class IntegracaoOrcamentosService {
       if (count === 0) {
         throw new ConflictException('Orçamento já está vinculado a um pedido');
       }
+      // O aviso de uma recusa anterior perdeu o sentido.
+      await marcarNotificacoesDaOrigem(tx, {
+        empresaId,
+        tipos: ['orcamento_recusado_erp'],
+        referenciaId: id,
+      });
       for (const item of dto.itens) {
         await tx.orcamentoItem.update({
           where: { id: item.id },
@@ -392,8 +404,47 @@ export class IntegracaoOrcamentosService {
         },
         include: INCLUDE,
       });
+      await this.avisarRecusa(tx, empresaId, atualizado, dto.mensagem);
       return (await this.ler(tx, [atualizado]))[0];
     });
+  }
+
+  /**
+   * Sino do vendedor do orçamento e de quem o efetivou, se for outra pessoa
+   * (decisão do usuário, 17/12/2026): sem isto, só o ícone na listagem dizia
+   * que o pedido não saiu.
+   */
+  private async avisarRecusa(
+    tx: TenantTx,
+    empresaId: string,
+    orcamento: {
+      id: string;
+      numero: number | null;
+      codigoErp: string | null;
+      vendedorId: string;
+      decididoPorUsuarioId: string | null;
+    },
+    mensagem: string,
+  ) {
+    const destinatarios = new Set(
+      [
+        await usuarioDoVendedor(tx, empresaId, orcamento.vendedorId),
+        orcamento.decididoPorUsuarioId,
+      ].filter((u): u is string => !!u),
+    );
+    const { resumo, acao } = tratarErroErp(mensagem);
+    const descricao = acao ? `${resumo}. ${acao}` : resumo;
+    for (const usuarioId of destinatarios) {
+      await registrarNotificacao(tx, {
+        empresaId,
+        usuarioId,
+        tipo: 'orcamento_recusado_erp',
+        titulo: `Pedido recusado pelo ERP — orçamento nº ${numeroOrcamento(orcamento)}`,
+        descricao,
+        rota: `/crm/orcamentos/${orcamento.id}`,
+        referenciaId: orcamento.id,
+      });
+    }
   }
 
   private async resolverCliente(
