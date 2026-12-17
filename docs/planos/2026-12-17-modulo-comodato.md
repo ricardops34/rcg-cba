@@ -263,6 +263,12 @@ atualizam o controle atual, para apontar a necessidade de compra.**
 4. Equipamento ainda sem relacionamento começa com a lista vazia, e os primeiros itens
    adicionados a criam.
 
+**Tudo na própria tela do contrato** (usuário, 17/12/2026): quem está no contrato não
+precisa sair para Equipamentos de Comodato, cadastrar e voltar para selecionar. Na lista do
+equipamento há um campo de busca por código ou descrição; o produto escolhido entra já
+marcado, pronto para receber a quantidade, sem perder o que foi digitado. Quem gera o
+contrato não precisa de permissão na tela de Equipamentos de Comodato para isso.
+
 Deixar de marcar um item só o tira deste contrato; o relacionamento continua. A mesma
 escolha vale na solicitação e no aditivo.
 
