@@ -251,9 +251,20 @@ chega do ERP. O que precisa mudar no controle atual:
 Decisão do usuário (17/12/2026): **os consumíveis podem ser digitados no contrato e
 atualizam o controle atual, para apontar a necessidade de compra.**
 
-**No contrato:** cada consumível é ligado ao equipamento que o usa, com a **quantidade
-prevista por mês**. A lista vem da solicitação e dos aplicáveis já cadastrados, e aceita
-outros produtos digitados.
+**No contrato** (usuário, 17/12/2026):
+
+1. Ao incluir o equipamento, se já existe o relacionamento equipamento × consumíveis, a
+   tela **apresenta a lista para escolha**. Os da solicitação já vêm marcados.
+2. Quem gera o contrato marca os que o cliente vai usar e informa a **quantidade
+   prevista por mês** de cada um.
+3. Pode **adicionar outros produtos** que não estão na lista. O item adicionado
+   **atualiza o relacionamento** e passa a aparecer na lista dos próximos contratos com o
+   mesmo equipamento.
+4. Equipamento ainda sem relacionamento começa com a lista vazia, e os primeiros itens
+   adicionados a criam.
+
+Deixar de marcar um item só o tira deste contrato; o relacionamento continua. A mesma
+escolha vale na solicitação e no aditivo.
 
 **Ao aprovar o contrato, ele alimenta o controle de hoje:**
 
@@ -434,7 +445,7 @@ Cada fase pode ser publicada sozinha e já tem uso.
 - [ ] Valor do equipamento: custo da última compra + percentual, com o parâmetro de referência
 - [ ] Modelo de texto por empresa, geração do contrato e do aditivo em PDF
 - [ ] Assinatura pelo link e anexo do papel assinado
-- [ ] Consumíveis no contrato, alimentando os aplicáveis, e aviso por quantidade (3.7)
+- [ ] Consumíveis no contrato: lista do equipamento para escolha e inclusão de novos, alimentando os aplicáveis, e aviso por quantidade (3.7)
 - [ ] Orçamento a partir do aviso, com o que falta comprar
 - [ ] Conferência interna, vigência, aviso de vencimento, encerramento
 - [ ] Tela do contrato com contratado × enviado × devolvido × em poder
