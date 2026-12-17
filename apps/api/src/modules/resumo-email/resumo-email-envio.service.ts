@@ -61,7 +61,7 @@ const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
 
-/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CXnfe…` Central por tipo de documento, `CM…` Central mensal, `FR…` fretes, o resto resumo. */
+/** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CXnfe…` Central por tipo de documento, `CM…` Central mensal, `CC…` canceladas, `FR…` fretes, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
     return 'aniversario';
@@ -69,6 +69,12 @@ export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
     return 'metas';
   if (periodo.startsWith('CM') || periodo.startsWith('teste:central_mensal:'))
     return 'central_mensal';
+  // `CCN<instante>` o aviso, `CCD<dia>` o lembrete diário.
+  if (
+    periodo.startsWith('CC') ||
+    periodo.startsWith('teste:central_cancelada:')
+  )
+    return 'central_cancelada';
   // `CX2026-…`, sem o tipo, é o e-mail único de antes de 16/12/2026.
   const central = /^(?:CX|teste:central_?)(nfe|cte|nfse)?/.exec(periodo);
   if (central)
@@ -212,6 +218,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
   private async varrerEmpresa(empresaId: string, agora: Date, inicio: number) {
     const cfg = await this.config.ler(empresaId);
+    // Antes da conferência do SMTP: o sino não depende do e-mail.
+    const canceladas = await this.canceladasNovas(empresaId, cfg, agora);
     // Cada e-mail liga e desliga sozinho (04/12/2026).
     if (
       !cfg.ativo &&
@@ -219,6 +227,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       !cfg.metas.ativo &&
       !cfg.central.ativo &&
       !cfg.central.mensal &&
+      !cfg.central.canceladas.ativo &&
       !cfg.fretes.ativo
     )
       return;
@@ -364,6 +373,38 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    // Canceladas na SEFAZ que já foram ao ERP: o aviso assim que se sabe e, por
+    // dia de envio, o lembrete do que segue classificado. O que foi avisado hoje
+    // entra no lembrete de amanhã.
+    const quemCanceladas = cfg.central.canceladas.usuarioIds;
+    const lembrete =
+      cfg.central.canceladas.ativo &&
+      quemCanceladas.length &&
+      aTempo('central_cancelada', cfg.central.hora)
+        ? this.config.canceladasDevido(cfg.central, agora, agenda)
+        : null;
+    for (const [periodo, opcoes] of [
+      [
+        canceladas.length ? `CCN${agora.toISOString()}` : null,
+        { ids: canceladas },
+      ],
+      [lembrete, { avisadasAntesDe: inicioDoDia(hoje) }],
+    ] as const) {
+      if (!periodo) continue;
+      const pronto = await this.central.montarCanceladas(empresaId, opcoes);
+      if (!pronto.quantidade) continue;
+      const usuarios = await this.prisma.withTenant(empresaId, (tx) =>
+        this.config.usuariosDaEmpresa(tx, empresaId),
+      );
+      for (const dest of usuarios) {
+        if (!podeSair()) break;
+        if (!quemCanceladas.includes(dest.usuarioId)) continue;
+        await this.enviar(empresaId, dest, periodo, false, smtp, () =>
+          Promise.resolve(pronto),
+        );
+      }
+    }
+
     // Fretes em atraso e com ocorrência: todo dia de envio em que houver algum
     // (`FR2026-12-15`), aos usuários escolhidos na tela.
     const periodoFretes =
@@ -398,6 +439,29 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Põe no sino as canceladas que ainda não tiveram aviso e devolve os ids, para
+   * o e-mail. Só com a empresa aberta, como os e-mails; sem ninguém escolhido,
+   * não marca nada: o aviso espera alguém ser escolhido.
+   */
+  private canceladasNovas(
+    empresaId: string,
+    cfg: ResumoEmailConfig,
+    agora: Date,
+  ): Promise<string[]> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      await this.central.encerrarAvisos(tx, empresaId);
+      const { ativo, usuarioIds } = cfg.central.canceladas;
+      if (!ativo || !usuarioIds.length) return [];
+      if (!(await carregarAgendaEnvio(tx, empresaId)).aberta(agora)) return [];
+      const validos = (await this.config.usuariosDaEmpresa(tx, empresaId))
+        .map((u) => u.usuarioId)
+        .filter((id) => usuarioIds.includes(id));
+      if (!validos.length) return [];
+      return this.central.avisarCanceladas(tx, empresaId, validos, agora);
+    });
+  }
+
   /** O e-mail de cada tipo, pronto para enviar ou mostrar. */
   private conteudo(
     empresaId: string,
@@ -417,6 +481,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     if (doc) return this.central.montar(empresaId, doc, agora);
     if (tipo === 'central_mensal')
       return this.central.montarMensal(empresaId, agora);
+    if (tipo === 'central_cancelada')
+      return this.central.montarCanceladas(empresaId);
     if (tipo === 'fretes') return this.fretes.montar(empresaId, agora);
     if (!ehDestinatario(dest))
       throw new BadRequestException('Esta pessoa só recebe o aniversário.');
@@ -482,7 +548,9 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       teste || tipo === 'aniversario'
         ? null
         : {
-            tipo: (documentoDo(tipo) ? 'central' : tipo) as EmailEnviadoTipo,
+            tipo: (documentoDo(tipo) || tipo === 'central_cancelada'
+              ? 'central'
+              : tipo) as EmailEnviadoTipo,
             usuarioId: dest.usuarioId,
             vendedorId: dest.vendedorId,
           };
@@ -608,6 +676,14 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
               agenda,
             )
           : null,
+        centralCanceladas: config.central.canceladas.ativo
+          ? this.config.proximo(
+              { periodicidade: 'diaria', dia: 1 },
+              config.central.hora,
+              agora,
+              agenda,
+            )
+          : null,
         fretes: config.fretes.ativo
           ? this.config.proximo(
               { periodicidade: 'diaria', dia: 1 },
@@ -644,7 +720,8 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       (tx) =>
         tipo === 'aniversario'
           ? this.config.aniversariantes(tx, empresaId)
-          : documentoDo(tipo) || ['central_mensal', 'fretes'].includes(tipo)
+          : documentoDo(tipo) ||
+              ['central_mensal', 'central_cancelada', 'fretes'].includes(tipo)
             ? this.config.usuariosDaEmpresa(tx, empresaId)
             : this.config.destinatarios(tx, empresaId),
     );

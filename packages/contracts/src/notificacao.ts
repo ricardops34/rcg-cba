@@ -52,6 +52,8 @@ export const NOTIFICACAO_TIPOS = [
   "certificado_vencendo",
   /** O ERP recusou o pedido do orçamento efetivado (17/12/2026). */
   "orcamento_recusado_erp",
+  /** Documento recebido, já enviado ao ERP, cancelado na SEFAZ (17/12/2026). */
+  "documento_cancelado_erp",
 ] as const;
 export const notificacaoTipoSchema = z.enum(NOTIFICACAO_TIPOS);
 export type NotificacaoTipo = z.infer<typeof notificacaoTipoSchema>;
@@ -184,6 +186,11 @@ export const NOTIFICACAO_TIPO_INFO: Record<
     grupo: "clientes",
     nome: "Título vencido",
     descricao: "Cliente da sua carteira com título em atraso.",
+  },
+  documento_cancelado_erp: {
+    grupo: "administracao",
+    nome: "Nota cancelada já enviada ao ERP",
+    descricao: "A SEFAZ cancelou um documento da Central de Notas que já está no ERP.",
   },
   certificado_vencendo: {
     grupo: "administracao",

@@ -70,6 +70,7 @@ const ICONE: Record<NotificacaoTipo, typeof Bell> = {
   email_devolvido: MailX,
   certificado_vencendo: ShieldAlert,
   orcamento_recusado_erp: TriangleAlert,
+  documento_cancelado_erp: TriangleAlert,
 };
 
 /** O que aparece em vermelho: prazo estourado ou algo que falhou. */
@@ -107,6 +108,7 @@ const URGENTE: Record<NotificacaoTipo, boolean> = {
   certificado_vencendo: true,
   // Parado até alguém reabrir e corrigir.
   orcamento_recusado_erp: true,
+  documento_cancelado_erp: true,
 };
 
 /**

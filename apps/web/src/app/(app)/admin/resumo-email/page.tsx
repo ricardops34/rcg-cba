@@ -242,7 +242,7 @@ const ABAS_CONFIG: { valor: string; rotulo: string; ligado: (c: ResumoEmailConfi
   { valor: "resumo", rotulo: "Resumo comercial", ligado: (c) => c.ativo },
   { valor: "aniversario", rotulo: "Aniversário", ligado: (c) => c.aniversario.ativo },
   { valor: "metas", rotulo: "Metas", ligado: (c) => c.metas.ativo },
-  { valor: "central", rotulo: "Central de Notas", ligado: (c) => c.central.ativo || c.central.mensal },
+  { valor: "central", rotulo: "Central de Notas", ligado: (c) => c.central.ativo || c.central.mensal || c.central.canceladas.ativo },
   { valor: "fretes", rotulo: "Fretes", ligado: (c) => c.fretes.ativo },
 ];
 
@@ -281,6 +281,7 @@ export default function ResumoEmailPage() {
     const doc = CENTRAL_EMAIL_TIPOS.find((d) => t === `central_${d}`);
     if (doc) return escolhidosDe(cfg?.central.porTipo[doc]);
     if (t === "central_mensal") return escolhidosDe(cfg?.central.usuarioIds);
+    if (t === "central_cancelada") return escolhidosDe(cfg?.central.canceladas.usuarioIds);
     if (t === "fretes") return escolhidosDe(cfg?.fretes.usuarioIds);
     if (t === "aniversario") return estado.data?.aniversario ?? [];
     return (estado.data?.destinatarios ?? []).filter(
@@ -708,6 +709,44 @@ export default function ResumoEmailPage() {
                 onChange={(ids) => muda({ central: { ...cfg.central, usuarioIds: ids } })}
                 podeEditar={podeEditar}
                 ligado={cfg.central.mensal}
+              />
+              <label className="flex items-center justify-between gap-4 border-t pt-4">
+                <span>
+                  <span className="text-sm font-medium">Canceladas já enviadas ao ERP</span>
+                  <span className="block text-sm text-muted-foreground">
+                    Quando a SEFAZ cancela um documento que já foi ao ERP, avisa no sino e por e-mail.
+                    Enquanto ele estiver classificado, o e-mail se repete a cada dia útil, até o
+                    estorno ou a exclusão no ERP. Próximo lembrete:{" "}
+                    {cfg.central.canceladas.ativo ? quando(e.proximos.centralCanceladas) : "desligado"}.
+                  </span>
+                </span>
+                <Switch
+                  checked={cfg.central.canceladas.ativo}
+                  disabled={!podeEditar}
+                  onCheckedChange={(v) =>
+                    muda({
+                      central: {
+                        ...cfg.central,
+                        canceladas: { ...cfg.central.canceladas, ativo: v },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <QuemRecebe
+                rotulo="Quem é avisado das canceladas"
+                usuarios={e.usuarios}
+                ids={cfg.central.canceladas.usuarioIds}
+                onChange={(ids) =>
+                  muda({
+                    central: {
+                      ...cfg.central,
+                      canceladas: { ...cfg.central.canceladas, usuarioIds: ids },
+                    },
+                  })
+                }
+                podeEditar={podeEditar}
+                ligado={cfg.central.canceladas.ativo}
               />
             </CardContent>
           </Card>

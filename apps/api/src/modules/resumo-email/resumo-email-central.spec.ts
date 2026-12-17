@@ -9,6 +9,7 @@ import {
   nomeDoPdf,
   periodoDaCentral,
 } from './resumo-email-central.service';
+import { providenciaNoErp } from '../central-notas/cancelado-no-erp';
 import { tipoDoPeriodo } from './resumo-email-envio.service';
 
 jest.mock('./resumo-email-config.service', () => ({
@@ -116,6 +117,7 @@ describe('Resumo por e-mail — Central de Notas', () => {
       mensal: true,
       hora: '08:00',
       porTipo: { nfe: [], cte: [], nfse: [] },
+      canceladas: { ativo: false, usuarioIds: [] },
       usuarioIds: [],
     };
     const em = (dia: string) =>
@@ -327,5 +329,45 @@ describe('Resumo por e-mail — Central de Notas', () => {
     const r = await s.montar('emp', 'nfe', terca);
     expect(r.html).toContain('Não há NF-e no período');
     expect(r.anexos).toEqual([]);
+  });
+
+  it('canceladas: a providência depende do ponto em que a nota está no ERP', () => {
+    const p = (modelo: string, classificacao?: string | null) =>
+      providenciaNoErp({
+        modelo,
+        notaEntrada: classificacao === undefined ? null : { classificacao },
+      });
+    expect(p('55', 'classificada')).toContain('estorne a classificação');
+    expect(p('55', null)).toContain('estorne a classificação');
+    expect(p('57', 'pre_nota')).toContain('estorne a classificação');
+    expect(p('55', 'pre_nota')).toContain('exclua a pré-nota');
+    expect(p('55')).toContain('não lance a nota');
+  });
+
+  it('canceladas: aviso e lembrete, sem nome de cliente', async () => {
+    const { s } = servico([
+      doc({
+        situacaoSefaz: 'cancelada',
+        notaEntrada: { classificacao: 'classificada' },
+      }),
+      doc({
+        emitenteNome: 'CLIENTE X',
+        clienteId: 'c',
+        notaEntrada: null,
+      }),
+    ]);
+    const aviso = await s.montarCanceladas('emp', { ids: ['a', 'b'] });
+    expect(aviso.assunto).toContain('2 documentos cancelados já enviados');
+    expect(aviso.html).toContain('estorne a classificação');
+    expect(aviso.html).not.toContain('CLIENTE X');
+    const lembrete = await s.montarCanceladas('emp');
+    expect(lembrete.assunto).toContain('seguem classificados no ERP');
+    expect(tipoDoPeriodo('CCD2026-12-17')).toBe('central_cancelada');
+    expect(tipoDoPeriodo('CCN2026-12-17T13:00:00.000Z')).toBe(
+      'central_cancelada',
+    );
+    expect(tipoDoPeriodo('teste:central_cancelada:x')).toBe(
+      'central_cancelada',
+    );
   });
 });

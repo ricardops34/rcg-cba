@@ -4,9 +4,18 @@ import {
   CENTRAL_EMAIL_TIPO_LABEL,
   type CentralEmailTipo,
 } from '@plataforma/contracts';
-import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  PrismaService,
+  type TenantTx,
+} from '../../common/prisma/prisma.service';
+import { registrarNotificacao } from '../notificacoes/registrar-notificacao';
 import type { AnexoEmail } from '../../common/mail/mail.service';
 import { filtroDoGrupo } from '../central-notas/central-notas.service';
+import {
+  CANCELADO_CLASSIFICADO,
+  CANCELADO_NO_ERP,
+  providenciaNoErp,
+} from '../central-notas/cancelado-no-erp';
 import {
   desenhoDoDocumento,
   municipiosDosImpressos,
@@ -92,6 +101,26 @@ export function periodoDaCentral(agora: Date, agenda: AgendaEnvio) {
 }
 
 const MODELO = { 55: 'NF-e', 57: 'CT-e', 67: 'CT-e OS', NFSE: 'NFS-e' };
+
+const nomeDoModelo = (modelo: string) =>
+  (MODELO as Record<string, string>)[modelo] ?? 'Documento';
+
+/** O que o aviso de cancelamento mostra de cada documento. */
+const SELECT_CANCELADA = {
+  id: true,
+  chave: true,
+  modelo: true,
+  numero: true,
+  serie: true,
+  dtEmissao: true,
+  valorTotal: true,
+  emitenteNome: true,
+  emitenteDocumento: true,
+  fornecedorId: true,
+  clienteId: true,
+  situacaoSefaz: true,
+  notaEntrada: { select: { classificacao: true } },
+} as const;
 
 /** Linhas do e-mail mensal: o resto fica na tela, e o corpo avisa. */
 const LIMITE_LINHAS = 200;
@@ -428,6 +457,168 @@ export class ResumoEmailCentralService {
   }
 
   /**
+   * Documentos cancelados que já foram ao ERP e ainda não tiveram aviso: marca
+   * como avisados, põe no sino de `usuarioIds` e devolve os ids, para o e-mail.
+   * Pelo estado, e não pelo evento da SEFAZ: pega também a nota lançada no ERP
+   * depois do cancelamento.
+   */
+  async avisarCanceladas(
+    tx: TenantTx,
+    empresaId: string,
+    usuarioIds: string[],
+    agora: Date,
+  ): Promise<string[]> {
+    const novos = await tx.documentoRecebido.findMany({
+      where: { empresaId, canceladoAvisoEm: null, ...CANCELADO_NO_ERP },
+      select: { id: true },
+      take: LIMITE_LINHAS,
+    });
+    if (!novos.length) return [];
+    // A condição de novo na gravação: duas instâncias da API avisam uma vez só.
+    const marcados = await tx.documentoRecebido.updateManyAndReturn({
+      where: { id: { in: novos.map((n) => n.id) }, canceladoAvisoEm: null },
+      data: { canceladoAvisoEm: agora },
+      select: { id: true },
+    });
+    const ids = marcados.map((m) => m.id);
+    const docs = await tx.documentoRecebido.findMany({
+      where: { id: { in: ids } },
+      select: SELECT_CANCELADA,
+    });
+    for (const d of docs)
+      for (const usuarioId of usuarioIds)
+        await registrarNotificacao(tx, {
+          empresaId,
+          usuarioId,
+          tipo: 'documento_cancelado_erp',
+          titulo: `${nomeDoModelo(d.modelo)} ${d.numero ?? ''} ${d.situacaoSefaz} na SEFAZ`,
+          descricao: `${nomeDoEmitente(d)}, ${moeda(d.valorTotal)}. ${providenciaNoErp(d)}`,
+          rota: `/cadastros/central-notas?documento=${d.id}`,
+          referenciaId: d.id,
+        });
+    return ids;
+  }
+
+  /** O sino para de insistir no que saiu do ERP (nota excluída) ou voltou a valer. */
+  async encerrarAvisos(tx: TenantTx, empresaId: string) {
+    const abertas = await tx.notificacao.findMany({
+      where: { empresaId, tipo: 'documento_cancelado_erp', lidaEm: null },
+      select: { referenciaId: true },
+      distinct: ['referenciaId'],
+    });
+    const ids = abertas.flatMap((a) =>
+      a.referenciaId ? [a.referenciaId] : [],
+    );
+    if (!ids.length) return;
+    const valem = await tx.documentoRecebido.findMany({
+      where: { id: { in: ids }, empresaId, ...CANCELADO_NO_ERP },
+      select: { id: true },
+    });
+    const ainda = new Set(valem.map((v) => v.id));
+    const resolvidas = ids.filter((id) => !ainda.has(id));
+    if (resolvidas.length)
+      await tx.notificacao.updateMany({
+        where: {
+          empresaId,
+          tipo: 'documento_cancelado_erp',
+          referenciaId: { in: resolvidas },
+          lidaEm: null,
+        },
+        data: { lidaEm: new Date() },
+      });
+  }
+
+  /**
+   * E-mail das canceladas. Com `ids`, o aviso das que acabaram de ser
+   * descobertas; sem, o lembrete do dia: as que seguem classificadas.
+   * `avisadasAntesDe` tira do lembrete o que já teve o aviso hoje.
+   */
+  async montarCanceladas(
+    empresaId: string,
+    opcoes: { ids?: string[]; avisadasAntesDe?: Date } = {},
+  ): Promise<{
+    assunto: string;
+    html: string;
+    anexos: AnexoEmail[];
+    quantidade: number;
+  }> {
+    const { ids, avisadasAntesDe } = opcoes;
+    const docs = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.documentoRecebido.findMany({
+        where: {
+          empresaId,
+          ...(ids
+            ? { id: { in: ids } }
+            : {
+                ...CANCELADO_CLASSIFICADO,
+                ...(avisadasAntesDe
+                  ? { canceladoAvisoEm: { lt: avisadasAntesDe } }
+                  : {}),
+              }),
+        },
+        select: SELECT_CANCELADA,
+        orderBy: [{ modelo: 'asc' }, { dtEmissao: 'asc' }, { id: 'asc' }],
+      }),
+    );
+    const total = moeda(docs.reduce((s, d) => s + d.valorTotal, 0));
+    const titulo = ids
+      ? 'Documentos cancelados já enviados ao ERP'
+      : 'Documentos cancelados que seguem classificados no ERP';
+    const mostradas = docs
+      .slice(0, LIMITE_LINHAS)
+      .map((d) => ({ ...d, providencia: providenciaNoErp(d) }));
+    const corpo = `
+      <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">${titulo}</div>
+      <div style="font-size:14px;color:${COR.suave};margin-top:4px">Central de Notas · cancelados na SEFAZ</div>
+      ${
+        docs.length
+          ? `${cartoes([
+              {
+                rotulo: ids ? 'Cancelados' : 'A estornar ou excluir',
+                valor: String(docs.length),
+                tom: 'ruim',
+                selo: total,
+              },
+            ])}
+            ${Object.entries(MODELO)
+              .map(([modelo, nome]) =>
+                tabela(
+                  nome,
+                  mostradas.filter((d) => d.modelo === modelo),
+                ),
+              )
+              .join('')}
+            ${
+              docs.length > mostradas.length
+                ? `<div style="margin-top:12px;font-size:12px;color:${COR.texto}">E mais ${docs.length - mostradas.length} na Central de Notas.</div>`
+                : ''
+            }`
+          : `<p style="font-size:14px;color:${COR.texto};margin-top:16px">Nenhum documento cancelado está classificado no ERP.</p>`
+      }
+      <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">
+        O que estiver classificado volta neste e-mail a cada dia útil, até o estorno ou a exclusão no ERP.
+        O detalhe está no sistema, em
+        <strong style="color:${COR.texto}">Administrativo &gt; Central de Notas</strong>, pendência Cancelado e lançado.
+      </div>`;
+    const envelope = await this.montagem.envelope(
+      empresaId,
+      corpo,
+      'Central de Notas',
+    );
+    const n = docs.length;
+    return {
+      assunto: `[CENTRAL DE NOTAS] ${
+        ids
+          ? `${plural(n, 'documento cancelado já enviado', 'documentos cancelados já enviados')} ao ERP`
+          : `${plural(n, 'documento cancelado segue classificado', 'documentos cancelados seguem classificados')} no ERP`
+      }`,
+      html: envelope.html,
+      anexos: envelope.anexos,
+      quantidade: n,
+    };
+  }
+
+  /**
    * Um zip com um PDF por documento (usuário, 16/12/2026; antes era um PDF só)
    * e outro com os XML. O que não couber
    * no e-mail fica de fora, e o corpo avisa: mensagem grande demais seria
@@ -606,6 +797,8 @@ function tabela(
   titulo: string,
   docs: (Omit<Documento, 'modelo' | 'situacaoSefaz' | 'xml'> & {
     dtEmissao?: Date | null;
+    /** O que fazer no ERP, nas canceladas. */
+    providencia?: string;
   })[],
 ) {
   if (!docs.length) return '';
@@ -624,7 +817,12 @@ function tabela(
       <td style="padding:6px 8px 0;${borda}">${esc(d.serie ?? '—')}</td>
       <td align="right" style="padding:6px 14px 0;white-space:nowrap;${borda}">${esc(moeda(d.valorTotal))}</td>
     </tr><tr><td colspan="3" style="padding:2px 14px 0">${esc(nomeDoEmitente(d))}</td></tr>
-    <tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${d.dtEmissao ? `${dataBr(d.dtEmissao.toISOString().slice(0, 10))} · ` : ''}${esc(d.chave)}</td></tr>`,
+    <tr><td colspan="3" style="padding:0 14px 6px;font-size:11px;color:${COR.suave};word-break:break-all">${d.dtEmissao ? `${dataBr(d.dtEmissao.toISOString().slice(0, 10))} · ` : ''}${esc(d.chave)}</td></tr>${
+      d.providencia
+        ? `
+    <tr><td colspan="3" style="padding:0 14px 8px;font-size:12px;font-weight:700">${esc(d.providencia)}</td></tr>`
+        : ''
+    }`,
       )
       .join('')}
   </table>`;

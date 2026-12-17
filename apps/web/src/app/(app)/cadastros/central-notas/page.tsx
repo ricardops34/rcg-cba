@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -156,7 +157,16 @@ export default function CentralNotasPage() {
     emissaoUrl.emissaoDe || emissaoUrl.emissaoAte ? null : mesAtual(),
   );
   const [filtrosCortina, setFiltrosCortina] = useState<FiltrosCentral>(() => ({ ...SEM_FILTROS_CENTRAL, ...emissaoUrl }));
-  const [detalheId, setDetalheId] = useState<string | null>(null);
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  // Vindo do sino: abre direto no documento. Direto da URL, e não como estado
+  // inicial: o aviso também pode ser clicado com a tela já aberta.
+  const router = useRouter();
+  const documentoUrl = url.texto("documento") ?? null;
+  const detalheId = abertoId ?? documentoUrl;
+  const fecharDetalhe = () => {
+    setAbertoId(null);
+    if (documentoUrl) router.replace("/cadastros/central-notas");
+  };
   const [impresso, setImpresso] = useState<DocumentoRecebido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [selecionados, setSelecionados] = useState<string[]>([]);
@@ -578,7 +588,7 @@ export default function CentralNotasPage() {
         columns={colunas}
         rows={data?.data ?? []}
         rowKey={(d) => d.id}
-        onRowClick={(d) => setDetalheId(d.id)}
+        onRowClick={(d) => setAbertoId(d.id)}
         isLoading={isLoading}
         error={error}
         page={data?.page ?? page}
@@ -610,7 +620,7 @@ export default function CentralNotasPage() {
 
       <DocumentoRecebidoSheet
         id={detalheId}
-        onOpenChange={(open) => !open && setDetalheId(null)}
+        onOpenChange={(open) => !open && fecharDetalhe()}
         onAlterado={recarregar}
       />
       <Dialog open={!!impresso} onOpenChange={(open) => !open && setImpresso(null)}>

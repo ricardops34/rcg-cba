@@ -367,6 +367,23 @@ const PARAMETROS_PADRAO = [
     descricao:
       'E-mail da Central de Notas: no primeiro dia útil do mês, os documentos do mês anterior sem lançamento no ERP',
   },
+  // Espelha a migration 20261217230000_documento_cancelado_aviso.
+  {
+    parametro: 'RESUMO_CENTRAL_CANCELADAS_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao:
+      'Central de Notas: avisa no sino e por e-mail o documento cancelado na SEFAZ que já foi ao ERP, e repete por dia útil enquanto estiver classificado',
+  },
+  {
+    parametro: 'RESUMO_CENTRAL_USUARIOS_CANCELADAS',
+    tipo: 'texto' as const,
+    tamanho: null,
+    conteudo: '',
+    descricao:
+      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > Resumo por e-mail)',
+  },
   // Espelha a migration 20261215240000_resumo_email_fretes.
   {
     parametro: 'RESUMO_HISTORICO_MESES',

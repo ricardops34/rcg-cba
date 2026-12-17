@@ -4,6 +4,25 @@ Pedido do usuário: um resumo das NF-e e dos CT-e (com a integração habilitada
 **enviados ao ERP no dia anterior**, com número, série, valor e chave, os DANFEs
 e XML anexados, e um lugar para informar quem recebe.
 
+## 17/12/2026: canceladas já enviadas ao ERP
+
+Pedido do usuário. Documento cancelado (substituído, denegado) na SEFAZ que já
+foi ao ERP, com a nota lá ou só o XML entregue:
+
+- **Aviso, uma vez:** sino e e-mail em até 5 min com a empresa aberta; fora do
+  horário, na abertura seguinte. Diz o que fazer: estornar, excluir a pré-nota
+  ou não lançar. `canceladoAvisoEm` no documento é a trava.
+- **Lembrete, todo dia útil**, na hora dos e-mails da Central, só do que segue
+  **classificado**. Para sozinho quando a integração traz o estorno (a nota volta
+  a pré-nota) ou a exclusão.
+- Pelo estado, e não pelo evento: pega também a nota lançada depois de cancelada.
+- Regra em `central-notas/cancelado-no-erp.ts`; períodos `CCN<instante>` e
+  `CCD<dia>`; tipo `central_cancelada`.
+- Parâmetros `RESUMO_CENTRAL_CANCELADAS_ATIVO` (ligado) e
+  `RESUMO_CENTRAL_USUARIOS_CANCELADAS` (herda quem já recebia algum e-mail da
+  Central), migration `20261217230000_documento_cancelado_aviso`. Os cancelados de
+  antes não geram aviso; os classificados entram no lembrete.
+
 ## Mudança de 16/12/2026: um e-mail por tipo, do que foi recebido
 
 Pedido do usuário; **substitui** o critério e o desenho descritos abaixo:

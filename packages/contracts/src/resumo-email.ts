@@ -82,6 +82,7 @@ export const RESUMO_EMAIL_TIPOS = [
   "central_cte",
   "central_nfse",
   "central_mensal",
+  "central_cancelada",
   "fretes",
   // Só no histórico: até 16/12/2026 NF-e e CT-e iam num e-mail só.
   "central",
@@ -96,6 +97,7 @@ export const RESUMO_EMAIL_TIPO_LABEL: Record<ResumoEmailTipo, string> = {
   central_nfse: "Central de Notas: NFS-e recebidas",
   central: "Central de Notas (enviados ao ERP)",
   central_mensal: "Central de Notas (mês sem lançamento)",
+  central_cancelada: "Central de Notas: canceladas já no ERP",
   fretes: "Fretes em atraso e com ocorrência",
 };
 
@@ -154,6 +156,12 @@ export const centralEmailSchema = z.object({
   porTipo: z.object({ nfe: usuariosSchema, cte: usuariosSchema, nfse: usuariosSchema }),
   /** Quem recebe o mensal. */
   usuarioIds: usuariosSchema,
+  /**
+   * Documento cancelado na SEFAZ que já foi ao ERP (usuário, 17/12/2026): sino e
+   * e-mail assim que se sabe e, enquanto a nota seguir classificada no ERP, um
+   * e-mail por dia útil, na mesma hora dos demais, até o estorno ou a exclusão.
+   */
+  canceladas: z.object({ ativo: z.boolean(), usuarioIds: usuariosSchema }),
 });
 export type CentralEmailConfig = z.infer<typeof centralEmailSchema>;
 
@@ -232,6 +240,8 @@ export interface ResumoEmailEstado {
     metas: string | null;
     central: string | null;
     centralMensal: string | null;
+    /** O lembrete diário das canceladas que seguem classificadas. */
+    centralCanceladas: string | null;
     fretes: string | null;
   };
   /** Quem pode ser escolhido para os e-mails da Central e de fretes: usuários ativos da empresa. */

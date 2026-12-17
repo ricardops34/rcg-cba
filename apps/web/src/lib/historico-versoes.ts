@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "Documento cancelado na SEFAZ que já foi enviado ao ERP gera aviso no sino e por e-mail. Enquanto estiver classificado no ERP, o e-mail se repete a cada dia útil, até o estorno ou a exclusão. Quem recebe é escolhido em Administração > Resumo por e-mail, aba Central de Notas.",
+      },
+      {
         tipo: "correcao",
         modulo: "Orçamentos",
         texto:

@@ -66,7 +66,7 @@ const INCLUDE = {
 } as const;
 type Linha = Prisma.DocumentoRecebidoGetPayload<{ include: typeof INCLUDE }>;
 
-const CANCELADO = ['cancelada', 'substituida', 'denegada'];
+export const CANCELADO = ['cancelada', 'substituida', 'denegada'];
 const VALIDO: Prisma.DocumentoRecebidoWhereInput = {
   OR: [{ situacaoSefaz: null }, { situacaoSefaz: 'autorizada' }],
 };

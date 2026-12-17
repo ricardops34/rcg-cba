@@ -4228,6 +4228,9 @@ model DocumentoRecebido {
   protocolo     String?
   // 'autorizada' | 'cancelada' | 'denegada' — null = o XML veio sem protocolo.
   situacaoSefaz String?
+  // Quando se avisou (sino e e-mail) que o documento cancelado já estava no
+  // ERP. Nulo = ainda não avisado.
+  canceladoAvisoEm DateTime?
   // Fluxo na Central: 'recebido' | 'ignorado' (as demais entram com o
   // lançamento da pré-nota, fase 5).
   situacao      String    @default("recebido")
@@ -6421,6 +6424,8 @@ enum NotificacaoTipo {
   certificado_vencendo
   /// O ERP recusou o pedido do orçamento (vendedor e quem efetivou).
   orcamento_recusado_erp
+  /// Documento recebido, já enviado ao ERP, cancelado na SEFAZ.
+  documento_cancelado_erp
 }
 
 /// Em que ponto o lead está. Deliberadamente curto: um funil de lead com sete

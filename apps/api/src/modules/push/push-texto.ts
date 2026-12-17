@@ -41,6 +41,7 @@ export const TITULO_PUSH: Record<NotificacaoTipo, string | null> = {
   email_devolvido: 'Um e-mail enviado ao cliente foi devolvido',
   certificado_vencendo: 'O certificado digital da empresa está vencendo',
   orcamento_recusado_erp: 'O pedido de um orçamento foi recusado pelo ERP',
+  documento_cancelado_erp: 'Uma nota já enviada ao ERP foi cancelada na SEFAZ',
   // Resumo não é urgente: fica no sino, sem push.
   lead_resumo_semanal: null,
 };

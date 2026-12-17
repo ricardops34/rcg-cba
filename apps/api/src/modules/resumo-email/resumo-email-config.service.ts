@@ -61,6 +61,9 @@ export const P = {
   centralNfe: 'RESUMO_CENTRAL_USUARIOS_NFE',
   centralCte: 'RESUMO_CENTRAL_USUARIOS_CTE',
   centralNfse: 'RESUMO_CENTRAL_USUARIOS_NFSE',
+  // Migration 20261217230000_documento_cancelado_aviso (17/12/2026).
+  canceladasAtivo: 'RESUMO_CENTRAL_CANCELADAS_ATIVO',
+  canceladasUsuarios: 'RESUMO_CENTRAL_USUARIOS_CANCELADAS',
   // Migration 20261215240000_resumo_email_fretes (15/12/2026).
   fretesAtivo: 'RESUMO_FRETES_ATIVO',
   fretesHora: 'RESUMO_FRETES_HORA',
@@ -230,6 +233,18 @@ const DESCRICAO: Record<
     descricao:
       'E-mail da Central de Notas: quem recebe o das NFS-e (escolha em Administração > Resumo por e-mail)',
   },
+  [P.canceladasAtivo]: {
+    tipo: 'booleano',
+    tamanho: null,
+    descricao:
+      'Central de Notas: avisa no sino e por e-mail o documento cancelado na SEFAZ que já foi ao ERP, e repete por dia útil enquanto estiver classificado',
+  },
+  [P.canceladasUsuarios]: {
+    tipo: 'texto',
+    tamanho: null,
+    descricao:
+      'Central de Notas: quem é avisado do documento cancelado já enviado ao ERP (escolha em Administração > Resumo por e-mail)',
+  },
   [P.fretesAtivo]: {
     tipo: 'booleano',
     tamanho: null,
@@ -386,6 +401,7 @@ const AGENDAMENTO = {
   central_cte: [P.centralAtivo, P.centralHora, P.centralCte],
   central_nfse: [P.centralAtivo, P.centralHora, P.centralNfse],
   central_mensal: [P.centralMensal, P.centralHora, P.centralUsuarios],
+  central_cancelada: [P.canceladasAtivo, P.centralHora, P.canceladasUsuarios],
   fretes: [P.fretesAtivo, P.fretesHora, P.fretesUsuarios],
 } satisfies Record<string, string[]>;
 
@@ -597,6 +613,10 @@ export class ResumoEmailConfigService {
           nfse: lerIds(await t(P.centralNfse)),
         },
         usuarioIds: lerIds(await t(P.centralUsuarios)),
+        canceladas: {
+          ativo: await b(P.canceladasAtivo, true),
+          usuarioIds: lerIds(await t(P.canceladasUsuarios)),
+        },
       },
       fretes: {
         ativo: await b(P.fretesAtivo, false),
@@ -675,6 +695,10 @@ export class ResumoEmailConfigService {
       [P.centralNfe]: [...new Set(c.central.porTipo.nfe)].join(','),
       [P.centralCte]: [...new Set(c.central.porTipo.cte)].join(','),
       [P.centralNfse]: [...new Set(c.central.porTipo.nfse)].join(','),
+      [P.canceladasAtivo]: String(c.central.canceladas.ativo),
+      [P.canceladasUsuarios]: [
+        ...new Set(c.central.canceladas.usuarioIds),
+      ].join(','),
       [P.fretesAtivo]: String(c.fretes.ativo),
       [P.fretesHora]: c.fretes.hora,
       [P.fretesUsuarios]: [...new Set(c.fretes.usuarioIds)].join(','),
@@ -936,6 +960,15 @@ export class ResumoEmailConfigService {
     return agenda.naHora(agora, central.hora)
       ? `CX${tipo}${diaLocal(agora)}`
       : null;
+  }
+
+  /** Chave do lembrete das canceladas que vence agora (`CCD2026-12-17`), ou null. */
+  canceladasDevido(
+    central: CentralEmailConfig,
+    agora: Date,
+    agenda: AgendaEnvio,
+  ) {
+    return agenda.naHora(agora, central.hora) ? `CCD${diaLocal(agora)}` : null;
   }
 
   /** Chave do e-mail de fretes que vence agora (`FR2026-12-15`), ou null. */
