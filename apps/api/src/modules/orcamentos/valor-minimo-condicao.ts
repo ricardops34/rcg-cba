@@ -52,3 +52,34 @@ export async function garantirValorMinimoCondicao(
     );
   }
 }
+
+/**
+ * Condição de pagamento obrigatória para sair da plataforma (2026-12-17).
+ *
+ * Sem ela o pedido era recusado pelo ERP ("campo obrigatório não preenchido")
+ * quando o cadastro do cliente também não tinha condição. Salvar rascunho sem
+ * condição continua liberado; efetivar e mandar o cliente aprovar, não.
+ */
+export async function orcamentoSemCondicao(
+  tx: TenantTx,
+  orcamentoId: string,
+): Promise<boolean> {
+  const orc = await tx.orcamento.findUnique({
+    where: { id: orcamentoId },
+    select: { condicaoPagamento: { select: { id: true } } },
+  });
+  return !orc?.condicaoPagamento;
+}
+
+/** Recusa a ação quando o orçamento não tem condição de pagamento. */
+export async function garantirCondicaoInformada(
+  tx: TenantTx,
+  orcamentoId: string,
+  acao: string,
+): Promise<void> {
+  if (await orcamentoSemCondicao(tx, orcamentoId)) {
+    throw new ConflictException(
+      `Informe a condição de pagamento do orçamento — ${acao}`,
+    );
+  }
+}

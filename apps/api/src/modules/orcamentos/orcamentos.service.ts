@@ -78,7 +78,10 @@ import {
   itensMudaram,
 } from './orcamento-alterado';
 import { resolverTabelaDoOrcamento } from './resolver-tabela-do-orcamento';
-import { garantirValorMinimoCondicao } from './valor-minimo-condicao';
+import {
+  garantirCondicaoInformada,
+  garantirValorMinimoCondicao,
+} from './valor-minimo-condicao';
 import { montarOrcamentoPdf } from './orcamento-pdf';
 import { proximoNumeroOrcamento } from './proximo-numero-orcamento';
 import {
@@ -1134,6 +1137,16 @@ export class OrcamentosService {
       // Abaixo do mínimo da condição grava (é advertência), mas não nasce
       // efetivado nem enviado ao cliente.
       if (orcamento.status === 'aprovado' || orcamento.status === 'enviado') {
+        // Avulso pode seguir sem condição: não é aprovado nem vai ao ERP.
+        if (orcamento.clienteId) {
+          await garantirCondicaoInformada(
+            tx,
+            orcamento.id,
+            orcamento.status === 'aprovado'
+              ? 'não é possível efetivar'
+              : 'não é possível enviar ao cliente',
+          );
+        }
         await garantirValorMinimoCondicao(
           tx,
           orcamento.id,
@@ -1451,6 +1464,16 @@ export class OrcamentosService {
         header.status === 'aprovado' ||
         (header.status === 'enviado' && orcamento.status !== 'enviado')
       ) {
+        // Avulso pode seguir sem condição: não é aprovado nem vai ao ERP.
+        if (atualizado.clienteId) {
+          await garantirCondicaoInformada(
+            tx,
+            id,
+            header.status === 'aprovado'
+              ? 'não é possível efetivar'
+              : 'não é possível enviar ao cliente',
+          );
+        }
         await garantirValorMinimoCondicao(
           tx,
           id,

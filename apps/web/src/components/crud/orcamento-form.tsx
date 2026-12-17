@@ -1171,6 +1171,9 @@ export function OrcamentoFormContent({
     condicaoSelecionada?.valorMinimo &&
       totalComAcrescimo < condicaoSelecionada.valorMinimo,
   );
+  // Sem condição o ERP recusa o pedido: salvar pode, efetivar e enviar não
+  // (2026-12-17). O servidor recusa de todo jeito. Avulso não vai ao ERP.
+  const semCondicao = !avulso && !condicaoSelecionadaId;
 
   /**
    * Números derivados de cada linha (desconto praticado, prévia da comissão e
@@ -2315,6 +2318,11 @@ export function OrcamentoFormContent({
                     ))}
                   </SelectContent>
                 </Select>
+                {semCondicao && (
+                  <p className="text-xs text-destructive">
+                    Obrigatória para efetivar ou enviar ao cliente.
+                  </p>
+                )}
               </Field>
               <Field>
                 <FieldLabel htmlFor="tabelaPrecoId">Tabela de preços</FieldLabel>
@@ -2359,14 +2367,16 @@ export function OrcamentoFormContent({
                         // Abaixo do mínimo da condição, nem efetivar nem marcar
                         // como enviado (o que já estava enviado continua).
                         disabled={
-                          (s.value === "aprovado" && (travadoPorDesconto || abaixoDoMinimo)) ||
+                          (s.value === "aprovado" && (travadoPorDesconto || abaixoDoMinimo || semCondicao)) ||
                           (s.value === "enviado" &&
-                            abaixoDoMinimo &&
+                            (abaixoDoMinimo || semCondicao) &&
                             registro?.status !== "enviado")
                         }
                       >
                         {s.label}
-                        {(s.value === "aprovado" || s.value === "enviado") && abaixoDoMinimo
+                        {(s.value === "aprovado" || s.value === "enviado") && semCondicao
+                          ? " (informe a condição de pagamento)"
+                          : (s.value === "aprovado" || s.value === "enviado") && abaixoDoMinimo
                           ? " (abaixo do mínimo)"
                           : s.value === "aprovado" && travadoPorDesconto
                             ? " (requer autorização)"

@@ -27,8 +27,10 @@ import {
   registrarAtividadeOrcamento,
 } from './registrar-atividade-orcamento';
 import {
+  garantirCondicaoInformada,
   garantirValorMinimoCondicao,
   orcamentoAbaixoDoMinimo,
+  orcamentoSemCondicao,
 } from './valor-minimo-condicao';
 
 export type DecisaoLink = 'aprovado' | 'recusado';
@@ -132,6 +134,11 @@ export class OrcamentoLinkService implements OnModuleInit {
             'solicite a autorização de desconto antes de gerar o link',
         );
       }
+      await garantirCondicaoInformada(
+        tx,
+        orcamentoId,
+        'não é possível gerar o link',
+      );
       await garantirValorMinimoCondicao(
         tx,
         orcamentoId,
@@ -409,6 +416,8 @@ export class OrcamentoLinkService implements OnModuleInit {
     ) {
       return 'pendente';
     }
+    // Sem condição de pagamento o ERP recusa o pedido: o cliente não aprova.
+    if (await orcamentoSemCondicao(tx, orc.id)) return 'pendente';
     // Total abaixo do mínimo da condição: o cliente não aprova.
     if (await orcamentoAbaixoDoMinimo(tx, orc.id)) return 'pendente';
     return 'aberto';

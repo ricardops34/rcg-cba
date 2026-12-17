@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { PortalClienteUser } from './portal-cliente-auth.types';
-import { orcamentoAbaixoDoMinimo } from '../orcamentos/valor-minimo-condicao';
+import {
+  orcamentoAbaixoDoMinimo,
+  orcamentoSemCondicao,
+} from '../orcamentos/valor-minimo-condicao';
 
 @Injectable()
 export class PortalClienteService {
@@ -145,10 +148,12 @@ export class PortalClienteService {
         });
         throw new ConflictException('O orçamento está vencido');
       }
-      // Abaixo do valor mínimo da condição de pagamento o cliente não aprova.
+      // Sem condição de pagamento, ou abaixo do valor mínimo dela, o cliente
+      // não aprova.
       if (
         decisao === 'aprovado' &&
-        (await orcamentoAbaixoDoMinimo(tx, atual.id))
+        ((await orcamentoSemCondicao(tx, atual.id)) ||
+          (await orcamentoAbaixoDoMinimo(tx, atual.id)))
       ) {
         throw new ConflictException(
           'O orçamento está em análise — fale com o vendedor',

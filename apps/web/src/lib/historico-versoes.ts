@@ -34,6 +34,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "correcao",
+        modulo: "Orçamentos",
+        texto:
+          "A condição de pagamento passou a ser obrigatória para efetivar o orçamento ou enviá-lo ao cliente. Sem ela, o pedido era recusado pelo ERP. Salvar o rascunho sem condição continua liberado.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Orçamentos",
+        texto:
+          "Quando o ERP recusa o pedido por falta de um campo obrigatório, a mensagem diz qual campo faltou e o que fazer.",
+      },
+      {
+        tipo: "correcao",
         modulo: "Geral",
         texto:
           "A janela do botão Parâmetros e as da Central de Notas ganharam margem interna. No Resumo por e-mail, ela mostra também a cor do topo dos e-mails e os dias em que a entrega é consultada.",

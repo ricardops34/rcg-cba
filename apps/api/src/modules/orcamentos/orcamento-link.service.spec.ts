@@ -28,6 +28,7 @@ function montar(opcoes: {
   /** Subtotal 100; a condição tem este mínimo (e o acréscimo, se houver). */
   minimo?: number;
   acrescimo?: number;
+  semCondicao?: boolean;
 }) {
   const base = opcoes.base ?? null;
   const orc = {
@@ -59,10 +60,13 @@ function montar(opcoes: {
       findFirstOrThrow: jest.fn().mockResolvedValue(orc),
       findUnique: jest.fn().mockResolvedValue({
         vlrTotal: 100,
-        condicaoPagamento: {
-          valorMinimo: opcoes.minimo ?? null,
-          acrescimoFinanceiro: opcoes.acrescimo ?? null,
-        },
+        condicaoPagamento: opcoes.semCondicao
+          ? null
+          : {
+              id: 'c1',
+              valorMinimo: opcoes.minimo ?? null,
+              acrescimoFinanceiro: opcoes.acrescimo ?? null,
+            },
       }),
       update: jest.fn().mockResolvedValue(orc),
       updateMany: jest
@@ -113,6 +117,14 @@ const usuario = {
 const origem = { ip: '1.1.1.1', agente: 'teste' };
 
 describe('OrcamentoLinkService — gerar', () => {
+  it('sem condição de pagamento não gera link', async () => {
+    const { servico, tx } = montar({ status: 'rascunho', semCondicao: true });
+    await expect(servico.gerar(EMPRESA, usuario, 'o1')).rejects.toThrow(
+      /condição de pagamento/,
+    );
+    expect(tx.orcamentoLink.create).not.toHaveBeenCalled();
+  });
+
   it('desconto no limite sem autorização não gera link', async () => {
     const { servico, tx } = montar({ descontoNoLimite: true });
     await expect(servico.gerar(EMPRESA, usuario, 'o1')).rejects.toThrow(
