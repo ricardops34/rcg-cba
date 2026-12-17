@@ -198,3 +198,8 @@ ganha `ocultoEm`, some da tela, segue como trava contra reenvio e é apagada na 
 do dia seguinte. Controle de leitura e meses de histórico saíram da aba e ficam só em
 Administração > Parâmetros e no botão Parâmetros da tela; o primeiro nem existia como
 parâmetro nas empresas. Migration `20261217210000_resumo_historico_oculto`.
+
+17/12/2026 (pedido do usuário): vendedor não recebe faturamento total. Quem recebe como
+vendedor leva só os números do próprio cadastro, sem a hierarquia (que incluía inativos
+ainda apontando para ele), e perfil do tipo Vendedor não entra na diretoria, mesmo com
+carteira completa.

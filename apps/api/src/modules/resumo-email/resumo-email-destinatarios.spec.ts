@@ -16,7 +16,7 @@ const vendedor = (id: string, usuarioId: string) => ({
 });
 
 describe('destinatários do resumo e das metas', () => {
-  it('perfil do tipo Administrativo fica de fora, com ou sem cadastro de vendedor', async () => {
+  it('Administrativo fica de fora, e Vendedor nunca entra na diretoria', async () => {
     const vinculos = jest
       .fn<Promise<unknown>, [{ where: object }]>()
       .mockResolvedValue([{ usuario: usuario('dono', 'administrador') }]);
@@ -45,7 +45,7 @@ describe('destinatários do resumo e das metas', () => {
       ['vend', 'vendedor'],
     ]);
     expect(vinculos.mock.calls[0][0].where).toMatchObject({
-      usuario: { perfil: { tipo: { not: 'administrativo' } } },
+      usuario: { perfil: { tipo: { notIn: ['administrativo', 'vendedor'] } } },
     });
   });
 });

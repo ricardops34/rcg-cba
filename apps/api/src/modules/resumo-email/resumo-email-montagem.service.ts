@@ -268,6 +268,8 @@ interface Contexto {
   empresaId: string;
   user: AuthenticatedUser;
   equipe: boolean;
+  /** Quem recebe como vendedor: só os números dele, nunca os da empresa. */
+  vendedorId: string | null;
   /** Vendedores do recorte de quem recebe — os mesmos das telas. */
   vendedorIds: string[];
   /** Quem recebe vê a empresa inteira (sem recorte): as vendas não filtram vendedor, como no Dashboard Gerencial. */
@@ -349,6 +351,13 @@ export class ResumoEmailMontagemService {
     const { vendedorIds, semRecorte } = await this.prisma.withTenant(
       empresaId,
       async (tx) => {
+        // Vendedor: só o cadastro dele (usuário, 17/12/2026). A hierarquia
+        // traria também os inativos que ainda apontam para ele.
+        if (!equipe)
+          return {
+            vendedorIds: dest.vendedorId ? [dest.vendedorId] : [],
+            semRecorte: false,
+          };
         const escopo = await resolverEscopoDoUsuario(tx, empresaId, {
           usuarioId: dest.usuarioId,
           isAdmin: dest.publico === 'diretoria',
@@ -372,6 +381,7 @@ export class ResumoEmailMontagemService {
       empresaId,
       user,
       equipe,
+      vendedorId: equipe ? null : dest.vendedorId,
       vendedorIds,
       semRecorte,
       periodo,
@@ -795,11 +805,16 @@ export class ResumoEmailMontagemService {
     r: { linhas: Record<string, unknown>[]; total: Record<string, unknown> },
     c: Contexto,
   ) {
-    return c.equipe ? r.total : (r.linhas[0] ?? {});
+    if (c.equipe) return r.total;
+    return r.linhas.find((l) => l.vendedorId === c.vendedorId) ?? {};
   }
 
   private async metas(c: Contexto): Promise<Cartao> {
-    const q = { mes: c.periodo.metaMes, ano: c.periodo.metaAno };
+    const q = {
+      mes: c.periodo.metaMes,
+      ano: c.periodo.metaAno,
+      ...(c.vendedorId ? { vendedorId: c.vendedorId } : {}),
+    };
     const ritmo = Math.round(c.periodo.fracaoMes * 1000) / 10;
     const t = await this.objetivos.dashboard(c.empresaId, c.user, q);
     const temMeta = t.objetivoValor > 0;

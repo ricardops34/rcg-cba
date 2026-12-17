@@ -42,6 +42,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "correcao",
         modulo: "Resumo por e-mail",
         texto:
+          "Quem tem perfil do tipo Vendedor recebe só os próprios números no resumo e nas metas, nunca o faturamento total da empresa.",
+      },
+      {
+        tipo: "correcao",
+        modulo: "Resumo por e-mail",
+        texto:
           "No histórico, os envios do dia também podem ser marcados e excluídos, sem que o e-mail seja enviado de novo.",
       },
       {

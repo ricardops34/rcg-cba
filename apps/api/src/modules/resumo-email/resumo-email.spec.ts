@@ -549,6 +549,41 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).not.toContain('Não foi possível calcular');
   });
 
+  it('vendedor: só os números dele, mesmo que a hierarquia alcance mais gente', async () => {
+    const s = servico();
+    const { objetivos, acompanhamento } = s as unknown as {
+      objetivos: { dashboard: jest.Mock };
+      acompanhamento: { orcamentos: () => Promise<unknown> };
+    };
+    const dashboard = jest.spyOn(objetivos, 'dashboard');
+    acompanhamento.orcamentos = () =>
+      ok({
+        linhas: [
+          { vendedorId: 'v0', valorAprovado: 999000 },
+          { vendedorId: 'v1', valorAprovado: 12000 },
+        ],
+        total: { valorAprovado: 1011000 },
+      });
+    const r = await s.montar(
+      'emp',
+      {
+        publico: 'vendedor',
+        usuarioId: 'u1',
+        nome: 'JOAO',
+        email: 'j@x.com',
+        vendedorId: 'v1',
+        aniversario: null,
+      },
+      { periodicidade: 'semanal', itens: ['metas', 'orcamentos'] },
+      30,
+      hoje,
+    );
+    expect(dashboard.mock.calls[0][2]).toMatchObject({ vendedorId: 'v1' });
+    expect(r.html).toContain('12 mil');
+    expect(r.html).not.toContain('999');
+    expect(r.html).not.toContain('1.011');
+  });
+
   it('aniversário: felicita pelo primeiro nome, com a mensagem da empresa', async () => {
     const dest = {
       publico: 'gerente' as const,

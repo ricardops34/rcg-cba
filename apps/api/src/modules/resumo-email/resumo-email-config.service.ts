@@ -719,7 +719,10 @@ export class ResumoEmailConfigService {
    * - diretoria: carteira completa (ou administrador da empresa) sem cadastro
    *   de vendedor;
    * - perfil do tipo Administrativo fica de fora (usuário, 16/12/2026): é
-   *   retaguarda, e entraria na diretoria pela carteira completa.
+   *   retaguarda, e entraria na diretoria pela carteira completa;
+   * - perfil do tipo Vendedor sem cadastro de vendedor não recebe nada
+   *   (usuário, 17/12/2026): pela carteira completa, levaria o faturamento
+   *   total da empresa.
    *
    * E-mail: o do cadastro de vendedor; vazio, o do usuário (03/12/2026).
    */
@@ -803,7 +806,8 @@ export class ResumoEmailConfigService {
           ativo: true,
           perfil: {
             administraPlataforma: false,
-            tipo: { not: 'administrativo' },
+            // Vendedor nunca entra na diretoria: receberia o total da empresa.
+            tipo: { notIn: ['administrativo', 'vendedor'] },
             OR: [{ carteiraCompleta: true }, { sistemaBase: true }],
           },
         },
