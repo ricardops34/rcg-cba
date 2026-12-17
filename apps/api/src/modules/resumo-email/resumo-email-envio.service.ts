@@ -191,7 +191,19 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     );
     const where = { empresaId, createdAt: { lt: antes } };
     await this.prisma.withTenant(empresaId, async (tx) => {
-      await tx.resumoEmailEnvio.deleteMany({ where });
+      // Os excluídos no dia do envio já cumpriram o papel de trava.
+      await tx.resumoEmailEnvio.deleteMany({
+        where: {
+          empresaId,
+          OR: [
+            { createdAt: where.createdAt },
+            {
+              ocultoEm: { not: null },
+              createdAt: { lt: inicioDoDia(diaLocal(agora)) },
+            },
+          ],
+        },
+      });
       await tx.emailEnviado.deleteMany({
         where: { ...where, tipo: { in: TIPOS_EQUIPE }, clienteId: null },
       });
@@ -725,6 +737,7 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
       const linhas = await tx.resumoEmailEnvio.findMany({
         where: {
           empresaId,
+          ocultoEm: null,
           createdAt: {
             gte: inicioDoDia(de),
             lt: new Date(inicioDoDia(ate).getTime() + 86_400_000),
@@ -782,22 +795,27 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Apaga linhas do histórico (usuário, 16/12/2026). A linha é também o que
-   * impede mandar duas vezes (`enviar`): as de hoje ficam, porque sem elas a
-   * próxima varredura da mesma janela mandaria de novo. Teste pode sair.
+   * impede mandar duas vezes (`enviar`): a de hoje só some da tela, porque sem
+   * ela a próxima varredura mandaria de novo, e sai na limpeza de amanhã.
    */
   async excluirHistorico(empresaId: string, ids: string[]) {
-    const { count } = await this.prisma.withTenant(empresaId, (tx) =>
-      tx.resumoEmailEnvio.deleteMany({
+    const excluidos = await this.prisma.withTenant(empresaId, async (tx) => {
+      const where = { empresaId, id: { in: ids }, ocultoEm: null };
+      const apagados = await tx.resumoEmailEnvio.deleteMany({
         where: {
-          empresaId,
-          id: { in: ids },
+          ...where,
           OR: [
             { teste: true },
             { createdAt: { lt: inicioDoDia(diaLocal(new Date())) } },
           ],
         },
-      }),
-    );
-    return { excluidos: count, ignorados: ids.length - count };
+      });
+      const ocultos = await tx.resumoEmailEnvio.updateMany({
+        where,
+        data: { ocultoEm: new Date() },
+      });
+      return apagados.count + ocultos.count;
+    });
+    return { excluidos, ignorados: ids.length - excluidos };
   }
 }

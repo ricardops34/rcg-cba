@@ -119,17 +119,10 @@ const COLUNAS: ColumnDef<ResumoEmailEnvio>[] = [
 
 /**
  * Histórico dos e-mails automáticos (pedido do usuário, 16/12/2026): busca,
- * filtros e ordenação do padrão e, para o administrador, a exclusão. O envio de
- * hoje não se exclui: é o registro que impede mandar o e-mail de novo.
+ * filtros e ordenação do padrão e, para o administrador, a exclusão. Excluir o
+ * envio de hoje não manda o e-mail de novo: a API guarda a trava até amanhã.
  */
-export function ResumoEmailHistorico({
-  podeExcluir,
-  config,
-}: {
-  podeExcluir: boolean;
-  /** Controle de leitura e tempo de histórico, que se salvam com a configuração. */
-  config: React.ReactNode;
-}) {
+export function ResumoEmailHistorico({ podeExcluir }: { podeExcluir: boolean }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [de, setDe] = useState(() => diaLocal(DIAS_PADRAO));
@@ -170,17 +163,13 @@ export function ResumoEmailHistorico({
     ordemInicial: { sortBy: "createdAt", sortOrder: "desc" },
   });
 
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  const bloqueio = (h: ResumoEmailEnvio) =>
-    !h.teste && new Date(h.createdAt) >= hoje ? "Envio de hoje: pode ser excluído a partir de amanhã" : null;
-  const excluiveis = (filtradas ?? []).filter((h) => !bloqueio(h)).map((h) => h.id);
+  const excluiveis = (filtradas ?? []).map((h) => h.id);
 
   const excluir = async (ids: string[], titulo: string) => {
     if (
       !(await confirmar({
         titulo,
-        descricao: "Some só o registro do envio. Não dá para desfazer.",
+        descricao: "Some só o registro: o e-mail não é enviado de novo. Não dá para desfazer.",
         acao: "Excluir",
         destrutiva: true,
       }))
@@ -373,11 +362,9 @@ export function ResumoEmailHistorico({
           ? {
               selectedKeys: selecionados,
               onSelectedKeysChange: setSelecionados,
-              rowSelectionBlocked: bloqueio,
             }
           : {})}
       />
-      {config}
       {data?.length === RESUMO_EMAIL_HISTORICO_MAX && (
         <p className="text-xs text-muted-foreground">
           Mostrando os {registros(RESUMO_EMAIL_HISTORICO_MAX)} mais recentes do período. Encurte o período para ver os

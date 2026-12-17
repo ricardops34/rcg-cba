@@ -120,8 +120,8 @@ export class ResumoEmailController {
   @ApiOperation({
     summary: 'Excluir linhas do histórico',
     description:
-      'Os envios de hoje ficam (`ignorados`), menos os testes: é a linha que impede ' +
-      'mandar o mesmo e-mail de novo. Requer resumo-email.editar, só do administrador.',
+      'Some da tela; o envio de hoje não é repetido por isso. Requer ' +
+      'resumo-email.editar, só do administrador.',
   })
   @RequirePermission('resumo-email', 'editar')
   @Post('envios/excluir')

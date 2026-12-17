@@ -203,13 +203,6 @@ export const resumoEmailConfigSchema = z
     metas: metasEmailSchema,
     central: centralEmailSchema,
     fretes: fretesEmailSchema,
-    /**
-     * Registra quando a imagem do e-mail é carregada (EMAIL_ABERTURA_EQUIPE, o
-     * mesmo de Administração > E-mail): indício de leitura, não prova.
-     */
-    leitura: z.boolean(),
-    /** Meses de histórico guardados; o mais antigo é apagado. */
-    historicoMeses: z.number().int().min(1).max(60),
   })
   .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
     message: "Dia da semana de segunda a sexta",

@@ -6,6 +6,7 @@ describe('Histórico dos e-mails automáticos', () => {
       resumoEmailEnvio: {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       emailEnviado: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -56,6 +57,7 @@ describe('Histórico dos e-mails automáticos', () => {
       expect.objectContaining({
         where: {
           empresaId: 'e',
+          ocultoEm: null,
           createdAt: {
             gte: new Date('2026-12-01T04:00:00Z'),
             lt: new Date('2026-12-16T04:00:00Z'),
@@ -115,7 +117,16 @@ describe('Histórico dos e-mails automáticos', () => {
     const antes = { lt: new Date('2026-06-16T12:00:00Z') };
     expect(tx.resumoEmailEnvio.deleteMany).toHaveBeenCalledTimes(1);
     expect(tx.resumoEmailEnvio.deleteMany).toHaveBeenCalledWith({
-      where: { empresaId: 'e', createdAt: antes },
+      where: {
+        empresaId: 'e',
+        OR: [
+          { createdAt: antes },
+          {
+            ocultoEm: { not: null },
+            createdAt: { lt: new Date('2026-12-16T04:00:00Z') },
+          },
+        ],
+      },
     });
     // O registro dos e-mails a cliente não entra.
     expect(tx.emailEnviado.deleteMany).toHaveBeenCalledWith({
@@ -127,20 +138,25 @@ describe('Histórico dos e-mails automáticos', () => {
     });
   });
 
-  it('não apaga envio de hoje: sem a linha, o e-mail sairia de novo', async () => {
+  it('o envio de hoje só some da tela: sem a linha, o e-mail sairia de novo', async () => {
     const { s, tx } = montar();
     // 21h do dia 16 na operação: hoje ainda é 16.
-    const r = await s.excluirHistorico('e', ['a', 'b']);
-    expect(r).toEqual({ excluidos: 1, ignorados: 1 });
+    const r = await s.excluirHistorico('e', ['a', 'b', 'c']);
+    expect(r).toEqual({ excluidos: 2, ignorados: 1 });
     expect(tx.resumoEmailEnvio.deleteMany).toHaveBeenCalledWith({
       where: {
         empresaId: 'e',
-        id: { in: ['a', 'b'] },
+        id: { in: ['a', 'b', 'c'] },
+        ocultoEm: null,
         OR: [
           { teste: true },
           { createdAt: { lt: new Date('2026-12-16T04:00:00Z') } },
         ],
       },
+    });
+    expect(tx.resumoEmailEnvio.updateMany).toHaveBeenCalledWith({
+      where: { empresaId: 'e', id: { in: ['a', 'b', 'c'] }, ocultoEm: null },
+      data: { ocultoEm: new Date() },
     });
   });
 });

@@ -369,6 +369,22 @@ const PARAMETROS_PADRAO = [
   },
   // Espelha a migration 20261215240000_resumo_email_fretes.
   {
+    parametro: 'RESUMO_HISTORICO_MESES',
+    tipo: 'numero' as const,
+    tamanho: 2,
+    conteudo: '6',
+    descricao:
+      'Resumo por e-mail: meses de histórico de envios guardados (1 a 60); o mais antigo é apagado',
+  },
+  {
+    parametro: 'EMAIL_ABERTURA_EQUIPE',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Registra data e hora de abertura dos e-mails da equipe, por uma imagem no e-mail (true/false)',
+  },
+  {
     parametro: 'RESUMO_FRETES_ATIVO',
     tipo: 'booleano' as const,
     tamanho: null,

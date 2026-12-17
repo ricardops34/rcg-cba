@@ -7284,6 +7284,9 @@ model ResumoEmailEnvio {
   emailEnviadoId String?
   /// Saiu com a imagem que registra a abertura.
   comLeitura Boolean  @default(false)
+  /// Excluído do histórico no mesmo dia do envio: a linha fica só como trava
+  /// contra reenvio e sai na limpeza do dia seguinte.
+  ocultoEm   DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

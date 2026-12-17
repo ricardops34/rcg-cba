@@ -16,8 +16,8 @@ import { PARAMETRO_RELATORIO_VENDAS_QUEBRA_VENDEDOR } from "./relatorios";
  * Parâmetro novo lido por uma tela entra aqui. `padrao` é o que o código usa
  * quando o parâmetro não existe, está vazio ou desativado — o teste
  * `parametros-tela.spec.ts` da API confere com as definições. As telas que já
- * são a própria configuração (E-mail, SMS, Geolocalização, Resumo por e-mail,
- * Base da Receita) ficam de fora.
+ * são a própria configuração (E-mail, SMS, Geolocalização, Base da Receita)
+ * ficam de fora; no Resumo por e-mail entra só o que não se altera nela.
  */
 type Definicao = { nome: string; tipo: TipoParametro; padrao: string | null };
 
@@ -42,6 +42,7 @@ export const PARAMETROS_CATALOGO = {
   EMAIL_BOLETO: sim("Enviar boleto por e-mail"),
   EMAIL_COBRANCA: sim("Enviar cobrança por e-mail"),
   EMAIL_DOCUMENTOS: sim("Enviar DANFE e XML por e-mail"),
+  EMAIL_ABERTURA_EQUIPE: nao("Controle de leitura dos e-mails da equipe"),
   EMAIL_LEITURA_ATIVA: nao("Ler a caixa de envio: lidos, respondidos e devolvidos"),
   EMAIL_RECIBO_CLIENTE: nao("Pedir recibo de leitura ao cliente"),
   EMAIL_SENHA_PROVISORIA: sim("Enviar a senha provisória por e-mail"),
@@ -76,6 +77,7 @@ export const PARAMETROS_CATALOGO = {
   RESUMO_COBERTURA_DIAS: numero("Dias sem compra para o cliente contar como não atendido", 30),
   SEFAZ_DFE_AMBIENTE: texto("Busca na SEFAZ: producao ou homologacao (vazio desliga)"),
   SEFAZ_DFE_DATA_INICIAL: { nome: "Busca na SEFAZ: emissão a partir de", tipo: "data", padrao: null },
+  RESUMO_HISTORICO_MESES: numero("Meses de histórico de envios guardados (1 a 60)", 6),
   SEFAZ_DFE_NFSE: nao("Buscar NFS-e no portal nacional"),
   SENHA_DIAS_PARA_EXPIRAR: numero("Dias até a senha expirar (0 não expira)", 0),
   SENHA_EXIGIR_ESPECIAL: nao("Senha: exigir caractere especial"),
@@ -125,6 +127,7 @@ const LISTA_VAZIA: ChaveParametroTela[] = [];
 
 export const PARAMETROS_POR_ROTA: Record<string, ChaveParametroTela[]> = {
   "/admin/integracao": ["ARMAZEM_PADRAO"],
+  "/admin/resumo-email": ["EMAIL_ATIVO", "EMAIL_ABERTURA_EQUIPE", "RESUMO_HISTORICO_MESES"],
   "/admin/usuarios": SENHA,
   "/administrativo/dashboard-fretes": RASTREIO,
   "/administrativo/entregas": RASTREIO,

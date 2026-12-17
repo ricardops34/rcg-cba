@@ -878,48 +878,7 @@ export default function ResumoEmailPage() {
         </TabsContent>
 
         <TabsContent value="historico">
-          <ResumoEmailHistorico
-            podeExcluir={podeEditar}
-            config={
-              <Card>
-                <CardContent className="space-y-4 p-4">
-                  <label className="flex items-center justify-between gap-4">
-                    <span>
-                      <span className="text-sm font-medium">Controle de leitura</span>
-                      <FieldDescription>
-                        Uma imagem no e-mail registra a data e a hora em que ele foi aberto. É um
-                        indício: programas que bloqueiam imagens não registram, e alguns carregam a
-                        imagem sozinhos. Vale para os próximos envios, menos aniversário e teste.
-                      </FieldDescription>
-                    </span>
-                    <Switch
-                      checked={cfg.leitura}
-                      disabled={!podeEditar}
-                      onCheckedChange={(v) => muda({ leitura: v })}
-                    />
-                  </label>
-                  <div className="space-y-1">
-                    <FieldLabel htmlFor="historico-meses">Guardar o histórico por (meses)</FieldLabel>
-                    <Input
-                      id="historico-meses"
-                      type="number"
-                      min={1}
-                      max={60}
-                      value={cfg.historicoMeses}
-                      disabled={!podeEditar}
-                      onChange={(ev) =>
-                        muda({
-                          historicoMeses: Math.min(60, Math.max(1, Math.trunc(Number(ev.target.value)) || 1)),
-                        })
-                      }
-                      className="w-32"
-                    />
-                    <FieldDescription>O que passar disso é apagado sozinho, uma vez por dia.</FieldDescription>
-                  </div>
-                </CardContent>
-              </Card>
-            }
-          />
+          <ResumoEmailHistorico podeExcluir={podeEditar} />
         </TabsContent>
 
         {/* A configuração é uma só: a alteração de uma aba espera nas outras até salvar. */}

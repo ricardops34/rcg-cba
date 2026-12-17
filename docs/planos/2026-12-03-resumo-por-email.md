@@ -192,3 +192,9 @@ Pedidos do usuário: os e-mails eram "uma tira", ruins de ler no tema escuro
 por dia, junto com o registro dos e-mails da equipe em `emails_enviados`. Coluna
 Leitura pela imagem de abertura (`EMAIL_ABERTURA_EQUIPE`, que segue desligada até
 alguém ligar). Migration `20261217150000_resumo_email_historico_leitura`.
+
+16/12/2026, depois (pedidos do usuário): o envio de hoje também se exclui. A linha
+ganha `ocultoEm`, some da tela, segue como trava contra reenvio e é apagada na limpeza
+do dia seguinte. Controle de leitura e meses de histórico saíram da aba e ficam só em
+Administração > Parâmetros e no botão Parâmetros da tela; o primeiro nem existia como
+parâmetro nas empresas. Migration `20261217210000_resumo_historico_oculto`.

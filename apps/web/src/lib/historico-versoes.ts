@@ -38,6 +38,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         texto:
           "O peso bruto vai ao ERP: o calculado pelo CT-e quando o produto estiver sem peso lá, e o digitado sempre. O cadastro mostra se está aguardando envio ou se foi recusado.",
       },
+      {
+        tipo: "correcao",
+        modulo: "Resumo por e-mail",
+        texto:
+          "No histórico, os envios do dia também podem ser marcados e excluídos, sem que o e-mail seja enviado de novo.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Resumo por e-mail",
+        texto:
+          "O controle de leitura e o tempo de histórico agora ficam em Administração > Parâmetros e aparecem no botão Parâmetros da tela.",
+      },
     ],
   },
   {
