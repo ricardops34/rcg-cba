@@ -722,6 +722,12 @@ em `INSERT` espalhados por 17 migrations. Como o seed é destrutivo e nunca roda
 contra dado real, só as migrations chegavam em produção, e as duas listas
 divergiram três vezes (auditoria de 2026-08-25).
 
+**Nem incluir menu novo no plano.** Plano que lista menu a menu esconde do
+menu — até do administrador — o que não está na lista (aconteceu em 18/12/2026
+com Documentos Fiscais e Entregas e Fretes). Menu novo precisa de uma migration
+que o inclua em `plano_menus` junto com uma tela vizinha, como
+`20261218180000_plano_menus_config_admin`; ou marcar à mão em Plataforma > Planos.
+
 **O que ele não faz:** conceder permissão a perfil. Permissão gravada é
 configuração do cliente — o administrador pode ter desmarcado algo de propósito,
 e recolocá-la a cada deploy desfaria a decisão dele. Conceder acesso numa base

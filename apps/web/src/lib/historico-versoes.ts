@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "correcao",
+        modulo: "Administração",
+        texto:
+          "Documentos Fiscais e Entregas e Fretes passam a aparecer no menu de Administração (grupo Integrações e IA) para quem já tem a tela Integração.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-2342",
     notas: [
       {
