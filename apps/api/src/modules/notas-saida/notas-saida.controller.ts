@@ -1,6 +1,9 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
+  Post,
   Param,
   Query,
   Res,
@@ -17,7 +20,8 @@ import {
 } from '@nestjs/swagger';
 import { EntregaVendaService } from '../rastreio/entrega-venda.service';
 import { NotasSaidaService } from './notas-saida.service';
-import { NotaSaidaQueryDto } from './dto/nota-saida.dto';
+import { NotaSaidaLoteDto, NotaSaidaQueryDto } from './dto/nota-saida.dto';
+import { zipDosXml } from '../central-notas/zip-xml';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -45,7 +49,10 @@ export class NotasSaidaController {
       'social do cliente. Requer notas-saida.visualizar.',
   })
   @ApiPaginationQuery()
-  @RequirePermission('notas-saida', 'visualizar')
+  @RequirePermission('notas-saida', 'visualizar', [
+    'central-notas',
+    'visualizar',
+  ])
   @Get()
   findAll(@Query() query: NotaSaidaQueryDto, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findAll(user.empresaAtivaId, user, query);
@@ -57,10 +64,13 @@ export class NotasSaidaController {
       'Requer notas-saida.visualizar ou posicao-cliente.visualizar — a cortina de detalhe da ' +
       'Posição de Cliente abre esta rota a partir de uma nota que a própria tela já listou.',
   })
-  @RequirePermission('notas-saida', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'notas-saida',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    // A Central de Notas lista as emitidas pela empresa (usuário, 17/12/2026).
+    ['central-notas', 'visualizar'],
+  )
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findOne(user.empresaAtivaId, user, id);
@@ -73,10 +83,13 @@ export class NotasSaidaController {
       'ligado e entrega por transportadora). Requer notas-saida.visualizar ou ' +
       'posicao-cliente.visualizar, como o detalhe.',
   })
-  @RequirePermission('notas-saida', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'notas-saida',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    // A Central de Notas lista as emitidas pela empresa (usuário, 17/12/2026).
+    ['central-notas', 'visualizar'],
+  )
   @Get(':id/entrega')
   async entrega(
     @Param('id') id: string,
@@ -96,10 +109,13 @@ export class NotasSaidaController {
   })
   @ApiProduces('application/pdf')
   @ApiResponse({ status: 409, description: 'Nota sem XML autorizado na plataforma' })
-  @RequirePermission('notas-saida', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'notas-saida',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    // A Central de Notas lista as emitidas pela empresa (usuário, 17/12/2026).
+    ['central-notas', 'visualizar'],
+  )
   @Get(':id/danfe')
   async danfe(
     @Param('id') id: string,
@@ -127,10 +143,13 @@ export class NotasSaidaController {
   })
   @ApiProduces('application/xml')
   @ApiResponse({ status: 409, description: 'Nota sem XML autorizado na plataforma' })
-  @RequirePermission('notas-saida', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'notas-saida',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    // A Central de Notas lista as emitidas pela empresa (usuário, 17/12/2026).
+    ['central-notas', 'visualizar'],
+  )
   @Get(':id/xml')
   async xml(
     @Param('id') id: string,
@@ -145,6 +164,68 @@ export class NotasSaidaController {
     res.set({
       'Content-Type': 'application/xml',
       'Content-Disposition': `attachment; filename="${nomeArquivo}"`,
+      'Content-Length': String(conteudo.length),
+    });
+    return new StreamableFile(conteudo);
+  }
+
+  @ApiOperation({
+    summary: 'XML das notas marcadas, num zip',
+    description:
+      'Central de Notas, emitidas pela empresa. Só as que o usuário alcança e que têm XML. ' +
+      'Requer notas-saida.visualizar ou central-notas.visualizar.',
+  })
+  @RequirePermission('notas-saida', 'visualizar', [
+    'central-notas',
+    'visualizar',
+  ])
+  @Post('lote/xml')
+  async xmlLote(
+    @Body() dto: NotaSaidaLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const arquivos = await this.service.xmlsLote(
+      user.empresaAtivaId,
+      user,
+      dto.ids,
+    );
+    if (!arquivos.length) {
+      throw new BadRequestException('Nenhuma das notas marcadas tem XML.');
+    }
+    const buffer = await zipDosXml(arquivos);
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="xml-${arquivos.length}-notas.zip"`,
+      'Content-Length': String(buffer.length),
+    });
+    return new StreamableFile(buffer);
+  }
+
+  @ApiOperation({
+    summary: 'DANFEs das notas marcadas, num PDF só',
+    description:
+      'Central de Notas, emitidas pela empresa. O nome do arquivo traz a quantidade. ' +
+      'Requer notas-saida.visualizar ou central-notas.visualizar.',
+  })
+  @RequirePermission('notas-saida', 'visualizar', [
+    'central-notas',
+    'visualizar',
+  ])
+  @Post('lote/danfe')
+  async danfeLote(
+    @Body() dto: NotaSaidaLoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { quantidade, conteudo } = await this.service.danfesLote(
+      user.empresaAtivaId,
+      user,
+      dto.ids,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename="danfes-${quantidade}.pdf"`,
       'Content-Length': String(conteudo.length),
     });
     return new StreamableFile(conteudo);

@@ -198,6 +198,10 @@ export const notaSaidaQuerySchema = paginationQuerySchema.extend({
   mes: z.coerce.number().int().min(1).max(12).optional(),
   /** Uma situação, ou `em_aberto` = com a transportadora e não entregue. */
   entrega: filtroEntregaSchema.optional(),
+  /** `true` = só as que já têm o XML autorizado (Central de Notas, emitidas). */
+  comXml: booleanQueryParam,
+  emissaoDe: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD").optional(),
+  emissaoAte: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD").optional(),
 });
 export type NotaSaidaQuery = z.infer<typeof notaSaidaQuerySchema>;
 

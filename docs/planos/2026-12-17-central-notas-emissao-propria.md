@@ -1,6 +1,6 @@
 # Central de Notas: NF-e de emissão própria
 
-Situação em 2026-12-17: **proposta, aguardando decisões do usuário** (seção 4).
+Situação em 2026-12-17: **saída implementada** (seção 5); entrada própria em estudo (seção 6).
 
 ## 1. Pedido
 
@@ -32,11 +32,19 @@ separadas em um filtro rápido, já que temos estes XML na plataforma."
   notas de entrada de formulário próprio (BJPLA003, pela skill AdvPL), gravado
   numa tabela acessória como `nota_saida_xml` (tabela nova: precisa de ok).
 
-## 4. Decisões pendentes
+## 4. Decisões (2026-12-17)
 
-1. Saída: ler direto das Notas de Saída (sem copiar), com DANFE/XML/entrega e sem
-   as ações de nota recebida — de acordo?
-2. Entrada própria: fazer já a mudança no ERP (AdvPL + tabela do XML da entrada),
-   ou primeiro só a saída?
-3. O filtro rápido separa "Saída própria" e "Entrada própria", ou um só
-   "Emitidas pela empresa" com a coluna Tipo?
+1. Saída: ler direto das Notas de Saída e do `nota_saida_xml` que já existe, sem
+   copiar, no mesmo padrão das notas já tratadas pela Central.
+2. Um filtro só, "Emitidas pela empresa", com a coluna Tipo.
+3. Entrada própria: pensar junto (seção 6).
+
+## 5. Implementado (saída)
+
+- Central de Notas: filtro rápido **Recebidas | Emitidas pela empresa**, com
+  contagem. Emitidas = `GET /notas-saida?comXml=true&emissaoDe&emissaoAte`,
+  mesmas colunas e botões (DANFE, XML), lote (zip de XML, DANFEs num PDF) e o
+  detalhe da Nota de Saída na cortina.
+- `notas-saida`: filtros `comXml`, `emissaoDe`, `emissaoAte`; `POST lote/xml` e
+  `lote/danfe`; as rotas de leitura aceitam também `central-notas.visualizar`.
+  O recorte da carteira continua valendo (quem não alcança a nota não a vê).

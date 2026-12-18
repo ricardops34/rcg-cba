@@ -39,6 +39,7 @@ import { EtapasDocumento, LegendaEtapas } from "@/components/fiscal/documento-et
 import { DocumentoRecebidoSheet, IgnorarDialog } from "@/components/fiscal/documento-recebido-sheet";
 import { DanfeVisualizacao } from "@/components/fiscal/documento-visualizacao";
 import { EnviarXmlDialog } from "@/components/fiscal/enviar-xml-dialog";
+import { CentralEmitidas } from "@/components/fiscal/central-emitidas";
 import { SefazColetaPainel } from "@/components/fiscal/sefaz-coleta-painel";
 import {
   GRUPOS_DOCUMENTO,
@@ -146,6 +147,9 @@ export default function CentralNotasPage() {
   const [sortBy, setSortBy] = useState("dtEmissao");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [grupo, setGrupo] = useState<DocumentoRecebidoGrupo | undefined>("nao_lancado");
+  // Recebidas (o que a Central trata) ou as NF-e emitidas pela empresa, lidas
+  // das Notas de Saída (usuário, 17/12/2026).
+  const [lista, setLista] = useState<"recebidas" | "emitidas">("recebidas");
   const [pendencia, setPendencia] = useState<Atencao | undefined>(undefined);
   const [modelo, setModelo] = useState<DocumentoRecebidoModelo | undefined>(() =>
     url.opcao("modelo", Object.keys(MODELO_DOCUMENTO_LABEL) as DocumentoRecebidoModelo[]),
@@ -248,6 +252,21 @@ export default function CentralNotasPage() {
     enabled: !!fimAnterior,
   });
   const anteriores = fimAnterior ? resumoAnterior?.grupos.find((g) => g.grupo === "nao_lancado") : undefined;
+
+  // Quantas emitidas no período, para o filtro rápido.
+  const { data: emitidas } = useQuery({
+    queryKey: ["notas-saida", "emitidas-total", periodo.de, periodo.ate, search],
+    queryFn: () =>
+      apiFetch<{ total: number }>("/notas-saida", {
+        query: {
+          comXml: true,
+          pageSize: 1,
+          ...(search ? { search } : {}),
+          ...(periodo.de ? { emissaoDe: periodo.de } : {}),
+          ...(periodo.ate ? { emissaoAte: periodo.ate } : {}),
+        },
+      }),
+  });
 
   const recarregar = () => {
     void queryClient.invalidateQueries({ queryKey: ["central-notas"] });
@@ -394,6 +413,30 @@ export default function CentralNotasPage() {
       <div className="flex flex-wrap items-center gap-2">
         <SeletorMes value={mes} onChange={mudarMes} />
         <QuickFilterGroup>
+          <QuickFilterButton
+            active={lista === "recebidas"}
+            onClick={() => {
+              setLista("recebidas");
+              voltarAoInicio();
+            }}
+          >
+            Recebidas
+            <Contagem n={resumo ? resumo.porModelo.reduce((t, m) => t + m.quantidade, 0) : undefined} />
+          </QuickFilterButton>
+          <QuickFilterButton
+            active={lista === "emitidas"}
+            onClick={() => {
+              setLista("emitidas");
+              voltarAoInicio();
+            }}
+          >
+            Emitidas pela empresa
+            <Contagem n={emitidas?.total} />
+          </QuickFilterButton>
+        </QuickFilterGroup>
+        {lista === "recebidas" && (
+          <>
+        <QuickFilterGroup>
           {GRUPOS_DOCUMENTO.map((g) => (
             <QuickFilterButton
               key={g.value}
@@ -497,11 +540,29 @@ export default function CentralNotasPage() {
             )}
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          <SefazColetaPainel />
-          <LegendaEtapas />
-        </div>
+          </>
+        )}
+        {lista === "recebidas" && (
+          <div className="ml-auto flex items-center gap-2">
+            <SefazColetaPainel />
+            <LegendaEtapas />
+          </div>
+        )}
       </div>
+
+      {lista === "emitidas" && (
+        <CentralEmitidas
+          search={search}
+          periodo={{ de: periodo.de ?? "", ate: periodo.ate ?? "" }}
+          vazio={
+            mes
+              ? "Nenhuma NF-e emitida com XML neste mês. Escolha outro mês ou Todos os meses."
+              : "Nenhuma NF-e emitida com XML com esses filtros."
+          }
+        />
+      )}
+      {lista === "recebidas" && (
+        <>
 
       {selecionados.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2">
@@ -617,6 +678,9 @@ export default function CentralNotasPage() {
         onSelectedKeysChange={setSelecionados}
         storageKey="cadastros-central-notas"
       />
+
+        </>
+      )}
 
       <DocumentoRecebidoSheet
         id={detalheId}

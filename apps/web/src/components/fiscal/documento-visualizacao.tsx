@@ -33,10 +33,20 @@ export function formatarXml(xml: string): string {
 }
 
 /** O DANFE ou DACTE gerado do XML, aberto dentro da cortina (Central de Notas). */
-export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: string; nomePadrao: string }) {
+export function DanfeVisualizacao({
+  documentoId,
+  nomePadrao,
+  url: endereco,
+}: {
+  documentoId: string;
+  nomePadrao: string;
+  /** Outro endereço do PDF (ex.: a NF-e emitida pela empresa, em Notas de Saída). */
+  url?: string;
+}) {
+  const caminho = endereco ?? `/central-notas/${documentoId}/danfe`;
   const { data, isLoading, error } = useQuery({
-    queryKey: ["central-notas", documentoId, "danfe"],
-    queryFn: () => apiArquivo(`/central-notas/${documentoId}/danfe`, nomePadrao),
+    queryKey: ["central-notas", caminho, "danfe"],
+    queryFn: () => apiArquivo(caminho, nomePadrao),
     staleTime: 5 * 60_000,
   });
   const url = useMemo(() => (data ? URL.createObjectURL(data.blob) : null), [data]);
@@ -58,7 +68,7 @@ export function DanfeVisualizacao({ documentoId, nomePadrao }: { documentoId: st
           variant="outline"
           size="sm"
           onClick={() =>
-            apiDownload(`/central-notas/${documentoId}/danfe`, nomePadrao).catch((e: unknown) =>
+            apiDownload(caminho, nomePadrao).catch((e: unknown) =>
               toast.error(erroDe(e, "Não foi possível baixar o documento")),
             )
           }

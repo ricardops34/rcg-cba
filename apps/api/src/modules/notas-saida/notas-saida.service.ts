@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,7 +7,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { extrairNfe, NfeXmlInvalidoError } from './nfe-xml';
 import { ctesPorChave } from './ctes-da-nota';
-import { montarDanfePdf } from './danfe-pdf';
+import { desenharDanfe, juntarNumPdf, montarDanfePdf } from './danfe-pdf';
 import { carregarLogo } from '../../common/pdf/carregar-logo';
 import { comFlagXml } from './nota-flags';
 import {
@@ -106,6 +107,19 @@ export class NotasSaidaService {
         ...(query.tipo ? { tipo: query.tipo } : {}),
         ...(query.ano !== undefined ? { ano: query.ano } : {}),
         ...(query.mes !== undefined ? { mes: query.mes } : {}),
+        ...(query.comXml === true ? { xmlRecebidoEm: { not: null } } : {}),
+        ...(query.emissaoDe || query.emissaoAte
+          ? {
+              dtEmissao: {
+                ...(query.emissaoDe
+                  ? { gte: new Date(`${query.emissaoDe}T00:00:00Z`) }
+                  : {}),
+                ...(query.emissaoAte
+                  ? { lte: new Date(`${query.emissaoAte}T00:00:00Z`) }
+                  : {}),
+              },
+            }
+          : {}),
         ...(query.entrega
           ? {
               entregaSituacao:
@@ -313,6 +327,74 @@ export class NotasSaidaService {
       nomeArquivo: `nfe-${nota.chaveNfe ?? nota.numero}.xml`,
       clienteId: nota.clienteId,
       vendedorId: nota.vendedorId,
+    };
+  }
+
+  /**
+   * Lote da Central de Notas (emitidas pela empresa): os XML das marcadas que o
+   * usuário alcança, no mesmo recorte do detalhe. As de fora da carteira e as
+   * sem XML ficam de fora, sem erro.
+   */
+  async xmlsLote(empresaId: string, user: AuthenticatedUser, ids: string[]) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const recorte = await recorteDoSolicitante(tx, empresaId, {
+        tipo: 'usuario',
+        user,
+      });
+      const rows = await tx.notaSaida.findMany({
+        where: {
+          id: { in: ids },
+          empresaId,
+          deletedAt: null,
+          ...(recorte.escopoVendedores
+            ? { cliente: { vendedorId: { in: recorte.escopoVendedores } } }
+            : {}),
+        },
+        select: {
+          numero: true,
+          chaveNfe: true,
+          situacaoNfe: true,
+          xml: { select: { conteudo: true } },
+        },
+        orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
+      });
+      return rows.flatMap((r) =>
+        r.xml
+          ? [
+              {
+                nome: `nfe-${r.chaveNfe ?? r.numero}.xml`,
+                conteudo: r.xml.conteudo,
+                cancelada: r.situacaoNfe === 'cancelada',
+              },
+            ]
+          : [],
+      );
+    });
+  }
+
+  /** Lote: os DANFEs das marcadas num PDF só (Central de Notas, emitidas). */
+  async danfesLote(empresaId: string, user: AuthenticatedUser, ids: string[]) {
+    const xmls = await this.xmlsLote(empresaId, user, ids);
+    const desenhos = xmls.flatMap((x) => {
+      try {
+        const nfe = extrairNfe(x.conteudo);
+        nfe.cancelada ||= x.cancelada;
+        return [
+          (pdf: Parameters<typeof desenharDanfe>[0]) => desenharDanfe(pdf, nfe),
+        ];
+      } catch (erro) {
+        if (erro instanceof NfeXmlInvalidoError) return [];
+        throw erro;
+      }
+    });
+    if (!desenhos.length) {
+      throw new BadRequestException(
+        'Nenhuma das notas marcadas tem XML para imprimir.',
+      );
+    }
+    return {
+      quantidade: desenhos.length,
+      conteudo: await juntarNumPdf(desenhos),
     };
   }
 
