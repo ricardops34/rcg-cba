@@ -471,13 +471,18 @@ export function EmailsAutomaticos() {
               envio={cfg.vendedor}
               onChange={(v) => muda({ vendedor: v })}
             />
-            <EnvioEditor
-              titulo="Supervisor, gerente e diretoria"
-              descricao={`Uma linha por vendedor da equipe e o total. Próximo envio: ${quando(e.proximos.equipe)}.`}
-              publicos={caixasDePublico(["supervisor", "gerente", "diretoria"])}
-              envio={cfg.equipe}
-              onChange={(v) => muda({ equipe: v })}
-            />
+            {(["supervisor", "gerente", "diretoria"] as const).map((p) => (
+              <EnvioEditor
+                key={p}
+                titulo={RESUMO_PUBLICO_LABEL[p]}
+                descricao={`${
+                  p === "diretoria" ? "A empresa inteira" : "A equipe"
+                }: uma linha por vendedor e o total. Próximo envio: ${quando(e.proximos[p])}.`}
+                publicos={caixasDePublico([p])}
+                envio={cfg[p]}
+                onChange={(v) => muda({ [p]: v })}
+              />
+            ))}
           </div>
         </TabsContent>
 

@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "E-mail",
+        texto:
+          "Resumo por e-mail: supervisor, gerente e diretoria passam a ter cada um a sua periodicidade, dia e itens. Começam com a configuração que a equipe tinha.",
+      },
+      {
         tipo: "novidade",
         modulo: "Central de Notas",
         texto:

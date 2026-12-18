@@ -39,9 +39,17 @@ export const P = {
   vendPeriodicidade: 'RESUMO_VENDEDOR_PERIODICIDADE',
   vendDia: 'RESUMO_VENDEDOR_DIA',
   vendItens: 'RESUMO_VENDEDOR_ITENS',
-  eqPeriodicidade: 'RESUMO_EQUIPE_PERIODICIDADE',
-  eqDia: 'RESUMO_EQUIPE_DIA',
-  eqItens: 'RESUMO_EQUIPE_ITENS',
+  // Migration 20261218160000_resumo_email_por_perfil (17/12/2026): cada tipo
+  // de perfil da equipe com a sua configuração (antes, RESUMO_EQUIPE_*).
+  supPeriodicidade: 'RESUMO_SUPERVISOR_PERIODICIDADE',
+  supDia: 'RESUMO_SUPERVISOR_DIA',
+  supItens: 'RESUMO_SUPERVISOR_ITENS',
+  gerPeriodicidade: 'RESUMO_GERENTE_PERIODICIDADE',
+  gerDia: 'RESUMO_GERENTE_DIA',
+  gerItens: 'RESUMO_GERENTE_ITENS',
+  dirPeriodicidade: 'RESUMO_DIRETORIA_PERIODICIDADE',
+  dirDia: 'RESUMO_DIRETORIA_DIA',
+  dirItens: 'RESUMO_DIRETORIA_ITENS',
   hora: 'RESUMO_HORA',
   coberturaDias: 'RESUMO_COBERTURA_DIAS',
   // Migration 20261204210000_emails_aniversario_metas (04/12/2026).
@@ -72,6 +80,32 @@ export const P = {
   // altera em Administração > Parâmetros, como o EMAIL_ABERTURA_EQUIPE.
   historicoMeses: 'RESUMO_HISTORICO_MESES',
 } as const;
+
+/** Descrições dos três parâmetros do envio de um tipo de perfil da equipe. */
+function descricoesDoEnvio(
+  quem: string,
+  periodicidade: string,
+  dia: string,
+  itensP: string,
+) {
+  return {
+    [periodicidade]: {
+      tipo: 'texto' as const,
+      tamanho: 10,
+      descricao: `Resumo por e-mail ${quem}: diaria, semanal ou mensal`,
+    },
+    [dia]: {
+      tipo: 'numero' as const,
+      tamanho: null,
+      descricao: `Resumo por e-mail ${quem}: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)`,
+    },
+    [itensP]: {
+      tipo: 'texto' as const,
+      tamanho: 200,
+      descricao: `Resumo por e-mail ${quem}: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)`,
+    },
+  };
+}
 
 const DESCRICAO: Record<
   string,
@@ -125,24 +159,19 @@ const DESCRICAO: Record<
     descricao:
       'Resumo por e-mail do vendedor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
-  [P.eqPeriodicidade]: {
-    tipo: 'texto',
-    tamanho: 10,
-    descricao:
-      'Resumo por e-mail da equipe (supervisor, gerente, diretoria): diaria, semanal ou mensal',
-  },
-  [P.eqDia]: {
-    tipo: 'numero',
-    tamanho: null,
-    descricao:
-      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
-  },
-  [P.eqItens]: {
-    tipo: 'texto',
-    tamanho: 200,
-    descricao:
-      'Resumo por e-mail da equipe: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
-  },
+  ...descricoesDoEnvio(
+    'do supervisor',
+    P.supPeriodicidade,
+    P.supDia,
+    P.supItens,
+  ),
+  ...descricoesDoEnvio('do gerente', P.gerPeriodicidade, P.gerDia, P.gerItens),
+  ...descricoesDoEnvio(
+    'da diretoria',
+    P.dirPeriodicidade,
+    P.dirDia,
+    P.dirItens,
+  ),
   [P.hora]: {
     tipo: 'texto',
     tamanho: 5,
@@ -391,8 +420,12 @@ const AGENDAMENTO = {
     P.diretoria,
     P.vendPeriodicidade,
     P.vendDia,
-    P.eqPeriodicidade,
-    P.eqDia,
+    P.supPeriodicidade,
+    P.supDia,
+    P.gerPeriodicidade,
+    P.gerDia,
+    P.dirPeriodicidade,
+    P.dirDia,
     P.hora,
   ],
   aniversario: [P.anivAtivo, P.anivHora],
@@ -556,10 +589,21 @@ export class ResumoEmailConfigService {
       await t(P.vendPeriodicidade),
       'semanal',
     );
-    const eqPeriodicidade = periodicidade(
-      await t(P.eqPeriodicidade),
-      'semanal',
-    );
+    const ITENS_EQUIPE: ResumoItem[] = [
+      'metas',
+      'cobertura',
+      'leads',
+      'orcamentos',
+      'atendimento',
+    ];
+    const envio = async (per: string, dia: string, its: string) => {
+      const p = periodicidade(await t(per), 'semanal');
+      return {
+        periodicidade: p,
+        dia: diaDoEnvio(p, await n(dia, 1)),
+        itens: itens(await t(its), ITENS_EQUIPE),
+      };
+    };
     return {
       ativo: await b(P.ativo, false),
       publicos: {
@@ -579,17 +623,9 @@ export class ResumoEmailConfigService {
           'agenda',
         ]),
       },
-      equipe: {
-        periodicidade: eqPeriodicidade,
-        dia: diaDoEnvio(eqPeriodicidade, await n(P.eqDia, 1)),
-        itens: itens(await t(P.eqItens), [
-          'metas',
-          'cobertura',
-          'leads',
-          'orcamentos',
-          'atendimento',
-        ]),
-      },
+      supervisor: await envio(P.supPeriodicidade, P.supDia, P.supItens),
+      gerente: await envio(P.gerPeriodicidade, P.gerDia, P.gerItens),
+      diretoria: await envio(P.dirPeriodicidade, P.dirDia, P.dirItens),
       hora: horaOu(await t(P.hora), '08:00'),
       coberturaDias: Math.min(365, Math.max(7, await n(P.coberturaDias, 30))),
       aniversario: {
@@ -676,9 +712,15 @@ export class ResumoEmailConfigService {
       [P.vendPeriodicidade]: c.vendedor.periodicidade,
       [P.vendDia]: String(c.vendedor.dia),
       [P.vendItens]: c.vendedor.itens.join(','),
-      [P.eqPeriodicidade]: c.equipe.periodicidade,
-      [P.eqDia]: String(c.equipe.dia),
-      [P.eqItens]: c.equipe.itens.join(','),
+      [P.supPeriodicidade]: c.supervisor.periodicidade,
+      [P.supDia]: String(c.supervisor.dia),
+      [P.supItens]: c.supervisor.itens.join(','),
+      [P.gerPeriodicidade]: c.gerente.periodicidade,
+      [P.gerDia]: String(c.gerente.dia),
+      [P.gerItens]: c.gerente.itens.join(','),
+      [P.dirPeriodicidade]: c.diretoria.periodicidade,
+      [P.dirDia]: String(c.diretoria.dia),
+      [P.dirItens]: c.diretoria.itens.join(','),
       [P.hora]: c.hora,
       [P.coberturaDias]: String(c.coberturaDias),
       [P.anivAtivo]: String(c.aniversario.ativo),

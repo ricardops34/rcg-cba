@@ -197,10 +197,14 @@ export const resumoEmailConfigSchema = z
       gerente: z.boolean(),
       diretoria: z.boolean(),
     }),
-    /** Vendedor: a carteira dele. */
+    /**
+     * Periodicidade, dia e itens por tipo de perfil (usuário, 17/12/2026). O
+     * vendedor recebe a carteira dele; supervisor, gerente e diretoria, a equipe.
+     */
     vendedor: envioSchema,
-    /** Supervisor, gerente e diretoria: a equipe. */
-    equipe: envioSchema,
+    supervisor: envioSchema,
+    gerente: envioSchema,
+    diretoria: envioSchema,
     /**
      * Hora do envio. O resumo e as metas só saem em dia útil e no horário de
      * atendimento da empresa (07/12/2026): fora dele, a hora é ajustada.
@@ -212,13 +216,12 @@ export const resumoEmailConfigSchema = z
     central: centralEmailSchema,
     fretes: fretesEmailSchema,
   })
-  .refine((c) => c.vendedor.periodicidade !== "semanal" || c.vendedor.dia <= 5, {
-    message: "Dia da semana de segunda a sexta",
-    path: ["vendedor", "dia"],
-  })
-  .refine((c) => c.equipe.periodicidade !== "semanal" || c.equipe.dia <= 5, {
-    message: "Dia da semana de segunda a sexta",
-    path: ["equipe", "dia"],
+  .superRefine((c, ctx) => {
+    for (const p of RESUMO_PUBLICOS) {
+      if (c[p].periodicidade === "semanal" && c[p].dia > 5) {
+        ctx.addIssue({ code: "custom", message: "Dia da semana de segunda a sexta", path: [p, "dia"] });
+      }
+    }
   });
 export type ResumoEmailConfig = z.infer<typeof resumoEmailConfigSchema>;
 
@@ -236,7 +239,9 @@ export interface ResumoEmailEstado {
   /** Próximos envios previstos: o resumo, por público, o das metas e o da Central. */
   proximos: {
     vendedor: string | null;
-    equipe: string | null;
+    supervisor: string | null;
+    gerente: string | null;
+    diretoria: string | null;
     metas: string | null;
     central: string | null;
     centralMensal: string | null;

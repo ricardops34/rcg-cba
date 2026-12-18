@@ -290,20 +290,52 @@ const PARAMETROS_PADRAO = [
       'Resumo por e-mail do vendedor: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   {
-    parametro: 'RESUMO_EQUIPE_PERIODICIDADE',
+    parametro: 'RESUMO_SUPERVISOR_PERIODICIDADE',
     tipo: 'texto' as const,
     tamanho: 10,
     conteudo: 'semanal',
     descricao:
-      'Resumo por e-mail da equipe (supervisor, gerente, diretoria): diaria, semanal ou mensal',
+      'Resumo por e-mail do supervisor: diaria, semanal ou mensal',
   },
   {
-    parametro: 'RESUMO_EQUIPE_DIA',
+    parametro: 'RESUMO_GERENTE_PERIODICIDADE',
+    tipo: 'texto' as const,
+    tamanho: 10,
+    conteudo: 'semanal',
+    descricao:
+      'Resumo por e-mail do gerente: diaria, semanal ou mensal',
+  },
+  {
+    parametro: 'RESUMO_DIRETORIA_PERIODICIDADE',
+    tipo: 'texto' as const,
+    tamanho: 10,
+    conteudo: 'semanal',
+    descricao:
+      'Resumo por e-mail da diretoria: diaria, semanal ou mensal',
+  },
+  {
+    parametro: 'RESUMO_SUPERVISOR_DIA',
     tipo: 'numero' as const,
     tamanho: null,
     conteudo: '1',
     descricao:
-      'Resumo por e-mail da equipe: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
+      'Resumo por e-mail do supervisor: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
+  },
+  {
+    parametro: 'RESUMO_GERENTE_DIA',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '1',
+    descricao:
+      'Resumo por e-mail do gerente: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
+  },
+  {
+    parametro: 'RESUMO_DIRETORIA_DIA',
+    tipo: 'numero' as const,
+    tamanho: null,
+    conteudo: '1',
+    descricao:
+      'Resumo por e-mail da diretoria: dia da semana (1 = segunda ... 5 = sexta) ou do mês (1 a 28)',
   },
   {
     parametro: 'RESUMO_HORA',
@@ -322,13 +354,31 @@ const PARAMETROS_PADRAO = [
       'Resumo por e-mail do vendedor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   {
-    parametro: 'RESUMO_EQUIPE_ITENS',
+    parametro: 'RESUMO_SUPERVISOR_ITENS',
     tipo: 'texto' as const,
     tamanho: 200,
     conteudo:
       'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
     descricao:
-      'Resumo por e-mail da equipe: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
+      'Resumo por e-mail do supervisor: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
+  },
+  {
+    parametro: 'RESUMO_GERENTE_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo:
+      'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
+    descricao:
+      'Resumo por e-mail do gerente: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
+  },
+  {
+    parametro: 'RESUMO_DIRETORIA_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo:
+      'metas,evolucao,cobertura,oportunidades,risco,comodato,leads,orcamentos,atendimento',
+    descricao:
+      'Resumo por e-mail da diretoria: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)',
   },
   {
     parametro: 'RESUMO_COBERTURA_DIAS',

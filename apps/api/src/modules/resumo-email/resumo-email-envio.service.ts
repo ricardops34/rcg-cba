@@ -54,9 +54,8 @@ import type { AuthenticatedUser } from '../../common/decorators/current-user.dec
 /** Curto para sair perto da hora marcada; a folga é `JANELA_MIN`. */
 const INTERVALO_MS = 5 * 60_000;
 
-/** Envio do público: vendedor usa a configuração de vendedor; o resto, a de equipe. */
-const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) =>
-  p === 'vendedor' ? c.vendedor : c.equipe;
+/** Envio do público: cada tipo de perfil tem o seu (usuário, 17/12/2026). */
+const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) => c[p];
 
 /** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
 const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
@@ -655,7 +654,24 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
           agora,
           agenda,
         ),
-        equipe: this.config.proximo(config.equipe, config.hora, agora, agenda),
+        supervisor: this.config.proximo(
+          config.supervisor,
+          config.hora,
+          agora,
+          agenda,
+        ),
+        gerente: this.config.proximo(
+          config.gerente,
+          config.hora,
+          agora,
+          agenda,
+        ),
+        diretoria: this.config.proximo(
+          config.diretoria,
+          config.hora,
+          agora,
+          agenda,
+        ),
         metas: config.metas.ativo
           ? this.config.proximoMetas(config.metas, agora, agenda)
           : null,
