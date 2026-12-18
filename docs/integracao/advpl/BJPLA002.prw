@@ -64,6 +64,9 @@ User Function BJCATALO()
 	aAdd(aRet, {"notas-saida"    , "Notas de saida"         , "/integracao/notas-saida"        , "U_BJMAPNFS", .T., "SF2", "F2_FILIAL" , 40, 10})
 	aAdd(aRet, {"notas-saida-xml", "XML das notas de saida", "/integracao/notas-saida/{chave}/xml", "U_BJMAPXML", .T., "SF2", "F2_FILIAL", 40, 10})
 	aAdd(aRet, {"notas-entrada"  , "Notas de entrada"       , "/integracao/notas-entrada"      , "U_BJMAPNFE", .T., "SF1", "F1_FILIAL" , 40, 10})
+	// XML das notas de entrada de formulario proprio (devolucao de venda etc.),
+	// Central de Notas (17/12/2026). Depois da nota: o XML precisa dela la.
+	aAdd(aRet, {"notas-entrada-xml", "XML das notas de entrada proprias", "/integracao/notas-entrada/{chave}/xml", "U_BJMAPXNE", .T., "SF1", "F1_FILIAL", 40, 10})
 	// Pedido de compra da Central de Notas (10/12/2026)
 	aAdd(aRet, {"pedidos-compra" , "Pedidos de compra"      , "/integracao/pedidos-compra"     , "U_BJMAPSC7", .T., "SC7", "C7_FILIAL" , 40, 10})
 	// XML das notas de entrada importadas no ERP (SDS + arquivo), Central de

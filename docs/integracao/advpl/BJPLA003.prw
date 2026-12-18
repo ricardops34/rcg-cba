@@ -5096,6 +5096,114 @@ Static Function BJXmlTSS(cDoc, cSerie)
 
 Return cRet
 
+/*/{Protheus.doc} BJMAPXNE
+XML autorizado das notas de entrada de formulario proprio - SF1 e TSS.
+Decisao do usuario (17/12/2026): a NF-e de entrada emitida pela empresa
+(devolucao de venda etc.) entra na Central de Notas como a de saida. A SEFAZ
+nao devolve a empresa, pela distribuicao, a nota que ela mesma emitiu: o XML
+so existe no TSS, por isso sai daqui, pela mesma BJXmlTSS da saida.
+@type    User Function
+@author  Ricardo P Sotomayor
+@since   17/12/2026
+@param   cMarca   , character, Marca d'agua UTC
+@param   cChave   , character, Chave de integracao a reprocessar
+@param   cMarcaFim, character, Fim da janela (Gerar com periodo)
+@param   lEnvDel  , logical  , Envia deletados?
+@return  array, {cChave, oJson, cVerbo}
+/*/
+User Function BJMAPXNE(cMarca, cChave, cMarcaFim, lEnvDel)
+
+	Local aRet     := {}
+	Local aChave   := {}
+	Local cAlias   := ""
+	Local cQuery   := ""
+	Local cChvNota := ""
+	Local cXml     := ""
+	Local oStmt    := Nil
+	Local oJson    := Nil
+
+	Default cMarca    := ""
+	Default cChave    := ""
+	Default cMarcaFim := ""
+	Default lEnvDel   := .T.
+
+	// So formulario proprio (F1_FORMUL = 'S') com chave de acesso: nota de
+	// terceiro nao tem XML no TSS da empresa, e a plataforma recusa (409).
+	cQuery := "SELECT F1_FILIAL, F1_DOC, F1_SERIE, F1_FORNECE, F1_LOJA, F1_FORMUL, F1_TIPO "
+	cQuery += "  FROM " + RetSQLName("SF1") + " SF1 "
+	cQuery += " WHERE ? = ' ' "
+	cQuery += "   AND SF1.F1_FILIAL = ? "
+
+	// Mesma regra do BJMAPXML: na carga inicial o excluido nunca chegou a
+	// plataforma; com "Envia deletados? = Nao" nem sai da origem.
+	If !lEnvDel .Or. (Empty(cMarca) .And. Empty(cChave))
+		cQuery += "   AND SF1.D_E_L_E_T_ = ' ' "
+	EndIf
+
+	cQuery += "   AND SF1.F1_FORMUL = 'S' "
+	cQuery += "   AND SF1.F1_CHVNFE <> ? "
+
+	If !Empty(cChave)
+		cQuery += "   AND SF1.F1_DOC = ? "
+	EndIf
+
+	If !Empty(cMarca) .And. Empty(cChave)
+		cQuery += "   AND SF1.S_T_A_M_P_ >= '" + cMarca + "' "
+	EndIf
+
+	If !Empty(cMarcaFim) .And. Empty(cChave)
+		cQuery += "   AND SF1.S_T_A_M_P_ <= '" + cMarcaFim + "' "
+	EndIf
+
+	cQuery += " ORDER BY SF1.R_E_C_N_O_ "
+
+	oStmt := FWExecStatement():New(ChangeQuery(cQuery))
+	oStmt:SetString(1, " ")
+	oStmt:SetString(2, FWxFilial("SF1"))
+	oStmt:SetString(3, " ")
+
+	If !Empty(cChave)
+		aChave := U_BJPARTES(AllTrim(cChave))
+
+		If Len(aChave) >= 2
+			oStmt:SetString(4, PadR(aChave[2], TamSX3("F1_DOC")[1]))
+		Else
+			oStmt:SetString(4, PadR(cChave, TamSX3("F1_DOC")[1]))
+		EndIf
+	EndIf
+
+	cAlias := oStmt:OpenAlias()
+
+	While (cAlias)->(!Eof())
+
+		// Mesma chave do mapeador da nota (BJMAPNFE, X2_UNICO da SF1)
+		cChvNota := (cAlias)->F1_FILIAL  + "-" + ;
+		            (cAlias)->F1_DOC     + "-" + ;
+		            (cAlias)->F1_SERIE   + "-" + ;
+		            (cAlias)->F1_FORNECE + "-" + ;
+		            (cAlias)->F1_LOJA    + "-" + ;
+		            (cAlias)->F1_FORMUL  + "-" + ;
+		            (cAlias)->F1_TIPO
+
+		// No TSS a entrada propria tem o mesmo ID (serie + documento) da saida.
+		cXml := BJXmlTSS((cAlias)->F1_DOC, (cAlias)->F1_SERIE)
+
+		If !Empty(cXml)
+			// Mesmo contrato do XML da saida: "xmlBase64", nunca junto com "xml".
+			oJson := JsonObject():New()
+			oJson["xmlBase64"] := Encode64(cXml) // TSS nfeProc -> nota_entrada_xml.conteudo
+
+			aAdd(aRet, {cChvNota, oJson, "POST"})
+		EndIf
+
+		(cAlias)->(dbSkip())
+	End
+
+	(cAlias)->(dbCloseArea())
+	oStmt:Destroy()
+
+Return aRet
+
 /*/{Protheus.doc} BJMAPNFE
 Notas de entrada - SF1 (cabecalho) e SD1 (itens).
 @type    User Function

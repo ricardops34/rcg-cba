@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   PrismaService,
   Prisma,
@@ -42,10 +38,9 @@ import {
   recalcularComodatoDaNota,
 } from '../common/comodato';
 import {
-  extrairNfe,
-  NFE_XML_MAX_BYTES,
-  NfeXmlInvalidoError,
-} from '../../notas-saida/nfe-xml';
+  conferirChaveDoXml,
+  lerXmlNfeIntegracao,
+} from '../common/xml-nfe-integracao';
 
 const INCLUDE = {
   cliente: { select: { chave: true } },
@@ -667,25 +662,7 @@ export class IntegracaoNotasSaidaService {
   ): Promise<IntegracaoNfeXmlResultado> {
     const autor = autorIntegracao(apiKeyId);
 
-    const conteudo =
-      input.xml ?? Buffer.from(input.xmlBase64 ?? '', 'base64').toString('utf8');
-    const tamanho = Buffer.byteLength(conteudo, 'utf8');
-    if (tamanho > NFE_XML_MAX_BYTES) {
-      throw new ConflictException(
-        `XML acima do limite de ${Math.round(NFE_XML_MAX_BYTES / 1024 / 1024)} MB`,
-      );
-    }
-
-    let dados;
-    try {
-      dados = extrairNfe(conteudo);
-    } catch (erro) {
-      throw new ConflictException(
-        erro instanceof NfeXmlInvalidoError
-          ? erro.message
-          : 'Não foi possível ler o XML enviado',
-      );
-    }
+    const { conteudo, tamanho, dados, situacao } = lerXmlNfeIntegracao(input);
 
     const nota = await this.prisma.withTenant(empresaId, (tx) =>
       tx.notaSaida.findFirst({
@@ -695,18 +672,7 @@ export class IntegracaoNotasSaidaService {
     );
     if (!nota) throw new NotFoundException('Nota de saída não encontrada');
 
-    const chaveAtual = (nota.chaveNfe ?? '').replace(/\D/g, '');
-    if (chaveAtual && chaveAtual !== dados.chave) {
-      throw new ConflictException(
-        `A chave do XML (${dados.chave}) não confere com a da nota ${chave} (${chaveAtual})`,
-      );
-    }
-
-    const situacao = dados.cancelada
-      ? 'cancelada'
-      : dados.protocolo
-        ? 'autorizada'
-        : 'sem_protocolo';
+    const chaveAtual = conferirChaveDoXml(chave, nota.chaveNfe, dados.chave);
     const recebidoEm = new Date();
 
     // Numa transação só: o XML e os metadados da nota que dizem que ele

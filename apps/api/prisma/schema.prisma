@@ -145,6 +145,7 @@ model Empresa {
   notasSaida                 NotaSaida[]
   notasSaidaItens            NotaSaidaItem[]
   notasSaidaXml              NotaSaidaXml[]
+  notasEntradaXml            NotaEntradaXml[]
   titulosReceber             TituloReceber[]
   titulosReceberBaixas       TituloReceberBaixa[]
   contasBancarias            ContaBancaria[]
@@ -3757,6 +3758,26 @@ model NotaSaidaXml {
   @@map("nota_saida_xml")
 }
 
+// XML autorizado da nota de entrada de formulário próprio, igual ao
+// NotaSaidaXml (tabela autorizada pelo usuário em 17/12/2026).
+model NotaEntradaXml {
+  id            String @id @default(uuid())
+  empresaId     String
+  notaEntradaId String @unique
+
+  conteudo     String
+  tamanhoBytes Int
+
+  recebidoEm  DateTime @default(now())
+  recebidoPor String?
+
+  empresa     Empresa     @relation(fields: [empresaId], references: [id])
+  notaEntrada NotaEntrada @relation(fields: [notaEntradaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, recebidoEm])
+  @@map("nota_entrada_xml")
+}
+
 // Item de nota com empresaId/clienteId/vendedorId/dtEmissao denormalizados
 // (como no legado) — viabiliza a tela própria de itens com RLS e escopo sem
 // join na nota.
@@ -4548,6 +4569,15 @@ model NotaEntrada {
   // Natureza financeira (código), quando a SF1 tem o campo.
   natureza      String?
 
+  // Formulário próprio (F1_FORMUL = 'S'): a NF-e foi emitida pela empresa
+  // (devolução de venda etc.). Vem da chave de integração. Só essas têm XML
+  // aqui, que o ERP manda do TSS — a SEFAZ não devolve à empresa a nota que
+  // ela mesma emitiu. Mesmos campos da NotaSaida.
+  formularioProprio Boolean   @default(false)
+  xmlRecebidoEm     DateTime?
+  protocoloNfe      String?
+  situacaoNfe       String?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -4562,11 +4592,13 @@ model NotaEntrada {
   itens             NotaEntradaItem[]
   // Central de Notas: o XML recebido que virou esta nota (pela chaveNfe).
   documentosRecebidos DocumentoRecebido[]
+  xml                 NotaEntradaXml?
 
   @@unique([empresaId, chave])
   @@index([empresaId, codigoErp])
   @@index([empresaId, numero])
   @@index([empresaId, fornecedorId])
+  @@index([empresaId, formularioProprio, dtEmissao])
   // A Central casa o XML com a nota pela chave de acesso.
   @@index([empresaId, chaveNfe])
   @@index([empresaId, dtEmissao])

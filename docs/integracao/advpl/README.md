@@ -459,6 +459,7 @@ de produto; vendedor antes de cliente; produto antes de estoque.
 | notas-saida | SF2+SD2 | `U_BJMAPNFS` | ✅ |
 | notas-saida-xml | SF2 (TSS) | `U_BJMAPXML` | ✅ |
 | notas-entrada | SF1 | `U_BJMAPNFE` | ✅ |
+| notas-entrada-xml | SF1 formulário próprio (TSS) | `U_BJMAPXNE` | ✅ |
 | titulos-receber | SE1 | `U_BJMAPTIT` | ✅ |
 | pedidos | SC5+SC6+SC9+SD2 | `U_BJMAPPED` | ✍️ 29/09/2026, falta compilar e testar — só pedidos com `C5_ORGPED = 'P'` |
 | ~~orcamentos~~ | ~~SCJ+SCK~~ | ~~`U_BJMAPORC`~~ | ❌ removido em 21/09/2026 — ver *SCJ e SCK fora da integração* |
@@ -498,7 +499,7 @@ da venda ou da cobrança**, e a **mensagem perdida**.
 | **Crítica** | `clientes` | Orçamento, Posição de Cliente, WhatsApp | Orçamento para cliente que não existe ainda na plataforma; tabela de preço, condição ou contato desatualizados |
 | **Crítica** | `titulos-receber` | WhatsApp do cliente (vencidos, 2ª via), Posição de Cliente (vencidos, crédito), agente | **Cobrar título já pago**; boleto com valor ou vencimento errado; travar venda por inadimplência já quitada |
 | Alta (cadastros base — saem **antes** dos críticos, que dependem deles) | `produtos`, `condicoes-pagto`, `vendedores`, `regras-desconto`, `categorias`, `armazens`, `fornecedores` | Base do orçamento e da carteira; fornecedor é o fabricante do produto | Mudam pouco; atraso aparece como produto ou condição faltando, ou produto sem fabricante |
-| Histórico | `notas-saida`, `notas-saida-xml`, `notas-entrada` | Posição de Cliente (histórico, mix, devoluções), sugestão de compra, 2ª via de DANFE | Consulta desatualizada — incomoda, não gera venda ou cobrança errada |
+| Histórico | `notas-saida`, `notas-saida-xml`, `notas-entrada`, `notas-entrada-xml` | Posição de Cliente (histórico, mix, devoluções), sugestão de compra, 2ª via de DANFE | Consulta desatualizada — incomoda, não gera venda ou cobrança errada |
 
 ### Plataforma → ERP
 

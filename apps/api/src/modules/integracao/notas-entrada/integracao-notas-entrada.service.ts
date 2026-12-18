@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   PrismaService,
   Prisma,
@@ -9,6 +13,9 @@ import {
   paginationToSkipTake,
 } from '../../../common/pagination/paginate';
 import type {
+  IntegracaoNfeXml,
+  IntegracaoNfeXmlResultado,
+  IntegracaoNfeXmlStatus,
   IntegracaoNotaEntrada,
   IntegracaoNotaEntradaCreate,
   IntegracaoNotaEntradaItem,
@@ -25,6 +32,10 @@ import {
   type DecisaoUpsert,
 } from '../common/decidir-upsert';
 import { processarLote } from '../common/processar-lote';
+import {
+  conferirChaveDoXml,
+  lerXmlNfeIntegracao,
+} from '../common/xml-nfe-integracao';
 import { religarDocumentosDaNota } from '../../central-notas/religar-nota-entrada';
 import { criarFilhos, sincronizarFilhos } from '../common/sincronizar-filhos';
 import { recalcularClassificacao } from './classificacao-nota-entrada';
@@ -58,6 +69,15 @@ type NotaComRelacoes = Prisma.NotaEntradaGetPayload<{
  * fornecedor. Ver `resolverRefs`.
  */
 const TIPOS_DE_CLIENTE = ['D'];
+
+/**
+ * Formulário próprio (F1_FORMUL = 'S'): a 6ª parte da chave de integração
+ * (FILIAL-DOC-SERIE-FORNECE-LOJA-FORMUL-TIPO). A NF-e foi emitida pela empresa
+ * — devolução de venda etc. —, e o XML dela vem do ERP (ver `salvarXml`).
+ */
+export function formularioProprioDaChave(chave: string): boolean {
+  return (chave.split('-')[5] ?? '').trim().toUpperCase() === 'S';
+}
 
 @Injectable()
 export class IntegracaoNotasEntradaService {
@@ -395,6 +415,7 @@ export class IntegracaoNotasEntradaService {
         natureza: input.natureza || null,
         ...dadosDuplicata(input.duplicata),
         parcelas: parcelasParaGravar(input.parcelas),
+        formularioProprio: formularioProprioDaChave(input.chave),
         ativo: input.ativo,
         updatedBy: autor,
       };
@@ -659,6 +680,156 @@ export class IntegracaoNotasEntradaService {
       await religarDocumentosDaNota(tx, empresaId, existente.id, [
         existente.chaveNfe,
       ]);
+    });
+  }
+
+  /**
+   * XML autorizado da nota de entrada de formulário próprio (Central de Notas,
+   * 17/12/2026), no mesmo molde da saída: lido antes de tocar o banco, chave
+   * conferida com a da nota, e o XML junto com situação e protocolo numa
+   * transação só. Nota de terceiro não aceita: o XML dela vem da SEFAZ ou do
+   * ERP pela Central (documentos recebidos).
+   */
+  async salvarXml(
+    empresaId: string,
+    apiKeyId: string,
+    chave: string,
+    input: IntegracaoNfeXml,
+  ): Promise<IntegracaoNfeXmlResultado> {
+    const autor = autorIntegracao(apiKeyId);
+    const { conteudo, tamanho, dados, situacao } = lerXmlNfeIntegracao(input);
+
+    const nota = await this.prisma.withTenant(empresaId, (tx) =>
+      tx.notaEntrada.findFirst({
+        where: { empresaId, chave, deletedAt: null },
+        select: { id: true, chaveNfe: true, formularioProprio: true },
+      }),
+    );
+    if (!nota) throw new NotFoundException('Nota de entrada não encontrada');
+    if (!nota.formularioProprio) {
+      throw new ConflictException(
+        'Só a nota de entrada de formulário próprio recebe XML por aqui; o da nota de terceiro vem pela Central de Notas.',
+      );
+    }
+    const chaveAtual = conferirChaveDoXml(chave, nota.chaveNfe, dados.chave);
+    const recebidoEm = new Date();
+
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      await tx.notaEntradaXml.upsert({
+        where: { notaEntradaId: nota.id },
+        update: {
+          conteudo,
+          tamanhoBytes: tamanho,
+          recebidoEm,
+          recebidoPor: autor,
+        },
+        create: {
+          empresaId,
+          notaEntradaId: nota.id,
+          conteudo,
+          tamanhoBytes: tamanho,
+          recebidoEm,
+          recebidoPor: autor,
+        },
+      });
+      await tx.notaEntrada.update({
+        where: { id: nota.id },
+        data: {
+          xmlRecebidoEm: recebidoEm,
+          protocoloNfe: dados.protocolo,
+          situacaoNfe: situacao,
+          ...(chaveAtual ? {} : { chaveNfe: dados.chave }),
+          updatedBy: autor,
+        },
+      });
+    });
+
+    return {
+      chave,
+      chaveNfe: dados.chave,
+      numero: dados.numero,
+      serie: dados.serie,
+      protocolo: dados.protocolo,
+      situacao,
+      recebidoEm: recebidoEm.toISOString(),
+    };
+  }
+
+  /** O que a plataforma tem do XML desta nota (como na saída). */
+  async statusXml(
+    empresaId: string,
+    chave: string,
+    comConteudo = false,
+  ): Promise<IntegracaoNfeXmlStatus> {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const nota = await tx.notaEntrada.findFirst({
+        where: { empresaId, chave, deletedAt: null },
+        select: {
+          id: true,
+          chaveNfe: true,
+          protocoloNfe: true,
+          situacaoNfe: true,
+          xmlRecebidoEm: true,
+        },
+      });
+      if (!nota) throw new NotFoundException('Nota de entrada não encontrada');
+
+      const xml = await tx.notaEntradaXml.findUnique({
+        where: { notaEntradaId: nota.id },
+        select: {
+          tamanhoBytes: true,
+          recebidoEm: true,
+          ...(comConteudo ? { conteudo: true } : {}),
+        },
+      });
+
+      return {
+        chave,
+        temXml: !!xml,
+        chaveNfe: nota.chaveNfe,
+        protocolo: nota.protocoloNfe,
+        situacao: nota.situacaoNfe,
+        recebidoEm:
+          (xml?.recebidoEm ?? nota.xmlRecebidoEm)?.toISOString() ?? null,
+        tamanhoBytes: xml?.tamanhoBytes ?? null,
+        ...(comConteudo
+          ? {
+              conteudo: (xml as { conteudo?: string } | null)?.conteudo ?? null,
+            }
+          : {}),
+      };
+    });
+  }
+
+  /** Remove o XML (enviado na chave errada); limpa situação e protocolo. */
+  async removerXml(
+    empresaId: string,
+    apiKeyId: string,
+    chave: string,
+  ): Promise<void> {
+    const autor = autorIntegracao(apiKeyId);
+    await this.prisma.withTenant(empresaId, async (tx) => {
+      const nota = await tx.notaEntrada.findFirst({
+        where: { empresaId, chave, deletedAt: null },
+        select: { id: true },
+      });
+      if (!nota) throw new NotFoundException('Nota de entrada não encontrada');
+
+      const removidos = await tx.notaEntradaXml.deleteMany({
+        where: { notaEntradaId: nota.id },
+      });
+      if (removidos.count === 0) {
+        throw new NotFoundException('Esta nota não tem XML na plataforma');
+      }
+      await tx.notaEntrada.update({
+        where: { id: nota.id },
+        data: {
+          xmlRecebidoEm: null,
+          protocoloNfe: null,
+          situacaoNfe: null,
+          updatedBy: autor,
+        },
+      });
     });
   }
 }
