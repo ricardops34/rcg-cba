@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuthGuard } from "@/hooks/use-auth-guard";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTituloDaTela } from "@/hooks/use-titulo-da-tela";
 import { AppSidebar, MobileSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { PlataformaAccessGate } from "@/components/auth/plataforma-access-gate";
@@ -19,43 +20,6 @@ import { RegistroUsoRotina } from "@/components/layout/registro-uso-rotina";
 import { AppCelularLogado } from "@/components/layout/app-celular-logado";
 import { FaixaAtivarAvisos } from "@/components/layout/faixa-ativar-avisos";
 
-const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Mural de atalhos", subtitle: "Acesso rápido e comunicados" },
-  "/admin/empresas": { title: "Empresas", subtitle: "Cadastro base" },
-  "/admin/usuarios": { title: "Usuários", subtitle: "Cadastro e permissões" },
-  "/admin/perfis": { title: "Perfis", subtitle: "Papéis e permissões (RBAC)" },
-  "/admin/suporte-acesso": { title: "Liberação de Suporte", subtitle: "Acesso da Plataforma e auditoria" },
-  "/admin/estrutura": {
-    title: "Estrutura de menu",
-    subtitle: "Módulos, menus e rotinas",
-  },
-  "/admin/clientes-config": {
-    title: "Campos do Cliente",
-    subtitle: "Defina quais campos podem ser alterados",
-  },
-  "/admin/acessos": {
-    title: "Acessos",
-    subtitle: "Entradas, tempo de uso e tentativas sem sucesso",
-  },
-  "/cadastros/clientes-alteracoes": {
-    title: "Alterações de Cliente",
-    subtitle: "Aprove ou recuse mudanças no cadastro",
-  },
-  "/admin/agente": {
-    title: "Agente IA",
-    subtitle: "Chave de API, personalidade e ajustes do assistente",
-  },
-  "/gerencial/sugestao-compra": {
-    title: "Sugestão de Compra",
-    subtitle: "O que clientes parecidos compram e este ainda não",
-  },
-  "/perfil": { title: "Meu perfil", subtitle: "Dados da conta" },
-  "/comercial/produtos": {
-    title: "Produtos",
-    subtitle: "Catálogo de produtos",
-  },
-};
-
 export default function AppShellLayout({
   children,
 }: {
@@ -66,6 +30,7 @@ export default function AppShellLayout({
   const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const page = useTituloDaTela(pathname);
 
   if (!isReady) {
     return (
@@ -75,7 +40,6 @@ export default function AppShellLayout({
     );
   }
 
-  const page = PAGE_TITLES[pathname];
   const handleToggleSidebar = () => {
     if (isMobile) setMobileOpen((open) => !open);
     else setCollapsed((c) => !c);

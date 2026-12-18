@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "Todas as telas",
+        texto:
+          "Toda tela mostra o nome na barra do topo, com o módulo e o grupo do menu logo abaixo. Antes, só algumas mostravam.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-1746",
     notas: [
       {

@@ -11,7 +11,9 @@ componente compartilhado juntos — nunca só uma tela.
 ## Decisões do usuário (2026-12-04)
 
 1. **O título fica só na barra do topo.** A barra já mostra título e subtítulo
-   de toda rota, vindos do cadastro de menu. A página não repete o título
+   de toda rota, vindos do cadastro de menu
+   (`useTituloDaTela`: nome do menu em cima, módulo e grupo embaixo; tela fora
+   do menu entra na lista `FORA_DO_MENU` do mesmo arquivo). A página não repete o título
    (`<h1>`) — começa direto pela barra de busca e ações, ou pelo conteúdo.
 2. **Confirmação é o diálogo do sistema.** Nada de `window.confirm`: use
    `confirmar()` (abaixo).
