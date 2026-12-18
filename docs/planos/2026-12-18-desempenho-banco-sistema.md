@@ -1,7 +1,7 @@
 # Desempenho do banco e do sistema
 
-Situação em 2026-12-18: **plano; fase 1 (medição) aguardando o usuário rodar os
-comandos na VPS**. Nada foi alterado na produção.
+Situação em 2026-12-18: **fase 1 medida** (seção 5). Nada foi alterado na
+produção. Próximo: a segunda rodada de leitura (seção 6) e a janela para a fase 2.
 
 ## 1. Pedido
 
@@ -105,6 +105,85 @@ definidos com o usuário**, registrados depois no runbook.
 
 ## 4. Decisões pendentes
 
-1. Confirmar CPU e RAM da VPS (fase 1).
-2. Janela para reiniciar o Postgres (fase 2).
+1. ~~Confirmar CPU e RAM da VPS.~~ 15 GB de RAM, 11 GB livres (18/12/2026).
+2. Janela para o REINDEX (collation) e para reiniciar o Postgres (fase 2).
 3. ~~O `rcg_comercial` ainda está em uso?~~ Sim (18/12/2026): fica.
+
+## 5. Resultado da fase 1 (18/12/2026, saída enviada pelo usuário)
+
+**Máquina:** 15 GB de RAM, 3,7 GB usados, 11 GB disponíveis (a maior parte em
+cache do sistema), sem swap. Disco: 193 GB, 85 GB usados (44%; o painel da
+Hostinger mostra 68%, que deve incluir snapshots/backups).
+
+**Serviços:** tudo pequeno, menos o `crm_api`, que estava em **114% de CPU** no
+momento da leitura (mais de um núcleo). O Postgres usa 1,1 GB de um teto de
+**4 GB** do container. O `rcg_comercial` soma cerca de 1,5 GB.
+
+**Postgres: tudo nos valores de fábrica.**
+
+| Parâmetro | Hoje | Observação |
+|---|---|---|
+| `shared_buffers` | 128 MB | a tabela de itens de saída sozinha tem 415 MB |
+| `effective_cache_size` | 4 GB | |
+| `work_mem` | 4 MB | |
+| `maintenance_work_mem` | 64 MB | |
+| `random_page_cost` | 4 | valor de disco mecânico; o disco é NVMe |
+| `effective_io_concurrency` | 1 | |
+| `shared_preload_libraries` | vazio | sem `pg_stat_statements` |
+| `max_connections` | 100 | 5 conexões abertas na plataforma: sobra |
+
+**Bases:** `minha_receita` 2,2 GB, `plataforma_rcg` 1,7 GB, `evogo` 46 MB,
+`appdb` 7 MB.
+
+**Varredura sequencial (tabela inteira lida):**
+
+| Tabela | Varreduras seq. | Linhas | Tamanho |
+|---|---|---|---|
+| `notas_saida_itens` | 359.944 | 492 mil | 415 MB |
+| `notas_saida` | 38.362 | 190 mil | 255 MB |
+| `notas_entrada_itens` | 19.056 | 177 mil | 141 MB |
+| `titulos_receber` | 4.718 | 218 mil | 234 MB |
+| `orcamentos` | 4.638 | 10 mil | 13 MB |
+
+As demais com muitas varreduras são pequenas (`categorias`, `vendedores`,
+`condicoes_pagamento`, `integracao_endpoint_configs`): ler 100 linhas inteiras
+é tão rápido quanto pelo índice, não pesa.
+
+**O ponto quente é `notas_saida_itens`:** 360 mil leituras completas de 415 MB.
+Com `random_page_cost = 4` o planejador acha o índice caro e prefere ler tudo;
+com `shared_buffers` de 128 MB a tabela não cabe no cache do banco. Os índices
+existentes cobrem produto e cliente; não há um por empresa + data de emissão,
+filtro de 19 consultas em código. **Antes de criar índice, a fase 2**
+(`random_page_cost` e `pg_stat_statements`), para medir de verdade quais
+consultas leem a tabela inteira.
+
+**Vacuum atrasado:** `notas_saida_itens` com 41 mil linhas mortas e último
+autovacuum em 22/11; `titulos_receber` em 26/10. A carga do ERP regrava muito.
+Na fase 2, autovacuum mais frequente nessas tabelas
+(`autovacuum_vacuum_scale_factor` 0,05 por tabela, em migration).
+
+**Achado mais sério: collation version mismatch.** Todas as bases avisam
+`created using collation version 2.36, but the operating system provides
+version 2.41`. A imagem do Postgres trocou de sistema (glibc) por baixo dos
+dados. A ordem do texto mudou entre as versões, e **índice de texto montado na
+versão antiga pode não achar registros ou deixar passar duplicados** em chave
+única de texto (as `chave` da integração, e-mail, CNPJ). Correção: `REINDEX`
+das bases e depois `ALTER DATABASE ... REFRESH COLLATION VERSION`, numa janela,
+base por base. **Isto vem antes do tuning.**
+
+## 6. Segunda rodada de leitura (só leitura)
+
+```bash
+PG=$(docker ps --filter name=postgres_postgres --format "{{.Names}}" | head -1)
+docker exec $PG psql -U postgres -Atc "select version()"
+docker service inspect postgres_postgres --format '{{.Spec.TaskTemplate.ContainerSpec.Image}} {{json .Spec.TaskTemplate.ContainerSpec.Args}}'
+docker exec $PG psql -U postgres -Atc "select datname, datcollate, datcollversion from pg_database"
+for i in 1 2 3 4 5 6; do docker stats --no-stream --format "{{.Name}} {{.CPUPerc}} {{.MemUsage}}" | grep -E "crm_api|postgres_postgres"; sleep 10; done
+docker service logs --since 10m crm_api 2>&1 | tail -40
+```
+
+- versão e imagem do Postgres e os argumentos atuais da stack, para montar o
+  comando exato da fase 2;
+- a collation de cada base;
+- se o `crm_api` fica alto o tempo todo ou só em picos (varreduras de 5 em 5
+  minutos, rastreio, cargas do ERP).
