@@ -699,6 +699,13 @@ URL=$(docker exec $API printenv MIGRATION_DATABASE_URL)
 docker exec -e DATABASE_URL="$URL" $API sh -c "cd /app/apps/api && node prisma/dist/sincronizar-catalogo.js"
 ```
 
+Pelo **console do container no Portainer** (Containers → `crm_api...` →
+Console, já abre em `/app/apps/api`), uma linha só:
+
+```sh
+DATABASE_URL="$MIGRATION_DATABASE_URL" node prisma/dist/sincronizar-catalogo.js
+```
+
 Se `URL` vier vazia, a stack não tem a `MIGRATION_DATABASE_URL`: usar
 `postgresql://plataforma:SENHA_DONA@postgres_postgres:5432/plataforma_rcg?schema=public`.
 Depois, recarregar a página (F5) para o menu novo aparecer.
