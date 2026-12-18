@@ -8,6 +8,10 @@ import { Eye, Loader2, Send } from "lucide-react";
 import {
   CENTRAL_EMAIL_TIPOS,
   CENTRAL_EMAIL_TIPO_LABEL,
+  METAS_ITENS,
+  METAS_ITENS_EQUIPE,
+  METAS_ITEM_LABEL,
+  type MetasItem,
   RESUMO_EMAIL_TIPOS,
   RESUMO_EMAIL_TIPO_LABEL,
   RESUMO_ITENS,
@@ -15,6 +19,7 @@ import {
   RESUMO_PERIODICIDADE_LABEL,
   RESUMO_DESTINO_LABEL,
   RESUMO_PUBLICO_LABEL,
+  RESUMO_PUBLICOS,
   type ResumoEmailConfig,
   type ResumoEmailEstado,
   type ResumoEmailPrevia,
@@ -65,6 +70,70 @@ const quando = (iso: string | null) =>
         minute: "2-digit",
       })
     : "—";
+
+type MetasPerfil = ResumoEmailConfig["metas"]["perfis"]["vendedor"];
+
+/** E-mail de metas de um tipo de perfil: recebe ou não, e quais partes (17/12/2026). */
+function MetasPerfilEditor({
+  titulo,
+  pessoas,
+  equipe,
+  perfil,
+  podeEditar,
+  onChange,
+}: {
+  titulo: string;
+  pessoas: number;
+  /** Vê a equipe: as tabelas por vendedor fazem sentido. */
+  equipe: boolean;
+  perfil: MetasPerfil;
+  podeEditar: boolean;
+  onChange: (p: MetasPerfil) => void;
+}) {
+  const itens = METAS_ITENS.filter((i) => equipe || !METAS_ITENS_EQUIPE.includes(i));
+  const alternar = (i: MetasItem, sim: boolean) =>
+    onChange({
+      ...perfil,
+      itens: METAS_ITENS.filter((x) => (x === i ? sim : perfil.itens.includes(x))),
+    });
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <label className="flex items-center justify-between gap-4">
+          <span>
+            <CardTitle className="text-base">{titulo}</CardTitle>
+            <span className="text-sm text-muted-foreground">
+              {pessoas} {pessoas === 1 ? "pessoa" : "pessoas"}
+            </span>
+          </span>
+          <Switch
+            checked={perfil.ativo}
+            disabled={!podeEditar}
+            onCheckedChange={(v) => onChange({ ...perfil, ativo: v })}
+          />
+        </label>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <FieldLabel>Itens do e-mail</FieldLabel>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {itens.map((i) => (
+            <label key={i} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={perfil.itens.includes(i)}
+                disabled={!podeEditar || !perfil.ativo}
+                onCheckedChange={(v) => alternar(i, v === true)}
+              />
+              {METAS_ITEM_LABEL[i]}
+            </label>
+          ))}
+        </div>
+        {perfil.ativo && !itens.some((i) => perfil.itens.includes(i)) && (
+          <p className="text-xs text-destructive">Marque ao menos um item, senão o e-mail sai vazio.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function EnvioEditor({
   titulo,
@@ -285,7 +354,7 @@ export function EmailsAutomaticos() {
     if (t === "fretes") return escolhidosDe(cfg?.fretes.usuarioIds);
     if (t === "aniversario") return estado.data?.aniversario ?? [];
     return (estado.data?.destinatarios ?? []).filter(
-      (d) => t === "resumo" || d.publico !== "diretoria",
+      (d) => t === "resumo" || (cfg?.metas.perfis[d.publico].ativo ?? false),
     );
   };
   const pessoa = pessoasDoTipo(tipo).find((d) => `${d.publico}:${d.usuarioId}` === escolhido);
@@ -563,7 +632,8 @@ export function EmailsAutomaticos() {
                   <CardTitle className="text-base">Acompanhamento de metas</CardTitle>
                   <span className="text-sm text-muted-foreground">
                     O vendedor recebe a meta dele; supervisor e gerente, a equipe (total e cada
-                    vendedor). Próximo envio: {cfg.metas.ativo ? quando(e.proximos.metas) : "desligado"}.
+                    vendedor); a diretoria, a empresa. Cada perfil escolhe se recebe e o quê, abaixo.
+                    Próximo envio: {cfg.metas.ativo ? quando(e.proximos.metas) : "desligado"}.
                   </span>
                 </span>
                 <Switch
@@ -633,6 +703,21 @@ export function EmailsAutomaticos() {
               </p>
             </CardContent>
           </Card>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            {RESUMO_PUBLICOS.map((p) => (
+              <MetasPerfilEditor
+                key={p}
+                titulo={RESUMO_PUBLICO_LABEL[p]}
+                pessoas={e.destinatarios.filter((d) => d.publico === p).length}
+                equipe={p !== "vendedor"}
+                perfil={cfg.metas.perfis[p]}
+                podeEditar={podeEditar}
+                onChange={(v) =>
+                  muda({ metas: { ...cfg.metas, perfis: { ...cfg.metas.perfis, [p]: v } } })
+                }
+              />
+            ))}
+          </div>
         </TabsContent>
 
         <TabsContent value="central">

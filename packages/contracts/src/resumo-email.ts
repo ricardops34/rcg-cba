@@ -121,11 +121,52 @@ export type AniversarioEmailConfig = z.infer<typeof aniversarioEmailSchema>;
  * primeira do mês), no dia `diaMeio` (ou no dia útil seguinte) e em
  * cada um dos `diasFinais` últimos dias úteis do mês, na `hora`.
  */
+/**
+ * Partes do e-mail de metas que cada tipo de perfil recebe (usuário,
+ * 17/12/2026). As duas últimas só existem para quem vê a equipe.
+ */
+export const METAS_ITENS = [
+  "meta",
+  "falta",
+  "semana",
+  "projecao",
+  "grafico",
+  "semanas",
+  "vendedores",
+  "vendedorSemana",
+] as const;
+export const metasItemSchema = z.enum(METAS_ITENS);
+export type MetasItem = z.infer<typeof metasItemSchema>;
+export const METAS_ITEM_LABEL: Record<MetasItem, string> = {
+  meta: "Meta × realizado do mês",
+  falta: "Falta vender (e quanto por dia útil)",
+  semana: "Semana em andamento",
+  projecao: "Projeção do mês",
+  grafico: "Gráfico de execução por semana",
+  semanas: "Tabela semana a semana",
+  vendedores: "Por vendedor no mês (equipe)",
+  vendedorSemana: "Por vendedor e semana (equipe)",
+};
+/** Itens que só fazem sentido para quem recebe a equipe. */
+export const METAS_ITENS_EQUIPE: MetasItem[] = ["vendedores", "vendedorSemana"];
+
+const metasPerfilSchema = z.object({
+  ativo: z.boolean(),
+  itens: z.array(metasItemSchema).max(METAS_ITENS.length),
+});
+
 export const metasEmailSchema = z.object({
   ativo: z.boolean(),
   hora: horaSchema,
   diaMeio: z.number().int().min(1).max(28),
   diasFinais: z.number().int().min(1).max(10),
+  /** Quem recebe e o quê, por tipo de perfil. A agenda é a mesma para todos. */
+  perfis: z.object({
+    vendedor: metasPerfilSchema,
+    supervisor: metasPerfilSchema,
+    gerente: metasPerfilSchema,
+    diretoria: metasPerfilSchema,
+  }),
 });
 export type MetasEmailConfig = z.infer<typeof metasEmailSchema>;
 

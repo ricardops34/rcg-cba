@@ -57,9 +57,6 @@ const INTERVALO_MS = 5 * 60_000;
 /** Envio do público: cada tipo de perfil tem o seu (usuário, 17/12/2026). */
 const envioDo = (c: ResumoEmailConfig, p: ResumoPublico) => c[p];
 
-/** Metas: vendedor, supervisor e gerente (04/12/2026). O aniversário vale para todos (06/12/2026). */
-const PUBLICOS_NOVOS: ResumoPublico[] = ['vendedor', 'supervisor', 'gerente'];
-
 /** O tipo pela chave do período: `A2026` aniversário, `MT…` metas, `CXnfe…` Central por tipo de documento, `CM…` Central mensal, `CC…` canceladas, `FR…` fretes, o resto resumo. */
 export function tipoDoPeriodo(periodo: string): ResumoEmailTipo {
   if (/^A\d{4}$/.test(periodo) || periodo.startsWith('teste:aniversario:'))
@@ -307,7 +304,10 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     if (periodoMetas)
       for (const dest of destinatarios) {
         if (!podeSair()) break;
-        if (!PUBLICOS_NOVOS.includes(dest.publico)) continue;
+        // Cada tipo de perfil liga o seu (usuário, 17/12/2026).
+        // Sem item marcado, o e-mail sairia vazio.
+        const perfil = cfg.metas.perfis[dest.publico];
+        if (!perfil.ativo || !perfil.itens.length) continue;
         await this.enviar(empresaId, dest, periodoMetas, false, smtp, () =>
           this.conteudo(empresaId, dest, cfg, 'metas', agora),
         );
@@ -486,7 +486,12 @@ export class ResumoEmailEnvioService implements OnModuleInit, OnModuleDestroy {
     if (!ehDestinatario(dest))
       throw new BadRequestException('Esta pessoa só recebe o aniversário.');
     if (tipo === 'metas')
-      return this.montagem.montarMetas(empresaId, dest, agora);
+      return this.montagem.montarMetas(
+        empresaId,
+        dest,
+        agora,
+        cfg.metas.perfis[dest.publico].itens,
+      );
     return this.montagem.montar(
       empresaId,
       dest,

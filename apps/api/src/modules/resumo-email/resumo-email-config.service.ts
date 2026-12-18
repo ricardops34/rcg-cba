@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
+  METAS_ITENS,
   RESUMO_ITENS,
+  type MetasItem,
   type CentralEmailConfig,
   type CentralEmailTipo,
   type FretesEmailConfig,
@@ -60,6 +62,16 @@ export const P = {
   metasHora: 'RESUMO_METAS_HORA',
   metasDiaMeio: 'RESUMO_METAS_DIA_MEIO',
   metasDiasFinais: 'RESUMO_METAS_DIAS_FINAIS',
+  // Migration 20261218170000_metas_email_por_perfil (17/12/2026): quem recebe
+  // e quais partes, por tipo de perfil.
+  metasVendAtivo: 'RESUMO_METAS_VENDEDOR_ATIVO',
+  metasVendItens: 'RESUMO_METAS_VENDEDOR_ITENS',
+  metasSupAtivo: 'RESUMO_METAS_SUPERVISOR_ATIVO',
+  metasSupItens: 'RESUMO_METAS_SUPERVISOR_ITENS',
+  metasGerAtivo: 'RESUMO_METAS_GERENTE_ATIVO',
+  metasGerItens: 'RESUMO_METAS_GERENTE_ITENS',
+  metasDirAtivo: 'RESUMO_METAS_DIRETORIA_ATIVO',
+  metasDirItens: 'RESUMO_METAS_DIRETORIA_ITENS',
   // Migration 20261215180000_resumo_email_central (15/12/2026).
   centralAtivo: 'RESUMO_CENTRAL_ATIVO',
   centralMensal: 'RESUMO_CENTRAL_MENSAL_ATIVO',
@@ -103,6 +115,22 @@ function descricoesDoEnvio(
       tipo: 'texto' as const,
       tamanho: 200,
       descricao: `Resumo por e-mail ${quem}: itens (metas, evolucao, cobertura, oportunidades, risco, comodato, leads, orcamentos, atendimento, agenda)`,
+    },
+  };
+}
+
+/** Descrições do liga/desliga e dos itens do e-mail de metas de um perfil. */
+function descricoesMetas(quem: string, ativo: string, itensP: string) {
+  return {
+    [ativo]: {
+      tipo: 'booleano' as const,
+      tamanho: null,
+      descricao: `E-mail de acompanhamento das metas: envia ${quem}`,
+    },
+    [itensP]: {
+      tipo: 'texto' as const,
+      tamanho: 200,
+      descricao: `E-mail de acompanhamento das metas ${quem}: itens (meta, falta, semana, projecao, grafico, semanas, vendedores, vendedorSemana)`,
     },
   };
 }
@@ -215,6 +243,10 @@ const DESCRICAO: Record<
     descricao:
       'E-mail de acompanhamento das metas: dia do envio do meio do mês (vai no dia útil seguinte se cair em fim de semana ou feriado)',
   },
+  ...descricoesMetas('do vendedor', P.metasVendAtivo, P.metasVendItens),
+  ...descricoesMetas('do supervisor', P.metasSupAtivo, P.metasSupItens),
+  ...descricoesMetas('do gerente', P.metasGerAtivo, P.metasGerItens),
+  ...descricoesMetas('da diretoria', P.metasDirAtivo, P.metasDirItens),
   [P.metasDiasFinais]: {
     tipo: 'numero',
     tamanho: null,
@@ -310,6 +342,17 @@ const diaDoEnvio = (p: ResumoPeriodicidade, dia: number) =>
 
 const periodicidade = (v: string | null, padrao: ResumoPeriodicidade) =>
   v === 'diaria' || v === 'semanal' || v === 'mensal' ? v : padrao;
+/** Itens do e-mail de metas gravados no parâmetro; ausente = todos. */
+const itensMetas = (v: string | null): MetasItem[] =>
+  v == null
+    ? [...METAS_ITENS]
+    : v
+        .split(',')
+        .map((x) => x.trim())
+        .filter((x): x is MetasItem =>
+          (METAS_ITENS as readonly string[]).includes(x),
+        );
+
 const itens = (v: string | null, padrao: ResumoItem[]) =>
   v == null
     ? padrao
@@ -429,7 +472,16 @@ const AGENDAMENTO = {
     P.hora,
   ],
   aniversario: [P.anivAtivo, P.anivHora],
-  metas: [P.metasAtivo, P.metasHora, P.metasDiaMeio, P.metasDiasFinais],
+  metas: [
+    P.metasAtivo,
+    P.metasHora,
+    P.metasDiaMeio,
+    P.metasDiasFinais,
+    P.metasVendAtivo,
+    P.metasSupAtivo,
+    P.metasGerAtivo,
+    P.metasDirAtivo,
+  ],
   central_nfe: [P.centralAtivo, P.centralHora, P.centralNfe],
   central_cte: [P.centralAtivo, P.centralHora, P.centralCte],
   central_nfse: [P.centralAtivo, P.centralHora, P.centralNfse],
@@ -638,6 +690,25 @@ export class ResumoEmailConfigService {
         hora: horaOu(await t(P.metasHora), '08:00'),
         diaMeio: Math.min(28, Math.max(1, await n(P.metasDiaMeio, 15))),
         diasFinais: Math.min(10, Math.max(1, await n(P.metasDiasFinais, 5))),
+        // A diretoria não recebia antes de 17/12/2026: nasce desligada.
+        perfis: {
+          vendedor: {
+            ativo: await b(P.metasVendAtivo, true),
+            itens: itensMetas(await t(P.metasVendItens)),
+          },
+          supervisor: {
+            ativo: await b(P.metasSupAtivo, true),
+            itens: itensMetas(await t(P.metasSupItens)),
+          },
+          gerente: {
+            ativo: await b(P.metasGerAtivo, true),
+            itens: itensMetas(await t(P.metasGerItens)),
+          },
+          diretoria: {
+            ativo: await b(P.metasDirAtivo, false),
+            itens: itensMetas(await t(P.metasDirItens)),
+          },
+        },
       },
       central: {
         ativo: await b(P.centralAtivo, false),
@@ -730,6 +801,14 @@ export class ResumoEmailConfigService {
       [P.metasHora]: c.metas.hora,
       [P.metasDiaMeio]: String(c.metas.diaMeio),
       [P.metasDiasFinais]: String(c.metas.diasFinais),
+      [P.metasVendAtivo]: String(c.metas.perfis.vendedor.ativo),
+      [P.metasVendItens]: c.metas.perfis.vendedor.itens.join(','),
+      [P.metasSupAtivo]: String(c.metas.perfis.supervisor.ativo),
+      [P.metasSupItens]: c.metas.perfis.supervisor.itens.join(','),
+      [P.metasGerAtivo]: String(c.metas.perfis.gerente.ativo),
+      [P.metasGerItens]: c.metas.perfis.gerente.itens.join(','),
+      [P.metasDirAtivo]: String(c.metas.perfis.diretoria.ativo),
+      [P.metasDirItens]: c.metas.perfis.diretoria.itens.join(','),
       [P.centralAtivo]: String(c.central.ativo),
       [P.centralMensal]: String(c.central.mensal),
       [P.centralHora]: c.central.hora,

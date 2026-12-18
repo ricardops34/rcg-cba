@@ -442,6 +442,66 @@ const PARAMETROS_PADRAO = [
     descricao:
       'E-mail de acompanhamento das metas: envio diário nos N últimos dias úteis do mês',
   },
+  {
+    parametro: 'RESUMO_METAS_VENDEDOR_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'E-mail de acompanhamento das metas: envia do vendedor',
+  },
+  {
+    parametro: 'RESUMO_METAS_VENDEDOR_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'meta,falta,semana,projecao,grafico,semanas,vendedores,vendedorSemana',
+    descricao:
+      'E-mail de acompanhamento das metas do vendedor: itens (meta, falta, semana, projecao, grafico, semanas, vendedores, vendedorSemana)',
+  },
+  {
+    parametro: 'RESUMO_METAS_SUPERVISOR_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'E-mail de acompanhamento das metas: envia do supervisor',
+  },
+  {
+    parametro: 'RESUMO_METAS_SUPERVISOR_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'meta,falta,semana,projecao,grafico,semanas,vendedores,vendedorSemana',
+    descricao:
+      'E-mail de acompanhamento das metas do supervisor: itens (meta, falta, semana, projecao, grafico, semanas, vendedores, vendedorSemana)',
+  },
+  {
+    parametro: 'RESUMO_METAS_GERENTE_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'true',
+    descricao: 'E-mail de acompanhamento das metas: envia do gerente',
+  },
+  {
+    parametro: 'RESUMO_METAS_GERENTE_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'meta,falta,semana,projecao,grafico,semanas,vendedores,vendedorSemana',
+    descricao:
+      'E-mail de acompanhamento das metas do gerente: itens (meta, falta, semana, projecao, grafico, semanas, vendedores, vendedorSemana)',
+  },
+  {
+    parametro: 'RESUMO_METAS_DIRETORIA_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao: 'E-mail de acompanhamento das metas: envia da diretoria',
+  },
+  {
+    parametro: 'RESUMO_METAS_DIRETORIA_ITENS',
+    tipo: 'texto' as const,
+    tamanho: 200,
+    conteudo: 'meta,falta,semana,projecao,grafico,semanas,vendedores,vendedorSemana',
+    descricao:
+      'E-mail de acompanhamento das metas da diretoria: itens (meta, falta, semana, projecao, grafico, semanas, vendedores, vendedorSemana)',
+  },
   // Espelha a migration 20261215180000_resumo_email_central.
   {
     parametro: 'RESUMO_CENTRAL_ATIVO',

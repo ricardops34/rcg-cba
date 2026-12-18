@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  METAS_ITENS,
   RESUMO_ITENS,
+  type MetasItem,
   type ResumoItem,
   type ResumoPeriodicidade,
   type ResumoPublico,
@@ -517,7 +519,10 @@ export class ResumoEmailMontagemService {
     empresaId: string,
     dest: Destinatario,
     agora = new Date(),
+    // As partes que o perfil recebe (usuário, 17/12/2026); ausente = todas.
+    itens: readonly MetasItem[] = METAS_ITENS,
   ): Promise<{ assunto: string; html: string; anexos: AnexoEmail[] }> {
+    const tem = (i: MetasItem) => itens.includes(i);
     const hoje = diaLocal(agora);
     const [ano, mes] = hoje.split('-').map(Number);
     const equipe = dest.publico !== 'vendedor';
@@ -578,8 +583,9 @@ export class ResumoEmailMontagemService {
     const percDe = (valor: number, meta: number) =>
       meta > 0 ? Math.round((valor / meta) * 1000) / 10 : 0;
 
-    const lista: Cartao[] = [
-      {
+    const lista: Cartao[] = [];
+    if (tem('meta'))
+      lista.push({
         rotulo: equipe ? 'Meta da equipe' : 'Sua meta',
         valor: temMeta ? pctTxt(perc) : '—',
         tom,
@@ -587,8 +593,9 @@ export class ResumoEmailMontagemService {
         detalhe: temMeta
           ? `${moedaCurta(realizado)} de ${moedaCurta(objetivo)} · esperado ${num(ritmo)}%`
           : 'sem meta cadastrada no mês',
-      },
-      {
+      });
+    if (tem('falta'))
+      lista.push({
         rotulo: 'Falta vender',
         valor: temMeta ? (falta > 0 ? moedaCurta(falta) : 'Meta batida') : '—',
         tom: !temMeta ? 'neutro' : falta > 0 ? tom : 'bom',
@@ -599,9 +606,8 @@ export class ResumoEmailMontagemService {
               ? `${moedaCurta(porDia)} por dia útil · ${restam} ${restam === 1 ? 'dia útil' : 'dias úteis'} até o fim do mês`
               : 'último dia do mês'
             : undefined,
-      },
-    ];
-    if (atual >= 0) {
+      });
+    if (tem('semana') && atual >= 0) {
       const s = semanas[atual];
       const p = percDe(s.realizado, s.meta);
       // O esperado até ontem, só dentro da semana.
@@ -620,69 +626,77 @@ export class ResumoEmailMontagemService {
           : undefined,
       });
     }
-    lista.push({
-      rotulo: 'Projeção do mês',
-      valor: projecao === null ? '—' : moedaCurta(projecao),
-      tom:
-        projecao === null
-          ? 'neutro'
-          : tomMeta(percDe(projecao, objetivo), 100, temMeta),
-      selo:
-        projecao !== null && temMeta && projecao >= objetivo
-          ? 'Bate a meta'
-          : undefined,
-      detalhe:
-        projecao === null
-          ? 'cedo para projetar'
-          : temMeta
-            ? `${pctTxt(percDe(projecao, objetivo))} da meta, pela média por dia útil`
-            : 'pela média por dia útil',
-    });
+    if (tem('projecao'))
+      lista.push({
+        rotulo: 'Projeção do mês',
+        valor: projecao === null ? '—' : moedaCurta(projecao),
+        tom:
+          projecao === null
+            ? 'neutro'
+            : tomMeta(percDe(projecao, objetivo), 100, temMeta),
+        selo:
+          projecao !== null && temMeta && projecao >= objetivo
+            ? 'Bate a meta'
+            : undefined,
+        detalhe:
+          projecao === null
+            ? 'cedo para projetar'
+            : temMeta
+              ? `${pctTxt(percDe(projecao, objetivo))} da meta, pela média por dia útil`
+              : 'pela média por dia útil',
+      });
 
-    const graficoSemanas = graficoPares(
-      'Execução por semana',
-      semanas.map((s, i) => ({
-        rotulo: `${i + 1}ª`,
-        esperado: s.meta,
-        coluna: {
-          rotulo: '',
-          valor: Math.max(0, s.realizado),
-          projetado: Math.max(0, (s.projecao ?? 0) - Math.max(0, s.realizado)),
-          texto: moedaCurta(
-            s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
+    const graficoSemanas = !tem('grafico')
+      ? ''
+      : graficoPares(
+          'Execução por semana',
+          semanas.map((s, i) => ({
+            rotulo: `${i + 1}ª`,
+            esperado: s.meta,
+            coluna: {
+              rotulo: '',
+              valor: Math.max(0, s.realizado),
+              projetado: Math.max(
+                0,
+                (s.projecao ?? 0) - Math.max(0, s.realizado),
+              ),
+              texto: moedaCurta(
+                s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
+              ),
+              destaque: i === atual,
+            },
+          })),
+          COR_VENDAS,
+          { esperado: 'Meta', valor: 'Realizado', projetado: 'Projeção' },
+        );
+    const tabelaSemanas = !tem('semanas')
+      ? ''
+      : quadro(
+          'Semana a semana, em R$',
+          tabelaSimples(
+            ['Semana', 'Meta', 'Realizado', '%', 'Projeção'],
+            semanas.map((s, i) => {
+              const p = percDe(s.realizado, s.meta);
+              const projetado =
+                s.projecao === null
+                  ? '—'
+                  : `${esc(semCifrao(s.projecao))}${temMeta ? `<br><span style="font-size:11px;color:${COR.suave}">${esc(pctTxt(Math.round(percDe(s.projecao, s.meta))))}</span>` : ''}`;
+              return [
+                `<span style="white-space:nowrap${i === atual ? ';font-weight:700' : ''}">${i + 1}ª <span style="font-size:11px;color:${COR.suave}">${periodoSemana(s)}</span></span>`,
+                temMeta ? esc(semCifrao(s.meta)) : '—',
+                s.situacao === 'futura' ? '—' : esc(semCifrao(s.realizado)),
+                !temMeta || s.situacao === 'futura'
+                  ? '—'
+                  : s.situacao === 'encerrada'
+                    ? chip(tomMeta(p, 100, true), pctTxt(p))
+                    : esc(pctTxt(p)),
+                // Semana encerrada não tem o que projetar: a coluna diria o mesmo.
+                s.situacao === 'encerrada' ? '' : projetado,
+              ];
+            }),
           ),
-          destaque: i === atual,
-        },
-      })),
-      COR_VENDAS,
-      { esperado: 'Meta', valor: 'Realizado', projetado: 'Projeção' },
-    );
-    const tabelaSemanas = quadro(
-      'Semana a semana, em R$',
-      tabelaSimples(
-        ['Semana', 'Meta', 'Realizado', '%', 'Projeção'],
-        semanas.map((s, i) => {
-          const p = percDe(s.realizado, s.meta);
-          const projetado =
-            s.projecao === null
-              ? '—'
-              : `${esc(semCifrao(s.projecao))}${temMeta ? `<br><span style="font-size:11px;color:${COR.suave}">${esc(pctTxt(Math.round(percDe(s.projecao, s.meta))))}</span>` : ''}`;
-          return [
-            `<span style="white-space:nowrap${i === atual ? ';font-weight:700' : ''}">${i + 1}ª <span style="font-size:11px;color:${COR.suave}">${periodoSemana(s)}</span></span>`,
-            temMeta ? esc(semCifrao(s.meta)) : '—',
-            s.situacao === 'futura' ? '—' : esc(semCifrao(s.realizado)),
-            !temMeta || s.situacao === 'futura'
-              ? '—'
-              : s.situacao === 'encerrada'
-                ? chip(tomMeta(p, 100, true), pctTxt(p))
-                : esc(pctTxt(p)),
-            // Semana encerrada não tem o que projetar: a coluna diria o mesmo.
-            s.situacao === 'encerrada' ? '' : projetado,
-          ];
-        }),
-      ),
-      'Meta do mês repartida pelos dias úteis de cada semana. Projeção pela média vendida por dia útil até ontem.',
-    );
+          'Meta do mês repartida pelos dias úteis de cada semana. Projeção pela média vendida por dia útil até ontem.',
+        );
 
     // A equipe: só quem tem meta ou venda no mês, do mais atrasado ao mais adiantado.
     const linhas = equipe
@@ -701,68 +715,70 @@ export class ResumoEmailMontagemService {
         ),
       ]),
     );
-    const tabelaVendedores = linhas.length
-      ? quadro(
-          'Por vendedor no mês, em R$',
-          tabelaSimples(
-            ['Vendedor', 'Meta', 'Realizado', '%', 'Projeção'],
-            linhas.map((l) => {
-              const p = semanasDe.get(l.vendedorId)?.projecao ?? null;
-              return [
-                esc(l.nome),
-                l.objetivo > 0 ? esc(semCifrao(l.objetivo)) : '—',
-                esc(semCifrao(l.realizado)),
-                l.objetivo > 0
-                  ? chip(
-                      tomMeta(l.percRealizado, ritmo, true),
-                      pctTxt(Math.round(l.percRealizado * 10) / 10),
-                    )
-                  : '—',
-                p === null
-                  ? '—'
-                  : l.objetivo > 0
-                    ? esc(pctTxt(Math.round(percDe(p, l.objetivo))))
-                    : esc(semCifrao(p)),
-              ];
-            }),
-          ),
-        )
-      : '';
-    const comMeta = linhas.filter((l) => l.objetivo > 0);
-    const tabelaVendedorSemana = comMeta.length
-      ? quadro(
-          'Por vendedor e semana, % da meta da semana',
-          tabelaSimples(
-            ['Vendedor', ...semanas.map((_, i) => `${i + 1}ª`)],
-            comMeta.map((l) => [
-              esc(l.nome),
-              ...(semanasDe.get(l.vendedorId)?.semanas ?? []).map((s) => {
-                const p = Math.round(
-                  percDe(
-                    s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
-                    s.meta,
-                  ),
-                );
-                if (s.situacao === 'encerrada')
-                  return chip(tomMeta(p, 100, true), pctTxt(p));
-                if (s.situacao === 'andamento')
-                  return `<strong>${esc(pctTxt(p))}</strong>`;
-                return s.projecao === null
-                  ? '—'
-                  : `<span style="color:${COR.suave}">~${esc(pctTxt(p))}</span>`;
+    const tabelaVendedores =
+      tem('vendedores') && linhas.length
+        ? quadro(
+            'Por vendedor no mês, em R$',
+            tabelaSimples(
+              ['Vendedor', 'Meta', 'Realizado', '%', 'Projeção'],
+              linhas.map((l) => {
+                const p = semanasDe.get(l.vendedorId)?.projecao ?? null;
+                return [
+                  esc(l.nome),
+                  l.objetivo > 0 ? esc(semCifrao(l.objetivo)) : '—',
+                  esc(semCifrao(l.realizado)),
+                  l.objetivo > 0
+                    ? chip(
+                        tomMeta(l.percRealizado, ritmo, true),
+                        pctTxt(Math.round(l.percRealizado * 10) / 10),
+                      )
+                    : '—',
+                  p === null
+                    ? '—'
+                    : l.objetivo > 0
+                      ? esc(pctTxt(Math.round(percDe(p, l.objetivo))))
+                      : esc(semCifrao(p)),
+                ];
               }),
-            ]),
-          ),
-          'Em negrito, a semana em andamento. Com ~, a projeção das próximas.',
-        )
-      : '';
+            ),
+          )
+        : '';
+    const comMeta = linhas.filter((l) => l.objetivo > 0);
+    const tabelaVendedorSemana =
+      tem('vendedorSemana') && comMeta.length
+        ? quadro(
+            'Por vendedor e semana, % da meta da semana',
+            tabelaSimples(
+              ['Vendedor', ...semanas.map((_, i) => `${i + 1}ª`)],
+              comMeta.map((l) => [
+                esc(l.nome),
+                ...(semanasDe.get(l.vendedorId)?.semanas ?? []).map((s) => {
+                  const p = Math.round(
+                    percDe(
+                      s.situacao === 'futura' ? (s.projecao ?? 0) : s.realizado,
+                      s.meta,
+                    ),
+                  );
+                  if (s.situacao === 'encerrada')
+                    return chip(tomMeta(p, 100, true), pctTxt(p));
+                  if (s.situacao === 'andamento')
+                    return `<strong>${esc(pctTxt(p))}</strong>`;
+                  return s.projecao === null
+                    ? '—'
+                    : `<span style="color:${COR.suave}">~${esc(pctTxt(p))}</span>`;
+                }),
+              ]),
+            ),
+            'Em negrito, a semana em andamento. Com ~, a projeção das próximas.',
+          )
+        : '';
 
     const corpo = `
       <div style="font-size:22px;font-weight:800;color:${COR.texto};line-height:1.3">Olá, ${esc(primeiroNome(dest.nome))}!</div>
       <div style="font-size:14px;color:${COR.suave};margin-top:4px">
         ${equipe ? 'Metas da sua equipe' : 'Sua meta'} · <strong style="color:${COR.texto}">${esc(nomeMes)}</strong>
       </div>
-      ${cartoes(lista)}
+      ${lista.length ? cartoes(lista) : ''}
       ${ladoALado([graficoSemanas, tabelaSemanas])}
       ${ladoALado([tabelaVendedores, tabelaVendedorSemana])}
       <div style="font-size:11px;color:${COR.suave};text-align:center;margin-top:18px;line-height:1.5">

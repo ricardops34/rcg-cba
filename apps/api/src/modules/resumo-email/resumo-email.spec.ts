@@ -643,6 +643,28 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).not.toMatch(/<a\b/i);
   });
 
+  it('metas: só as partes escolhidas para o perfil', async () => {
+    const r = await servico().montarMetas(
+      'emp',
+      {
+        publico: 'supervisor',
+        usuarioId: 'u2',
+        nome: 'GABRIEL',
+        email: 'g@x.com',
+        vendedorId: 'v9',
+        aniversario: null,
+      },
+      new Date('2026-12-28T12:10:00Z'),
+      ['meta', 'projecao'],
+    );
+    expect(r.html).toContain('R$ 50 mil de R$ 100 mil');
+    expect(r.html).toContain('Projeção do mês');
+    expect(r.html).not.toContain('por dia útil ·');
+    expect(r.html).not.toContain('Semana a semana');
+    expect(r.html).not.toContain('Por vendedor');
+    expect(r.html).not.toContain('RUBENS');
+  });
+
   it('não leva link nenhum nem dado pessoal de cliente', async () => {
     const r = await servico().montar(
       'emp',
@@ -672,7 +694,19 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
 
 describe('Aniversário e metas — quando envia', () => {
   const svc = new ResumoEmailConfigService({} as never, {} as never);
-  const metas = { ativo: true, hora: '08:00', diaMeio: 15, diasFinais: 5 };
+  const perfil = { ativo: true, itens: [] };
+  const metas = {
+    ativo: true,
+    hora: '08:00',
+    diaMeio: 15,
+    diasFinais: 5,
+    perfis: {
+      vendedor: perfil,
+      supervisor: perfil,
+      gerente: perfil,
+      diretoria: perfil,
+    },
+  };
 
   it('metas em dezembro/2026: toda semana menos a primeira, dia 15 e os 5 últimos dias úteis', () => {
     expect([...diasDasMetas('2026-12-01', 15, 5, util)].sort()).toEqual([
