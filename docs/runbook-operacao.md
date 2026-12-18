@@ -687,6 +687,22 @@ foi aplicada. Para conferir uma mudança, olhe no banco, ex.:
 **[verificado em dev, 2026-10-09** — Equipamentos de Comodato, de Cadastros
 para o Gerencial**]**.
 
+**Na produção** **[montado em 2026-12-18 pelo padrão verificado do seed
+(`node prisma/dist/<script>.js` dentro do container da API, com a role dona);
+confirmar na primeira execução]**: a imagem da API já traz o script compilado.
+Rodar na VPS, por SSH, depois do deploy. A URL da role dona sai da própria
+`MIGRATION_DATABASE_URL` do serviço, sem digitar a senha:
+
+```bash
+API=$(docker ps --filter name=crm_api --format "{{.Names}}" | head -1)
+URL=$(docker exec $API printenv MIGRATION_DATABASE_URL)
+docker exec -e DATABASE_URL="$URL" $API sh -c "cd /app/apps/api && node prisma/dist/sincronizar-catalogo.js"
+```
+
+Se `URL` vier vazia, a stack não tem a `MIGRATION_DATABASE_URL`: usar
+`postgresql://plataforma:SENHA_DONA@postgres_postgres:5432/plataforma_rcg?schema=public`.
+Depois, recarregar a página (F5) para o menu novo aparecer.
+
 Precisa da role dona (`plataforma`), como as migrations. É idempotente e **não
 apaga nada**: cria o que falta e atualiza nome/rota/ícone/ordem e o
 **módulo** do menu — mover um item de módulo no catálogo (como o "Recado para a
