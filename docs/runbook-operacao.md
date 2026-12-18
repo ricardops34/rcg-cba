@@ -726,7 +726,9 @@ divergiram três vezes (auditoria de 2026-08-25).
 menu — até do administrador — o que não está na lista (aconteceu em 18/12/2026
 com Documentos Fiscais e Entregas e Fretes). Menu novo precisa de uma migration
 que o inclua em `plano_menus` junto com uma tela vizinha, como
-`20261218180000_plano_menus_config_admin`; ou marcar à mão em Plataforma > Planos.
+`20261218180000_plano_menus_config_admin`. **Padrão (usuário, 18/12/2026):** tela
+nova já sai liberada assim; só fica fora do plano, para marcar em
+Plataforma > Planos, quando o usuário pedir.
 
 **O que ele não faz:** conceder permissão a perfil. Permissão gravada é
 configuração do cliente — o administrador pode ter desmarcado algo de propósito,
