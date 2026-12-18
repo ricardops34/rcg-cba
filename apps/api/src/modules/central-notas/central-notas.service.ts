@@ -693,6 +693,19 @@ export class CentralNotasService {
     });
   }
 
+  /** As NF-e que o CT-e transporta; nulo quando o documento não é CT-e. */
+  async notasDoCteDe(empresaId: string, id: string) {
+    return this.prisma.withTenant(empresaId, async (tx) => {
+      const doc = await tx.documentoRecebido.findFirst({
+        where: { id, empresaId, deletedAt: null, modelo: { in: ['57', '67'] } },
+        select: { documentosReferenciados: true },
+      });
+      return doc
+        ? notasDoCte(tx, empresaId, doc.documentosReferenciados)
+        : null;
+    });
+  }
+
   async xml(
     empresaId: string,
     id: string,

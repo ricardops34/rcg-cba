@@ -1,13 +1,6 @@
 import { ENTREGA_EM_ABERTO } from '@plataforma/contracts';
-import {
-  acompanhaEntrega,
-  foraDoRastreio,
-  horasDeEmissao,
-  notasDosPedidos,
-  resumirEntrega,
-} from './entrega-orcamento';
-import { ctesPorChave } from '../notas-saida/ctes-da-nota';
-import { regrasDeEntrega } from '../rastreio/regras-entrega';
+import { notasDosPedidos, resumirEntrega } from './entrega-orcamento';
+import { EntregaVendaService } from '../rastreio/entrega-venda.service';
 import { ajustarValidadeOrcamento } from './validade-orcamento';
 import { ajustarRetornoOrcamento } from './retorno-orcamento';
 import { diaLocal } from '../../common/horario/expediente';
@@ -202,6 +195,7 @@ export class OrcamentosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly parametros: ParametrosService,
+    private readonly entregaVenda: EntregaVendaService,
   ) {}
 
   /** Parâmetro da empresa que esconde comissão de todos os perfis. */
@@ -841,68 +835,15 @@ export class OrcamentosService {
   async entregas(empresaId: string, user: AuthenticatedUser, id: string) {
     // Passa pelo findOne: quem não abre o orçamento não vê a entrega dele.
     const orcamento = await this.findOne(empresaId, user, id);
-    const rastreioDias = Math.max(
-      1,
-      await this.parametros.obterNumero(empresaId, 'RASTREIO_ENTREGA_DIAS', 30),
-    );
-    const notas = await this.prisma.withTenant(empresaId, async (tx) => {
-      const ids = (
-        await notasDosPedidos(tx, empresaId, { ids: [orcamento.id] })
-      ).map((n) => n.notaId);
-      const horas = await horasDeEmissao(tx, empresaId, ids);
-      const encontradas = await tx.notaSaida.findMany({
-        where: { empresaId, id: { in: ids } },
-        select: {
-          id: true,
-          numero: true,
-          serie: true,
-          chaveNfe: true,
-          dtEmissao: true,
-          transportadoraNome: true,
-          transportadoraDocumento: true,
-          entregaSituacao: true,
-          entregueEm: true,
-          rastreioEm: true,
-          rastreioErro: true,
-          entregaEventos: true,
-          entregaCanhoto: true,
-          entregaAgendadaEm: true,
-        },
-        orderBy: [{ dtEmissao: 'asc' }, { numero: 'asc' }],
-      });
-      const ctes = await ctesPorChave(
-        tx,
-        empresaId,
-        encontradas.map((n) => n.chaveNfe),
-      );
-      return encontradas.map(({ chaveNfe, ...n }) => ({
-        ...n,
-        emitidaEm: horas.get(n.id) ?? null,
-        foraDoRastreio: foraDoRastreio(n, rastreioDias),
-        ctes: ctes.get(chaveNfe ?? '') ?? [],
-      }));
-    });
-    const empresa = await this.prisma.empresa.findUniqueOrThrow({
-      where: { id: empresaId },
-      select: { id: true, grupoEconomicoId: true, cnpj: true },
-    });
-    return {
-      acompanhar: acompanhaEntrega(
-        await this.parametros.obterBoolean(
-          empresaId,
-          'RASTREIO_ENTREGA_ATIVO',
-          false,
-        ),
-        notas,
-        {
-          nome: orcamento.transportadoraNome,
-          documento: orcamento.transportadoraDocumento,
-        },
-        await regrasDeEntrega(this.prisma, this.parametros, empresa),
+    const ids = await this.prisma.withTenant(empresaId, async (tx) =>
+      (await notasDosPedidos(tx, empresaId, { ids: [orcamento.id] })).map(
+        (n) => n.notaId,
       ),
-      rastreioDias,
-      notas,
-    };
+    );
+    return this.entregaVenda.dasNotas(empresaId, ids, {
+      nome: orcamento.transportadoraNome,
+      documento: orcamento.transportadoraDocumento,
+    });
   }
 
   async findOne(

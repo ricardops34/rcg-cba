@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ResizableSheetContent } from "@/components/ui/resizable-sheet-content";
 import { EntregaDetalhe } from "@/components/comercial/entrega-nota";
+import { EntregaVendaTrilha, etapaNotaEmitida, useEntregaVenda } from "@/components/comercial/entrega-venda-trilha";
 import { NotaTransportadoraAcoes } from "@/components/comercial/nota-transportadora";
 import { SegundaViaNota } from "@/components/comercial/segunda-via";
 import {
@@ -62,6 +63,8 @@ export function NotaSaidaDetalheContent({
   // Valores de comissão são restritos (o perfil Vendedor não vê) — a API já
   // devolve nulo pra quem não pode, e aqui a coluna some junto.
   const podeVerComissao = useAuthStore((s) => s.hasPermission)("comissao", "visualizar");
+  const temEntrega = !!(nota.entregaSituacao || nota.transportadoraNome);
+  const entrega = useEntregaVenda(temEntrega ? `/notas-saida/${nota.id}/entrega` : null);
   return (
     <div className="space-y-4">
       <Card className="@container">
@@ -99,7 +102,13 @@ export function NotaSaidaDetalheContent({
         <Card>
           <CardContent>
             <p className="mb-3 text-sm font-medium">Entrega</p>
-            <EntregaDetalhe entrega={nota} />
+            {/* Com transportadora a acompanhar, a régua do orçamento; senão (própria,
+                retirada, rastreio desligado), quem entrega e a situação. */}
+            {entrega.data?.acompanhar ? (
+              <EntregaVendaTrilha data={entrega.data} primeira={etapaNotaEmitida} />
+            ) : (
+              <EntregaDetalhe entrega={nota} />
+            )}
             {nota.transportadoraNome && <NotaTransportadoraAcoes notaId={nota.id} />}
           </CardContent>
         </Card>

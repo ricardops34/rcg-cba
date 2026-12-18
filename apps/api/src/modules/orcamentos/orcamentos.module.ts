@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ParametrosModule } from '../parametros/parametros.module';
+import { RastreioModule } from '../rastreio/rastreio.module';
 import { OrcamentosController } from './orcamentos.controller';
 import { OrcamentosService } from './orcamentos.service';
 import {
@@ -9,7 +10,7 @@ import {
 import { OrcamentoLinkService } from './orcamento-link.service';
 
 @Module({
-  imports: [ParametrosModule],
+  imports: [ParametrosModule, RastreioModule],
   controllers: [
     OrcamentosController,
     OrcamentoLinkController,

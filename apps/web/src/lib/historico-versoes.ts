@@ -34,6 +34,18 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     notas: [
       {
         tipo: "melhoria",
+        modulo: "Notas de Saída",
+        texto:
+          "A entrega da nota com transportadora passou a mostrar a mesma régua do orçamento (Faturado, Em trânsito, Saiu para entrega, Entregue), com Ver detalhes para o andamento.",
+      },
+      {
+        tipo: "melhoria",
+        modulo: "Central de Notas",
+        texto:
+          "No CT-e, a régua da entrega das notas que ele transporta, igual à do orçamento. Com várias notas, mostra a mais atrasada.",
+      },
+      {
+        tipo: "melhoria",
         modulo: "Todas as telas",
         texto:
           "Toda tela mostra o nome na barra do topo, com o módulo e o grupo do menu logo abaixo. Antes, só algumas mostravam.",

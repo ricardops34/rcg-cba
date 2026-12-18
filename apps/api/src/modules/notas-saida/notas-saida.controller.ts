@@ -15,6 +15,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { EntregaVendaService } from '../rastreio/entrega-venda.service';
 import { NotasSaidaService } from './notas-saida.service';
 import { NotaSaidaQueryDto } from './dto/nota-saida.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -31,7 +32,10 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('notas-saida')
 export class NotasSaidaController {
-  constructor(private readonly service: NotasSaidaService) {}
+  constructor(
+    private readonly service: NotasSaidaService,
+    private readonly entregaVenda: EntregaVendaService,
+  ) {}
 
   @ApiOperation({
     summary: 'Listar notas de saída',
@@ -60,6 +64,27 @@ export class NotasSaidaController {
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findOne(user.empresaAtivaId, user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Entrega da nota de saída',
+    description:
+      'A régua da entrega, igual à do orçamento: `acompanhar` diz se ela aparece (rastreio ' +
+      'ligado e entrega por transportadora). Requer notas-saida.visualizar ou ' +
+      'posicao-cliente.visualizar, como o detalhe.',
+  })
+  @RequirePermission('notas-saida', 'visualizar', [
+    'posicao-cliente',
+    'visualizar',
+  ])
+  @Get(':id/entrega')
+  async entrega(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    // Passa pelo detalhe: quem não abre a nota não vê a entrega dela.
+    await this.service.findOne(user.empresaAtivaId, user, id);
+    return this.entregaVenda.dasNotas(user.empresaAtivaId, [id]);
   }
 
   @ApiOperation({

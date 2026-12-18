@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AmarracaoDialog, type ItemDoXml } from "./amarracao-dialog";
 import { CteNotas } from "./cte-notas";
 import { EntregaCompraTrilha } from "./entrega-compra";
+import { CteEntregaTrilha } from "./cte-entrega";
 import { Info } from "./documento-info";
 import { NfseServicoDetalhe, NfseTotais } from "./nfse-servico";
 import { NotaNoErpDetalhe } from "./nota-no-erp";
@@ -306,6 +307,7 @@ export function DocumentoRecebidoSheet({
               </div>
 
               {d.modelo === "55" && <EntregaCompraTrilha recurso="central-notas" id={d.id} />}
+              {ehCte && <CteEntregaTrilha id={d.id} emissao={d.dtEmissao} />}
 
               <Card>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-4">

@@ -1,6 +1,7 @@
 "use client";
 
-import { ORDEM_ATENCAO_ENTREGA, type EntregaNota, type Orcamento } from "@plataforma/contracts";
+import type { EntregaNota, Orcamento } from "@plataforma/contracts";
+import { notaDaTrilha } from "@/components/comercial/entrega-venda-trilha";
 import {
   dataDaEmissao,
   etapasDoTransporte,
@@ -8,15 +9,6 @@ import {
   type Etapa,
 } from "@/components/comercial/trilha-entrega";
 import { useEntregasOrcamento } from "@/components/crud/orcamento-entregas";
-
-/** A nota que mais pede atenção: o pedido só está entregue quando todas foram. */
-function notaDaTrilha(notas: EntregaNota[]): EntregaNota | undefined {
-  for (const situacao of ORDEM_ATENCAO_ENTREGA) {
-    const nota = notas.find((n) => n.entregaSituacao === situacao);
-    if (nota) return nota;
-  }
-  return notas[0];
-}
 
 function montarEtapas(registro: Orcamento, nota: EntregaNota | undefined): Etapa[] {
   const emissao = nota?.dtEmissao ?? registro.notasErp?.[0]?.emissao ?? null;

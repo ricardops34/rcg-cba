@@ -34,6 +34,7 @@ import {
   SEFAZ_COLETA_SITUACAO_EXAMPLE,
 } from '@plataforma/contracts';
 import { EntregaCompraService } from '../rastreio/entrega-compra.service';
+import { EntregaVendaService } from '../rastreio/entrega-venda.service';
 import { CentralNotasService } from './central-notas.service';
 import { zipDosXml } from './zip-xml';
 import { DocumentoErpService } from './documento-erp.service';
@@ -103,6 +104,7 @@ export class CentralNotasController {
     private readonly documentosErp: DocumentoErpService,
     private readonly painel: DocumentoPainelService,
     private readonly entregas: EntregaCompraService,
+    private readonly entregaVenda: EntregaVendaService,
   ) {}
 
   @ApiOperation({
@@ -201,15 +203,33 @@ export class CentralNotasController {
   }
 
   @ApiOperation({
-    summary: 'Entrega da nota de compra',
+    summary: 'Entrega da nota de compra, ou das notas que o CT-e transporta',
     description:
-      'Andamento da transportadora que traz a mercadoria; `acompanhar` falso = ' +
-      'não há o que mostrar. Requer central-notas.visualizar.',
+      'Andamento da transportadora; `acompanhar` falso = não há o que mostrar. No CT-e, ' +
+      'a entrega das notas de venda que ele leva (ou, sem elas, da nota de compra). ' +
+      'Requer central-notas.visualizar.',
   })
   @RequirePermission('central-notas', 'visualizar')
   @Get(':id/entrega')
-  entrega(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.entregas.daNota(user.empresaAtivaId, { id });
+  async entrega(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const empresaId = user.empresaAtivaId;
+    const doCte = await this.service.notasDoCteDe(empresaId, id);
+    if (!doCte) return this.entregas.daNota(empresaId, { id });
+    const vendas = doCte.flatMap((n) =>
+      n.origem === 'saida' && n.id ? [n.id] : [],
+    );
+    if (vendas.length > 0) {
+      return {
+        ...(await this.entregaVenda.dasNotas(empresaId, vendas)),
+        entrada: null,
+      };
+    }
+    const compra = doCte.find((n) => n.origem === 'central' && n.id);
+    if (compra?.id) return this.entregas.daNota(empresaId, { id: compra.id });
+    return this.entregas.daNota(empresaId, { id });
   }
 
   @ApiOperation({
