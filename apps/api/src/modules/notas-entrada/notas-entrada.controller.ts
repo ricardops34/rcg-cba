@@ -1,7 +1,17 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -55,10 +65,13 @@ export class NotasEntradaController {
   })
   @ApiResponse({ status: 200, schema: { example: NOTA_ENTRADA_EXAMPLE } })
   @ApiResponse({ status: 404, description: 'Nota de entrada não encontrada' })
-  @RequirePermission('notas-entrada', 'visualizar', [
-    'posicao-cliente',
+  @RequirePermission(
+    'notas-entrada',
     'visualizar',
-  ])
+    ['posicao-cliente', 'visualizar'],
+    // A Central de Notas lista as emitidas pela empresa (17/12/2026).
+    ['central-notas', 'visualizar'],
+  )
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.findOne(user.empresaAtivaId, user, id);
@@ -81,5 +94,75 @@ export class NotasEntradaController {
     return this.entregas.daNota(user.empresaAtivaId, {
       chave: nota.chaveNfe ?? '',
     });
+  }
+
+  @ApiOperation({
+    summary: 'DANFE da nota de entrada de formulário próprio (PDF)',
+    description:
+      'A partir do XML autorizado que o ERP enviou. 409 quando a nota não tem XML (só a ' +
+      'de formulário próprio recebe). Mesmo acesso do detalhe.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({
+    status: 409,
+    description: 'Nota sem XML autorizado na plataforma',
+  })
+  @RequirePermission(
+    'notas-entrada',
+    'visualizar',
+    ['posicao-cliente', 'visualizar'],
+    ['central-notas', 'visualizar'],
+  )
+  @Get(':id/danfe')
+  async danfe(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { conteudo, nomeArquivo } = await this.service.gerarDanfe(
+      user.empresaAtivaId,
+      user,
+      id,
+    );
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${nomeArquivo}"`,
+      'Content-Length': String(conteudo.length),
+    });
+    return new StreamableFile(conteudo);
+  }
+
+  @ApiOperation({
+    summary: 'XML autorizado da nota de entrada de formulário próprio',
+    description: 'O arquivo como veio do ERP. Mesmo acesso do detalhe.',
+  })
+  @ApiProduces('application/xml')
+  @ApiResponse({
+    status: 409,
+    description: 'Nota sem XML autorizado na plataforma',
+  })
+  @RequirePermission(
+    'notas-entrada',
+    'visualizar',
+    ['posicao-cliente', 'visualizar'],
+    ['central-notas', 'visualizar'],
+  )
+  @Get(':id/xml')
+  async xml(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { conteudo, nomeArquivo } = await this.service.obterXml(
+      user.empresaAtivaId,
+      user,
+      id,
+    );
+    res.set({
+      'Content-Type': 'application/xml',
+      'Content-Disposition': `attachment; filename="${nomeArquivo}"`,
+      'Content-Length': String(conteudo.length),
+    });
+    return new StreamableFile(conteudo);
   }
 }

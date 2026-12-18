@@ -255,11 +255,10 @@ export default function CentralNotasPage() {
 
   // Quantas emitidas no período, para o filtro rápido.
   const { data: emitidas } = useQuery({
-    queryKey: ["notas-saida", "emitidas-total", periodo.de, periodo.ate, search],
+    queryKey: ["central-notas/emitidas", "total", periodo.de, periodo.ate, search],
     queryFn: () =>
-      apiFetch<{ total: number }>("/notas-saida", {
+      apiFetch<{ total: number }>("/central-notas/emitidas", {
         query: {
-          comXml: true,
           pageSize: 1,
           ...(search ? { search } : {}),
           ...(periodo.de ? { emissaoDe: periodo.de } : {}),

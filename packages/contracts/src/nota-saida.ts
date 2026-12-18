@@ -205,6 +205,41 @@ export const notaSaidaQuerySchema = paginationQuerySchema.extend({
 });
 export type NotaSaidaQuery = z.infer<typeof notaSaidaQuerySchema>;
 
+/**
+ * Central de Notas, "Emitidas pela empresa" (17/12/2026): as NF-e de saída e
+ * as de entrada de formulário próprio (devolução de venda etc.) que têm o XML
+ * na plataforma, numa lista só.
+ */
+export const centralEmitidasQuerySchema = paginationQuerySchema.extend({
+  emissaoDe: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD").optional(),
+  emissaoAte: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD").optional(),
+});
+export type CentralEmitidasQuery = z.infer<typeof centralEmitidasQuerySchema>;
+
+export type NotaEmitidaOrigem = "saida" | "entrada";
+
+export interface NotaEmitida {
+  id: string;
+  /** De qual tabela veio: Nota de Saída ou Nota de Entrada (formulário próprio). */
+  origem: NotaEmitidaOrigem;
+  dtEmissao: string | null;
+  numero: string;
+  serie: string | null;
+  chaveNfe: string | null;
+  /** Tipo do ERP (N, D, C...). */
+  tipo: string | null;
+  situacaoNfe: string | null;
+  vlrBruto: number;
+  /** Só na saída: a situação da entrega. */
+  entregaSituacao: z.infer<typeof situacaoEntregaSchema> | null;
+  participante: {
+    codigoErp: string | null;
+    razaoSocial: string;
+    nomeFantasia: string | null;
+    fornecedor: boolean;
+  } | null;
+}
+
 export const notaSaidaItemSchema = z.object({
   id: z.string().uuid(),
   empresaId: z.string().uuid(),

@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Central de Notas",
         texto:
-          "Novo filtro Emitidas pela empresa: as NF-e de saída com XML aparecem na Central, com DANFE, XML, impressão e download em lote, e o detalhe da nota.",
+          "Novo filtro Emitidas pela empresa: as NF-e de saída e as de entrada emitidas pela empresa (devolução de venda etc.) aparecem na Central, com DANFE, XML, impressão e download em lote, e o detalhe da nota. A entrada depende do ERP mandar o XML.",
       },
     ],
   },

@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -7,7 +6,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { extrairNfe, NfeXmlInvalidoError } from './nfe-xml';
 import { ctesPorChave } from './ctes-da-nota';
-import { desenharDanfe, juntarNumPdf, montarDanfePdf } from './danfe-pdf';
+import { montarDanfePdf } from './danfe-pdf';
 import { carregarLogo } from '../../common/pdf/carregar-logo';
 import { comFlagXml } from './nota-flags';
 import {
@@ -370,32 +369,6 @@ export class NotasSaidaService {
           : [],
       );
     });
-  }
-
-  /** Lote: os DANFEs das marcadas num PDF só (Central de Notas, emitidas). */
-  async danfesLote(empresaId: string, user: AuthenticatedUser, ids: string[]) {
-    const xmls = await this.xmlsLote(empresaId, user, ids);
-    const desenhos = xmls.flatMap((x) => {
-      try {
-        const nfe = extrairNfe(x.conteudo);
-        nfe.cancelada ||= x.cancelada;
-        return [
-          (pdf: Parameters<typeof desenharDanfe>[0]) => desenharDanfe(pdf, nfe),
-        ];
-      } catch (erro) {
-        if (erro instanceof NfeXmlInvalidoError) return [];
-        throw erro;
-      }
-    });
-    if (!desenhos.length) {
-      throw new BadRequestException(
-        'Nenhuma das notas marcadas tem XML para imprimir.',
-      );
-    }
-    return {
-      quantidade: desenhos.length,
-      conteudo: await juntarNumPdf(desenhos),
-    };
   }
 
   /** Grava o rastro da 2ª via na agenda do cliente (ver o módulo compartilhado). */

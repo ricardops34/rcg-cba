@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Download, FileText, Printer } from "lucide-react";
-import type { NotaSaida } from "@plataforma/contracts";
+import type { NotaEmitida } from "@plataforma/contracts";
 import { useResourceList } from "@/hooks/use-resource";
 import { useTamanhoPagina } from "@/hooks/use-tamanho-pagina";
 import { ApiError, apiArquivo, apiDownload } from "@/lib/api-client";
@@ -18,10 +18,18 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BadgeEntrega } from "@/components/comercial/entrega-nota";
 import { NotaSaidaSheet } from "@/components/comercial/nota-saida-detalhe";
+import { NotaEntradaSheet } from "@/components/compras/nota-entrada-detalhe";
 import { DanfeVisualizacao } from "@/components/fiscal/documento-visualizacao";
 
-type Participante = { id: string; codigoErp: string | null; razaoSocial: string; nomeFantasia: string | null };
-type Emitida = NotaSaida & { cliente?: Participante | null; fornecedor?: Participante | null };
+type Emitida = NotaEmitida;
+
+/** Caminho da nota na API: Nota de Saída ou Nota de Entrada (formulário próprio). */
+const rota = (n: Emitida) => (n.origem === "saida" ? `/notas-saida/${n.id}` : `/notas-entrada/${n.id}`);
+
+function tipoDaNota(n: Emitida) {
+  if (n.origem === "saida") return n.tipo === "D" ? "Devolução de compra" : "Saída";
+  return n.tipo === "D" ? "Devolução de venda" : "Entrada";
+}
 
 const SITUACAO_NFE: Record<string, { rotulo: string; variant: React.ComponentProps<typeof Badge>["variant"] }> = {
   autorizada: { rotulo: "Autorizada", variant: "success" },
@@ -52,7 +60,8 @@ function BotaoLinha({ rotulo, onClick, children }: { rotulo: string; onClick: ()
 
 /**
  * NF-e emitidas pela empresa, na Central de Notas (usuário, 17/12/2026): as
- * Notas de Saída que já têm o XML autorizado, lidas direto de lá (sem cópia),
+ * Notas de Saída e as de Entrada de formulário próprio (devolução de venda
+ * etc.) que já têm o XML autorizado, lidas direto de lá (sem cópia),
  * no mesmo padrão das recebidas — DANFE, XML, lote e o detalhe da nota. Pré-nota,
  * classificação e envio ao ERP não se aplicam: a nota já nasceu no ERP.
  */
@@ -69,15 +78,14 @@ export function CentralEmitidas({
   const [pageSize, setPageSize] = useTamanhoPagina(20);
   const [sortBy, setSortBy] = useState("dtEmissao");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const [aberta, setAberta] = useState<Emitida | null>(null);
   const [impresso, setImpresso] = useState<Emitida | null>(null);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [processando, setProcessando] = useState(false);
 
-  const { data, isLoading, error } = useResourceList<Emitida>("notas-saida", {
+  const { data, isLoading, error } = useResourceList<Emitida>("central-notas/emitidas", {
     page,
     pageSize,
-    comXml: true,
     ...(search ? { search } : {}),
     ...(periodo.de ? { emissaoDe: periodo.de } : {}),
     ...(periodo.ate ? { emissaoAte: periodo.ate } : {}),
@@ -114,13 +122,13 @@ export function CentralEmitidas({
     {
       header: "Destinatário",
       cell: (n) => {
-        const p = n.fornecedor ?? n.cliente;
+        const p = n.participante;
         return (
           <span className="flex flex-col">
             <span className="font-medium">{p ? p.nomeFantasia || p.razaoSocial : "—"}</span>
             <span className="text-xs text-muted-foreground">
               {p?.codigoErp ? <span className="font-mono">{p.codigoErp}</span> : null}
-              {n.fornecedor ? <span className="ml-2">fornecedor</span> : null}
+              {p?.fornecedor ? <span className="ml-2">fornecedor</span> : null}
             </span>
           </span>
         );
@@ -135,7 +143,7 @@ export function CentralEmitidas({
     {
       header: "Tipo",
       cell: (n) => (
-        <span className="text-xs">{n.tipo === "D" ? "Devolução de compra" : "Saída"}</span>
+        <span className="text-xs">{tipoDaNota(n)}</span>
       ),
     },
     {
@@ -165,7 +173,7 @@ export function CentralEmitidas({
           <BotaoLinha
             rotulo="Baixar XML"
             onClick={() =>
-              void apiDownload(`/notas-saida/${n.id}/xml`, `nfe-${n.chaveNfe ?? n.numero}.xml`).catch((e: unknown) =>
+              void apiDownload(`${rota(n)}/xml`, `nfe-${n.chaveNfe ?? n.numero}.xml`).catch((e: unknown) =>
                 toast.error(e instanceof ApiError ? e.message : "Não foi possível baixar o XML"),
               )
             }
@@ -188,7 +196,7 @@ export function CentralEmitidas({
             disabled={processando}
             onClick={() =>
               lote(async () => {
-                await apiDownload("/notas-saida/lote/xml", "xml.zip", { ids: selecionados });
+                await apiDownload("/central-notas/emitidas/lote/xml", "xml.zip", { ids: selecionados });
               })
             }
           >
@@ -200,7 +208,7 @@ export function CentralEmitidas({
             disabled={processando}
             onClick={() =>
               lote(async () => {
-                const { blob } = await apiArquivo("/notas-saida/lote/danfe", "danfes.pdf", { ids: selecionados });
+                const { blob } = await apiArquivo("/central-notas/emitidas/lote/danfe", "danfes.pdf", { ids: selecionados });
                 imprimirPdf(blob);
               })
             }
@@ -217,7 +225,7 @@ export function CentralEmitidas({
         columns={colunas}
         rows={data?.data ?? []}
         rowKey={(n) => n.id}
-        onRowClick={(n) => setAbertoId(n.id)}
+        onRowClick={setAberta}
         isLoading={isLoading}
         error={error}
         page={data?.page ?? page}
@@ -241,7 +249,14 @@ export function CentralEmitidas({
         storageKey="cadastros-central-notas-emitidas"
       />
 
-      <NotaSaidaSheet id={abertoId} onOpenChange={(open) => !open && setAbertoId(null)} />
+      <NotaSaidaSheet
+        id={aberta?.origem === "saida" ? aberta.id : null}
+        onOpenChange={(open) => !open && setAberta(null)}
+      />
+      <NotaEntradaSheet
+        id={aberta?.origem === "entrada" ? aberta.id : null}
+        onOpenChange={(open) => !open && setAberta(null)}
+      />
       <Dialog open={!!impresso} onOpenChange={(open) => !open && setImpresso(null)}>
         <DialogContent className={cn("sm:max-w-4xl")}>
           {impresso && (
@@ -249,12 +264,12 @@ export function CentralEmitidas({
               <DialogHeader>
                 <DialogTitle>DANFE {impresso.numero}</DialogTitle>
                 <DialogDescription>
-                  {(impresso.fornecedor ?? impresso.cliente)?.razaoSocial ?? "—"}
+                  {impresso.participante?.razaoSocial ?? "—"}
                 </DialogDescription>
               </DialogHeader>
               <DanfeVisualizacao
                 documentoId={impresso.id}
-                url={`/notas-saida/${impresso.id}/danfe`}
+                url={`${rota(impresso)}/danfe`}
                 nomePadrao={`danfe-${impresso.numero}.pdf`}
               />
             </>

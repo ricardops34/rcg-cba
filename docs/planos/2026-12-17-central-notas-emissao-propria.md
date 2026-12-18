@@ -1,6 +1,6 @@
 # Central de Notas: NF-e de emissão própria
 
-Situação em 2026-12-17: **saída implementada** (seção 5); entrada própria em estudo (seção 6).
+Situação em 2026-12-17: **saída e entrada própria implementadas** (seções 5 e 6). Falta compilar BJPLA002/003/005, Gerar com período de `notas-entrada-xml`, visual e publicar.
 
 ## 1. Pedido
 
@@ -49,7 +49,7 @@ separadas em um filtro rápido, já que temos estes XML na plataforma."
   `lote/danfe`; as rotas de leitura aceitam também `central-notas.visualizar`.
   O recorte da carteira continua valendo (quem não alcança a nota não a vê).
 
-## 6. Entrada própria (proposta, 2026-12-17)
+## 6. Entrada própria (implementada em 2026-12-17; tabela nova autorizada pelo usuário)
 
 Base de dev (cópia da produção): 2.144 notas de entrada de formulário próprio
 (`F1_FORMUL = 'S'`), 2.109 devoluções (tipo D) e 35 normais, todas com chave de
@@ -72,3 +72,14 @@ Mesmo padrão da saída:
 3. **Central:** as entradas próprias entram no filtro "Emitidas pela empresa",
    coluna Tipo = "Devolução de venda" / "Entrada", mesmos botões e lote.
 4. **Carga:** "Gerar com período" do XML de entrada depois de compilar.
+
+### Como ficou
+
+- `BJMAPNFE` não mudou: o formulário próprio vem da chave (6ª parte), na
+  integração e na migration para as notas que já estavam na base.
+- `U_BJMAPXNE` + entidade `notas-entrada-xml` (BJPLA002, grupo Notas de
+  Entrada no BJPLA005) → `POST /integracao/notas-entrada/{chave}/xml`.
+- `GET /central-notas/emitidas` junta saída e entrada (UNION) numa lista;
+  lote em `/central-notas/emitidas/lote/xml|danfe`. DANFE e XML da entrada em
+  `/notas-entrada/:id/danfe|xml`. Saída no recorte da carteira; entrada no da
+  Central.
