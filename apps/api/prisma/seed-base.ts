@@ -177,6 +177,24 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Entregas: senha de acesso ao rastreio da transportadora FL / Tragetta',
   },
+  // CNPJ e senha do site do SSW (pagador): traz o comprovante de entrega.
+  // Espelham a migration 20261218140000_rastreio_ssw_senha.
+  {
+    parametro: 'RASTREIO_SSW_CNPJ',
+    tipo: 'texto' as const,
+    tamanho: 20,
+    conteudo: '',
+    descricao:
+      'Entregas: CNPJ de acesso ao rastreio com senha do SSW. Vazio = o CNPJ da empresa',
+  },
+  {
+    parametro: 'RASTREIO_SSW_SENHA',
+    tipo: 'senha' as const,
+    tamanho: 200,
+    conteudo: '',
+    descricao:
+      'Entregas: senha do rastreio do SSW (a do site ssw.inf.br). Com ela vem o comprovante de entrega. Vazio = só o rastreio aberto',
+  },
   // Caixa das faturas das transportadoras (canhoto pelo e-mail do SSW).
   // Espelham a migration 20261218130000_frete_email_caixa.
   {

@@ -110,6 +110,7 @@ export const SERVICOS_EXTERNOS = {
   SSW_RASTREIO: ssw("rastreio pela chave da nota", "api/trackingdanfe", ajudaSsw("trackingdanfe")),
   SSW_RASTREIO_VENDA: ssw("rastreio com senha, vendas", "api/tracking", ajudaSsw("tracking")),
   SSW_RASTREIO_COMPRA: ssw("rastreio com senha, compras", "api/trackingdest", ajudaSsw("trackingdest")),
+  SSW_RASTREIO_PAGADOR: ssw("rastreio com senha, pagador", "api/trackingpag", ajudaSsw("trackingpag")),
   SSW_COTACAO: ssw("cotação de frete", "ws/sswCotacao/index.php", {
     tipo: "wsdl",
     pagina: "https://ssw.inf.br/ws/sswCotacao/index.php?wsdl",

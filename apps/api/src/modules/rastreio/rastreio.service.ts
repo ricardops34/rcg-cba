@@ -46,6 +46,12 @@ const CANHOTOS_POR_VARREDURA = 20;
 const CANHOTO_DIAS = 90;
 /** Link que não deu a foto volta a ser tentado depois disto. */
 const CANHOTO_NOVA_TENTATIVA_MS = 12 * 3_600_000;
+/**
+ * Nota entregue sem canhoto volta a ser consultada com a senha do SSW, a cada
+ * tantas horas, até tantos dias da entrega (o SSW mostra ao pagador 30 dias).
+ */
+const SEM_CANHOTO_HORAS = 24;
+const SEM_CANHOTO_DIAS = 30;
 
 type EmpresaVarredura = {
   id: string;
@@ -185,6 +191,17 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
     );
     const acessoFl =
       cnpj && senha ? { cnpj: cnpj.replace(/\D/g, ''), senha } : null;
+    const senhaSsw = await this.parametros.obterTexto(
+      empresaId,
+      'RASTREIO_SSW_SENHA',
+    );
+    const cnpjSsw = (
+      (await this.parametros.obterTexto(empresaId, 'RASTREIO_SSW_CNPJ')) ||
+      empresa.cnpj ||
+      ''
+    ).replace(/\D/g, '');
+    const acessoSsw =
+      senhaSsw && cnpjSsw ? { cnpj: cnpjSsw, senha: senhaSsw } : null;
     const agora = Date.now();
     const antes = new Date(agora - HORAS_ENTRE_CONSULTAS * 3_600_000);
     const desde = new Date(agora - dias * DIA_MS);
@@ -213,8 +230,39 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         take: POR_VARREDURA,
       }),
     );
+    // Com a senha do SSW, a entregue sem canhoto volta para buscar o link.
+    const semCanhoto = acessoSsw
+      ? await this.prisma.withTenant(empresaId, (tx) =>
+          tx.notaSaida.findMany({
+            where: {
+              empresaId,
+              deletedAt: null,
+              ativo: true,
+              entregaSituacao: 'entregue',
+              entregaCanhoto: null,
+              chaveNfe: { not: null },
+              entregueEm: { gte: new Date(agora - SEM_CANHOTO_DIAS * DIA_MS) },
+              rastreioEm: {
+                lt: new Date(agora - SEM_CANHOTO_HORAS * 3_600_000),
+              },
+            },
+            select: {
+              id: true,
+              chaveNfe: true,
+              transportadoraNome: true,
+              transportadoraDocumento: true,
+              coletaNumero: true,
+            },
+            orderBy: { rastreioEm: 'asc' },
+            take: POR_VARREDURA,
+          }),
+        )
+      : [];
     const notas: NotaARastrear[] = [
       ...vendas.map((n) => ({ ...n, origem: 'venda' as const })),
+      ...semCanhoto
+        .filter((n) => !ehDaFl(n.transportadoraNome))
+        .map((n) => ({ ...n, origem: 'venda' as const })),
       ...(await this.comprasARastrear(empresa, desde, antes)),
     ];
 
@@ -224,6 +272,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       fl: await this.enderecos.url('FL_RASTREIO'),
       venda: await this.enderecos.url('SSW_RASTREIO_VENDA'),
       compra: await this.enderecos.url('SSW_RASTREIO_COMPRA'),
+      pagador: await this.enderecos.url('SSW_RASTREIO_PAGADOR'),
     };
     const cnpjEmpresa = (empresa.cnpj ?? '').replace(/\D/g, '');
 
@@ -257,7 +306,11 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
               acessos,
               url[nota.origem],
               cnpjEmpresa,
-            )) ?? (await rastrearNoSsw(url.ssw, chave)));
+            )) ??
+            (acessoSsw
+              ? await this.comoPagador(url.pagador, chave, acessoSsw)
+              : null) ??
+            (await rastrearNoSsw(url.ssw, chave)));
       await this.gravar(empresaId, nota, r);
       falhas[servico] = r.ok ? 0 : falhas[servico] + 1;
       if (!r.ok && falhas[servico] >= FALHAS_PARA_PARAR) {
@@ -400,6 +453,22 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
     if (!coleta) return null;
     const c = await rastrearNoSswComSenha(dados, { coleta }, acesso.dominio);
     return c.ok && c.eventos.length ? c : null;
+  }
+
+  /**
+   * Rastreio com o CNPJ e a senha do site do SSW, na visão do pagador: traz o
+   * link do comprovante. `null` = nada voltou ou a senha falhou: vale a
+   * consulta aberta.
+   */
+  private async comoPagador(
+    url: string,
+    chave: string,
+    acesso: { cnpj: string; senha: string },
+  ): Promise<ResultadoRastreio | null> {
+    const r = await rastrearNoSswComSenha({ url, ...acesso }, { chave }, '');
+    if (r.ok && r.eventos.length) return r;
+    if (!r.ok) this.logger.warn(`Rastreio com a senha do SSW: ${r.motivo}`);
+    return null;
   }
 
   /**

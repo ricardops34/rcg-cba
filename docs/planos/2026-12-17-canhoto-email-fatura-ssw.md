@@ -61,3 +61,21 @@ já faz), só leitura:
   `20261218130000_frete_email_caixa`, senha cifrada com `PARAMETROS_CRYPTO_KEY`),
   no botão Parâmetros de Administrativo > Entregas.
 - Da mensagem nada é guardado além da foto, na nota a que pertence.
+
+## 6. Consulta com o CNPJ e a senha do site do SSW (2026-12-17)
+
+Decisão do usuário: deixar os dois caminhos prontos; quando vier o acesso,
+desliga o e-mail (`FRETE_EMAIL_ATIVO`) e fica a API.
+
+- Parâmetros `RASTREIO_SSW_CNPJ` (vazio = CNPJ da empresa) e
+  `RASTREIO_SSW_SENHA` (migration `20261218140000_rastreio_ssw_senha`), no botão
+  Parâmetros de Administrativo > Entregas.
+- Endereço `SSW_RASTREIO_PAGADOR` (`https://ssw.inf.br/api/trackingpag`) em
+  Plataforma > Endereços dos serviços.
+- No rastreio: senha por transportadora (cadastro) → senha do SSW como pagador →
+  consulta aberta. O link do comprovante que vier é baixado por
+  `anexarCanhotos`.
+- Com a senha, a nota entregue sem canhoto volta a ser consultada a cada 24 h,
+  até 30 dias da entrega (o SSW mostra ao pagador 30 dias).
+- Ainda não testado com a senha real.
+
