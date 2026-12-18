@@ -149,6 +149,16 @@ export class ParametrosService {
         deletedAt: null,
         ...(query.ativo !== undefined ? { ativo: query.ativo } : {}),
         ...(query.tipo ? { tipo: query.tipo } : {}),
+        ...(query.chaves
+          ? {
+              parametro: {
+                in: query.chaves
+                  .split(',')
+                  .map((c) => c.trim())
+                  .filter(Boolean),
+              },
+            }
+          : {}),
         ...(query.search
           ? {
               OR: [

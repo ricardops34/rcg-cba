@@ -245,6 +245,26 @@ export const MENUS: DefinicaoMenu[] = [
   // Administrador. Veio da migration 20260814194200_agente_ia. A rotina de
   // **usar** o assistente é outra (`agente`, em ROTINAS_SEM_TELA), pendurada
   // neste mesmo menu: usar não é configurar.
+  // Configuração por função, como E-mail e SMS: os parâmetros de cada assunto
+  // numa página só (usuário, 17/12/2026).
+  {
+    id: 'seed-menu-documentos-fiscais',
+    nome: 'Documentos Fiscais',
+    rota: '/admin/documentos-fiscais',
+    icone: 'file-text',
+    codigo: 'documentos-fiscais',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
+  {
+    id: 'seed-menu-entregas-config',
+    nome: 'Entregas e Fretes',
+    rota: '/admin/entregas',
+    icone: 'truck',
+    codigo: 'entregas-config',
+    moduloId: MODULO.administracao,
+    grupoId: GRUPO.integracoes,
+  },
   {
     id: 'seed-menu-agente-config',
     nome: 'Agente IA',

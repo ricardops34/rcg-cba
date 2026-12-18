@@ -170,3 +170,19 @@ export const notaColetaSchema = z.object({
   observacao: texto(500).optional(),
 });
 export type NotaColeta = z.infer<typeof notaColetaSchema>;
+
+/** POST /entregas/caixa-faturas/teste: o que a caixa das faturas tem. */
+export interface CaixaFaturasTeste {
+  caixa: string;
+  /** Até quantos dias atrás a busca olhou. */
+  dias: number;
+  /** Mensagens do SSW na caixa nesse período. */
+  mensagens: number;
+  /** Das mais recentes lidas, quantas eram fatura com comprovantes. */
+  faturas: number;
+  comprovantes: number;
+  /** Linhas que a plataforma liga a uma nota de saída (número + transportadora). */
+  notasEncontradas: number;
+  jaComCanhoto: number;
+}
+

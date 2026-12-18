@@ -69,6 +69,12 @@ export type ParametroEmpresa = z.infer<typeof parametroEmpresaSchema>;
 export const parametroEmpresaQuerySchema = paginationQuerySchema.extend({
   ativo: booleanQueryParam,
   tipo: tipoParametroSchema.optional(),
+  chaves: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .describe("Só estas chaves, separadas por vírgula (páginas de configuração)"),
 });
 export type ParametroEmpresaQuery = z.infer<typeof parametroEmpresaQuerySchema>;
 
