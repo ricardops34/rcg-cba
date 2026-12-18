@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
@@ -5,6 +6,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ENTREGA_EM_ABERTO, type EventoEntrega } from '@plataforma/contracts';
+import { armazenamento } from '../../common/armazenamento/armazenamento';
 import { whereEmpresaAcessivel } from '../../common/empresa/situacao-empresa';
 import {
   Prisma,
@@ -19,6 +21,7 @@ import { transporteDaCompra, WHERE_NF_DE_COMPRA } from './entrega-compra';
 import { mesclarEventos } from './eventos';
 import { regrasDeEntrega } from './regras-entrega';
 import { ehDaFl, rastrearNaFl } from './fl';
+import { baixarCanhotoSsw, ehComprovanteSsw } from './canhoto-ssw';
 import {
   rastrearNoSsw,
   rastrearNoSswComSenha,
@@ -38,6 +41,11 @@ const PAUSA_MS = 2_000;
 /** Falhas seguidas que encerram a varredura: o serviço está fora do ar. */
 const FALHAS_PARA_PARAR = 3;
 const DIA_MS = 86_400_000;
+/** Fotos de canhoto baixadas por varredura, e por quanto tempo olhar para trás. */
+const CANHOTOS_POR_VARREDURA = 20;
+const CANHOTO_DIAS = 90;
+/** Link que não deu a foto volta a ser tentado depois disto. */
+const CANHOTO_NOVA_TENTATIVA_MS = 12 * 3_600_000;
 
 type EmpresaVarredura = {
   id: string;
@@ -65,6 +73,8 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RastreioService.name);
   private timer: NodeJS.Timeout | null = null;
   private rodando = false;
+  /** Link do comprovante que falhou → quando tentar de novo. */
+  private readonly canhotoFalhou = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -93,6 +103,7 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
         try {
           await this.classificar(empresa);
           await this.rastrear(empresa);
+          await this.anexarCanhotos(empresa.id);
         } catch (e) {
           this.logger.error(
             `Acompanhamento de entregas da empresa ${empresa.id} falhou: ${e instanceof Error ? e.message : e}`,
@@ -254,6 +265,76 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
           `Rastreio (${servico}) interrompido na empresa ${empresaId}: ${r.motivo}`,
         );
       }
+      await new Promise((ok) => setTimeout(ok, PAUSA_MS));
+    }
+  }
+
+  /**
+   * Foto do canhoto pelo link do comprovante do SSW, que chega no rastreio ou
+   * no aviso da transportadora: baixada e anexada à nota, para não depender do
+   * link, que o SSW só mantém por um tempo. Não depende do rastreio ligado:
+   * o aviso também traz o link.
+   */
+  async anexarCanhotos(empresaId: string) {
+    const desde = new Date(Date.now() - CANHOTO_DIAS * DIA_MS);
+    const linhas = await this.prisma.withTenant(
+      empresaId,
+      (tx) =>
+        tx.$queryRaw<
+          { id: string; origem: 'venda' | 'compra'; link: string }[]
+        >`
+        SELECT n."id", 'venda' AS "origem", e->>'comprovante' AS "link"
+          FROM "notas_saida" n, jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(n."entregaEventos") = 'array'
+                      THEN n."entregaEventos" ELSE '[]'::jsonb END) e
+         WHERE n."empresaId" = ${empresaId} AND n."deletedAt" IS NULL
+           AND n."entregaCanhoto" IS NULL AND n."dtEmissao" >= ${desde}
+           AND e->>'comprovante' LIKE 'https://ssw.inf.br/2/comprovante%'
+        UNION ALL
+        SELECT d."id", 'compra', e->>'comprovante'
+          FROM "documentos_recebidos" d, jsonb_array_elements(
+                 CASE WHEN jsonb_typeof(d."entregaEventos") = 'array'
+                      THEN d."entregaEventos" ELSE '[]'::jsonb END) e
+         WHERE d."empresaId" = ${empresaId} AND d."deletedAt" IS NULL
+           AND d."entregaCanhoto" IS NULL AND d."dtEmissao" >= ${desde}
+           AND e->>'comprovante' LIKE 'https://ssw.inf.br/2/comprovante%'`,
+    );
+    const agora = Date.now();
+    for (const [link, ate] of this.canhotoFalhou) {
+      if (ate <= agora) this.canhotoFalhou.delete(link);
+    }
+    // Uma por nota: o último comprovante da linha do tempo.
+    const porNota = new Map<string, (typeof linhas)[number]>();
+    for (const l of linhas) porNota.set(`${l.origem}:${l.id}`, l);
+    const fila = [...porNota.values()]
+      .filter(
+        (l) => ehComprovanteSsw(l.link) && !this.canhotoFalhou.has(l.link),
+      )
+      .slice(0, CANHOTOS_POR_VARREDURA);
+    for (const nota of fila) {
+      const foto = await baixarCanhotoSsw(nota.link);
+      if (!foto) {
+        this.canhotoFalhou.set(nota.link, agora + CANHOTO_NOVA_TENTATIVA_MS);
+        continue;
+      }
+      const chave = `canhotos/${empresaId}/${randomUUID()}.${foto.extensao}`;
+      await armazenamento().gravar(
+        chave,
+        foto.conteudo,
+        foto.extensao === 'png' ? 'image/png' : 'image/jpeg',
+      );
+      // entregaCanhoto ainda vazio: o aviso pode ter trazido a foto nesse meio.
+      const where = { id: nota.id, empresaId, entregaCanhoto: null };
+      const data = { entregaCanhoto: `/uploads/${chave}` };
+      const { count } = await this.prisma.withTenant(empresaId, (tx) =>
+        nota.origem === 'venda'
+          ? tx.notaSaida.updateMany({ where, data })
+          : tx.documentoRecebido.updateMany({ where, data }),
+      );
+      if (!count)
+        await armazenamento()
+          .apagar(chave)
+          .catch(() => {});
       await new Promise((ok) => setTimeout(ok, PAUSA_MS));
     }
   }

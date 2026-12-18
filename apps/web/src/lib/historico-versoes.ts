@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "novidade",
+        modulo: "Entregas",
+        texto:
+          "Quando a transportadora informa o comprovante de entrega pelo SSW, a foto do canhoto é baixada sozinha e fica guardada na nota, mesmo depois que o link da transportadora expira.",
+      },
+      {
         tipo: "melhoria",
         modulo: "Notas de Saída",
         texto:
