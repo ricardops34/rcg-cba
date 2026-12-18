@@ -99,12 +99,12 @@ definidos com o usuário**, registrados depois no runbook.
   limpar imagens antigas (`docker image prune` com confirmação do usuário).
 
 - Ollama: não está implantado (sem stack `servicos`); nada a fazer.
-- `rcg_comercial` (Compose): ver no `docker stats` quanto consome e se ainda
-  está em uso.
+- `rcg_comercial` (Compose): **continua em uso** (usuário, 18/12/2026). Fica,
+  e entra na conta da memória e do disco; ver no `docker stats` quanto consome.
 - Se a Receita disputar memória com a plataforma, pensar em separar as duas.
 
 ## 4. Decisões pendentes
 
 1. Confirmar CPU e RAM da VPS (fase 1).
 2. Janela para reiniciar o Postgres (fase 2).
-3. O `rcg_comercial` (comercial.rcgdist.com.br) ainda está em uso?
+3. ~~O `rcg_comercial` ainda está em uso?~~ Sim (18/12/2026): fica.
