@@ -255,6 +255,10 @@ resolvida com parâmetro é parâmetro, não tabela**, e cada função ganha uma
 E-mail, SMS e WhatsApp. Exemplos: Administração > Documentos Fiscais e
 Administração > Entregas e Fretes.
 
+- **Nada de tabela de um registro só ou de uma coluna só** (usuário,
+  2026-12-17): configuração única da empresa (singleton) ou lista de um valor só
+  é parâmetro. Ex.: a política de senha já foi uma tabela singleton global e
+  virou parâmetros por empresa.
 - **Parâmetro, não tabela:** liga/desliga, valores, endereço, usuário e senha de
   um serviço, prazos, listas curtas (separadas por ponto e vírgula) — tudo que é
   um valor por empresa. Tabela só quando há várias linhas com estrutura própria

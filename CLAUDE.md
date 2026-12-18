@@ -52,6 +52,7 @@ ver a seção "Parâmetros da tela" do padrão.
 **Configuração de rotina é parâmetro, não tabela**, sempre que couber, e cada
 função tem sua página de configuração em Administração (componente
 `ConfiguracaoParametros`) — ver a seção "Configuração de rotina" do padrão.
+Não se cria tabela de um registro só ou de uma coluna só.
 
 ## Cuidados
 
