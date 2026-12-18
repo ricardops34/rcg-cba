@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "novidade",
+        modulo: "Central de Notas",
+        texto:
+          "Novo filtro Emitidas pela empresa: as NF-e de saída com XML aparecem na Central, com DANFE, XML, impressão e download em lote, e o detalhe da nota.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-2119",
     notas: [
       {
