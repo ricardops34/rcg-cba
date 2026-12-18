@@ -48,3 +48,27 @@ separadas em um filtro rápido, já que temos estes XML na plataforma."
 - `notas-saida`: filtros `comXml`, `emissaoDe`, `emissaoAte`; `POST lote/xml` e
   `lote/danfe`; as rotas de leitura aceitam também `central-notas.visualizar`.
   O recorte da carteira continua valendo (quem não alcança a nota não a vê).
+
+## 6. Entrada própria (proposta, 2026-12-17)
+
+Base de dev (cópia da produção): 2.144 notas de entrada de formulário próprio
+(`F1_FORMUL = 'S'`), 2.109 devoluções (tipo D) e 35 normais, todas com chave de
+acesso. Nenhuma tem XML na plataforma: a SEFAZ não devolve pela distribuição
+(DF-e) a nota que a própria empresa emitiu, então o XML só vem do TSS do ERP,
+como o da saída.
+
+Mesmo padrão da saída:
+
+1. **ERP (BJPLA003, pela skill AdvPL):**
+   - `BJMAPNFE` passa a mandar `formularioProprio` (F1_FORMUL = 'S').
+   - Novo `BJMAPXNE`, irmão do `BJMAPXML`: notas de entrada de formulário
+     próprio com chave, XML autorizado pelo `BJXmlTSS` (mesma função da saída).
+2. **Plataforma:**
+   - `notas_entrada.formularioProprio` (coluna, preenchida a partir da chave
+     nas notas que já estão na base).
+   - `nota_entrada_xml`, igual à `nota_saida_xml` (1:1 com a nota). **Tabela
+     nova: precisa do ok do usuário.**
+   - Rota de integração do XML de entrada, DANFE e XML da Nota de Entrada.
+3. **Central:** as entradas próprias entram no filtro "Emitidas pela empresa",
+   coluna Tipo = "Devolução de venda" / "Entrada", mesmos botões e lote.
+4. **Carga:** "Gerar com período" do XML de entrada depois de compilar.
