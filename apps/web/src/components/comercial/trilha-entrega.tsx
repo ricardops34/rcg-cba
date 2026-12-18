@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, TriangleAlert } from "lucide-react";
+import { Check, Clock, FileImage, TriangleAlert } from "lucide-react";
 import type { EntregaNota, SituacaoEntrega } from "@plataforma/contracts";
 import { cn } from "@/lib/utils";
 import { dataCivilBr } from "@/lib/data";
 import { Button } from "@/components/ui/button";
-import { avisoNotaAntiga, horaDaTransportadora } from "@/components/comercial/entrega-nota";
+import { avisoNotaAntiga, comprovanteDaNota, horaDaTransportadora } from "@/components/comercial/entrega-nota";
 import { EntregaDaNota } from "@/components/crud/orcamento-entregas";
 
 export interface Etapa {
@@ -70,6 +70,11 @@ export function TrilhaEntrega({
   // dela, o motivo (pedido do usuário, 15/12/2026).
   const soAviso =
     notas.length > 0 && notas.every((n) => n.foraDoRastreio && !n.entregaEventos?.length);
+  // O canhoto de cada nota à vista, sem abrir os detalhes (usuário, 17/12/2026).
+  const canhotos = notas.flatMap((n) => {
+    const url = comprovanteDaNota(n);
+    return url ? [{ id: n.id, numero: n.numero, url }] : [];
+  });
   return (
     <div className="space-y-2 rounded-lg border px-3 py-3">
       {soAviso ? (
@@ -144,6 +149,22 @@ export function TrilhaEntrega({
           </Button>
         )}
       </div>
+      {canhotos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <FileImage className="size-3.5 text-muted-foreground" aria-hidden />
+          {canhotos.map((c) => (
+            <a
+              key={c.id}
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {notas.length > 1 ? `Canhoto da nota ${c.numero.replace(/^0+/, "")}` : "Ver canhoto"}
+            </a>
+          ))}
+        </div>
+      )}
       {aberto && notas.map((n) => <EntregaDaNota key={n.id} nota={n} rastreioDias={rastreioDias} />)}
     </div>
   );

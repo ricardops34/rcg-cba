@@ -49,6 +49,20 @@ export function BadgeEntrega({ situacao }: { situacao: SituacaoEntrega | null })
 }
 
 /** Quem entrega, a situação e a linha do tempo da transportadora. */
+/**
+ * Comprovante da entrega: a foto do canhoto guardada na plataforma (vinda do
+ * aviso, do rastreio ou do e-mail de fatura) vale mais que o link da
+ * transportadora, que expira.
+ */
+export function comprovanteDaNota(entrega: Pick<EntregaNota, "entregaCanhoto" | "entregaEventos">) {
+  return (
+    assetUrl(entrega.entregaCanhoto) ??
+    [...(entrega.entregaEventos ?? [])].reverse().find((e) => e.comprovante?.startsWith("https://"))
+      ?.comprovante ??
+    null
+  );
+}
+
 export function EntregaDetalhe({
   entrega,
   rastreioDesligado = false,
@@ -61,10 +75,7 @@ export function EntregaDetalhe({
   avisoAntiga?: string | null;
 }) {
   const eventos = [...(entrega.entregaEventos ?? [])].reverse();
-  // A foto do canhoto que a transportadora mandou vale mais que o link dela.
-  const comprovante =
-    assetUrl(entrega.entregaCanhoto) ??
-    eventos.find((e) => e.comprovante?.startsWith("https://"))?.comprovante;
+  const comprovante = comprovanteDaNota(entrega);
   const recebedor = eventos.find((e) => e.recebedor)?.recebedor;
   const porTransportadora =
     !!entrega.entregaSituacao && !["propria", "retira"].includes(entrega.entregaSituacao);
@@ -101,6 +112,18 @@ export function EntregaDetalhe({
               </a>
             </>
           )}
+        </p>
+      )}
+      {!entrega.entregueEm && comprovante && (
+        <p className="text-sm">
+          <a
+            href={comprovante}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            Ver comprovante de entrega
+          </a>
         </p>
       )}
       {eventos.length > 0 && (

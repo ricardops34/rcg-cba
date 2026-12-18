@@ -33,6 +33,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
     versao: "a-publicar",
     notas: [
       {
+        tipo: "melhoria",
+        modulo: "Entregas",
+        texto:
+          "O canhoto aparece direto na régua de entrega do orçamento, da Nota de Saída e do CT-e, sem abrir os detalhes. No CT-e, um link por nota transportada.",
+      },
+      {
         tipo: "novidade",
         modulo: "Entregas",
         texto:
