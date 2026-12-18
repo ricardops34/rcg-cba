@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "melhoria",
         modulo: "E-mail",
         texto:
-          "Acompanhamento de metas: cada perfil (vendedor, supervisor, gerente e diretoria) escolhe se recebe e quais partes do e-mail. A diretoria passa a poder receber, com a empresa inteira.",
+          "Acompanhamento de metas: cada perfil (vendedor, supervisor, gerente e diretoria) escolhe se recebe e quais partes do e-mail. A diretoria passa a poder receber, com a empresa inteira. Vendedor inativo ou desligado não aparece nas tabelas por vendedor (a venda dele segue no total).",
       },
     ],
   },

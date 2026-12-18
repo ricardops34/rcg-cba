@@ -698,9 +698,30 @@ export class ResumoEmailMontagemService {
           'Meta do mês repartida pelos dias úteis de cada semana. Projeção pela média vendida por dia útil até ontem.',
         );
 
-    // A equipe: só quem tem meta ou venda no mês, do mais atrasado ao mais adiantado.
+    // A equipe: só quem tem meta ou venda no mês, do mais atrasado ao mais
+    // adiantado. Vendedor inativo ou desligado não aparece (usuário,
+    // 17/12/2026); a venda dele segue nos cartões, que são o total da equipe e
+    // batem com o Dashboard Gerencial.
+    const ativos = equipe
+      ? new Set(
+          (
+            await this.prisma.withTenant(empresaId, (tx) =>
+              tx.vendedor.findMany({
+                where: {
+                  empresaId,
+                  deletedAt: null,
+                  ativo: true,
+                  desligado: false,
+                },
+                select: { id: true },
+              }),
+            )
+          ).map((v) => v.id),
+        )
+      : new Set<string>();
     const linhas = equipe
       ? d.linhas
+          .filter((l) => ativos.has(l.vendedorId))
           .filter((l) => l.objetivo > 0 || l.realizado > 0)
           .sort((a, b) => a.percRealizado - b.percRealizado)
       : [];

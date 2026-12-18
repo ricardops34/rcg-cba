@@ -371,7 +371,13 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
   function servico() {
     const tx = {
       vendedor: {
-        findMany: () => ok([{ id: 'v1' }]),
+        // Ativos e não desligados (linhas das metas): v3 está inativo.
+        findMany: ({ where }: { where?: { desligado?: boolean } } = {}) =>
+          ok(
+            where?.desligado === false
+              ? [{ id: 'v1' }, { id: 'v2' }]
+              : [{ id: 'v1' }],
+          ),
         findFirst: () => ok({ id: 'v1' }),
       },
       parametroEmpresa: { findFirst: () => ok(null) },
@@ -450,6 +456,13 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
               percRealizado: 75,
             },
             { nome: 'PARADO', objetivo: 0, realizado: 0, percRealizado: 0 },
+            {
+              vendedorId: 'v3',
+              nome: 'INATIVO',
+              objetivo: 0,
+              realizado: 5000,
+              percRealizado: 0,
+            },
           ],
         }),
       vendasPorDia: () =>
@@ -640,6 +653,8 @@ describe('Resumo por e-mail — cartões, gráfico, sem link e sem dado pessoal'
     expect(r.html).toContain('Projeção do mês');
     // Sem meta e sem venda no mês: fora da tabela.
     expect(r.html).not.toContain('PARADO');
+    // Vendedor inativo ou desligado não aparece (17/12/2026).
+    expect(r.html).not.toContain('INATIVO');
     expect(r.html).not.toMatch(/<a\b/i);
   });
 
