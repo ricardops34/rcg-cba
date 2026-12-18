@@ -30,6 +30,17 @@ export const VERSAO_A_PUBLICAR = "a-publicar";
 
 export const HISTORICO_VERSOES: VersaoPublicada[] = [
   {
+    versao: "a-publicar",
+    notas: [
+      {
+        tipo: "melhoria",
+        modulo: "E-mail",
+        texto:
+          "Acompanhamento de metas: cada perfil (vendedor, supervisor, gerente e diretoria) escolhe se recebe e quais partes do e-mail. A diretoria passa a poder receber, com a empresa inteira.",
+      },
+    ],
+  },
+  {
     versao: "2026.12.17-2308",
     notas: [
       {
