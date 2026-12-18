@@ -1,0 +1,48 @@
+# Canhoto pelo e-mail de fatura da transportadora (SSW)
+
+Situação em 2026-12-17: **aguardando decisões do usuário** (seção 4).
+
+## 1. O que descobrimos
+
+- O SSW mostra a foto do canhoto (`/2/comprovante?sigla=..&s=..&img=..`) só ao
+  pagador com senha. Sem senha (consulta pela chave, por nota, WebAPI do pagador,
+  link `app/tracking/{chave}` com reCAPTCHA) o andamento vem, mas o protocolo
+  aparece mascarado e sem link.
+- A senha `03715` testada não lista nada; o SSW responde igual a uma senha errada.
+- Nenhuma das 122 transportadoras da produção tem "Rastrear com senha" ligado.
+- Os links que o usuário tinha vêm do **e-mail de fatura** que a transportadora
+  envia pelo SSW ("Segue fatura nº ... referente aos serviços de transporte"):
+  - fatura, valor, vencimento e link para imprimir;
+  - DACTEs (PDF), CSV e XML dos CT-es da fatura;
+  - "Imagem (jpg) dos Comprovantes de Entrega disponíveis": uma linha por CT-e,
+    `CGR029517-5 - NF 118391 <cliente>`, com o link do comprovante.
+- O link do comprovante não leva a nota; a linha do e-mail leva (`NF 118391`).
+- Não montar links por sequência de `s=`/arquivo: abriria canhotos de outras
+  empresas (LGPD) e pareceria varredura ao SSW.
+
+## 2. Já feito
+
+- `apps/api/src/modules/rastreio/canhoto-ssw.ts` + `anexarCanhotos` no
+  `RastreioService` (commit d8f42d62): link `/2/comprovante` do SSW em evento da
+  nota → baixa a foto e grava em `entregaCanhoto` (venda e compra). Só host
+  `ssw.inf.br`, foto conferida pelos primeiros bytes, até 20 por varredura.
+
+## 3. Proposta
+
+Ler a caixa que recebe as faturas (IMAP, como `emails-enviados/caixa-email`
+já faz), só leitura:
+
+1. Mensagem de fatura do SSW → linhas "NF nnnnnn" com link de comprovante.
+2. Liga à nota de saída pelo número **e** pela transportadora (CNPJ do CT-e da
+   Central, ou nome), dentro do período; ambíguo não anexa.
+3. Baixa a foto com `baixarCanhotoSsw` e grava em `entregaCanhoto` (campo que já
+   existe; nenhuma tabela nova).
+4. Opcional: aproveitar a fatura (nº, valor, vencimento, CT-es) no módulo de
+   Fretes, e o XML dos CT-es na Central (que já recebe pela SEFAZ).
+
+## 4. Decisões pendentes
+
+- Qual caixa recebe esses e-mails: a mesma conta que a plataforma usa para
+  enviar (IMAP já configurado em Administração > E-mail) ou outra (ex.: a do
+  financeiro)? Se outra, parâmetros próprios de leitura.
+- Só o canhoto, ou também a fatura para o módulo de Fretes?
