@@ -1,8 +1,8 @@
 # Desempenho do banco e do sistema
 
 Situação em 2026-12-18: **fases de leitura feitas** (seções 5 e 6); roteiro da
-janela na seção 7. Nada foi alterado na produção. Falta: o YAML da stack do
-Postgres e a data da janela.
+janela na seção 7. Nada foi alterado na produção. Falta: a data da janela e as
+decisões da seção 8.
 
 ## 1. Pedido
 
@@ -267,10 +267,67 @@ para o teto de memória subir de 4 GB para 6 GB (sobram 11 GB na máquina):
       - pg_stat_statements.track=top
 ```
 
-**Exige o YAML atual da stack do Postgres** (copiado do Portainer, sem as
-senhas): ele não está no repositório, e o encaixe do `command` e do limite de
-memória depende de como foi escrito. Depois do reinício:
-`CREATE EXTENSION pg_stat_statements` na `plataforma_rcg` e conferir os valores
-com o `select ... from pg_settings` da fase 1.
+**Stack `postgres` como fica** (recebida do usuário em 18/12/2026; só o serviço
+`postgres` muda, o `pgadmin` fica como está). As senhas continuam as da stack
+no Portainer, **nunca neste arquivo**:
+
+```yaml
+  postgres:
+    # Fixada pelo digest que já roda (passo 3): a tag pg16 sozinha trocou a
+    # glibc num redeploy e causou o aviso de collation.
+    image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1536MB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+    environment:            # igual ao de hoje (POSTGRES_DB, USER, PASSWORD, TZ, PGTZ)
+    # networks, ports, volumes, healthcheck: iguais
+    deploy:
+      # mode, replicas, placement, restart_policy: iguais
+      resources:
+        limits:
+          cpus: "2"
+          memory: 6144M     # era 4096M
+```
+
+Aplicar com **Update the stack** no Portainer (reinicia o Postgres). Depois do
+reinício: `CREATE EXTENSION pg_stat_statements` na `plataforma_rcg` e conferir
+os valores com o `select ... from pg_settings` da fase 1.
+
+**Segurança vista na stack (18/12/2026):** o `ports` publica a 5432 em modo
+`host`, ou seja, o Postgres escuta no IP público da VPS com o usuário
+`postgres` (superusuário). Os serviços da `RCGNet` não precisam disso. Ver a
+seção 8.
 
 **Passo 5: registrar no runbook** os comandos que rodaram e o resultado.
+
+## 8. Segurança da stack do Postgres (18/12/2026)
+
+- **Porta 5432 publicada no IP público** (`ports`, modo `host`). Teste de fora
+  (do computador do usuário, 18/12/2026): **não respondeu**, então hoje algum
+  firewall na frente (provavelmente o da Hostinger) bloqueia. Mas porta
+  publicada pelo Docker passa por cima do `ufw` da máquina: a proteção depende
+  só desse firewall externo. Proposta: tirar o bloco `ports` do serviço
+  `postgres`, se nada fora da VPS usa a 5432 (pgAdmin no computador, ferramenta
+  de BI, ERP). Quem está na `RCGNet` (plataforma, Evolution, Receita, pgAdmin
+  web) continua acessando por `postgres_postgres:5432`.
+- **As senhas do `postgres` e do pgAdmin foram coladas na conversa** com o
+  assistente ao mandar o YAML. Recomendação: trocá-las. A do `postgres` é a do
+  superusuário; as URLs de banco das outras stacks não a usam (usam as roles
+  próprias), mas conferir antes.
+- `pgadmin` em `dpage/pgadmin4:latest`: fixar a versão (o comentário diz
+  9.18.0), pelo mesmo motivo da imagem do Postgres.
