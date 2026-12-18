@@ -74,6 +74,11 @@ export const PARAMETROS_CATALOGO = {
   RASTREIO_ENTREGA_DIAS: numero("Dias, desde a emissão, em que a entrega é consultada", 30),
   RASTREIO_FL_CNPJ: texto("Rastreio FL / Tragetta: CNPJ de acesso"),
   RASTREIO_FL_SENHA: { nome: "Rastreio FL / Tragetta: senha", tipo: "senha", padrao: null },
+  FRETE_EMAIL_ATIVO: nao("Ler a caixa das faturas das transportadoras e anexar o canhoto"),
+  FRETE_EMAIL_HOST: texto("Caixa das faturas: servidor de leitura (IMAP)"),
+  FRETE_EMAIL_PORTA: numero("Caixa das faturas: porta", 993),
+  FRETE_EMAIL_USUARIO: texto("Caixa das faturas: usuário (e-mail)"),
+  FRETE_EMAIL_SENHA: { nome: "Caixa das faturas: senha", tipo: "senha", padrao: null },
   [PARAMETRO_RELATORIO_VENDAS_QUEBRA_VENDEDOR]: sim("Agrupar as vendas por vendedor, com subtotal"),
   RESUMO_COBERTURA_DIAS: numero("Dias sem compra para o cliente contar como não atendido", 30),
   SEFAZ_DFE_AMBIENTE: texto("Busca na SEFAZ: producao ou homologacao (vazio desliga)"),
@@ -122,6 +127,11 @@ const RASTREIO: ChaveParametroTela[] = [
   "RASTREIO_ENTREGA_DIAS",
   "RASTREIO_FL_CNPJ",
   "RASTREIO_FL_SENHA",
+  "FRETE_EMAIL_ATIVO",
+  "FRETE_EMAIL_HOST",
+  "FRETE_EMAIL_PORTA",
+  "FRETE_EMAIL_USUARIO",
+  "FRETE_EMAIL_SENHA",
   "ENTREGA_PROPRIA_NOMES",
 ];
 const CONSULTA: ChaveParametroTela[] = ["VENDAS_SERIES_NOTA", PARAMETRO_BASE_VENDEDOR];

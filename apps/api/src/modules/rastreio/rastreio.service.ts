@@ -312,31 +312,44 @@ export class RastreioService implements OnModuleInit, OnModuleDestroy {
       )
       .slice(0, CANHOTOS_POR_VARREDURA);
     for (const nota of fila) {
-      const foto = await baixarCanhotoSsw(nota.link);
-      if (!foto) {
+      const r = await this.anexarCanhotoDoLink(empresaId, nota, nota.link);
+      if (r === 'falhou') {
         this.canhotoFalhou.set(nota.link, agora + CANHOTO_NOVA_TENTATIVA_MS);
-        continue;
       }
-      const chave = `canhotos/${empresaId}/${randomUUID()}.${foto.extensao}`;
-      await armazenamento().gravar(
-        chave,
-        foto.conteudo,
-        foto.extensao === 'png' ? 'image/png' : 'image/jpeg',
-      );
-      // entregaCanhoto ainda vazio: o aviso pode ter trazido a foto nesse meio.
-      const where = { id: nota.id, empresaId, entregaCanhoto: null };
-      const data = { entregaCanhoto: `/uploads/${chave}` };
-      const { count } = await this.prisma.withTenant(empresaId, (tx) =>
-        nota.origem === 'venda'
-          ? tx.notaSaida.updateMany({ where, data })
-          : tx.documentoRecebido.updateMany({ where, data }),
-      );
-      if (!count)
-        await armazenamento()
-          .apagar(chave)
-          .catch(() => {});
       await new Promise((ok) => setTimeout(ok, PAUSA_MS));
     }
+  }
+
+  /**
+   * Baixa a foto do link do comprovante do SSW e anexa à nota, se ela ainda
+   * não tem canhoto. Usado pelo rastreio e pelo e-mail de fatura.
+   */
+  async anexarCanhotoDoLink(
+    empresaId: string,
+    nota: { id: string; origem: 'venda' | 'compra' },
+    link: string,
+  ): Promise<'anexado' | 'ja_tinha' | 'falhou'> {
+    const foto = await baixarCanhotoSsw(link);
+    if (!foto) return 'falhou';
+    const chave = `canhotos/${empresaId}/${randomUUID()}.${foto.extensao}`;
+    await armazenamento().gravar(
+      chave,
+      foto.conteudo,
+      foto.extensao === 'png' ? 'image/png' : 'image/jpeg',
+    );
+    // entregaCanhoto ainda vazio: o aviso pode ter trazido a foto nesse meio.
+    const where = { id: nota.id, empresaId, entregaCanhoto: null };
+    const data = { entregaCanhoto: `/uploads/${chave}` };
+    const { count } = await this.prisma.withTenant(empresaId, (tx) =>
+      nota.origem === 'venda'
+        ? tx.notaSaida.updateMany({ where, data })
+        : tx.documentoRecebido.updateMany({ where, data }),
+    );
+    if (count) return 'anexado';
+    await armazenamento()
+      .apagar(chave)
+      .catch(() => {});
+    return 'ja_tinha';
   }
 
   /** A FL pela nota e, se ela não a conhece, pelo CT-e que a transporta. */

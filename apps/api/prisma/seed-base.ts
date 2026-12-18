@@ -177,6 +177,46 @@ const PARAMETROS_PADRAO = [
     descricao:
       'Entregas: senha de acesso ao rastreio da transportadora FL / Tragetta',
   },
+  // Caixa das faturas das transportadoras (canhoto pelo e-mail do SSW).
+  // Espelham a migration 20261218130000_frete_email_caixa.
+  {
+    parametro: 'FRETE_EMAIL_ATIVO',
+    tipo: 'booleano' as const,
+    tamanho: null,
+    conteudo: 'false',
+    descricao:
+      'Entregas: ler a caixa que recebe as faturas das transportadoras e anexar a foto do canhoto às notas',
+  },
+  {
+    parametro: 'FRETE_EMAIL_HOST',
+    tipo: 'texto' as const,
+    tamanho: 120,
+    conteudo: '',
+    descricao:
+      'Entregas: servidor de leitura (IMAP) da caixa das faturas das transportadoras',
+  },
+  {
+    parametro: 'FRETE_EMAIL_PORTA',
+    tipo: 'numero' as const,
+    tamanho: 5,
+    conteudo: '993',
+    descricao: 'Entregas: porta do servidor de leitura da caixa das faturas',
+  },
+  {
+    parametro: 'FRETE_EMAIL_USUARIO',
+    tipo: 'texto' as const,
+    tamanho: 120,
+    conteudo: '',
+    descricao:
+      'Entregas: usuário (e-mail) da caixa das faturas das transportadoras',
+  },
+  {
+    parametro: 'FRETE_EMAIL_SENHA',
+    tipo: 'senha' as const,
+    tamanho: 200,
+    conteudo: '',
+    descricao: 'Entregas: senha da caixa das faturas das transportadoras',
+  },
   // Resumo comercial por e-mail (docs/planos/2026-12-03-resumo-por-email.md).
   // Espelha a migration 20261204100000_resumo_email.
   {

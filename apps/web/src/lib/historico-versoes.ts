@@ -36,6 +36,12 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "novidade",
         modulo: "Entregas",
         texto:
+          "A plataforma pode ler a caixa de e-mail que recebe as faturas das transportadoras e anexar sozinha a foto do canhoto de cada nota listada na fatura. Liga-se no botão Parâmetros da tela Entregas.",
+      },
+      {
+        tipo: "novidade",
+        modulo: "Entregas",
+        texto:
           "Quando a transportadora informa o comprovante de entrega pelo SSW, a foto do canhoto é baixada sozinha e fica guardada na nota, mesmo depois que o link da transportadora expira.",
       },
       {

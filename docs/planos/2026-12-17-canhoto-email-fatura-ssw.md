@@ -1,6 +1,6 @@
 # Canhoto pelo e-mail de fatura da transportadora (SSW)
 
-Situação em 2026-12-17: **aguardando decisões do usuário** (seção 4).
+Situação em 2026-12-17: **leitura da caixa implementada** (seção 5); falta configurar a caixa, testar com e-mail real e publicar.
 
 ## 1. O que descobrimos
 
@@ -40,9 +40,24 @@ já faz), só leitura:
 4. Opcional: aproveitar a fatura (nº, valor, vencimento, CT-es) no módulo de
    Fretes, e o XML dos CT-es na Central (que já recebe pela SEFAZ).
 
-## 4. Decisões pendentes
+## 4. Decisões
 
-- Qual caixa recebe esses e-mails: a mesma conta que a plataforma usa para
-  enviar (IMAP já configurado em Administração > E-mail) ou outra (ex.: a do
-  financeiro)? Se outra, parâmetros próprios de leitura.
-- Só o canhoto, ou também a fatura para o módulo de Fretes?
+- 2026-12-17: as faturas chegam na caixa de uma pessoa do administrativo,
+  diferente da conta de envio da plataforma → parâmetros próprios de leitura.
+- Pendente: só o canhoto, ou também a fatura (nº, valor, vencimento, CT-es) no
+  módulo de Fretes? Por ora, só o canhoto.
+
+## 5. Implementado
+
+- `rastreio/fatura-email.ts`: lê a mensagem (MIME, base64/quoted-printable),
+  pega as linhas `NF nnnn` com link `/2/comprovante` do SSW e o nome da
+  transportadora ("realizados por ...").
+- `rastreio/fatura-email.service.ts`: a cada 15 min, por empresa com
+  `FRETE_EMAIL_ATIVO`, abre a caixa só leitura, busca no servidor só mensagens
+  com `ssw.inf.br` (primeira passagem: 45 dias), liga cada linha à nota de saída
+  pelo número + transportadora (exatamente uma; senão não anexa) e chama
+  `RastreioService.anexarCanhotoDoLink`.
+- Parâmetros `FRETE_EMAIL_ATIVO/HOST/PORTA/USUARIO/SENHA` (migration
+  `20261218130000_frete_email_caixa`, senha cifrada com `PARAMETROS_CRYPTO_KEY`),
+  no botão Parâmetros de Administrativo > Entregas.
+- Da mensagem nada é guardado além da foto, na nota a que pertence.
