@@ -49,6 +49,10 @@ alterada passa a segui-lo na parte mexida.
 `packages/contracts/src/parametros-tela.ts`** (botão Parâmetros da barra do topo);
 ver a seção "Parâmetros da tela" do padrão.
 
+**Configuração de rotina é parâmetro, não tabela**, sempre que couber, e cada
+função tem sua página de configuração em Administração (componente
+`ConfiguracaoParametros`) — ver a seção "Configuração de rotina" do padrão.
+
 ## Cuidados
 
 - `pnpm run lint` em `apps/api` roda com `--fix` e reformata o repositório inteiro.

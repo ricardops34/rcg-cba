@@ -246,3 +246,33 @@ topo. O botão aparece sozinho; o que se faz é cadastrar, em
 
 O teste `parametros-tela.spec.ts`, da API, falha quando o código lê um parâmetro
 que não está no catálogo nem nas exceções.
+
+## Configuração de rotina: parâmetros e página por função
+
+Decisão do usuário (2026-12-17): **configuração de rotina que puder ser
+resolvida com parâmetro é parâmetro, não tabela**, e cada função ganha uma
+**página de configuração** em Administração que reúne os parâmetros dela, como
+E-mail, SMS e WhatsApp. Exemplos: Administração > Documentos Fiscais e
+Administração > Entregas e Fretes.
+
+- **Parâmetro, não tabela:** liga/desliga, valores, endereço, usuário e senha de
+  um serviço, prazos, listas curtas (separadas por ponto e vírgula) — tudo que é
+  um valor por empresa. Tabela só quando há várias linhas com estrutura própria
+  (ex.: uma configuração por transportadora, por perfil, por vendedor), e com o
+  ok do usuário (regra de não duplicar tabelas).
+- **Parâmetro novo:** migration que insere em `parametros_empresa` para todas as
+  empresas (`ON CONFLICT DO NOTHING`), a mesma linha em `prisma/seed-base.ts` e o
+  registro em `packages/contracts/src/parametros-tela.ts` (catálogo + rota das
+  telas que ele afeta). Senha e token: tipo `senha` (gravado cifrado).
+- **Página da função:** `apps/web/src/app/(app)/admin/<funcao>/page.tsx` com o
+  componente `ConfiguracaoParametros`
+  (`components/admin/configuracao-parametros.tsx`): seções com título,
+  descrição e os campos (rótulo de usuário, ajuda, opções fechadas quando
+  houver). Ele lê e grava pela API dos parâmetros, senha em branco mantém a
+  atual. Ações próprias (ex.: "Testar a caixa") vão no `rodape` da seção.
+- **Menu:** em `prisma/catalogo-sistema.ts`, módulo Administração, no grupo que
+  couber (Integrações e IA, Comunicação...), seguido de `sincronizar-catalogo`.
+- **Telas da função** continuam mostrando os mesmos parâmetros no botão
+  Parâmetros da barra do topo; Administração > Parâmetros segue com a lista
+  completa.
+
