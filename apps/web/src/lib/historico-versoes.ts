@@ -36,7 +36,7 @@ export const HISTORICO_VERSOES: VersaoPublicada[] = [
         tipo: "correcao",
         modulo: "Administração",
         texto:
-          "Documentos Fiscais e Entregas e Fretes passam a aparecer no menu de Administração (grupo Integrações e IA) para quem já tem a tela Integração.",
+          "Documentos Fiscais e Entregas e Fretes passam a aparecer no menu de Administração (grupo Integrações e IA) para quem já tem a tela Integração, já liberadas para o perfil de Administradores.",
       },
     ],
   },

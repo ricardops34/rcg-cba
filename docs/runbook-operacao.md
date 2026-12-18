@@ -727,7 +727,8 @@ menu — até do administrador — o que não está na lista (aconteceu em 18/12
 com Documentos Fiscais e Entregas e Fretes). Menu novo precisa de uma migration
 que o inclua em `plano_menus` junto com uma tela vizinha, como
 `20261218180000_plano_menus_config_admin`. **Padrão (usuário, 18/12/2026):** tela
-nova já sai liberada assim; só fica fora do plano, para marcar em
+nova já sai liberada assim, e com as 9 ações para o perfil de Administradores
+(`sistemaBase`, modelo `20261218190000_perm_config_admin`); só fica fora do plano, para marcar em
 Plataforma > Planos, quando o usuário pedir.
 
 **O que ele não faz:** conceder permissão a perfil. Permissão gravada é
