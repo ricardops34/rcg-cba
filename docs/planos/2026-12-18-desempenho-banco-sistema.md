@@ -1,7 +1,8 @@
 # Desempenho do banco e do sistema
 
-Situação em 2026-12-18: **fase 1 medida** (seção 5). Nada foi alterado na
-produção. Próximo: a segunda rodada de leitura (seção 6) e a janela para a fase 2.
+Situação em 2026-12-18: **fases de leitura feitas** (seções 5 e 6); roteiro da
+janela na seção 7. Nada foi alterado na produção. Falta: o YAML da stack do
+Postgres e a data da janela.
 
 ## 1. Pedido
 
@@ -187,3 +188,89 @@ docker service logs --since 10m crm_api 2>&1 | tail -40
 - a collation de cada base;
 - se o `crm_api` fica alto o tempo todo ou só em picos (varreduras de 5 em 5
   minutos, rastreio, cargas do ERP).
+
+### Resultado da segunda rodada (18/12/2026)
+
+- **PostgreSQL 16.16** em Debian com glibc 2.41, imagem `pgvector/pgvector:pg16`
+  (tag que anda). **É a causa do aviso de collation:** num redeploy a tag trouxe
+  uma imagem com Debian mais novo, sobre dados criados na glibc 2.36. A tag
+  `pg16` pode trocar de novo no próximo pull.
+- Argumentos da stack: **nenhum** (`null`): a configuração é a de fábrica.
+- Todas as bases em `en_US.utf8`, versão 2.36: `postgres`, `appdb`,
+  `template1`, `evogo`, `plataforma_rcg`, `minha_receita`.
+- `crm_api`: 28%, 4% e 7% de CPU em três leituras seguidas. **São picos, não
+  carga constante** (varreduras e cargas do ERP); os 114% da fase 1 foram um
+  deles. Fica para a fase 3 (rotas lentas), sem urgência.
+
+## 7. Roteiro da janela (proposta, aguardando data)
+
+Fora do horário de uso, com a carga da Receita parada. Tudo na VPS, por SSH,
+com `PG=$(docker ps --filter name=postgres_postgres --format "{{.Names}}" | head -1)`.
+
+**Passo 1: backup** (disco tem 109 GB livres). A `minha_receita` tem o dump de
+21/11 e se recarrega por ele.
+
+```bash
+mkdir -p /root/backup-pg-20261218
+for db in plataforma_rcg evogo appdb; do
+  docker exec $PG pg_dump -U postgres -d $db -Fc -f /tmp/$db.dump &&
+  docker cp $PG:/tmp/$db.dump /root/backup-pg-20261218/ &&
+  docker exec $PG rm /tmp/$db.dump
+done
+ls -lh /root/backup-pg-20261218
+```
+
+**Passo 2: reconstruir os índices e marcar a collation nova**, base por base.
+`CONCURRENTLY` não trava as tabelas: a plataforma segue no ar.
+
+```bash
+for db in plataforma_rcg evogo appdb minha_receita postgres; do
+  echo "== $db"
+  docker exec $PG psql -U postgres -d $db -v ON_ERROR_STOP=1 -c "REINDEX DATABASE CONCURRENTLY $db" &&
+  docker exec $PG psql -U postgres -d $db -c "ALTER DATABASE $db REFRESH COLLATION VERSION" || break
+done
+docker exec $PG psql -U postgres -d template1 -c "REINDEX DATABASE template1" -c "ALTER DATABASE template1 REFRESH COLLATION VERSION"
+```
+
+- Se um índice **único** falhar por duplicado, o laço para e mostra qual: a
+  versão antiga deixou entrar um repetido. **Não seguir**: mandar a saída, e o
+  duplicado é tratado antes de repetir. O índice que falhou deixa uma sobra
+  `..._ccnew` inválida, que se apaga depois.
+- Conferência: o aviso `collation version mismatch` some dos comandos `psql`.
+
+**Passo 3: fixar a imagem** na stack do Postgres pelo digest que está rodando
+(`pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30`),
+para a glibc não trocar de novo sem aviso.
+
+**Passo 4: configuração (fase 2)**, na stack do Postgres no Portainer. Pede
+reinício: plataforma, WhatsApp e Receita ficam fora por alguns segundos. Valores
+para o teto de memória subir de 4 GB para 6 GB (sobram 11 GB na máquina):
+
+```yaml
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1536MB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+```
+
+**Exige o YAML atual da stack do Postgres** (copiado do Portainer, sem as
+senhas): ele não está no repositório, e o encaixe do `command` e do limite de
+memória depende de como foi escrito. Depois do reinício:
+`CREATE EXTENSION pg_stat_statements` na `plataforma_rcg` e conferir os valores
+com o `select ... from pg_settings` da fase 1.
+
+**Passo 5: registrar no runbook** os comandos que rodaram e o resultado.
