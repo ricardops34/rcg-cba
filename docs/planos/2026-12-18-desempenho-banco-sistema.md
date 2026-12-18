@@ -25,6 +25,13 @@ performance?"
   - API, web e worker do WhatsApp;
   - Ollama, com teto de 4 GB (`stack.servicos.prod.yml`). A busca das fichas
     roda sem embeddings: ver se ele precisa ficar ligado.
+- **Stacks na VPS (Portainer, imagem do usuário em 18/12/2026):** `crm` (a
+  plataforma), `evogo`, `minha_receita`, `minio`, `portainer`, `postgres`,
+  `redis`, `traefik` e `rcg-comercial-edge`, todos Swarm. Há também o projeto
+  `rcg_comercial`, em Compose, fora do Portainer
+  (`/root/dados_vps/rcgdist/rcg_comercial`, `comercial.rcgdist.com.br`),
+  que é outro sistema na mesma máquina. **Não há stack `servicos`**, então o
+  Ollama não está rodando e não pesa.
 - **Postgres de dev com os valores de fábrica:** `shared_buffers` 128 MB e
   `work_mem` 4 MB. A stack do Postgres da produção não está no repositório:
   pode estar igual.
@@ -91,11 +98,13 @@ definidos com o usuário**, registrados depois no runbook.
 - Disco em 68%: ver o que ocupa (`docker system df`, `du -sh` dos volumes) e
   limpar imagens antigas (`docker image prune` com confirmação do usuário).
 
-- Ollama: desligar, ou baixar o teto, se a busca continuar sem embeddings.
+- Ollama: não está implantado (sem stack `servicos`); nada a fazer.
+- `rcg_comercial` (Compose): ver no `docker stats` quanto consome e se ainda
+  está em uso.
 - Se a Receita disputar memória com a plataforma, pensar em separar as duas.
 
 ## 4. Decisões pendentes
 
 1. Confirmar CPU e RAM da VPS (fase 1).
 2. Janela para reiniciar o Postgres (fase 2).
-3. Ollama fica ligado?
+3. O `rcg_comercial` (comercial.rcgdist.com.br) ainda está em uso?
