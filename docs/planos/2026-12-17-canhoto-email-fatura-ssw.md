@@ -54,7 +54,7 @@ já faz), só leitura:
   transportadora ("realizados por ...").
 - `rastreio/fatura-email.service.ts`: a cada 15 min, por empresa com
   `FRETE_EMAIL_ATIVO`, abre a caixa só leitura, busca no servidor só mensagens
-  com `ssw.inf.br` (primeira passagem: 45 dias), liga cada linha à nota de saída
+  de `sswsistemas.com.br` (remetente no-reply@sswsistemas.com.br; primeira passagem: 45 dias), liga cada linha à nota de saída
   pelo número + transportadora (exatamente uma; senão não anexa) e chama
   `RastreioService.anexarCanhotoDoLink`.
 - Parâmetros `FRETE_EMAIL_ATIVO/HOST/PORTA/USUARIO/SENHA` (migration

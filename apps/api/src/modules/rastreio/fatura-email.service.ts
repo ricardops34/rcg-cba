@@ -19,6 +19,8 @@ const LIMITE_BYTES = 512 * 1024;
 /** Nota da fatura procurada até este tempo depois da emissão. */
 const DIAS_DA_NOTA = 180;
 const PAUSA_MS = 2_000;
+/** Quem envia as faturas das transportadoras (no-reply@sswsistemas.com.br). */
+const REMETENTE_SSW = 'sswsistemas.com.br';
 
 type Conta = { host: string; porta: number; usuario: string; senha: string };
 
@@ -27,8 +29,8 @@ type Conta = { host: string; porta: number; usuario: string; senha: string };
  * canhoto às notas de saída (docs/planos/2026-12-17-canhoto-email-fatura-ssw.md).
  *
  * Só leitura: nada é apagado nem marcado como lido. A busca já pede ao
- * servidor só as mensagens com link do SSW, e da mensagem nada é guardado: só
- * a foto, na nota a que ela pertence.
+ * servidor só as mensagens do SSW (remetente), e da mensagem nada é guardado:
+ * só a foto, na nota a que ela pertence.
  */
 @Injectable()
 export class FaturaEmailService implements OnModuleInit, OnModuleDestroy {
@@ -123,7 +125,7 @@ export class FaturaEmailService implements OnModuleInit, OnModuleDestroy {
       let ate = antes?.caixa === caixa ? antes.uid : 0;
       const achadas = await cliente.search(
         {
-          body: 'ssw.inf.br',
+          from: REMETENTE_SSW,
           ...(ate
             ? { uid: `${ate + 1}:*` }
             : { since: new Date(Date.now() - DIAS_INICIAIS * 86_400_000) }),
