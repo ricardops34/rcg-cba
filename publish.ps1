@@ -61,7 +61,17 @@ function Invoke-RegistryPreflight {
         "--fetch-retries=0"
     )
 
-    & docker @dockerArgs
+    # O DNS da maquina oscila (18/12/2026: timeout no nslookup e o teste
+    # passando na tentativa seguinte). Tres tentativas antes de desistir.
+    $tentativas = 3
+    for ($i = 1; $i -le $tentativas; $i++) {
+        & docker @dockerArgs
+        if ($LASTEXITCODE -eq 0) { return }
+        if ($i -lt $tentativas) {
+            Write-Host "Registry npm sem resposta (tentativa $i de $tentativas). Nova tentativa em 5 s..." -ForegroundColor Yellow
+            Start-Sleep -Seconds 5
+        }
+    }
     Assert-DockerSuccess "teste de acesso ao registry npm"
 }
 
